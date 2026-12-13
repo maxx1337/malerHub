@@ -39,6 +39,7 @@ pnpm --filter @malerhub/sync-winworker start             # Dauerbetrieb
 
 - **16.12.2026:** WinWorker-Tabellen/-Spalten klären und `TODO_…` in `src/source/queries.ts` ersetzen.
   Solange Platzhalter drin sind, verweigert der Dienst die echte DB (nur `mock`).
-- Import-API in `apps/web` (API-Key pro Mandant, Staging-Tabellen, Rate Limit) – nach Strang 2 (Auth).
+- Import-API in `apps/web` (API-Key pro Mandant, Staging-Tabellen, Rate Limit) – nach Strang 2 (Auth)
+  Dort zusätzlich verbindlich: Schnappschuss erst nach dem letzten Block übernehmen und Massendeaktivierung über einem Schwellwert verweigern (der Client-Schutz ist nur eine Vorprüfung).
 - Auslieferung im Büro (Windows-Dienst bzw. Aufgabenplanung, ggf. als Einzeldatei) – nach dem Termin.
 - Test gegen echten SQL Server (CI-Service-Container), sobald die Abfragen feststehen.

@@ -24,14 +24,12 @@ const logger: SyncLogger = {
 const errorMessage = (e: unknown) => (e instanceof Error ? e.message : "Unbekannter Fehler");
 
 const env = parseSyncWinworkerEnv(process.env);
-if (!dryRun && (!env.MALERHUB_IMPORT_URL || !env.MALERHUB_IMPORT_API_KEY)) {
+const { MALERHUB_IMPORT_URL: baseUrl, MALERHUB_IMPORT_API_KEY: apiKey } = env;
+if (!dryRun && (!baseUrl || !apiKey)) {
   console.error("MALERHUB_IMPORT_URL und MALERHUB_IMPORT_API_KEY fehlen (oder --dry-run verwenden).");
   process.exit(1);
 }
-const client =
-  dryRun || !env.MALERHUB_IMPORT_URL || !env.MALERHUB_IMPORT_API_KEY
-    ? null
-    : createImportClient({ baseUrl: env.MALERHUB_IMPORT_URL, apiKey: env.MALERHUB_IMPORT_API_KEY });
+const client = !dryRun && baseUrl && apiKey ? createImportClient({ baseUrl, apiKey }) : null;
 
 async function runOnce(): Promise<boolean> {
   let source: WinWorkerSource | undefined;

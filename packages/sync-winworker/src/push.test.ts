@@ -87,7 +87,7 @@ describe("createImportClient", () => {
     expect(calls).toHaveLength(1);
   });
 
-  it("gibt nach maxAttempts auf", async () => {
+  it("gibt nach 4 Versuchen auf", async () => {
     const { client, calls } = setup(Array.from({ length: 4 }, () => new Response(null, { status: 502 })));
     await expect(client.push(RUN_ID, "materials", [material(1)])).rejects.toThrowError(
       /nach 4 Versuchen \(HTTP 502\)/,

@@ -12,8 +12,6 @@ export interface ImportClientOptions {
   /** Für Tests austauschbar. */
   fetch?: typeof fetch;
   sleep?: (ms: number) => Promise<void>;
-  maxAttempts?: number;
-  timeoutMs?: number;
 }
 
 export interface ImportClient {
@@ -30,6 +28,8 @@ export class ImportError extends Error {
   }
 }
 
+const MAX_ATTEMPTS = 4;
+const TIMEOUT_MS = 30_000;
 const RETRYABLE_STATUS = new Set([408, 425, 429, 500, 502, 503, 504]);
 
 export function chunk<T>(rows: T[], size = WINWORKER_IMPORT_MAX_ROWS): T[][] {
@@ -48,47 +48,43 @@ function retryDelayMs(attempt: number, retryAfter: string | null): number {
 export function createImportClient(options: ImportClientOptions): ImportClient {
   const doFetch = options.fetch ?? fetch;
   const sleep = options.sleep ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
-  const maxAttempts = options.maxAttempts ?? 4;
-  const timeoutMs = options.timeoutMs ?? 30_000;
   // Relativ anhängen, damit ein Pfad-Präfix in der Basis-URL erhalten bleibt.
   const base = options.baseUrl.endsWith("/") ? options.baseUrl : `${options.baseUrl}/`;
   const url = new URL(WINWORKER_IMPORT_PATH.slice(1), base).toString();
 
   async function send(batch: ImportBatch): Promise<void> {
+    const body = JSON.stringify(batch);
+    const headers = {
+      authorization: `Bearer ${options.apiKey}`,
+      "content-type": "application/json",
+      // Gleicher Block = gleicher Schlüssel: Wiederholungen sind für die API erkennbar.
+      "idempotency-key": `${batch.runId}:${batch.entity}:${batch.chunk.index}`,
+    };
     for (let attempt = 1; ; attempt++) {
-      let status: number | undefined;
-      let retryAfter: string | null = null;
+      let res: Response | undefined;
       try {
-        const res = await doFetch(url, {
+        res = await doFetch(url, {
           method: "POST",
-          headers: {
-            authorization: `Bearer ${options.apiKey}`,
-            "content-type": "application/json",
-            // Gleicher Block = gleicher Schlüssel: Wiederholungen sind für die API erkennbar.
-            "idempotency-key": `${batch.runId}:${batch.entity}:${batch.chunk.index}`,
-          },
-          body: JSON.stringify(batch),
-          signal: AbortSignal.timeout(timeoutMs),
+          headers,
+          body,
+          signal: AbortSignal.timeout(TIMEOUT_MS),
           redirect: "error", // API-Key nie an ein Umleitungsziel schicken
         });
         await res.body?.cancel(); // Verbindung freigeben, Inhalt wird nicht gebraucht
-        if (res.ok) return;
-        status = res.status;
-        retryAfter = res.headers.get("retry-after");
-        if (!RETRYABLE_STATUS.has(status)) {
-          throw new ImportError(`Import-API lehnt ${batch.entity} ab (HTTP ${status}).`, status);
-        }
-      } catch (e) {
-        if (e instanceof ImportError) throw e;
+      } catch {
         // Netzwerkfehler/Timeout: wiederholen. Fehlertext ohne URL/Key.
       }
-      if (attempt >= maxAttempts) {
+      if (res?.ok) return;
+      if (res && !RETRYABLE_STATUS.has(res.status)) {
+        throw new ImportError(`Import-API lehnt ${batch.entity} ab (HTTP ${res.status}).`, res.status);
+      }
+      if (attempt >= MAX_ATTEMPTS) {
         throw new ImportError(
-          `Import-API nicht erreichbar für ${batch.entity} nach ${attempt} Versuchen${status ? ` (HTTP ${status})` : ""}.`,
-          status,
+          `Import-API nicht erreichbar für ${batch.entity} nach ${attempt} Versuchen${res ? ` (HTTP ${res.status})` : ""}.`,
+          res?.status,
         );
       }
-      await sleep(retryDelayMs(attempt, retryAfter));
+      await sleep(retryDelayMs(attempt, res?.headers.get("retry-after") ?? null));
     }
   }
 

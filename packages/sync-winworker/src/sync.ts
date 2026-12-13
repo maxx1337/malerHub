@@ -15,9 +15,6 @@ export const MAX_REJECTED_RATIO = 0.1;
 
 export interface EntityResult {
   entity: ImportEntity;
-  read: number;
-  valid: number;
-  rejected: number;
   /** `pushed` = übertragen, `dry-run` = nur geprüft, `skipped` = aus Sicherheitsgründen nicht übertragen. */
   outcome: "pushed" | "dry-run" | "skipped";
 }
@@ -44,37 +41,30 @@ export async function runSync({
   for (const entity of IMPORT_ENTITIES) {
     const raw = await source.read(entity);
     const { rows, rejected } = mapRows(entity, raw);
-    const base = { entity, read: raw.length, valid: rows.length, rejected: rejected.length };
 
     for (const r of rejected.slice(0, 20)) {
       logger.warn(`${entity}: Zeile ${r.index} verworfen (Felder: ${r.fields.join(", ")})`);
     }
 
     // Ein leerer oder stark fehlerhafter Schnappschuss würde in der App massenhaft deaktivieren.
-    const reason =
-      raw.length === 0
-        ? "keine Zeilen gelesen"
-        : rejected.length / raw.length > MAX_REJECTED_RATIO
-          ? `${rejected.length} von ${raw.length} Zeilen ungültig`
-          : null;
+    let reason: string | null = null;
+    if (raw.length === 0) reason = "keine Zeilen gelesen";
+    else if (rejected.length / raw.length > MAX_REJECTED_RATIO)
+      reason = `${rejected.length} von ${raw.length} Zeilen ungültig`;
     if (reason) {
       logger.warn(`${entity}: nicht übertragen (${reason}).`);
-      results.push({ ...base, outcome: "skipped" });
+      results.push({ entity, outcome: "skipped" });
       continue;
     }
 
+    const counts = `${rows.length} gültig, ${rejected.length} verworfen`;
     if (client) {
       const { chunks } = await client.push(runId, entity, rows);
-      logger.info(
-        `${entity}: ${rows.length} übertragen in ${chunks} Block/Blöcken, ${rejected.length} verworfen.`,
-      );
-      results.push({ ...base, outcome: "pushed" });
+      logger.info(`${entity}: ${counts}, übertragen in ${chunks} Block/Blöcken.`);
     } else {
-      logger.info(
-        `${entity}: ${rows.length} gültig, ${rejected.length} verworfen (Probelauf, nichts gesendet).`,
-      );
-      results.push({ ...base, outcome: "dry-run" });
+      logger.info(`${entity}: ${counts} (Probelauf, nichts gesendet).`);
     }
+    results.push({ entity, outcome: client ? "pushed" : "dry-run" });
   }
   return results;
 }

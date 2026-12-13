@@ -16,14 +16,15 @@ export function buildMssqlConfig(env: SyncWinworkerEnv): sql.config {
   if (!WINWORKER_SQL_SERVER || !WINWORKER_SQL_DATABASE || !WINWORKER_SQL_USER || !WINWORKER_SQL_PASSWORD) {
     throw new Error("WinWorker-Verbindung unvollständig konfiguriert.");
   }
+  const instanceName = env.WINWORKER_SQL_INSTANCE;
   return {
     server: WINWORKER_SQL_SERVER,
-    ...(env.WINWORKER_SQL_INSTANCE ? {} : { port: env.WINWORKER_SQL_PORT }),
+    port: instanceName ? undefined : env.WINWORKER_SQL_PORT,
     database: WINWORKER_SQL_DATABASE,
     user: WINWORKER_SQL_USER,
     password: WINWORKER_SQL_PASSWORD,
     options: {
-      ...(env.WINWORKER_SQL_INSTANCE ? { instanceName: env.WINWORKER_SQL_INSTANCE } : {}),
+      instanceName,
       encrypt: true,
       trustServerCertificate: env.WINWORKER_SQL_TRUST_SERVER_CERT,
       // ApplicationIntent=ReadOnly: Signal an SQL Server, dass nur gelesen wird.
@@ -80,10 +81,9 @@ export async function connectWinWorker(
 
   return {
     async read(entity) {
-      const query = queries[entity];
-      assertReadOnlyQuery(query);
       try {
-        const result = await pool.request().query<RawRow>(query);
+        // Abfragen sind oben vor dem Verbinden geprüft und danach unveränderlich.
+        const result = await pool.request().query<RawRow>(queries[entity]);
         return result.recordset;
       } catch (e) {
         throw withoutData(e, `WinWorker-Abfrage ${entity} fehlgeschlagen`);

@@ -35,6 +35,8 @@ export const WRITABLE_OBJECTS_QUERY = `
     AND HAS_PERMS_BY_NAME(QUOTENAME(SCHEMA_NAME(o.schema_id)) + N'.' + QUOTENAME(o.name), N'OBJECT', p.name) = 1`;
 
 /** Leserechte können auch nur auf einzelnen Tabellen liegen – dann fehlt SELECT hier, das ist in Ordnung. */
+const ABORT_HINT = "Sync abgebrochen. Nur einen Benutzer mit Leserechten verwenden (sql/readonly-login.sql).";
+
 const ALLOWED_PERMISSIONS = new Set(["CONNECT", "SELECT", "SHOWPLAN", "REFERENCES"]);
 
 /**
@@ -48,7 +50,7 @@ export function assertReadOnlyPermissions(permissions: string[]): void {
   if (extra.length > 0) {
     throw new Error(
       `Der WinWorker-DB-Benutzer hat Schreib- oder Verwaltungsrechte (${[...new Set(extra)].sort().join(", ")}). ` +
-        "Sync abgebrochen. Nur einen Benutzer mit Leserechten verwenden (sql/readonly-login.sql).",
+        ABORT_HINT,
     );
   }
 }
@@ -57,7 +59,7 @@ export function assertNoWritableObjects(writable: number): void {
   if (writable > 0) {
     throw new Error(
       `Der WinWorker-DB-Benutzer darf ${writable}-mal auf Tabellen/Prozeduren schreiben oder ausführen. ` +
-        "Sync abgebrochen. Nur einen Benutzer mit Leserechten verwenden (sql/readonly-login.sql).",
+        ABORT_HINT,
     );
   }
 }

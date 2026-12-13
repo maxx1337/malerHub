@@ -1,3 +1,4 @@
+import { IMPORT_ENTITIES } from "@malerhub/shared/winworker-import";
 import { describe, expect, it } from "vitest";
 import { mapRows } from "./mapping";
 import { createMockSource } from "./source/mock";
@@ -76,7 +77,7 @@ describe("mapRows", () => {
 
   it("Mock-Daten sind vollständig gültig", async () => {
     const source = createMockSource();
-    for (const entity of ["customers", "sites", "employees", "materials"] as const) {
+    for (const entity of IMPORT_ENTITIES) {
       const raw = await source.read(entity);
       expect(raw.length).toBeGreaterThan(0);
       expect(mapRows(entity, raw).rejected).toEqual([]);

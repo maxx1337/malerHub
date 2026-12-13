@@ -8,14 +8,17 @@ function text(value: RawValue): string | null {
   return s === "" ? null : s;
 }
 
+const TRUE_FLAGS = new Set(["1", "j", "ja", "y", "yes", "true", "wahr"]);
+const FALSE_FLAGS = new Set(["0", "n", "nein", "no", "false", "falsch"]);
+
 /** SQL-Server-`bit`, Zahlen oder Texte wie „J“/„N“ → boolean. Unbekannt → `null` (Zeile wird verworfen). */
 function flag(value: RawValue): boolean | null {
   if (typeof value === "boolean") return value;
   if (typeof value === "number") return value !== 0;
   const s = text(value)?.toLowerCase();
-  if (s === undefined || s === null) return null;
-  if (["1", "j", "ja", "y", "yes", "true", "wahr"].includes(s)) return true;
-  if (["0", "n", "nein", "no", "false", "falsch"].includes(s)) return false;
+  if (!s) return null;
+  if (TRUE_FLAGS.has(s)) return true;
+  if (FALSE_FLAGS.has(s)) return false;
   return null;
 }
 
