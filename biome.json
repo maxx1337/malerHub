@@ -1,0 +1,71 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/configuration_schema.json",
+  "vcs": {
+    "enabled": true,
+    "clientKind": "git",
+    "useIgnoreFile": true
+  },
+  "files": {
+    "includes": ["**", "!**/*.md", "!.claude", "!**/migrations/meta", "!**/.next", "!**/next-env.d.ts"]
+  },
+  "formatter": {
+    "enabled": true,
+    "indentStyle": "space",
+    "indentWidth": 2,
+    "lineWidth": 110
+  },
+  "javascript": {
+    "formatter": {
+      "quoteStyle": "double",
+      "semicolons": "always",
+      "trailingCommas": "all"
+    }
+  },
+  "css": {
+    "parser": {
+      "tailwindDirectives": true
+    }
+  },
+  "linter": {
+    "enabled": true,
+    "rules": {
+      "preset": "recommended",
+      "suspicious": {
+        "noConsole": {
+          "level": "off"
+        }
+      }
+    }
+  },
+  "assist": {
+    "actions": {
+      "source": {
+        "organizeImports": "on"
+      }
+    }
+  },
+  "overrides": [
+    {
+      "includes": ["apps/**"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@malerhub/db/admin": "Roher DB-Zugriff ist in der App verboten. Nutze db().withTenant(ctx, fn).",
+                  "@malerhub/db/testing": "Test-Helfer geh\u00f6ren nicht in App-Code.",
+                  "postgres": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
+                  "@electric-sql/pglite": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
+                  "drizzle-orm/postgres-js": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
+                  "drizzle-orm/pglite": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn)."
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  ]
+}

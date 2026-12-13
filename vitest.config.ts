@@ -1,0 +1,32 @@
+import { defineConfig } from "vitest/config";
+
+export default defineConfig({
+  test: {
+    projects: [
+      {
+        test: {
+          name: "db",
+          root: "./packages/db",
+          include: ["test/**/*.test.ts"],
+          testTimeout: 30_000,
+          hookTimeout: 60_000,
+        },
+      },
+      {
+        test: {
+          name: "shared",
+          root: "./packages/shared",
+          include: ["src/**/*.test.ts"],
+        },
+      },
+      {
+        test: {
+          name: "web",
+          root: "./apps/web",
+          include: ["src/**/*.test.ts"],
+          passWithNoTests: true,
+        },
+      },
+    ],
+  },
+});
