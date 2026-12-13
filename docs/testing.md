@@ -23,6 +23,7 @@ it("Worker sieht nur sich selbst", async () => {
 
 - `t.app` = App-Sicht (nur `withTenant`, RLS aktiv). `t.owner` = Owner-Sicht ohne RLS-Kontext, nur für Vorbereitung/Prüfung.
 - `queryRows(t.owner, sql\`…\`)` für rohes SQL treiberunabhängig.
+- `expectDbError(promise, /row-level security/)` prüft Datenbankfehler inkl. der von Drizzle verpackten Ursache.
 
 ## Pflicht-RLS-Tests pro Tabelle
 

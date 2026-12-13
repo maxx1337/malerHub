@@ -12,22 +12,15 @@
     {
       "idx": 1,
       "version": "7",
-      "when": 1797200610183,
+      "when": 1797202998344,
       "tag": "0001_basisschema",
       "breakpoints": true
     },
     {
       "idx": 2,
       "version": "7",
-      "when": 1797200610881,
+      "when": 1797202999003,
       "tag": "0002_rls_force_und_rechte",
-      "breakpoints": true
-    },
-    {
-      "idx": 3,
-      "version": "7",
-      "when": 1797202822886,
-      "tag": "0003_email_ci_audit_admin",
       "breakpoints": true
     }
   ]

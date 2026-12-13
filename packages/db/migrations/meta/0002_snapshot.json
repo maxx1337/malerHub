@@ -1,6 +1,6 @@
 {
-  "id": "4e6a4abf-61c4-4a83-af5f-1257322eb1af",
-  "prevId": "ffe025b5-61f1-427c-9d4a-73d428c2c690",
+  "id": "8c0855e2-c164-46b0-ad4c-26b9e16b5277",
+  "prevId": "06481b40-fca0-4200-a28e-ebf641da3b9f",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -117,7 +117,7 @@
           "to": [
             "app_user"
           ],
-          "using": "\"audit_log\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin', 'management')"
+          "using": "\"audit_log\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin')"
         }
       },
       "checkConstraints": {},
@@ -325,6 +325,27 @@
           "with": {},
           "method": "btree",
           "concurrently": false
+        },
+        "users_tenant_email_lower_uq": {
+          "name": "users_tenant_email_lower_uq",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"email\")",
+              "isExpression": true,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
         }
       },
       "foreignKeys": {
@@ -356,16 +377,7 @@
         }
       },
       "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "users_tenant_email_uq": {
-          "name": "users_tenant_email_uq",
-          "columns": [
-            "tenant_id",
-            "email"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
+      "uniqueConstraints": {},
       "policies": {
         "users_select": {
           "name": "users_select",

@@ -27,16 +27,15 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Abhängigkeiten prüfen
+        run: pnpm audit --prod --audit-level high
       - run: pnpm lint
       - run: pnpm typecheck
       - name: Migrationen passen zum Schema
         run: |
           pnpm db:generate
-          git diff --exit-code -- packages/db/migrations
           test -z "$(git status --porcelain -- packages/db/migrations)"
       - run: pnpm test
-      - name: Abhängigkeiten prüfen
-        run: pnpm audit --prod --audit-level high
 
   postgres:
     name: Migrationen + RLS gegen echtes Postgres
@@ -73,7 +72,22 @@ jobs:
           node-version-file: .nvmrc
           cache: pnpm
       - run: pnpm install --frozen-lockfile
-      - run: pnpm --filter @malerhub/web exec playwright install --with-deps chromium
+      - name: Playwright-Browser cachen
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @malerhub/web exec playwright install --with-deps chromium
+      - if: steps.pw-cache.outputs.cache-hit == 'true'
+        run: pnpm --filter @malerhub/web exec playwright install-deps chromium
+      - name: Next.js-Build-Cache
+        uses: actions/cache@v4
+        with:
+          path: apps/web/.next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/src/**') }}
+          restore-keys: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
       - run: pnpm e2e
       - uses: actions/upload-artifact@v4
         if: failure()

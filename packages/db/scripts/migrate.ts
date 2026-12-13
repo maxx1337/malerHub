@@ -1,9 +1,4 @@
-import { migratePostgresUrl } from "../src/admin";
+import { migratePostgresUrl, requireOwnerUrl } from "../src/admin";
 
-const url = process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
-if (!url) {
-  console.error("MIGRATION_DATABASE_URL oder DATABASE_URL fehlt.");
-  process.exit(1);
-}
-await migratePostgresUrl(url);
+await migratePostgresUrl(requireOwnerUrl());
 console.log("Migrationen angewendet.");

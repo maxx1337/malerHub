@@ -34,7 +34,7 @@ export type SeedUserKey = keyof typeof SEED.users;
 /** Kontext für withTenant zu einem Seed-Benutzer. */
 export function seedContext(key: SeedUserKey) {
   const user = SEED.users[key];
-  return { tenantId: SEED.tenants[user.tenant].id, userId: user.id, role: user.role as RoleKey };
+  return { tenantId: SEED.tenants[user.tenant].id, userId: user.id, role: user.role };
 }
 
 /** Läuft als Owner (ohne RLS-Kontext). Idempotent. */

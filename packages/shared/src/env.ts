@@ -11,15 +11,11 @@ export const serverEnvSchema = z.object({
    * Mitglied von `app_user` ist – `app_user` selbst ist NOLOGIN.
    */
   DATABASE_URL: z.url(),
-  /** Pool-Größe. Standard: 10 in Produktion, sonst 1 (PGlite erlaubt nur 1 Verbindung). */
-  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).optional(),
-  /** Separate Owner-Verbindung nur für Migrationen/Seed. */
-  MIGRATION_DATABASE_URL: z.url().optional(),
+  /** Pool-Größe. PGlite erlaubt nur 1 Verbindung – das setzen `pnpm dev` und E2E selbst. */
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
 });
 
-export type ServerEnv = Omit<z.infer<typeof serverEnvSchema>, "DATABASE_POOL_MAX"> & {
-  DATABASE_POOL_MAX: number;
-};
+export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
 export function parseServerEnv(source: Record<string, string | undefined>): ServerEnv {
   const result = serverEnvSchema.safeParse(source);
@@ -28,9 +24,5 @@ export function parseServerEnv(source: Record<string, string | undefined>): Serv
     const names = [...new Set(result.error.issues.map((i) => i.path.join(".")))].join(", ");
     throw new Error(`Ungültige oder fehlende Umgebungsvariablen: ${names}`);
   }
-  const data = result.data;
-  return {
-    ...data,
-    DATABASE_POOL_MAX: data.DATABASE_POOL_MAX ?? (data.NODE_ENV === "production" ? 10 : 1),
-  };
+  return result.data;
 }

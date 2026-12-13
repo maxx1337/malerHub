@@ -26,26 +26,26 @@ export interface TestDatabase {
   owner: AnyDatabase;
   /** App-Zugriff, nur über withTenant. */
   app: AppDatabase;
-  driver: "pglite" | "postgres";
   close(): Promise<void>;
 }
 
-export async function createTestDatabase(opts: { seed?: boolean } = {}): Promise<TestDatabase> {
-  const doSeed = opts.seed ?? true;
+export async function createTestDatabase(): Promise<TestDatabase> {
   const baseUrl = process.env.TEST_DATABASE_URL;
 
   if (!baseUrl) {
     const { db, close } = await openPglite();
     await migratePgliteDb(db);
-    if (doSeed) await seed(db);
-    return { owner: db, app: toAppDatabase(db, async () => {}), driver: "pglite", close };
+    await seed(db);
+    return { owner: db, app: toAppDatabase(db, async () => {}), close };
   }
 
   const dbName = `malerhub_test_${randomBytes(6).toString("hex")}`;
   const admin = postgres(baseUrl, { max: 1, onnotice: () => {} });
-  const cleanups: (() => Promise<unknown>)[] = [];
+  let owner: ReturnType<typeof connectPostgres> | undefined;
+  let app: ReturnType<typeof connectPostgres> | undefined;
   const cleanup = async () => {
-    for (const fn of cleanups.reverse()) await fn().catch(() => {});
+    await app?.close().catch(() => {});
+    await owner?.close().catch(() => {});
     await admin.unsafe(`drop database if exists ${dbName} with (force)`);
     await admin.end();
   };
@@ -56,21 +56,18 @@ export async function createTestDatabase(opts: { seed?: boolean } = {}): Promise
     ownerUrl.pathname = `/${dbName}`;
     await migratePostgresUrl(ownerUrl.toString());
 
-    const owner = connectPostgres(ownerUrl.toString(), { max: 1 });
-    cleanups.push(owner.close);
-    if (doSeed) await seed(owner.db);
+    owner = connectPostgres(ownerUrl.toString(), { max: 1 });
+    await seed(owner.db);
 
     await ensureLoginRole(admin);
     const appUrl = new URL(ownerUrl);
     appUrl.username = TEST_LOGIN_ROLE;
     appUrl.password = TEST_LOGIN_PASSWORD;
-    const app = connectPostgres(appUrl.toString(), { max: 1 });
-    cleanups.push(app.close);
+    app = connectPostgres(appUrl.toString(), { max: 1 });
 
     return {
       owner: owner.db,
       app: toAppDatabase(app.db, async () => {}),
-      driver: "postgres",
       close: cleanup,
     };
   } catch (err) {
@@ -100,4 +97,18 @@ export async function queryRows<T>(db: AnyDatabase, query: SQL): Promise<T[]> {
   const result = (await db.execute(query)) as unknown;
   if (Array.isArray(result)) return result as T[];
   return ((result as { rows?: T[] }).rows ?? []) as T[];
+}
+
+/**
+ * Erwartet einen Datenbankfehler. Drizzle verpackt Postgres-Fehler (DrizzleQueryError.cause),
+ * daher werden Meldung und Ursache gemeinsam geprüft.
+ */
+export async function expectDbError(p: Promise<unknown>, pattern: RegExp): Promise<void> {
+  const err = await p.then(
+    () => null,
+    (e: unknown) => e,
+  );
+  if (err === null) throw new Error("Erwartet: Datenbankfehler, aber die Abfrage war erfolgreich");
+  const msg = `${String((err as Error).message)} ${String((err as { cause?: Error }).cause?.message ?? "")}`;
+  if (!pattern.test(msg)) throw new Error(`Datenbankfehler passt nicht zu ${pattern}: ${msg}`);
 }

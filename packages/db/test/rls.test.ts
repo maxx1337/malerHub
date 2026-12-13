@@ -3,7 +3,14 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { runWithTenant } from "../src/admin";
 import { auditLog, tenants, users } from "../src/schema";
 import { seed } from "../src/seed";
-import { createTestDatabase, queryRows, SEED, seedContext, type TestDatabase } from "../src/testing";
+import {
+  createTestDatabase,
+  expectDbError,
+  queryRows,
+  SEED,
+  seedContext,
+  type TestDatabase,
+} from "../src/testing";
 
 let t: TestDatabase;
 
@@ -13,17 +20,6 @@ beforeAll(async () => {
 afterAll(async () => {
   await t?.close();
 });
-
-/** Postgres-Fehler kommen je nach Treiber verschachtelt (DrizzleQueryError.cause). */
-async function expectDbError(p: Promise<unknown>, pattern: RegExp) {
-  const err = await p.then(
-    () => null,
-    (e: unknown) => e,
-  );
-  expect(err, "Erwartet: Datenbankfehler").not.toBeNull();
-  const msg = `${String((err as Error).message)} ${String((err as { cause?: Error }).cause?.message ?? "")}`;
-  expect(msg).toMatch(pattern);
-}
 
 describe("RLS-Grundgerüst", () => {
   it("jede Tabelle im Schema public hat ENABLE + FORCE ROW LEVEL SECURITY", async () => {

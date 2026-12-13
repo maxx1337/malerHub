@@ -23,7 +23,7 @@ await db().withTenant({ tenantId, userId, role }, async (tx) => {
 });
 ```
 
-In einer Transaktion: `SET LOCAL ROLE app_user`, dann `set_config('app.tenant_id'|'app.user_id'|'app.role', …, true)`.
+In einer Transaktion, in einem Roundtrip: `set_config('role', 'app_user', true)` (= `SET LOCAL ROLE app_user`) und `set_config('app.tenant_id'|'app.user_id'|'app.role', …, true)`.
 Die Werte gelten nur bis zum Ende der Transaktion. Ohne Kontext: keine Zeilen.
 
 ### RLS-Policy schreiben (Muster)

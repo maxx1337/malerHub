@@ -2,19 +2,31 @@
  * Owner-/Admin-Zugriff OHNE Mandanten-Kontext.
  * Nur für Migrationen, Seed, Betriebs-Skripte und Tests. In apps/* verboten.
  */
+
+import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
 import { migrate as migratePglite } from "drizzle-orm/pglite/migrator";
 import { migrate as migratePostgres } from "drizzle-orm/postgres-js/migrator";
 import { connectPostgres } from "./client";
-import { MIGRATIONS_DIR } from "./migrate";
 import * as schema from "./schema";
 import type { AnyDatabase } from "./types";
 
 export { connectPostgres } from "./client";
-export { MIGRATIONS_DIR } from "./migrate";
-export { runWithTenant, toAppDatabase } from "./tenant";
+export { runWithTenant } from "./tenant";
 export type { AnyDatabase } from "./types";
+
+const MIGRATIONS_DIR = fileURLToPath(new URL("../migrations", import.meta.url));
+
+/** Owner-Verbindung für Skripte: MIGRATION_DATABASE_URL, sonst DATABASE_URL. Beendet sonst den Prozess. */
+export function requireOwnerUrl(): string {
+  const url = process.env.MIGRATION_DATABASE_URL ?? process.env.DATABASE_URL;
+  if (!url) {
+    console.error("MIGRATION_DATABASE_URL oder DATABASE_URL fehlt.");
+    process.exit(1);
+  }
+  return url;
+}
 
 /** Migrationen gegen echtes Postgres (Owner-Verbindung) ausführen. */
 export async function migratePostgresUrl(url: string): Promise<void> {

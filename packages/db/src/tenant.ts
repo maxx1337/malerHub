@@ -11,7 +11,7 @@ export interface TenantContext {
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-export function assertTenantContext(ctx: TenantContext): void {
+function assertTenantContext(ctx: TenantContext): void {
   if (!UUID_RE.test(ctx.tenantId)) throw new Error("withTenant: ungültige tenantId");
   if (!UUID_RE.test(ctx.userId)) throw new Error("withTenant: ungültige userId");
   if (!(ROLE_KEYS as readonly string[]).includes(ctx.role)) {
@@ -21,8 +21,8 @@ export function assertTenantContext(ctx: TenantContext): void {
 
 /**
  * Führt `fn` in einer Transaktion aus, in der
- *  - die Rolle auf `app_user` gesetzt ist (RLS greift, auch wenn die Verbindung
- *    in Dev/Test als Superuser läuft) und
+ *  - die Rolle auf `app_user` gesetzt ist (wie `SET LOCAL ROLE`; RLS greift,
+ *    auch wenn die Verbindung in Dev/Test als Superuser läuft) und
  *  - `app.tenant_id`, `app.user_id`, `app.role` transaktionslokal gesetzt sind.
  *
  * Alle Policies lesen diese Werte. Nach der Transaktion sind sie wieder leer.
@@ -34,9 +34,10 @@ export async function runWithTenant<T>(
 ): Promise<T> {
   assertTenantContext(ctx);
   return db.transaction(async (tx) => {
-    await tx.execute(sql`set local role app_user`);
+    // Ein Roundtrip für Rolle und Kontext.
     await tx.execute(
-      sql`select set_config('app.tenant_id', ${ctx.tenantId}, true),
+      sql`select set_config('role', 'app_user', true),
+                 set_config('app.tenant_id', ${ctx.tenantId}, true),
                  set_config('app.user_id', ${ctx.userId}, true),
                  set_config('app.role', ${ctx.role}, true)`,
     );

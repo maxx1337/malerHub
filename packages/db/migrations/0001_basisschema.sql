@@ -37,8 +37,7 @@ CREATE TABLE "users" (
 	"email" text,
 	"status" text DEFAULT 'active' NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
-	"updated_at" timestamp with time zone DEFAULT now() NOT NULL,
-	CONSTRAINT "users_tenant_email_uq" UNIQUE("tenant_id","email")
+	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
 --> statement-breakpoint
 ALTER TABLE "users" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -47,8 +46,9 @@ ALTER TABLE "users" ADD CONSTRAINT "users_tenant_id_tenants_id_fk" FOREIGN KEY (
 ALTER TABLE "users" ADD CONSTRAINT "users_role_key_roles_key_fk" FOREIGN KEY ("role_key") REFERENCES "public"."roles"("key") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
 CREATE INDEX "audit_log_tenant_time_idx" ON "audit_log" USING btree ("tenant_id","occurred_at");--> statement-breakpoint
 CREATE INDEX "users_tenant_idx" ON "users" USING btree ("tenant_id");--> statement-breakpoint
+CREATE UNIQUE INDEX "users_tenant_email_lower_uq" ON "users" USING btree ("tenant_id",lower("email"));--> statement-breakpoint
 CREATE POLICY "audit_log_insert_own" ON "audit_log" AS PERMISSIVE FOR INSERT TO "app_user" WITH CHECK ("audit_log"."tenant_id" = app_current_tenant_id() and "audit_log"."actor_user_id" = app_current_user_id());--> statement-breakpoint
-CREATE POLICY "audit_log_select_admin" ON "audit_log" AS PERMISSIVE FOR SELECT TO "app_user" USING ("audit_log"."tenant_id" = app_current_tenant_id() and app_current_role() in ('admin', 'management'));--> statement-breakpoint
+CREATE POLICY "audit_log_select_admin" ON "audit_log" AS PERMISSIVE FOR SELECT TO "app_user" USING ("audit_log"."tenant_id" = app_current_tenant_id() and app_current_role() in ('admin'));--> statement-breakpoint
 CREATE POLICY "roles_select" ON "roles" AS PERMISSIVE FOR SELECT TO "app_user" USING (true);--> statement-breakpoint
 CREATE POLICY "tenants_select_own" ON "tenants" AS PERMISSIVE FOR SELECT TO "app_user" USING ("tenants"."id" = app_current_tenant_id());--> statement-breakpoint
 CREATE POLICY "tenants_update_admin" ON "tenants" AS PERMISSIVE FOR UPDATE TO "app_user" USING ("tenants"."id" = app_current_tenant_id() and app_current_role() in ('admin')) WITH CHECK ("tenants"."id" = app_current_tenant_id());--> statement-breakpoint
