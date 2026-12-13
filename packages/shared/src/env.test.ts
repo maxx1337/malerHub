@@ -32,10 +32,28 @@ describe("parseSyncWinworkerEnv", () => {
     );
   });
 
-  it("erlaubt HTTP nur für localhost", () => {
-    expect(() => parseSyncWinworkerEnv({ MALERHUB_IMPORT_URL: "http://app.example.test" })).toThrowError(
-      /MALERHUB_IMPORT_URL/,
+  it("sendet Mock-Daten nie an eine echte App", () => {
+    expect(() =>
+      parseSyncWinworkerEnv({
+        MALERHUB_IMPORT_URL: "https://app.example.test",
+        MALERHUB_IMPORT_API_KEY: "k".repeat(40),
+      }),
+    ).toThrowError(/WINWORKER_SOURCE/);
+  });
+
+  it("behandelt leere Werte als nicht gesetzt und wirft bei kaputter URL nur den Namen", () => {
+    expect(
+      parseSyncWinworkerEnv({ WINWORKER_SQL_INSTANCE: "", SYNC_INTERVAL_MINUTES: "" }).SYNC_INTERVAL_MINUTES,
+    ).toBe(30);
+    expect(() => parseSyncWinworkerEnv({ MALERHUB_IMPORT_URL: "app.example.test" })).toThrowError(
+      /^Ungültige oder fehlende Umgebungsvariablen: MALERHUB_IMPORT_URL/,
     );
+  });
+
+  it("erlaubt HTTP nur für localhost", () => {
+    expect(() =>
+      parseSyncWinworkerEnv({ WINWORKER_SOURCE: "mssql", MALERHUB_IMPORT_URL: "http://app.example.test" }),
+    ).toThrowError(/MALERHUB_IMPORT_URL/);
     expect(parseSyncWinworkerEnv({ MALERHUB_IMPORT_URL: "http://localhost:3000" }).MALERHUB_IMPORT_URL).toBe(
       "http://localhost:3000",
     );

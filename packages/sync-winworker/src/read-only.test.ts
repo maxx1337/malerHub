@@ -1,12 +1,18 @@
 import { describe, expect, it } from "vitest";
 import { queriesConfigured, WINWORKER_QUERIES } from "./source/queries";
-import { assertReadOnlyPermissions, assertReadOnlyQuery, MY_PERMISSIONS_QUERY } from "./source/read-only";
+import {
+  assertNoWritableObjects,
+  assertReadOnlyPermissions,
+  assertReadOnlyQuery,
+  MY_PERMISSIONS_QUERY,
+} from "./source/read-only";
 
 describe("assertReadOnlyQuery", () => {
   it.each([
     "SELECT a AS external_id FROM dbo.T",
     "  with x AS (SELECT 1 AS a) SELECT a FROM x",
     MY_PERMISSIONS_QUERY,
+    "SELECT t.[Set] AS external_id FROM dbo.T AS t WHERE t.Status <> 'Delete; --'",
   ])("erlaubt Lesen: %s", (q) => {
     expect(() => assertReadOnlyQuery(q)).not.toThrow();
   });
@@ -22,6 +28,8 @@ describe("assertReadOnlyQuery", () => {
     ["SELECT * FROM OPENROWSET('x', 'y', 'z')", /OPENROWSET/],
     ["SELECT a FROM dbo.T WHERE 1 = (SELECT 1 FROM sys.xp_cmdshell)", /XP_CMDSHELL/],
     ["select a from t where exists (select 1) merge into t", /MERGE/],
+    ["SELECT 'x'; DELETE FROM dbo.T", /Mehrfachanweisungen/],
+    ["SELECT [a]]; DELETE FROM dbo.T]", /Mehrfachanweisungen/],
   ])("verbietet: %s", (q, error) => {
     expect(() => assertReadOnlyQuery(q)).toThrowError(error);
   });
@@ -60,5 +68,12 @@ describe("assertReadOnlyPermissions", () => {
 
   it("akzeptiert Leserechte nur auf einzelnen Tabellen (kein SELECT auf Datenbankebene)", () => {
     expect(() => assertReadOnlyPermissions(["CONNECT"])).not.toThrow();
+  });
+});
+
+describe("assertNoWritableObjects", () => {
+  it("bricht ab, sobald auf ein Objekt geschrieben werden darf", () => {
+    expect(() => assertNoWritableObjects(0)).not.toThrow();
+    expect(() => assertNoWritableObjects(3)).toThrowError(/3-mal/);
   });
 });

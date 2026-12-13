@@ -50,7 +50,9 @@ export function createImportClient(options: ImportClientOptions): ImportClient {
   const sleep = options.sleep ?? ((ms) => new Promise<void>((resolve) => setTimeout(resolve, ms)));
   const maxAttempts = options.maxAttempts ?? 4;
   const timeoutMs = options.timeoutMs ?? 30_000;
-  const url = new URL(WINWORKER_IMPORT_PATH, options.baseUrl).toString();
+  // Relativ anhängen, damit ein Pfad-Präfix in der Basis-URL erhalten bleibt.
+  const base = options.baseUrl.endsWith("/") ? options.baseUrl : `${options.baseUrl}/`;
+  const url = new URL(WINWORKER_IMPORT_PATH.slice(1), base).toString();
 
   async function send(batch: ImportBatch): Promise<void> {
     for (let attempt = 1; ; attempt++) {
@@ -69,6 +71,7 @@ export function createImportClient(options: ImportClientOptions): ImportClient {
           signal: AbortSignal.timeout(timeoutMs),
           redirect: "error", // API-Key nie an ein Umleitungsziel schicken
         });
+        await res.body?.cancel(); // Verbindung freigeben, Inhalt wird nicht gebraucht
         if (res.ok) return;
         status = res.status;
         retryAfter = res.headers.get("retry-after");

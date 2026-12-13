@@ -19,6 +19,11 @@ function flag(value: RawValue): boolean | null {
   return null;
 }
 
+/** PLZ als Zahl gespeichert → führende Null wiederherstellen (01067 statt 1067). */
+function postalCode(value: RawValue): string | null {
+  return typeof value === "number" ? String(value).padStart(5, "0") : text(value);
+}
+
 /** `YYYY-MM-DD`. Der mssql-Treiber liefert `date`-Spalten als UTC-Mitternacht. */
 function date(value: RawValue): string | null {
   if (value instanceof Date) return Number.isNaN(value.getTime()) ? null : value.toISOString().slice(0, 10);
@@ -32,7 +37,7 @@ const toCandidate: { [E in ImportEntity]: (r: RawRow) => Record<keyof ImportRow<
     number: text(r.number),
     name: text(r.name),
     street: text(r.street),
-    postalCode: text(r.postal_code),
+    postalCode: postalCode(r.postal_code),
     city: text(r.city),
     customerExternalId: text(r.customer_external_id),
     active: flag(r.active),

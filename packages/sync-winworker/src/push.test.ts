@@ -53,6 +53,20 @@ describe("createImportClient", () => {
     expect(batch.rows).toHaveLength(1);
   });
 
+  it("behält ein Pfad-Präfix der Basis-URL", async () => {
+    const calls: string[] = [];
+    const client = createImportClient({
+      baseUrl: "https://host.example.test/malerhub",
+      apiKey: API_KEY,
+      fetch: (async (url: string) => {
+        calls.push(url);
+        return new Response(null, { status: 204 });
+      }) as unknown as typeof fetch,
+    });
+    await client.push(RUN_ID, "materials", [material(1)]);
+    expect(calls).toEqual(["https://host.example.test/malerhub/api/import/winworker/v1"]);
+  });
+
   it("wiederholt bei Netzwerkfehler, 429 (Retry-After) und 503", async () => {
     const { client, calls, sleep } = setup([
       new TypeError("fetch failed"),

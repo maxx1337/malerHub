@@ -18,15 +18,16 @@ der App. Nur ausgehende Verbindungen, keine offenen Ports im Büro. Entscheidung
 ## Niemals schreiben – vier Schichten
 
 1. DB-Benutzer nur mit Leserechten und `DENY` auf alles Schreibende: [`sql/readonly-login.sql`](sql/readonly-login.sql).
-2. Beim Start Prüfung der eigenen Rechte (`sys.fn_my_permissions`); bei mehr als Lese-/Ansichtsrechten bricht der Dienst ab.
+2. Beim Start Prüfung der eigenen Rechte auf Datenbank- **und** Objektebene (`sys.fn_my_permissions`, `HAS_PERMS_BY_NAME`); bei mehr als Lese-/Ansichtsrechten bricht der Dienst ab.
 3. Verbindung mit `ApplicationIntent=ReadOnly`, verschlüsselt, eine Verbindung.
 4. Jede Abfrage wird geprüft: nur `SELECT`/`WITH`, kein `;`, keine Kommentare, keine schreibenden Schlüsselwörter.
 
 ## Konfiguration
 
-Umgebungsvariablen (geprüft in `packages/shared/src/env.ts`, Beispiel in `.env.example`):
+Umgebungsvariablen oder Datei `packages/sync-winworker/.env` (geprüft in `packages/shared/src/env.ts`, Beispiel im Root-`.env.example`; leere Werte gelten als nicht gesetzt):
 `WINWORKER_SOURCE` (`mock`|`mssql`), `WINWORKER_SQL_*`, `MALERHUB_IMPORT_URL`, `MALERHUB_IMPORT_API_KEY`,
-`SYNC_INTERVAL_MINUTES` (Standard 30).
+`SYNC_INTERVAL_MINUTES` (Standard 30). Mock-Daten dürfen nur an `localhost` gesendet werden, sonst startet der Dienst nicht.
+SQL-Fehler werden nur mit Art und Nummer geloggt, nie mit Text (kann Datenwerte enthalten).
 
 ```sh
 pnpm --filter @malerhub/sync-winworker start --dry-run   # lesen + prüfen, nichts senden
