@@ -43,6 +43,20 @@
       "when": 1797204590606,
       "tag": "0005_auth_rechte",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797205842131,
+      "tag": "0006_push_abos",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797205842797,
+      "tag": "0007_push_rechte",
+      "breakpoints": true
     }
   ]
 }
