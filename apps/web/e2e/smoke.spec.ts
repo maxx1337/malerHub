@@ -1,0 +1,21 @@
+import { expect, test } from "@playwright/test";
+
+test("Startseite lädt auf Android und zeigt den Titel", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "MalerHub" })).toBeVisible();
+  await expect(page.locator("html")).toHaveAttribute("lang", "de");
+});
+
+test("Health-Check erreicht die Datenbank", async ({ request }) => {
+  const res = await request.get("/api/health");
+  expect(res.status()).toBe(200);
+  expect(await res.json()).toEqual({ status: "ok", db: "ok" });
+});
+
+test("Sicherheits-Header sind gesetzt", async ({ request }) => {
+  const res = await request.get("/");
+  const h = res.headers();
+  expect(h["content-security-policy"]).toContain("frame-ancestors 'none'");
+  expect(h["x-content-type-options"]).toBe("nosniff");
+  expect(h["x-powered-by"]).toBeUndefined();
+});
