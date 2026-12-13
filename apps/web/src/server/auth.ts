@@ -5,7 +5,7 @@ import { serverEnv } from "./env";
 
 const globalForAuth = globalThis as unknown as { __malerhubAuth?: Auth };
 
-/** Better-Auth-Instanz (Passkey, Einladungen). Siehe ADR 0013. */
+/** Better-Auth-Instanz (Passkey, Einladungen). Siehe ADR 0014. */
 export function auth(): Auth {
   if (!globalForAuth.__malerhubAuth) {
     const env = serverEnv();

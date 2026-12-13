@@ -1,5 +1,5 @@
 /**
- * Datenbankzugriff der Anmeldeschicht (Better Auth, ADR 0013).
+ * Datenbankzugriff der Anmeldeschicht (Better Auth, ADR 0014).
  *
  * Better Auth arbeitet vor der Anmeldung, also ohne Mandanten-Kontext. Jeder
  * Zugriff läuft deshalb in einer eigenen Transaktion mit der Rolle

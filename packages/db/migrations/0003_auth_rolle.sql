@@ -1,4 +1,4 @@
--- Rolle der Anmeldeschicht (Better Auth, ADR 0013): arbeitet vor der Anmeldung ohne
+-- Rolle der Anmeldeschicht (Better Auth, ADR 0014): arbeitet vor der Anmeldung ohne
 -- Mandanten-Kontext, darf aber nur Anmelde-Tabellen und wenige Spalten von users/tenants.
 -- Kein Superuser, kein BYPASSRLS. Clusterweit, daher idempotent.
 DO $$

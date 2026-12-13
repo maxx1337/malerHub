@@ -13,7 +13,7 @@ const PASSTHROUGH = new Set(["id", "options", "transaction"]);
 
 /**
  * Drizzle-Adapter von Better Auth, bei dem JEDER Datenbankzugriff in einer eigenen
- * Transaktion mit der Rolle `auth_service` läuft (ADR 0013). So greift RLS auch
+ * Transaktion mit der Rolle `auth_service` läuft (ADR 0014). So greift RLS auch
  * dann, wenn die Verbindung mehr Rechte hätte (Dev/Test als Superuser).
  */
 export function rlsDrizzleAdapter(authDb: AuthDatabase) {

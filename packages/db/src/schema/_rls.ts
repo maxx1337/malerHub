@@ -12,7 +12,7 @@ export const appUser = pgRole("app_user").existing();
  * Rolle der Anmeldeschicht (Better Auth). Arbeitet vor der Anmeldung, also ohne
  * Mandanten-Kontext, sieht aber nur Anmelde-Tabellen und wenige Spalten von
  * `users`/`tenants`. Kein Superuser, kein BYPASSRLS. Angelegt in Migration 0003.
- * Siehe ADR 0013.
+ * Siehe ADR 0014.
  */
 export const authService = pgRole("auth_service").existing();
 

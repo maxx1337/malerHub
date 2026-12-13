@@ -50,6 +50,7 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/s
 | Migration anwenden | `MIGRATION_DATABASE_URL=… pnpm db:migrate` |
 | Seed (nie in Produktion) | `MIGRATION_DATABASE_URL=… pnpm db:seed` |
 | Build | `pnpm build` |
+| WinWorker-Sync (Mock, nichts senden) | `pnpm --filter @malerhub/sync-winworker start --dry-run` |
 
 Lokale DB zurücksetzen: `.pgdata/` löschen, `pnpm dev` migriert und seedet neu.
 

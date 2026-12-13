@@ -6,7 +6,7 @@ import { tenants } from "./tenants";
 
 /**
  * Mitarbeitende eines Betriebs. Bewusst minimal (Datensparsamkeit).
- * Zugleich das Benutzer-Modell von Better Auth (ADR 0013): Anmeldedaten liegen
+ * Zugleich das Benutzer-Modell von Better Auth (ADR 0014): Anmeldedaten liegen
  * in `sessions`, `passkeys`, `accounts`.
  */
 export const users = pgTable(

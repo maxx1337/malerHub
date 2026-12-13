@@ -16,7 +16,7 @@ import { tenants } from "./tenants";
 import { users } from "./users";
 
 /*
- * Tabellen der Anmeldeschicht (Better Auth, ADR 0013).
+ * Tabellen der Anmeldeschicht (Better Auth, ADR 0014).
  * Lesen/Schreiben vor der Anmeldung nur über die Rolle `auth_service`.
  * `tenant_id` setzt ein Trigger aus `users.tenant_id` (Migration 0003), damit
  * die App (app_user) eigene Sitzungen/Passkeys mandantensicher sehen kann.
