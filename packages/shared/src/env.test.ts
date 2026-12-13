@@ -16,4 +16,15 @@ describe("parseServerEnv", () => {
       expect(String(e)).not.toContain("geheim");
     }
   });
+
+  it("verlangt BETTER_AUTH_SECRET nur in Produktion", () => {
+    const url = "postgres://u:p@127.0.0.1:5432/db";
+    expect(parseServerEnv({ DATABASE_URL: url }).BETTER_AUTH_SECRET.length).toBeGreaterThanOrEqual(32);
+    expect(() => parseServerEnv({ DATABASE_URL: url, NODE_ENV: "production" })).toThrowError(
+      /BETTER_AUTH_SECRET/,
+    );
+    expect(() => parseServerEnv({ DATABASE_URL: url, BETTER_AUTH_SECRET: "zu-kurz" })).toThrowError(
+      /BETTER_AUTH_SECRET/,
+    );
+  });
 });

@@ -1,0 +1,169 @@
+import { createTestDatabase, queryRows, SEED, seedContext, type TestDatabase } from "@malerhub/db/testing";
+import { serializeSignedCookie } from "better-call";
+import { sql } from "drizzle-orm";
+import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { consumeInvitation, createInvitation, findOpenInvitation } from "../src/invitations";
+import { createAuth } from "../src/server";
+import { tenantContextFromSession } from "../src/session";
+import { hashInviteToken, INVITE_TTL_MS, inviteUrl } from "../src/tokens";
+
+const BASE = "http://localhost:3000";
+const SECRET = "test-secret-nur-fuer-tests-mindestens-32-zeichen";
+let t: TestDatabase;
+let auth: ReturnType<typeof createAuth>;
+
+beforeAll(async () => {
+  t = await createTestDatabase();
+  auth = createAuth({ appDb: t.app, authDb: t.auth, baseUrl: BASE, secret: SECRET, production: false });
+});
+afterAll(async () => {
+  await t?.close();
+});
+
+const invite = (userKey: keyof typeof SEED.users, by: "aOffice" | "aAdmin" = "aOffice", now?: Date) =>
+  t.app.withTenant(seedContext(by), (tx) =>
+    createInvitation(
+      tx,
+      { tenantId: SEED.tenants.a.id, userId: SEED.users[userKey].id, createdBy: SEED.users[by].id },
+      now,
+    ),
+  );
+
+describe("Einladungen", () => {
+  it("speichert nur den Hash und ist 24 h gültig", async () => {
+    const created = await invite("aWorker1");
+    const rows = await queryRows<{ token_hash: string; expires_at: Date }>(
+      t.owner,
+      sql`select token_hash, expires_at from invitations where id = ${created.id}`,
+    );
+    expect(rows[0]?.token_hash).toBe(hashInviteToken(created.token));
+    expect(rows[0]?.token_hash).not.toContain(created.token);
+    expect(new Date(rows[0]?.expires_at ?? 0).getTime() - Date.now()).toBeGreaterThan(INVITE_TTL_MS - 60_000);
+    expect(inviteUrl(BASE, created.token)).toBe(`${BASE}/einladung#${created.token}`);
+  });
+
+  it("neuer Link macht den alten ungültig", async () => {
+    const first = await invite("aWorker2");
+    const second = await invite("aWorker2");
+    expect(await findOpenInvitation(t.auth, first.token)).toBeNull();
+    expect((await findOpenInvitation(t.auth, second.token))?.displayName).toBe(
+      SEED.users.aWorker2.displayName,
+    );
+  });
+
+  it("ist einmalig und nur für die eingeladene Person", async () => {
+    const created = await invite("aManagement");
+    expect(await consumeInvitation(t.auth, created.token, SEED.users.aWorker1.id)).toBeNull();
+    expect(await consumeInvitation(t.auth, created.token, SEED.users.aManagement.id)).not.toBeNull();
+    expect(await consumeInvitation(t.auth, created.token, SEED.users.aManagement.id)).toBeNull();
+    expect(await findOpenInvitation(t.auth, created.token)).toBeNull();
+  });
+
+  it("abgelaufen ist ungültig; Unsinn wird gar nicht erst gesucht", async () => {
+    const created = await invite("aWorker1", "aOffice", new Date(Date.now() - INVITE_TTL_MS - 1000));
+    expect(await findOpenInvitation(t.auth, created.token)).toBeNull();
+    expect(await findOpenInvitation(t.auth, "kurz")).toBeNull();
+    expect(await findOpenInvitation(t.auth, null)).toBeNull();
+  });
+
+  it("gesperrte Person kann eine Einladung nicht einlösen", async () => {
+    const created = await invite("aWorker1");
+    await t.owner.execute(sql`update users set status = 'disabled' where id = ${SEED.users.aWorker1.id}`);
+    try {
+      expect(await findOpenInvitation(t.auth, created.token)).toBeNull();
+    } finally {
+      await t.owner.execute(sql`update users set status = 'active' where id = ${SEED.users.aWorker1.id}`);
+    }
+  });
+
+  it("schreibt einen Audit-Eintrag ohne Inhalte", async () => {
+    const created = await invite("aWorker1");
+    const rows = await queryRows<{ details: Record<string, unknown> }>(
+      t.owner,
+      sql`select details from audit_log where entity_type = 'invitation' and entity_id = ${created.id}`,
+    );
+    expect(rows[0]?.details).toEqual({ userId: SEED.users.aWorker1.id });
+  });
+});
+
+describe("Better Auth über auth_service", () => {
+  const request = (path: string, init: RequestInit = {}) =>
+    auth.handler(
+      new Request(`${BASE}/api/auth${path}`, { ...init, headers: { origin: BASE, ...init.headers } }),
+    );
+
+  it("Einladung starten setzt ein signiertes httpOnly-Cookie, Passkey-Optionen folgen", async () => {
+    const created = await invite("aWorker1");
+    const res = await request("/invite/start", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token: created.token }),
+    });
+    expect(res.status).toBe(200);
+    expect(await res.json()).toEqual({ displayName: SEED.users.aWorker1.displayName });
+    const setCookie = res.headers.get("set-cookie") ?? "";
+    expect(setCookie).toMatch(/malerhub\.invite=/);
+    expect(setCookie).toMatch(/HttpOnly/i);
+    expect(setCookie).toMatch(/SameSite=Strict/i);
+    expect(setCookie).not.toContain(`${created.token};`);
+
+    const cookie = setCookie.split(";")[0] ?? "";
+    const opts = await request("/passkey/generate-register-options", { headers: { cookie } });
+    expect(opts.status).toBe(200);
+    const body = (await opts.json()) as { user: { id: string; name: string }; rp: { id: string } };
+    expect(body.rp.id).toBe("localhost");
+    expect(body.user.name).toBe(SEED.users.aWorker1.displayName);
+  });
+
+  it("ungültige Einladung: 400, Passkey-Einrichtung ohne Cookie: abgelehnt", async () => {
+    const bad = await request("/invite/start", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ token: "x".repeat(43) }),
+    });
+    expect(bad.status).toBe(400);
+    const opts = await request("/passkey/generate-register-options");
+    expect(opts.status).toBe(401);
+  });
+
+  it("Passwort-Registrierung und Profiländerung sind abgeschaltet", async () => {
+    for (const path of ["/sign-up/email", "/update-user"]) {
+      const res = await request(path, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: "{}",
+      });
+      expect(res.status, path).toBe(404);
+    }
+  });
+
+  it("Sitzung: ohne IP/Browserkennung gespeichert, liefert TenantContext", async () => {
+    const ctx = await auth.$context;
+    const created = await ctx.internalAdapter.createSession(SEED.users.aOffice.id);
+    expect(created).toBeTruthy();
+    const rows = await queryRows<{ tenant_id: string; ip_address: string | null; user_agent: string | null }>(
+      t.owner,
+      sql`select tenant_id, ip_address, user_agent from sessions where token = ${created?.token ?? ""}`,
+    );
+    expect(rows).toEqual([{ tenant_id: SEED.tenants.a.id, ip_address: null, user_agent: null }]);
+
+    const cookie = await serializeSignedCookie("malerhub.session_token", created?.token ?? "", SECRET);
+    const session = await auth.api.getSession({ headers: new Headers({ cookie }) });
+    expect(session?.user.id).toBe(SEED.users.aOffice.id);
+    expect(await tenantContextFromSession(t.app, session)).toEqual(seedContext("aOffice"));
+  });
+
+  it("gesperrte Person bekommt keine Sitzung und keinen Kontext", async () => {
+    const ctx = await auth.$context;
+    const live = await ctx.internalAdapter.createSession(SEED.users.bWorker1.id);
+    await t.owner.execute(sql`update users set status = 'disabled' where id = ${SEED.users.bWorker1.id}`);
+    try {
+      expect(await ctx.internalAdapter.createSession(SEED.users.bWorker1.id)).toBeNull();
+      const cookie = await serializeSignedCookie("malerhub.session_token", live?.token ?? "", SECRET);
+      const session = await auth.api.getSession({ headers: new Headers({ cookie }) });
+      expect(await tenantContextFromSession(t.app, session)).toBeNull();
+    } finally {
+      await t.owner.execute(sql`update users set status = 'active' where id = ${SEED.users.bWorker1.id}`);
+    }
+  });
+});

@@ -1,0 +1,46 @@
+import type { RoleKey } from "@malerhub/db";
+
+/**
+ * Zentrale App-Autorisierung (erste Schicht, zusätzlich zu RLS).
+ * Jede Aktion wird hier einer Liste erlaubter Rollen zugeordnet.
+ * Neue Rechte nur hier ergänzen; RLS-Policies müssen dazu passen.
+ */
+export const PERMISSIONS = {
+  /** Liste der Mitarbeitenden ansehen. */
+  "users.view": ["admin", "office", "management"],
+  /** Mitarbeitende anlegen (Büro nie mit Admin-Rolle, siehe canAssignRole). */
+  "users.create": ["admin", "office"],
+  /** Einladungslink erzeugen, Anmeldungen zurücksetzen. */
+  "invitations.create": ["admin", "office"],
+  /** Audit-Log lesen (keine Auswertung durch Vorgesetzte). */
+  "audit.view": ["admin"],
+} as const satisfies Record<string, readonly RoleKey[]>;
+
+export type Permission = keyof typeof PERMISSIONS;
+
+export interface Actor {
+  role: RoleKey;
+}
+
+export class ForbiddenError extends Error {
+  constructor(readonly permission: Permission) {
+    super(`Keine Berechtigung: ${permission}`);
+    this.name = "ForbiddenError";
+  }
+}
+
+export function can(actor: Actor, permission: Permission): boolean {
+  return (PERMISSIONS[permission] as readonly RoleKey[]).includes(actor.role);
+}
+
+/** Wirft `ForbiddenError`, wenn die Rolle die Aktion nicht darf. */
+export function authorize(actor: Actor, permission: Permission): void {
+  if (!can(actor, permission)) throw new ForbiddenError(permission);
+}
+
+/** Welche Rollen darf jemand vergeben? Büro nie Admin (wie RLS `users_insert`). */
+export function assignableRoles(actor: Actor): RoleKey[] {
+  if (actor.role === "admin") return ["admin", "office", "management", "worker"];
+  if (actor.role === "office") return ["office", "management", "worker"];
+  return [];
+}

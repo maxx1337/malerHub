@@ -19,7 +19,8 @@
     "db:generate": "pnpm --filter @malerhub/db generate",
     "db:migrate": "pnpm --filter @malerhub/db migrate",
     "db:seed": "pnpm --filter @malerhub/db seed",
-    "db:dev": "pnpm --filter @malerhub/db dev-server"
+    "db:dev": "pnpm --filter @malerhub/db dev-server",
+    "auth:invite": "pnpm --filter @malerhub/auth invite"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",

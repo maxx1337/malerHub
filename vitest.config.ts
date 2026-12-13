@@ -14,6 +14,15 @@ export default defineConfig({
       },
       {
         test: {
+          name: "auth",
+          root: "./packages/auth",
+          include: ["test/**/*.test.ts"],
+          testTimeout: 30_000,
+          hookTimeout: 60_000,
+        },
+      },
+      {
+        test: {
           name: "shared",
           root: "./packages/shared",
           include: ["src/**/*.test.ts"],
