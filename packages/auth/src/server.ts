@@ -1,6 +1,5 @@
 import { passkey } from "@better-auth/passkey";
-import type { AppDatabase } from "@malerhub/db";
-import { tenants, users, writeAudit } from "@malerhub/db";
+import { tenants, users } from "@malerhub/db";
 import type { AuthDatabase } from "@malerhub/db/auth";
 import type { BetterAuthPlugin } from "better-auth";
 import { betterAuth } from "better-auth";
@@ -12,7 +11,6 @@ import { rlsDrizzleAdapter } from "./adapter";
 import { consumeInvitation, findOpenInvitation } from "./invitations";
 
 export interface AuthConfig {
-  appDb: AppDatabase;
   authDb: AuthDatabase;
   /** Öffentliche Adresse der App, z. B. https://app.example.de (ohne Pfad). */
   baseUrl: string;
@@ -105,7 +103,7 @@ function invitePlugin(authDb: AuthDatabase) {
 }
 
 export function createAuth(config: AuthConfig) {
-  const { appDb, authDb } = config;
+  const { authDb } = config;
   const origin = new URL(config.baseUrl).origin;
 
   const readInviteToken = async (ctx: {
@@ -197,16 +195,8 @@ export function createAuth(config: AuthConfig) {
                 message: "Der Einladungslink ist ungültig oder abgelaufen.",
               });
             }
+            // Einlösung ist über invitations.used_at nachvollziehbar (kein zweiter Audit-Eintrag nötig).
             ctx.setCookie(ctx.context.createAuthCookie(INVITE_COOKIE).name, "", { maxAge: 0, path: "/" });
-            const roleRows = await authDb.withAuthService((tx) =>
-              tx.select({ roleKey: users.roleKey }).from(users).where(eq(users.id, user.id)),
-            );
-            const role = roleRows[0]?.roleKey;
-            if (role === "admin" || role === "office" || role === "management" || role === "worker") {
-              await appDb.withTenant({ tenantId: used.tenantId, userId: user.id, role }, (tx) =>
-                writeAudit(tx, { action: "update", entityType: "invitation", entityId: used.invitationId }),
-              );
-            }
             return { name: "Passkey" };
           },
         },

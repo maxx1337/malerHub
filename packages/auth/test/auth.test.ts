@@ -14,7 +14,7 @@ let auth: ReturnType<typeof createAuth>;
 
 beforeAll(async () => {
   t = await createTestDatabase();
-  auth = createAuth({ appDb: t.app, authDb: t.auth, baseUrl: BASE, secret: SECRET, production: false });
+  auth = createAuth({ authDb: t.auth, baseUrl: BASE, secret: SECRET, production: false });
 });
 afterAll(async () => {
   await t?.close();
@@ -87,6 +87,13 @@ describe("Einladungen", () => {
 });
 
 describe("Better Auth über auth_service", () => {
+  it("verschachtelte Aufrufe nutzen dieselbe Transaktion (kein Deadlock bei Pool 1)", async () => {
+    const same = await t.auth.withAuthService((outer) =>
+      t.auth.withAuthService(async (inner) => inner === outer),
+    );
+    expect(same).toBe(true);
+  });
+
   const request = (path: string, init: RequestInit = {}) =>
     auth.handler(
       new Request(`${BASE}/api/auth${path}`, { ...init, headers: { origin: BASE, ...init.headers } }),

@@ -6,6 +6,7 @@
  * `auth_service`, die nur Anmelde-Tabellen und wenige Spalten von
  * `users`/`tenants` sieht. Nur für `@malerhub/auth` und die Auth-Einbindung der App.
  */
+import { AsyncLocalStorage } from "node:async_hooks";
 import { sql } from "drizzle-orm";
 import { connectPostgres } from "./client";
 import { type AppDatabase, toAppDatabase } from "./tenant";
@@ -18,7 +19,18 @@ export interface AuthDatabase {
   withAuthService<T>(fn: (tx: TenantTx) => Promise<T>): Promise<T>;
 }
 
+/** Laufende auth_service-Transaktion je Datenbank (für verschachtelte Aufrufe). */
+const current = new AsyncLocalStorage<{ db: AnyDatabase; tx: TenantTx }>();
+
+/**
+ * Better Auth bündelt manche Schritte in einer Transaktion und ruft darin Hooks
+ * auf, die selbst wieder auf die Datenbank zugreifen. Verschachtelte Aufrufe
+ * nutzen deshalb die laufende Transaktion, statt eine zweite Verbindung zu
+ * belegen (sonst Deadlock bei kleinem Pool, z. B. PGlite).
+ */
 export async function runAsAuthService<T>(db: AnyDatabase, fn: (tx: TenantTx) => Promise<T>): Promise<T> {
+  const outer = current.getStore();
+  if (outer?.db === db) return fn(outer.tx);
   return db.transaction(async (tx) => {
     // Mandanten-Kontext ausdrücklich leeren: auth_service arbeitet nie „als“ Benutzer.
     await tx.execute(
@@ -27,7 +39,7 @@ export async function runAsAuthService<T>(db: AnyDatabase, fn: (tx: TenantTx) =>
                  set_config('app.user_id', '', true),
                  set_config('app.role', '', true)`,
     );
-    return fn(tx as TenantTx);
+    return current.run({ db, tx: tx as TenantTx }, () => fn(tx as TenantTx));
   });
 }
 
