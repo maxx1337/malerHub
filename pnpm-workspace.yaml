@@ -1,3 +1,7 @@
 packages:
   - apps/*
   - packages/*
+
+# Eine einzige Version, sonst entstehen zwei Kopien von @better-auth/core (inkompatible Typen/Registry).
+overrides:
+  "@better-auth/utils": 0.5.3

@@ -1,8 +1,30 @@
-export default function Home() {
+import { can } from "@malerhub/auth";
+import Link from "next/link";
+import { Page } from "@/components/ui";
+import { requireUser } from "@/server/session";
+import { SignOutButton } from "./sign-out-button";
+
+export default async function Home() {
+  const { ctx, displayName } = await requireUser();
   return (
-    <main className="mx-auto flex min-h-dvh max-w-md flex-col justify-center gap-4 p-6">
-      <h1 className="text-3xl font-bold">MalerHub</h1>
-      <p>Die App für Büro und Baustelle. Die Anmeldung kommt im nächsten Schritt.</p>
-    </main>
+    <Page title="MalerHub">
+      <p className="text-xl">
+        Hallo <strong>{displayName}</strong>!
+      </p>
+      <nav className="flex flex-col gap-3" aria-label="Bereiche">
+        {can(ctx, "users.view") && (
+          <Link
+            href="/team"
+            className="flex min-h-14 items-center rounded-xl border-2 border-neutral-300 px-5 text-lg font-semibold hover:bg-neutral-100"
+          >
+            Team und Einladungen
+          </Link>
+        )}
+      </nav>
+      <p className="text-base text-neutral-700">Weitere Bereiche folgen.</p>
+      <div className="mt-auto">
+        <SignOutButton />
+      </div>
+    </Page>
   );
 }

@@ -11,7 +11,8 @@ export default defineConfig({
   workers: 1,
   retries: process.env.CI ? 1 : 0,
   use: {
-    baseURL: `http://127.0.0.1:${port}`,
+    // localhost statt 127.0.0.1: Passkeys (WebAuthn) brauchen einen Domainnamen.
+    baseURL: `http://localhost:${port}`,
     ...(executablePath ? { launchOptions: { executablePath } } : {}),
   },
   projects: [
@@ -31,8 +32,11 @@ export default defineConfig({
       env: {
         DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`,
         DATABASE_POOL_MAX: "1",
+        APP_URL: `http://localhost:${port}`,
+        // Nur für E2E (erfundene Daten), niemals in Produktion verwenden.
+        BETTER_AUTH_SECRET: "e2e-secret-nur-fuer-tests-0123456789abcdef",
       },
-      url: `http://127.0.0.1:${port}/api/health`,
+      url: `http://localhost:${port}/api/health`,
       reuseExistingServer: false,
       timeout: 240_000,
     },

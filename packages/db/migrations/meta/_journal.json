@@ -22,6 +22,27 @@
       "when": 1797202999003,
       "tag": "0002_rls_force_und_rechte",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797204471509,
+      "tag": "0003_auth_rolle",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1797204590056,
+      "tag": "0004_auth_tabellen",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1797204590606,
+      "tag": "0005_auth_rechte",
+      "breakpoints": true
     }
   ]
 }

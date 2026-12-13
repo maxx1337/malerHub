@@ -13,6 +13,7 @@
 |---|---|
 | `apps/web` | Next.js (App Router), UI + API. DB-Zugriff nur über `src/server/db.ts` → `withTenant`. |
 | `packages/db` | Drizzle-Schema, Policies, Migrationen, `withTenant`, Seed, Test-Helfer, PGlite-Dev-Server. |
+| `packages/auth` | Anmeldung: Better Auth (Passkey), Einladungslinks, `authorize()`/`PERMISSIONS`, Session → `TenantContext`, Betreiber-Skript `pnpm auth:invite`. Browser-Client: `@malerhub/auth/client`. |
 | `packages/shared` | Gemeinsamer Code ohne DB: Env-Prüfung (`./env`), Import-Vertrag WinWorker (`./winworker-import`). |
 | `packages/sync-winworker` | Sync-Dienst fürs Büro: liest WinWorker nur lesend, sendet Schnappschüsse an die Import-API ([README](../packages/sync-winworker/README.md), [ADR 0013](adr/0013-winworker-sync-vertrag.md)). Abfragen bis 16.12.2026 Platzhalter, bis dahin Mock-Daten. |
 
@@ -20,6 +21,7 @@
 
 - `@malerhub/db` – App-API: `createAppDatabase`, Typen, Schema, `writeAudit`.
 - `@malerhub/db/admin` – Owner-Zugriff ohne Mandant (Migration, Seed, Skripte). **In `apps/*` verboten.**
+- `@malerhub/db/auth` – Anmeldeschicht (`withAuthService`, Rolle `auth_service`, `createDatabases`). In `apps/*` nur `src/server/db.ts`.
 - `@malerhub/db/testing` – `createTestDatabase()`, `SEED`, `seedContext()`, `queryRows()`.
 
 ## Mandanten
@@ -45,3 +47,20 @@ Die Registry selbst entsteht mit dem ersten Modul (Strang 4).
 | `tenants` | Betriebe | eigener Mandant lesen; `admin` darf nur `name` ändern (Status, Slug, Einstellungen/Module pflegt der Betreiber) |
 | `users` | Mitarbeitende (minimal: Name, E-Mail, Rolle, Status; E-Mail eindeutig pro Mandant ohne Groß-/Kleinschreibung) | `admin/office/management`: alle im Mandanten; `worker`: nur sich; anlegen/ändern `admin/office` (Büro nie → Admin); löschen `admin` |
 | `audit_log` | wer hat was wann angesehen/geändert | lesen nur `admin` (keine Auswertung durch Vorgesetzte); anhängen nur im eigenen Namen; kein UPDATE/DELETE |
+| `sessions` | Sitzungen (Better Auth). Ohne IP/Browserkennung | `auth_service`: alles; App: eigene, Admin/Büro auch die von Mitarbeitenden (nur IDs, keine Zeitstempel/Tokens), beenden |
+| `passkeys` | öffentliche Passkey-Schlüssel | `auth_service`: alles; App: eigene, Admin/Büro sehen „eingerichtet“ und dürfen löschen (Büro nie bei Admins) |
+| `accounts` | verknüpfte Anmeldedienste (Entra, folgt) | `auth_service`: alles; App: eigene, ohne Tokens |
+| `verifications` | kurzlebige Prüfwerte (WebAuthn-Challenges), ohne `tenant_id` | nur `auth_service` |
+| `invitations` | Einladungslinks (nur Token-Hash, 24 h, einmalig) | Admin/Büro: anlegen/sehen/löschen im Betrieb (Büro nie für Admins); `auth_service`: einlösen (`used_at`) |
+
+## Anmeldung (Strang 2, [ADR 0014](adr/0014-anmeldung.md))
+
+```
+Büro: /team → Person anlegen → „Einladungslink erstellen“ → QR-Code oder WhatsApp
+Handy: /einladung#<token> → POST /api/auth/invite/start (Cookie) → Passkey anlegen (Fingerabdruck/Face ID) → angemeldet
+Später: /anmelden → „Mit Passkey anmelden“
+Erster Admin eines Betriebs: pnpm auth:invite --tenant <slug> --new-admin "Name"
+```
+
+Jede Seite/Server Action: `requireUser()`/`requirePermission()` → `TenantContext` → `db().withTenant(ctx, …)`.
+

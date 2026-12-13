@@ -29,7 +29,7 @@ apps/web/e2e/<modul>.spec.ts               # E2E auf Android-Viewport
 ## Schritte
 
 1. Schema + Migration + RLS-Tests: Skill `db-migration` befolgen.
-2. Use-Cases in `server/`: zuerst App-Autorisierung prüfen (Rolle, Besitz), dann `db().withTenant(ctx, fn)`. Sensible Zugriffe mit `writeAudit(...)` protokollieren (nur IDs).
+2. Use-Cases in `server/`: zuerst `requirePermission("<modul>.<aktion>")` (neues Recht in `packages/auth/src/permissions.ts` ergänzen) bzw. Besitz prüfen, dann `db().withTenant(ctx, fn)`. Sensible Zugriffe mit `writeAudit(...)` protokollieren (nur IDs).
 3. Eingaben mit Zod validieren (`packages/shared`).
 4. UI: Deutsch, einfache Sprache, große Touch-Ziele, Barrierefreiheit (Skill `frontend-design` für Gestaltung).
 5. Registry-Eintrag (`module.ts`) und Aktivierung pro Mandant über `tenants.settings.modules`. (Die Registry entsteht mit dem ersten Modul; bis dahin dort anlegen.)

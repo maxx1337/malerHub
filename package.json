@@ -14,12 +14,13 @@
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:pg": "vitest run --project db",
+    "test:pg": "vitest run --project db --project auth",
     "e2e": "pnpm --filter @malerhub/web e2e",
     "db:generate": "pnpm --filter @malerhub/db generate",
     "db:migrate": "pnpm --filter @malerhub/db migrate",
     "db:seed": "pnpm --filter @malerhub/db seed",
-    "db:dev": "pnpm --filter @malerhub/db dev-server"
+    "db:dev": "pnpm --filter @malerhub/db dev-server",
+    "auth:invite": "pnpm --filter @malerhub/auth invite"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
