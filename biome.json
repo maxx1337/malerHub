@@ -60,7 +60,8 @@
                   "@electric-sql/pglite": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
                   "drizzle-orm/postgres-js": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
                   "drizzle-orm/pglite": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
-                  "@malerhub/db/auth": "Anmeldeschicht-Zugriff nur in apps/web/src/server/db.ts. Nutze db().withTenant(ctx, fn)."
+                  "@malerhub/db/auth": "Anmeldeschicht-Zugriff nur in apps/web/src/server/db.ts. Nutze db().withTenant(ctx, fn).",
+                  "@malerhub/db/import": "Import-API-Zugriff nur in apps/web/src/server/db.ts und server/import-api.ts."
                 }
               }
             }
@@ -83,6 +84,29 @@
                   "@electric-sql/pglite": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
                   "drizzle-orm/postgres-js": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
                   "drizzle-orm/pglite": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/web/src/server/import-api.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "@malerhub/db/admin": "Roher DB-Zugriff ist in der App verboten. Nutze db().withTenant(ctx, fn).",
+                  "@malerhub/db/testing": "Test-Helfer gehören nicht in App-Code.",
+                  "postgres": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
+                  "@electric-sql/pglite": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
+                  "drizzle-orm/postgres-js": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
+                  "drizzle-orm/pglite": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
+                  "@malerhub/db/auth": "Anmeldeschicht-Zugriff nur in apps/web/src/server/db.ts. Nutze db().withTenant(ctx, fn)."
                 }
               }
             }

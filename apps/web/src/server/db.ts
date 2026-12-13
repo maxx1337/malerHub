@@ -1,6 +1,7 @@
 import "server-only";
 import type { AppDatabase } from "@malerhub/db";
 import { type AuthDatabase, createDatabases } from "@malerhub/db/auth";
+import type { ImportDatabase } from "@malerhub/db/import";
 import { serverEnv } from "./env";
 
 /**
@@ -8,7 +9,9 @@ import { serverEnv } from "./env";
  * Roher Zugriff ist per Biome-Regel verboten (siehe biome.json).
  * `authDb()` ist ausschließlich für die Anmeldeschicht (server/auth.ts).
  */
-const globalForDb = globalThis as unknown as { __malerhubDb?: { app: AppDatabase; auth: AuthDatabase } };
+const globalForDb = globalThis as unknown as {
+  __malerhubDb?: { app: AppDatabase; auth: AuthDatabase; import: ImportDatabase };
+};
 
 function databases() {
   if (!globalForDb.__malerhubDb) {
@@ -25,4 +28,9 @@ export function db(): AppDatabase {
 /** Nur für server/auth.ts (Rolle auth_service, ohne Mandanten-Kontext). */
 export function authDb(): AuthDatabase {
   return databases().auth;
+}
+
+/** Nur für server/import-api.ts (Rolle import_service, Mandant aus dem API-Schlüssel). */
+export function importDb(): ImportDatabase {
+  return databases().import;
 }
