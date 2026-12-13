@@ -1,0 +1,19 @@
+# Architekturentscheidungen (ADR)
+
+Kurz, eine Datei pro Entscheidung: `NNNN-titel.md` mit Status, Kontext, Entscheidung, Folgen.
+Neue Entscheidung = neue Datei; alte nicht umschreiben, sondern als „ersetzt durch NNNN“ markieren.
+
+| Nr. | Entscheidung | Status |
+|---|---|---|
+| 0001 | [Monorepo mit pnpm workspaces](0001-monorepo-pnpm.md) | angenommen |
+| 0002 | [Kein Supabase](0002-kein-supabase.md) | angenommen |
+| 0003 | [PGlite für lokale Entwicklung und Tests](0003-pglite-dev-und-tests.md) | angenommen |
+| 0004 | [Better Auth statt Supabase Auth](0004-better-auth.md) | angenommen |
+| 0005 | [RLS zusätzlich zur App-Autorisierung](0005-rls-zusaetzlich.md) | angenommen |
+| 0006 | [Drizzle ORM mit versionierten Migrationen](0006-drizzle.md) | angenommen |
+| 0007 | [Biome für Lint und Format](0007-biome.md) | angenommen |
+| 0008 | [Self-Hosting bei Hetzner (Docker Compose, Caddy)](0008-hetzner-selfhosting.md) | angenommen |
+| 0009 | [Kein Code aus Riffado/OpenPlaud](0009-kein-agpl-code.md) | angenommen |
+| 0010 | [WinWorker nur lesend über Sync-Dienst](0010-winworker-readonly.md) | angenommen |
+| 0011 | [Rollen als feste Referenztabelle](0011-rollen.md) | angenommen |
+| 0012 | [TypeScript 6.0 statt 7.0](0012-typescript-6.md) | angenommen |
