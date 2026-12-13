@@ -1,0 +1,42 @@
+---
+name: neues-modul
+description: Neues Fachmodul in MalerHub anlegen (z. B. Führerscheinkontrolle, Meldungen) – Feature-Ordner, Drizzle-Schema mit tenant_id, RLS-Policies, API, UI, Tests und Eintrag in die Modul-Registry. Nutzen, wenn ein neues Modul oder Feature-Bereich entsteht.
+---
+
+# Neues Modul
+
+Module sind getrennte Feature-Ordner und pro Mandant aktivierbar. Keine betriebsspezifische Logik im Code – Betriebsspezifisches gehört in `tenants.settings` bzw. Moduleinstellungen (Daten).
+
+## Vorher klären
+
+- Zweck, Rollen (wer sieht/ändert was), personenbezogene Daten + Löschfristen (docs/privacy.md).
+- Keine Leistungs-/Verhaltenskontrolle, keine Standortprofile. Bei Personen-/Standortdaten **den Menschen fragen**.
+
+## Struktur (Konvention)
+
+```
+packages/db/src/schema/<modul>/*.ts        # Tabellen mit tenant_id + pgPolicy
+packages/db/test/<modul>*.rls.test.ts      # RLS-Tests
+apps/web/src/modules/<modul>/
+  module.ts        # Registry-Eintrag: id, Name, Rollen, Navigation
+  server/          # Use-Cases: Autorisierung (Tenant/Rolle/Besitz) + db().withTenant(...)
+  components/      # UI (shadcn/ui, mobile first, große Touch-Ziele, einfache Sprache)
+  *.test.ts        # Unit-Tests der Use-Cases/Policies
+apps/web/src/app/(app)/<modul>/            # Routen
+apps/web/e2e/<modul>.spec.ts               # E2E auf Android-Viewport
+```
+
+## Schritte
+
+1. Schema + Migration + RLS-Tests: Skill `db-migration` befolgen.
+2. Use-Cases in `server/`: zuerst App-Autorisierung prüfen (Rolle, Besitz), dann `db().withTenant(ctx, fn)`. Sensible Zugriffe mit `writeAudit(...)` protokollieren (nur IDs).
+3. Eingaben mit Zod validieren (`packages/shared`).
+4. UI: Deutsch, einfache Sprache, große Touch-Ziele, Barrierefreiheit (Skill `frontend-design` für Gestaltung).
+5. Registry-Eintrag (`module.ts`) und Aktivierung pro Mandant über `tenants.settings.modules`. (Die Registry entsteht mit dem ersten Modul; bis dahin dort anlegen.)
+6. Jobs (Erinnerungen): pg-boss-Handler als reine, idempotente Funktionen; in Vitest direkt aufrufen.
+7. Tests: Unit (Use-Cases), RLS, E2E (Pixel-7-Viewport).
+8. Doku: `docs/architecture.md` (Module), ggf. ADR, CLAUDE.md falls Konventionen neu.
+
+## Definition of Done
+
+Siehe CLAUDE.md. Zusätzlich: Worker sieht nur eigene Daten (App-Test **und** RLS-Test).
