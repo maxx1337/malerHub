@@ -5,12 +5,13 @@
  * Mit TEST_DATABASE_URL (echtes Postgres, z. B. CI-Service): pro Aufruf eine
  * eigene Datenbank anlegen, migrieren, seeden und am Ende wieder löschen.
  * Die App-Sicht verbindet sich dort wie in Produktion über eine Login-Rolle
- * ohne Superuser-Rechte (`app_login`, Mitglied von `app_user`).
+ * ohne Superuser-Rechte (`app_login`, Mitglied von `app_user` und `auth_service`).
  */
 import { randomBytes } from "node:crypto";
 import type { SQL } from "drizzle-orm";
 import postgres from "postgres";
 import { connectPostgres, migratePgliteDb, migratePostgresUrl, openPglite } from "../admin";
+import { type AuthDatabase, toAuthDatabase } from "../auth-db";
 import { seed } from "../seed";
 import { type AppDatabase, toAppDatabase } from "../tenant";
 import type { AnyDatabase } from "../types";
@@ -26,6 +27,8 @@ export interface TestDatabase {
   owner: AnyDatabase;
   /** App-Zugriff, nur über withTenant. */
   app: AppDatabase;
+  /** Anmeldeschicht (Rolle auth_service, ohne Mandanten-Kontext). */
+  auth: AuthDatabase;
   close(): Promise<void>;
 }
 
@@ -36,7 +39,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     const { db, close } = await openPglite();
     await migratePgliteDb(db);
     await seed(db);
-    return { owner: db, app: toAppDatabase(db, async () => {}), close };
+    return { owner: db, app: toAppDatabase(db, async () => {}), auth: toAuthDatabase(db), close };
   }
 
   const dbName = `malerhub_test_${randomBytes(6).toString("hex")}`;
@@ -68,6 +71,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
     return {
       owner: owner.db,
       app: toAppDatabase(app.db, async () => {}),
+      auth: toAuthDatabase(app.db),
       close: cleanup,
     };
   } catch (err) {
@@ -89,7 +93,7 @@ async function ensureLoginRole(admin: postgres.Sql): Promise<void> {
     END
     $$;
   `);
-  await admin.unsafe(`GRANT app_user TO ${TEST_LOGIN_ROLE}`);
+  await admin.unsafe(`GRANT app_user, auth_service TO ${TEST_LOGIN_ROLE}`);
 }
 
 /** Rohes SQL ausführen und Zeilen treiberunabhängig zurückgeben (PGlite vs. postgres-js). */
