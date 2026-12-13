@@ -11,7 +11,7 @@ function collectingLogger() {
 }
 
 const fakeClient = () => {
-  const push = vi.fn<ImportClient["push"]>(async () => ({ chunks: 1 }));
+  const push = vi.fn<ImportClient["push"]>(async () => ({ chunks: 1, status: "complete" }));
   return { push, client: { push } };
 };
 
