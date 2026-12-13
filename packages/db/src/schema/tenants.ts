@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { jsonb, pgPolicy, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { appUser, authService, currentTenantId, roleIn } from "./_rls";
+import { appUser, authService, currentTenantId, importService, roleIn } from "./_rls";
 
 /** Ein Mandant = ein Betrieb. */
 export const tenants = pgTable(
@@ -31,5 +31,11 @@ export const tenants = pgTable(
     }),
     // Anmeldeschicht prüft nur, ob der Betrieb aktiv ist (GRANT nur auf id, status).
     pgPolicy("tenants_select_auth_service", { for: "select", to: authService, using: sql`true` }),
+    // Import-API prüft nur, ob der Betrieb des Schlüssels aktiv ist (GRANT nur auf id, status).
+    pgPolicy("tenants_select_import_service", {
+      for: "select",
+      to: importService,
+      using: sql`${t.id} = ${currentTenantId}`,
+    }),
   ],
 ).enableRLS();

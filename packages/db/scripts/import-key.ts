@@ -1,0 +1,85 @@
+/**
+ * Betreiber-Werkzeug: API-Schlüssel für den WinWorker-Sync eines Betriebs verwalten.
+ * Läuft mit der Owner-Verbindung (MIGRATION_DATABASE_URL).
+ *
+ *   pnpm db:import-key --tenant muster-maler --create "Büro-Server"   # gibt den Schlüssel EINMAL aus
+ *   pnpm db:import-key --tenant muster-maler --list
+ *   pnpm db:import-key --tenant muster-maler --revoke mh_imp_AbCdEf
+ *
+ * Gespeichert wird nur der Hash. Den Schlüssel direkt in die .env des Sync-Dienstes eintragen.
+ */
+import { parseArgs } from "node:util";
+import { and, eq, isNull } from "drizzle-orm";
+import { connectPostgres, requireOwnerUrl } from "../src/admin";
+import { generateImportKey } from "../src/import-db";
+import { auditLog, importApiKeys, tenants } from "../src/schema";
+
+const { values } = parseArgs({
+  options: {
+    tenant: { type: "string" },
+    create: { type: "string" },
+    list: { type: "boolean" },
+    revoke: { type: "string" },
+  },
+});
+
+function fail(message: string): never {
+  console.error(message);
+  process.exit(1);
+}
+
+if (!values.tenant) fail("--tenant <slug> angeben.");
+const { db, close } = connectPostgres(requireOwnerUrl(), { max: 1 });
+
+try {
+  const [tenant] = await db.select({ id: tenants.id }).from(tenants).where(eq(tenants.slug, values.tenant));
+  if (!tenant) fail("Betrieb nicht gefunden.");
+
+  if (values.create) {
+    const { key, keyHash, keyPrefix } = generateImportKey();
+    await db.transaction(async (tx) => {
+      const [created] = await tx
+        .insert(importApiKeys)
+        .values({ tenantId: tenant.id, name: values.create as string, keyHash, keyPrefix })
+        .returning({ id: importApiKeys.id });
+      await tx.insert(auditLog).values({
+        tenantId: tenant.id,
+        actorUserId: null,
+        action: "create",
+        entityType: "import_api_key",
+        entityId: created?.id ?? null,
+        details: { by: "operator" },
+      });
+    });
+    console.log(key);
+  } else if (values.revoke) {
+    const revoked = await db
+      .update(importApiKeys)
+      .set({ revokedAt: new Date() })
+      .where(
+        and(
+          eq(importApiKeys.tenantId, tenant.id),
+          eq(importApiKeys.keyPrefix, values.revoke),
+          isNull(importApiKeys.revokedAt),
+        ),
+      )
+      .returning({ id: importApiKeys.id });
+    if (revoked.length === 0) fail("Kein gültiger Schlüssel mit diesem Präfix.");
+    console.log(`${revoked.length} Schlüssel widerrufen.`);
+  } else if (values.list) {
+    const keys = await db
+      .select({
+        prefix: importApiKeys.keyPrefix,
+        name: importApiKeys.name,
+        createdAt: importApiKeys.createdAt,
+        revokedAt: importApiKeys.revokedAt,
+      })
+      .from(importApiKeys)
+      .where(eq(importApiKeys.tenantId, tenant.id));
+    console.table(keys);
+  } else {
+    fail("--create <name>, --list oder --revoke <präfix> angeben.");
+  }
+} finally {
+  await close();
+}

@@ -16,6 +16,13 @@ export const appUser = pgRole("app_user").existing();
  */
 export const authService = pgRole("auth_service").existing();
 
+/**
+ * Rolle der Import-API (WinWorker-Sync, ADR 0015). Findet den API-Schlüssel ohne
+ * Mandanten-Kontext, arbeitet danach nur im Mandanten des Schlüssels und nur auf
+ * Import-Tabellen. Kein Superuser, kein BYPASSRLS. Angelegt in Migration 0006.
+ */
+export const importService = pgRole("import_service").existing();
+
 /** Mandant der aktuellen Transaktion (gesetzt von `withTenant`). */
 export const currentTenantId = sql`app_current_tenant_id()`;
 /** Benutzer der aktuellen Transaktion (gesetzt von `withTenant`). */
