@@ -15,6 +15,14 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - Keine Auswertungen wie „wer meldet wie oft“, keine Ranglisten, keine Aktivitätsstatistiken pro Person.
 - Keine Bewegungsprofile. Standort nur, wo zwingend nötig, nur letzter bekannter Ort als Lager/Baustelle, kurze Aufbewahrung, Zugriffe protokolliert. `Permissions-Policy` sperrt Geolocation standardmäßig.
 
+## Anmeldung
+
+- Keine Handynummern: Das Büro teilt Einladungslinks selbst (QR-Code oder WhatsApp). Die WhatsApp-Nachricht enthält nur den Link, keinen Namen.
+- Sitzungen speichern weder IP-Adresse noch Browserkennung. Login-Zeitpunkte sind für die App nicht lesbar (keine Auswertung, wer wann angemeldet war).
+- Passkeys: nur öffentlicher Schlüssel, Gerätetyp und optionaler Name; die Biometrie bleibt auf dem Handy.
+- Einladungen: nur Hash des Tokens; abgelaufene/benutzte werden beim nächsten Link im Betrieb gelöscht. TODO (Strang 4, pg-boss): täglicher Aufräum-Job für Einladungen, abgelaufene Sitzungen und Prüfwerte.
+- E-Mail ist freiwillig (nur für spätere Microsoft-Anmeldung).
+
 ## WinWorker-Import
 
 - Nur Felder aus dem Vertrag `@malerhub/shared/winworker-import` (unbekannte Felder werden abgelehnt). Mitarbeitende: externe ID, Personalnummer, Vor-/Nachname, aktiv – keine Kontakt-, Geburts- oder Lohndaten. Kunden: nur ID + Name und nur mit aktiver Baustelle.

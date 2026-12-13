@@ -35,6 +35,12 @@ it("Worker sieht nur sich selbst", async () => {
 
 Der Strukturtest in `packages/db/test/rls.test.ts` schlägt fehl, wenn eine neue Tabelle kein `ENABLE`/`FORCE RLS` oder keine Policies hat.
 
+## Anmeldung testen
+
+- `packages/auth/test/*.test.ts`: Einladungen (Hash, 24 h, einmalig, gesperrte Person), Better-Auth-Endpunkte über `auth.handler(new Request(…))`, Sitzung → `TenantContext`. `createTestDatabase()` liefert dafür `t.auth` (Rolle `auth_service`).
+- `packages/db/test/auth.rls.test.ts`: RLS/Grants der Anmelde-Tabellen.
+- E2E `apps/web/e2e/auth.spec.ts`: kompletter Ablauf mit virtuellem Passkey (Chrome DevTools `WebAuthn.addVirtualAuthenticator`); Einladungslink über `pnpm auth:invite`. Basis-URL ist `localhost` (WebAuthn akzeptiert keine IP-Adressen).
+
 ## Seed
 
 Zwei Mandanten (`a`, `b`), alle Rollen, feste UUIDs (`SEED`). Nur erfundene Daten.
