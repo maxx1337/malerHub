@@ -69,4 +69,21 @@ describe("parseSyncWinworkerEnv", () => {
       "http://localhost:3000",
     );
   });
+
+  it("verlangt in Produktion APP_URL mit https (localhost ausgenommen)", () => {
+    const base = {
+      DATABASE_URL: "postgres://u:p@127.0.0.1:5432/db",
+      NODE_ENV: "production",
+      BETTER_AUTH_SECRET: "x".repeat(32),
+    };
+    expect(() => parseServerEnv(base)).toThrowError(/APP_URL/);
+    expect(() => parseServerEnv({ ...base, APP_URL: "http://app.example.test" })).toThrowError(/APP_URL/);
+    expect(parseServerEnv({ ...base, APP_URL: "https://app.example.test" }).APP_URL).toBe(
+      "https://app.example.test",
+    );
+    expect(parseServerEnv({ ...base, APP_URL: "http://localhost:3100" }).APP_URL).toBe(
+      "http://localhost:3100",
+    );
+    expect(parseServerEnv({ DATABASE_URL: base.DATABASE_URL }).APP_URL).toBe("http://localhost:3000");
+  });
 });

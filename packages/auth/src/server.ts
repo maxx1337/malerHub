@@ -3,7 +3,7 @@ import { tenants, users } from "@malerhub/db";
 import type { AuthDatabase } from "@malerhub/db/auth";
 import type { BetterAuthPlugin } from "better-auth";
 import { betterAuth } from "better-auth";
-import { APIError, createAuthEndpoint } from "better-auth/api";
+import { APIError, createAuthEndpoint, getSessionFromCtx } from "better-auth/api";
 import { nextCookies } from "better-auth/next-js";
 import { and, eq } from "drizzle-orm";
 import * as z from "zod";
@@ -186,17 +186,21 @@ export function createAuth(config: AuthConfig) {
             return { id: invite.userId, name: invite.displayName, displayName: invite.displayName };
           },
           afterVerification: async ({ ctx, user }) => {
+            // Angemeldet: weiteres Gerät für sich selbst hinzufügen.
+            const session = await getSessionFromCtx(ctx);
+            if (session?.user.id === user.id) return { name: "Passkey" };
+            // Sonst nur mit gültiger Einladung, die dabei verbraucht wird.
             const token = await readInviteToken(ctx);
-            if (!token) return; // angemeldet: weiteres Gerät hinzufügen
-            const used = await consumeInvitation(authDb, token, user.id);
+            const used = token ? await consumeInvitation(authDb, token, user.id) : null;
             if (!used) {
               throw new APIError("BAD_REQUEST", {
                 code: "INVITE_INVALID",
                 message: "Der Einladungslink ist ungültig oder abgelaufen.",
               });
             }
-            // Einlösung ist über invitations.used_at nachvollziehbar (kein zweiter Audit-Eintrag nötig).
-            ctx.setCookie(ctx.context.createAuthCookie(INVITE_COOKIE).name, "", { maxAge: 0, path: "/" });
+            // Einlösung bleibt über invitations.used_at nachvollziehbar (benutzte Einladungen werden nicht aufgeräumt).
+            const cookie = ctx.context.createAuthCookie(INVITE_COOKIE);
+            ctx.setCookie(cookie.name, "", { ...cookie.attributes, maxAge: 0 });
             return { name: "Passkey" };
           },
         },

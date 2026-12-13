@@ -59,6 +59,17 @@ describe("Einladungen", () => {
     expect(await findOpenInvitation(t.auth, created.token)).toBeNull();
   });
 
+  it("benutzte Einladungen bleiben als Nachweis erhalten", async () => {
+    const created = await invite("aWorker2");
+    await consumeInvitation(t.auth, created.token, SEED.users.aWorker2.id);
+    await invite("aWorker2");
+    const rows = await queryRows<{ used_at: Date | null }>(
+      t.owner,
+      sql`select used_at from invitations where id = ${created.id}`,
+    );
+    expect(rows[0]?.used_at).toBeTruthy();
+  });
+
   it("abgelaufen ist ungültig; Unsinn wird gar nicht erst gesucht", async () => {
     const created = await invite("aWorker1", "aOffice", new Date(Date.now() - INVITE_TTL_MS - 1000));
     expect(await findOpenInvitation(t.auth, created.token)).toBeNull();

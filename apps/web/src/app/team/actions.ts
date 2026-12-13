@@ -1,7 +1,23 @@
 "use server";
-import { assignableRoles, createInvitation, inviteUrl } from "@malerhub/auth";
-import { passkeys, ROLE_KEYS, sessions, users, writeAudit } from "@malerhub/db";
-import { and, eq } from "drizzle-orm";
+import {
+  assignableRoles,
+  createInvitation,
+  ForbiddenError,
+  inviteUrl,
+  type Permission,
+} from "@malerhub/auth";
+import {
+  invitations,
+  passkeys,
+  ROLE_KEYS,
+  type RoleKey,
+  sessions,
+  type TenantContext,
+  type TenantTx,
+  users,
+  writeAudit,
+} from "@malerhub/db";
+import { and, eq, isNull } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
 import QRCode from "qrcode";
 import * as z from "zod";
@@ -12,6 +28,26 @@ import { requirePermission } from "@/server/session";
 export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; message: string };
 
 const uuid = z.uuid();
+const NO_PERMISSION = { ok: false, message: "Dafür haben Sie keine Berechtigung." } as const;
+
+/** Anmeldung + Recht prüfen; fehlendes Recht als freundliche Meldung statt Fehlerseite. */
+async function guard(permission: Permission): Promise<TenantContext | null> {
+  try {
+    return (await requirePermission(permission)).ctx;
+  } catch (e) {
+    if (e instanceof ForbiddenError) return null;
+    throw e; // z. B. Weiterleitung zur Anmeldung
+  }
+}
+
+/** Darf der Handelnde diese Person verwalten (gleicher Betrieb per RLS, Büro nie Admins)? */
+async function mayManage(tx: TenantTx, ctx: TenantContext, userId: string): Promise<boolean> {
+  const [target] = await tx
+    .select({ roleKey: users.roleKey, status: users.status })
+    .from(users)
+    .where(eq(users.id, userId));
+  return !!target && target.status === "active" && assignableRoles(ctx).includes(target.roleKey as RoleKey);
+}
 
 const createUserSchema = z.object({
   displayName: z.string().trim().min(2).max(100),
@@ -24,7 +60,8 @@ const createUserSchema = z.object({
 
 /** Person anlegen (Admin/Büro; Büro nie mit Admin-Rolle). */
 export async function createUserAction(_prev: unknown, form: FormData): Promise<ActionResult> {
-  const { ctx } = await requirePermission("users.create");
+  const ctx = await guard("users.create");
+  if (!ctx) return NO_PERMISSION;
   const parsed = createUserSchema.safeParse({
     displayName: form.get("displayName"),
     roleKey: form.get("roleKey"),
@@ -58,12 +95,16 @@ export interface InviteResult {
 
 /** Einladungslink + QR-Code erzeugen. Der Link wird nur jetzt angezeigt. */
 export async function createInviteAction(userId: string): Promise<ActionResult<InviteResult>> {
-  const { ctx } = await requirePermission("invitations.create");
+  const ctx = await guard("invitations.create");
+  if (!ctx) return NO_PERMISSION;
   if (!uuid.safeParse(userId).success) return { ok: false, message: "Ungültige Person." };
   try {
-    const created = await db().withTenant(ctx, (tx) =>
-      createInvitation(tx, { tenantId: ctx.tenantId, userId, createdBy: ctx.userId }),
+    const created = await db().withTenant(ctx, async (tx) =>
+      (await mayManage(tx, ctx, userId))
+        ? createInvitation(tx, { tenantId: ctx.tenantId, userId, createdBy: ctx.userId })
+        : null,
     );
+    if (!created) return { ok: false, message: "Für diese Person können Sie keinen Link erstellen." };
     const url = inviteUrl(serverEnv().APP_URL, created.token);
     const qrSvg = await QRCode.toString(url, { type: "svg", errorCorrectionLevel: "M", margin: 1 });
     return { ok: true, data: { url, qrSvg, expiresAt: created.expiresAt.toISOString() } };
@@ -72,30 +113,34 @@ export async function createInviteAction(userId: string): Promise<ActionResult<I
   }
 }
 
-/** Handy verloren/gewechselt: alle Passkeys und Sitzungen der Person entfernen. */
+/** Handy verloren/gewechselt: Passkeys, Sitzungen und offene Einladungslinks der Person entfernen. */
 export async function resetLoginAction(userId: string): Promise<ActionResult> {
-  const { ctx } = await requirePermission("invitations.create");
+  const ctx = await guard("invitations.create");
+  if (!ctx) return NO_PERMISSION;
   if (!uuid.safeParse(userId).success) return { ok: false, message: "Ungültige Person." };
-  const done = await db().withTenant(ctx, async (tx) => {
-    const [target] = await tx.select({ roleKey: users.roleKey }).from(users).where(eq(users.id, userId));
-    if (!target || !assignableRoles(ctx).includes(target.roleKey as (typeof ROLE_KEYS)[number])) return false;
-    const p = await tx
-      .delete(passkeys)
-      .where(and(eq(passkeys.tenantId, ctx.tenantId), eq(passkeys.userId, userId)))
-      .returning({ id: passkeys.id });
-    const s = await tx
-      .delete(sessions)
-      .where(and(eq(sessions.tenantId, ctx.tenantId), eq(sessions.userId, userId)))
-      .returning({ id: sessions.id });
-    await writeAudit(tx, {
-      action: "delete",
-      entityType: "login",
-      entityId: userId,
-      details: { passkeys: p.length, sessions: s.length },
+  const ofUser = <T extends typeof passkeys | typeof sessions | typeof invitations>(t: T) =>
+    and(eq(t.tenantId, ctx.tenantId), eq(t.userId, userId));
+  try {
+    const done = await db().withTenant(ctx, async (tx) => {
+      if (!(await mayManage(tx, ctx, userId))) return false;
+      const p = await tx.delete(passkeys).where(ofUser(passkeys)).returning({ id: passkeys.id });
+      const s = await tx.delete(sessions).where(ofUser(sessions)).returning({ id: sessions.id });
+      const i = await tx
+        .delete(invitations)
+        .where(and(ofUser(invitations), isNull(invitations.usedAt)))
+        .returning({ id: invitations.id });
+      await writeAudit(tx, {
+        action: "delete",
+        entityType: "login",
+        entityId: userId,
+        details: { passkeys: p.length, sessions: s.length, invitations: i.length },
+      });
+      return true;
     });
-    return true;
-  });
-  if (!done) return { ok: false, message: "Für diese Person nicht möglich." };
+    if (!done) return { ok: false, message: "Für diese Person nicht möglich." };
+  } catch {
+    return { ok: false, message: "Das hat nicht geklappt. Bitte erneut versuchen." };
+  }
   revalidatePath("/team");
   return { ok: true, data: undefined };
 }

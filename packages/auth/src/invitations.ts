@@ -13,7 +13,8 @@ export interface CreatedInvitation {
 /**
  * Erzeugt einen Einladungslink für eine Person im aktuellen Mandanten
  * (innerhalb von `withTenant`; RLS prüft Rolle und Mandant).
- * Ältere, noch offene Einladungen derselben Person werden ungültig.
+ * Ältere, noch offene Einladungen derselben Person werden ungültig; abgelaufene
+ * offene Einladungen im Betrieb werden aufgeräumt. Benutzte bleiben als Nachweis.
  */
 export async function createInvitation(
   tx: TenantTx,
@@ -25,10 +26,8 @@ export async function createInvitation(
     .where(
       and(
         eq(invitations.tenantId, input.tenantId),
-        or(
-          and(eq(invitations.userId, input.userId), isNull(invitations.usedAt)),
-          lt(invitations.expiresAt, now),
-        ),
+        isNull(invitations.usedAt),
+        or(eq(invitations.userId, input.userId), lt(invitations.expiresAt, now)),
       ),
     );
   const token = newInviteToken();

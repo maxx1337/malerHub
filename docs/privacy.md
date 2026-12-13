@@ -20,7 +20,7 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - Keine Handynummern: Das Büro teilt Einladungslinks selbst (QR-Code oder WhatsApp). Die WhatsApp-Nachricht enthält nur den Link, keinen Namen.
 - Sitzungen speichern weder IP-Adresse noch Browserkennung. Login-Zeitpunkte sind für die App nicht lesbar (keine Auswertung, wer wann angemeldet war).
 - Passkeys: nur öffentlicher Schlüssel, Gerätetyp und optionaler Name; die Biometrie bleibt auf dem Handy.
-- Einladungen: nur Hash des Tokens; abgelaufene/benutzte werden beim nächsten Link im Betrieb gelöscht. TODO (Strang 4, pg-boss): täglicher Aufräum-Job für Einladungen, abgelaufene Sitzungen und Prüfwerte.
+- Einladungen: nur Hash des Tokens; abgelaufene offene werden beim nächsten Link im Betrieb gelöscht, benutzte bleiben als Nachweis (wer wurde wann eingerichtet). TODO (Strang 4, pg-boss): täglicher Aufräum-Job für Einladungen, abgelaufene Sitzungen und Prüfwerte.
 - E-Mail ist freiwillig (nur für spätere Microsoft-Anmeldung).
 
 ## WinWorker-Import

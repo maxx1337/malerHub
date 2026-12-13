@@ -17,7 +17,7 @@ const baseSchema = z.object({
   /** Pool-Größe. PGlite erlaubt nur 1 Verbindung – das setzen `pnpm dev` und E2E selbst. */
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
   /** Öffentliche Adresse der App (Basis für Einladungslinks, Passkey-Domain, Cookies). */
-  APP_URL: z.url().default("http://localhost:3000"),
+  APP_URL: z.url().optional(),
   /** Signiert Sitzungs-Cookies. Mindestens 32 Zeichen, z. B. `openssl rand -base64 32`. */
   BETTER_AUTH_SECRET: z.string().min(32).optional(),
 });
@@ -27,8 +27,20 @@ export const serverEnvSchema = baseSchema
     if (env.NODE_ENV === "production" && !env.BETTER_AUTH_SECRET) {
       ctx.addIssue({ code: "custom", path: ["BETTER_AUTH_SECRET"], message: "in Produktion Pflicht" });
     }
+    // Passkey-Domain, Cookies und Einladungslinks hängen daran: in Produktion ausdrücklich und HTTPS.
+    if (env.NODE_ENV === "production") {
+      if (!env.APP_URL) {
+        ctx.addIssue({ code: "custom", path: ["APP_URL"], message: "in Produktion Pflicht" });
+      } else if (!isLocalUrl(env.APP_URL) && URL.parse(env.APP_URL)?.protocol !== "https:") {
+        ctx.addIssue({ code: "custom", path: ["APP_URL"], message: "in Produktion nur https" });
+      }
+    }
   })
-  .transform((env) => ({ ...env, BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET ?? DEV_AUTH_SECRET }));
+  .transform((env) => ({
+    ...env,
+    APP_URL: env.APP_URL ?? "http://localhost:3000",
+    BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET ?? DEV_AUTH_SECRET,
+  }));
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
