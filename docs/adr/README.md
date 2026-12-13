@@ -17,3 +17,4 @@ Neue Entscheidung = neue Datei; alte nicht umschreiben, sondern als „ersetzt d
 | 0010 | [WinWorker nur lesend über Sync-Dienst](0010-winworker-readonly.md) | angenommen |
 | 0011 | [Rollen als feste Referenztabelle](0011-rollen.md) | angenommen |
 | 0012 | [TypeScript 6.0 statt 7.0](0012-typescript-6.md) | angenommen |
+| 0013 | [WinWorker-Sync: Schnappschuss-Vertrag und Schreibschutz](0013-winworker-sync-vertrag.md) | angenommen |
