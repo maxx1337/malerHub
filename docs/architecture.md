@@ -13,8 +13,8 @@
 |---|---|
 | `apps/web` | Next.js (App Router), UI + API. DB-Zugriff nur über `src/server/db.ts` → `withTenant`. |
 | `packages/db` | Drizzle-Schema, Policies, Migrationen, `withTenant`, Seed, Test-Helfer, PGlite-Dev-Server. |
-| `packages/shared` | Gemeinsamer Code ohne DB (Env-Prüfung mit Zod, später Validierung/Typen). |
-| `packages/sync-winworker` | Sync-Dienst fürs Büro (Strang 6, Gerüst). |
+| `packages/shared` | Gemeinsamer Code ohne DB: Env-Prüfung (`./env`), Import-Vertrag WinWorker (`./winworker-import`). |
+| `packages/sync-winworker` | Sync-Dienst fürs Büro: liest WinWorker nur lesend, sendet Schnappschüsse an die Import-API ([README](../packages/sync-winworker/README.md), [ADR 0013](adr/0013-winworker-sync-vertrag.md)). Abfragen bis 16.12.2026 Platzhalter, bis dahin Mock-Daten. |
 
 ### Exporte von `@malerhub/db`
 

@@ -15,6 +15,12 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - Keine Auswertungen wie „wer meldet wie oft“, keine Ranglisten, keine Aktivitätsstatistiken pro Person.
 - Keine Bewegungsprofile. Standort nur, wo zwingend nötig, nur letzter bekannter Ort als Lager/Baustelle, kurze Aufbewahrung, Zugriffe protokolliert. `Permissions-Policy` sperrt Geolocation standardmäßig.
 
+## WinWorker-Import
+
+- Nur Felder aus dem Vertrag `@malerhub/shared/winworker-import` (unbekannte Felder werden abgelehnt). Mitarbeitende: externe ID, Personalnummer, Vor-/Nachname, aktiv – keine Kontakt-, Geburts- oder Lohndaten. Kunden: nur ID + Name und nur mit aktiver Baustelle.
+- Nur aktive Mitarbeitende und Baustellen werden übertragen; Ausgeschiedene fehlen im nächsten Schnappschuss.
+- Sync-Logs enthalten nur Entitäten, Anzahlen, Zeilenpositionen und Feldnamen.
+
 ## Logs
 
 - Keine personenbezogenen Daten in Logs (keine Namen, E-Mails, Telefonnummern, Fotos, Tokens). IDs sind erlaubt.
