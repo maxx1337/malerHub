@@ -1,6 +1,8 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { runWithTenant } from "../src/admin";
 import { auditLog, tenants, users } from "../src/schema";
+import { seed } from "../src/seed";
 import { createTestDatabase, queryRows, SEED, seedContext, type TestDatabase } from "../src/testing";
 
 let t: TestDatabase;
@@ -77,7 +79,8 @@ describe("RLS-Grundgerüst", () => {
   });
 
   it("Kontext gilt nur innerhalb der Transaktion", async () => {
-    await t.app.withTenant(seedContext("aAdmin"), async () => {});
+    // Gleiche Verbindung für Setzen und Prüfen (owner), sonst wäre der Test wirkungslos.
+    await runWithTenant(t.owner, seedContext("aAdmin"), async () => {});
     const list = await queryRows<{ v: string | null }>(
       t.owner,
       sql`select current_setting('app.tenant_id', true) as v`,
@@ -107,6 +110,28 @@ describe("tenants", () => {
       tx.update(tenants).set({ name: "gehackt" }).where(eq(tenants.id, SEED.tenants.b.id)).returning(),
     );
     expect(updated).toHaveLength(0);
+  });
+
+  it("Admin kann Status, Slug und Einstellungen nicht ändern (nur Betreiber)", async () => {
+    for (const set of [{ status: "suspended" as const }, { slug: "neu" }, { settings: { modules: ["x"] } }]) {
+      await expectDbError(
+        t.app.withTenant(seedContext("aAdmin"), (tx) =>
+          tx.update(tenants).set(set).where(eq(tenants.id, SEED.tenants.a.id)),
+        ),
+        /permission denied/i,
+      );
+    }
+  });
+
+  it("Admin kann den Namen des eigenen Mandanten ändern", async () => {
+    const updated = await t.app.withTenant(seedContext("aAdmin"), (tx) =>
+      tx
+        .update(tenants)
+        .set({ name: SEED.tenants.a.name })
+        .where(eq(tenants.id, SEED.tenants.a.id))
+        .returning({ id: tenants.id }),
+    );
+    expect(updated).toHaveLength(1);
   });
 
   it("Worker kann den eigenen Mandanten nicht ändern", async () => {
@@ -156,6 +181,20 @@ describe("users", () => {
     );
   });
 
+  it("E-Mail ist pro Mandant eindeutig, ohne Groß-/Kleinschreibung", async () => {
+    await expectDbError(
+      t.app.withTenant(seedContext("aOffice"), (tx) =>
+        tx.insert(users).values({
+          tenantId: SEED.tenants.a.id,
+          roleKey: "worker",
+          displayName: "Doppelt",
+          email: "AWORKER1@example.test",
+        }),
+      ),
+      /users_tenant_email_lower_uq|duplicate key/i,
+    );
+  });
+
   it("Büro A kann Mitarbeitende in A anlegen", async () => {
     const [created] = await t.app.withTenant(seedContext("aOffice"), (tx) =>
       tx
@@ -175,9 +214,11 @@ describe("audit_log", () => {
     expect(rows.every((r) => r.tenantId === SEED.tenants.a.id)).toBe(true);
   });
 
-  it("Worker sieht keine Audit-Einträge", async () => {
-    const rows = await t.app.withTenant(seedContext("aWorker1"), (tx) => tx.select().from(auditLog));
-    expect(rows).toHaveLength(0);
+  it("Worker, Büro und Geschäftsführung sehen keine Audit-Einträge", async () => {
+    for (const key of ["aWorker1", "aOffice", "aManagement"] as const) {
+      const rows = await t.app.withTenant(seedContext(key), (tx) => tx.select().from(auditLog));
+      expect(rows, key).toHaveLength(0);
+    }
   });
 
   it("Eintrag nur im eigenen Namen", async () => {
@@ -203,5 +244,15 @@ describe("audit_log", () => {
       t.app.withTenant(seedContext("aAdmin"), (tx) => tx.delete(auditLog)),
       /permission denied/i,
     );
+  });
+});
+
+describe("seed", () => {
+  it("ist idempotent", async () => {
+    const count = async () =>
+      (await queryRows<{ n: number }>(t.owner, sql`select count(*)::int as n from audit_log`))[0]?.n;
+    const before = await count();
+    await seed(t.owner);
+    expect(await count()).toBe(before);
   });
 });

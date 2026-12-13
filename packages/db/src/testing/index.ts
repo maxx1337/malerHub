@@ -4,6 +4,8 @@
  * Standard: PGlite im Speicher.
  * Mit TEST_DATABASE_URL (echtes Postgres, z. B. CI-Service): pro Aufruf eine
  * eigene Datenbank anlegen, migrieren, seeden und am Ende wieder löschen.
+ * Die App-Sicht verbindet sich dort wie in Produktion über eine Login-Rolle
+ * ohne Superuser-Rechte (`app_login`, Mitglied von `app_user`).
  */
 import { randomBytes } from "node:crypto";
 import type { SQL } from "drizzle-orm";
@@ -14,6 +16,10 @@ import { type AppDatabase, toAppDatabase } from "../tenant";
 import type { AnyDatabase } from "../types";
 
 export { SEED, type SeedUserKey, seedContext } from "../seed";
+
+/** Nur für Tests: Login-Rolle, wie sie der Betrieb in Produktion anlegt. */
+const TEST_LOGIN_ROLE = "app_login";
+const TEST_LOGIN_PASSWORD = "app_login_test";
 
 export interface TestDatabase {
   /** Owner-Zugriff ohne RLS-Kontext (nur für Arrange/Assert in Tests). */
@@ -37,22 +43,56 @@ export async function createTestDatabase(opts: { seed?: boolean } = {}): Promise
 
   const dbName = `malerhub_test_${randomBytes(6).toString("hex")}`;
   const admin = postgres(baseUrl, { max: 1, onnotice: () => {} });
-  await admin.unsafe(`create database ${dbName}`);
-  const url = new URL(baseUrl);
-  url.pathname = `/${dbName}`;
-  await migratePostgresUrl(url.toString());
-  const { db, close } = connectPostgres(url.toString(), { max: 1 });
-  if (doSeed) await seed(db);
-  return {
-    owner: db,
-    app: toAppDatabase(db, async () => {}),
-    driver: "postgres",
-    async close() {
-      await close();
-      await admin.unsafe(`drop database if exists ${dbName} with (force)`);
-      await admin.end();
-    },
+  const cleanups: (() => Promise<unknown>)[] = [];
+  const cleanup = async () => {
+    for (const fn of cleanups.reverse()) await fn().catch(() => {});
+    await admin.unsafe(`drop database if exists ${dbName} with (force)`);
+    await admin.end();
   };
+
+  try {
+    await admin.unsafe(`create database ${dbName}`);
+    const ownerUrl = new URL(baseUrl);
+    ownerUrl.pathname = `/${dbName}`;
+    await migratePostgresUrl(ownerUrl.toString());
+
+    const owner = connectPostgres(ownerUrl.toString(), { max: 1 });
+    cleanups.push(owner.close);
+    if (doSeed) await seed(owner.db);
+
+    await ensureLoginRole(admin);
+    const appUrl = new URL(ownerUrl);
+    appUrl.username = TEST_LOGIN_ROLE;
+    appUrl.password = TEST_LOGIN_PASSWORD;
+    const app = connectPostgres(appUrl.toString(), { max: 1 });
+    cleanups.push(app.close);
+
+    return {
+      owner: owner.db,
+      app: toAppDatabase(app.db, async () => {}),
+      driver: "postgres",
+      close: cleanup,
+    };
+  } catch (err) {
+    await cleanup();
+    throw err;
+  }
+}
+
+async function ensureLoginRole(admin: postgres.Sql): Promise<void> {
+  await admin.unsafe(`
+    DO $$
+    BEGIN
+      IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = '${TEST_LOGIN_ROLE}') THEN
+        CREATE ROLE ${TEST_LOGIN_ROLE} LOGIN PASSWORD '${TEST_LOGIN_PASSWORD}'
+          NOSUPERUSER NOBYPASSRLS NOCREATEDB NOCREATEROLE;
+      END IF;
+    EXCEPTION WHEN duplicate_object OR unique_violation THEN
+      NULL;
+    END
+    $$;
+  `);
+  await admin.unsafe(`GRANT app_user TO ${TEST_LOGIN_ROLE}`);
 }
 
 /** Rohes SQL ausführen und Zeilen treiberunabhängig zurückgeben (PGlite vs. postgres-js). */

@@ -61,6 +61,7 @@ export async function seed(db: AnyDatabase): Promise<void> {
     .insert(auditLog)
     .values([
       {
+        id: u(901),
         tenantId: SEED.tenants.a.id,
         actorUserId: SEED.users.aOffice.id,
         action: "create",
@@ -68,6 +69,7 @@ export async function seed(db: AnyDatabase): Promise<void> {
         entityId: SEED.users.aWorker1.id,
       },
       {
+        id: u(902),
         tenantId: SEED.tenants.b.id,
         actorUserId: SEED.users.bOffice.id,
         action: "create",

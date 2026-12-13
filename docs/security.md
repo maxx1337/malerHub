@@ -5,6 +5,16 @@
 1. **App-Autorisierung:** zentrale Prüfung von Tenant, Rolle, Besitz pro Anfrage (kommt mit Strang 2).
 2. **Postgres-RLS** ([ADR 0005](adr/0005-rls-zusaetzlich.md)).
 
+### Datenbank-Rollen
+
+| Rolle | Zweck |
+|---|---|
+| `app_user` | NOLOGIN-Gruppenrolle, Träger aller Policies und `GRANT`s. Kein Superuser, kein `BYPASSRLS`. Angelegt in Migration 0000. |
+| Login-Rolle der App (z. B. `app_login`) | `LOGIN`, Mitglied von `app_user` (`GRANT app_user TO app_login`), sonst keine Rechte. Steht in `DATABASE_URL`. Anlage mit Passwort durch den Betrieb (Strang 5), nicht per Migration. |
+| Owner-/Migrationsrolle | Besitzt die Tabellen, führt Migrationen und Seed aus (`MIGRATION_DATABASE_URL`). Wegen `FORCE RLS` sieht sie ohne `BYPASSRLS` keine Zeilen; Festlegung in Strang 5 (offen). |
+
+Der Postgres-CI-Job verbindet die App-Sicht der Tests über eine solche Login-Rolle (`app_login`) – wie in Produktion.
+
 ### So funktioniert `withTenant`
 
 ```ts

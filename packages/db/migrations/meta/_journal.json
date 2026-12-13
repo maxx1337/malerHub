@@ -22,6 +22,13 @@
       "when": 1797200610881,
       "tag": "0002_rls_force_und_rechte",
       "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1797202822886,
+      "tag": "0003_email_ci_audit_admin",
+      "breakpoints": true
     }
   ]
 }

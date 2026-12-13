@@ -42,6 +42,6 @@ Die Registry selbst entsteht mit dem ersten Modul (Strang 4).
 | Tabelle | Inhalt | RLS (app_user) |
 |---|---|---|
 | `roles` | feste Rollen (global) | nur lesen |
-| `tenants` | Betriebe | eigener Mandant lesen; ändern nur `admin` |
-| `users` | Mitarbeitende (minimal: Name, E-Mail, Rolle, Status) | `admin/office/management`: alle im Mandanten; `worker`: nur sich; anlegen/ändern `admin/office` (Büro nie → Admin); löschen `admin` |
-| `audit_log` | wer hat was wann angesehen/geändert | lesen `admin/management`; anhängen nur im eigenen Namen; kein UPDATE/DELETE |
+| `tenants` | Betriebe | eigener Mandant lesen; `admin` darf nur `name` ändern (Status, Slug, Einstellungen/Module pflegt der Betreiber) |
+| `users` | Mitarbeitende (minimal: Name, E-Mail, Rolle, Status; E-Mail eindeutig pro Mandant ohne Groß-/Kleinschreibung) | `admin/office/management`: alle im Mandanten; `worker`: nur sich; anlegen/ändern `admin/office` (Büro nie → Admin); löschen `admin` |
+| `audit_log` | wer hat was wann angesehen/geändert | lesen nur `admin` (keine Auswertung durch Vorgesetzte); anhängen nur im eigenen Namen; kein UPDATE/DELETE |

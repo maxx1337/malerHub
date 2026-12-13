@@ -32,7 +32,8 @@ export const auditLog = pgTable(
     pgPolicy("audit_log_select_admin", {
       for: "select",
       to: appUser,
-      using: sql`${t.tenantId} = ${currentTenantId} and ${roleIn("admin", "management")}`,
+      // Nur admin: keine personenbezogenen Auswertungen durch Vorgesetzte (Verhaltenskontrolle).
+      using: sql`${t.tenantId} = ${currentTenantId} and ${roleIn("admin")}`,
     }),
   ],
 ).enableRLS();

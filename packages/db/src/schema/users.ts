@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { index, pgPolicy, pgTable, text, timestamp, unique, uuid } from "drizzle-orm/pg-core";
+import { index, pgPolicy, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
 import { appUser, currentTenantId, currentUserId, roleIn } from "./_rls";
 import { roles } from "./roles";
 import { tenants } from "./tenants";
@@ -28,7 +28,8 @@ export const users = pgTable(
   },
   (t) => [
     index("users_tenant_idx").on(t.tenantId),
-    unique("users_tenant_email_uq").on(t.tenantId, t.email),
+    // E-Mail eindeutig pro Mandant, ohne Groß-/Kleinschreibung.
+    uniqueIndex("users_tenant_email_lower_uq").on(t.tenantId, sql`lower(${t.email})`),
     // Büro, Geschäftsführung, Admin sehen alle im Betrieb; Worker nur sich selbst.
     pgPolicy("users_select", {
       for: "select",

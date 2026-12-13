@@ -18,7 +18,10 @@ ALTER TABLE "audit_log" FORCE ROW LEVEL SECURITY;
 -- Minimale Rechte für die App-Rolle. RLS-Policies schränken zusätzlich auf Zeilen ein.
 GRANT SELECT ON "roles" TO app_user;
 --> statement-breakpoint
-GRANT SELECT, UPDATE ON "tenants" TO app_user;
+GRANT SELECT ON "tenants" TO app_user;
+--> statement-breakpoint
+-- Status, Slug und Einstellungen (Module = Lizenz) pflegt nur der Betreiber.
+GRANT UPDATE ("name", "updated_at") ON "tenants" TO app_user;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "users" TO app_user;
 --> statement-breakpoint

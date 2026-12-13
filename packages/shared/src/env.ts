@@ -6,15 +6,20 @@ import { z } from "zod";
  */
 export const serverEnvSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
-  /** Verbindung der App (Rolle app_user in Produktion). */
+  /**
+   * Verbindung der App. In Produktion eine Login-Rolle (z. B. `app_login`), die
+   * Mitglied von `app_user` ist – `app_user` selbst ist NOLOGIN.
+   */
   DATABASE_URL: z.url(),
-  /** Pool-Größe. PGlite (Dev/Test) erlaubt nur 1 Verbindung. */
-  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(1),
+  /** Pool-Größe. Standard: 10 in Produktion, sonst 1 (PGlite erlaubt nur 1 Verbindung). */
+  DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).optional(),
   /** Separate Owner-Verbindung nur für Migrationen/Seed. */
   MIGRATION_DATABASE_URL: z.url().optional(),
 });
 
-export type ServerEnv = z.infer<typeof serverEnvSchema>;
+export type ServerEnv = Omit<z.infer<typeof serverEnvSchema>, "DATABASE_POOL_MAX"> & {
+  DATABASE_POOL_MAX: number;
+};
 
 export function parseServerEnv(source: Record<string, string | undefined>): ServerEnv {
   const result = serverEnvSchema.safeParse(source);
@@ -23,5 +28,9 @@ export function parseServerEnv(source: Record<string, string | undefined>): Serv
     const names = [...new Set(result.error.issues.map((i) => i.path.join(".")))].join(", ");
     throw new Error(`Ungültige oder fehlende Umgebungsvariablen: ${names}`);
   }
-  return result.data;
+  const data = result.data;
+  return {
+    ...data,
+    DATABASE_POOL_MAX: data.DATABASE_POOL_MAX ?? (data.NODE_ENV === "production" ? 10 : 1),
+  };
 }
