@@ -21,6 +21,7 @@
 
 - `@malerhub/db` – App-API: `createAppDatabase`, Typen, Schema, `writeAudit`.
 - `@malerhub/db/admin` – Owner-Zugriff ohne Mandant (Migration, Seed, Skripte). **In `apps/*` verboten.**
+- `@malerhub/db/import` – Import-API (`withImportKey`, `receiveChunk`, Schlüssel-Hash; Rolle `import_service`). In `apps/*` nur `src/server/db.ts` und `src/server/import-api.ts`.
 - `@malerhub/db/auth` – Anmeldeschicht (`withAuthService`, Rolle `auth_service`, `createDatabases`). In `apps/*` nur `src/server/db.ts`.
 - `@malerhub/db/testing` – `createTestDatabase()`, `SEED`, `seedContext()`, `queryRows()`.
 
@@ -51,6 +52,9 @@ Die Registry selbst entsteht mit dem ersten Modul (Strang 4).
 | `passkeys` | öffentliche Passkey-Schlüssel | `auth_service`: alles; App: eigene, Admin/Büro sehen „eingerichtet“ und dürfen löschen (Büro nie bei Admins) |
 | `accounts` | verknüpfte Anmeldedienste (Entra, folgt) | `auth_service`: alles; App: eigene, ohne Tokens |
 | `verifications` | kurzlebige Prüfwerte (WebAuthn-Challenges), ohne `tenant_id` | nur `auth_service` |
+| `import_api_keys` | API-Schlüssel der Import-API (nur Hash + Präfix) | Admin: sehen (ohne Hash), widerrufen; `import_service`: gültige Schlüssel per Hash finden; Anlage nur Betreiber |
+| `import_runs` | Sync-Läufe je Entität (Blöcke, Zeilenzahl, Status `receiving`/`complete`/`held`) | Admin/Büro: sehen; `import_service`: alles im Mandanten des Schlüssels |
+| `import_staging_rows` | empfangene Stammdaten (JSONB, Vertrag v1), nur neuester Schnappschuss | nur `import_service`; App kein Zugriff |
 | `invitations` | Einladungslinks (nur Token-Hash, 24 h, einmalig) | Admin/Büro: anlegen/sehen/löschen im Betrieb (Büro nie für Admins); `auth_service`: einlösen (`used_at`) |
 
 ## Anmeldung (Strang 2, [ADR 0014](adr/0014-anmeldung.md))

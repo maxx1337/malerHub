@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- Import-API für den WinWorker-Sync (`POST /api/import/winworker/v1`): API-Schlüssel pro Betrieb (nur Hash, Betreiber-Skript `pnpm db:import-key`), Rolle `import_service` mit RLS, Staging-Tabellen mit Schnappschuss-Regeln (idempotent, `held` bei starker Schrumpfung, Aufbewahrung nur neuester Stand), Rate Limit, Body-Limit.
 - Anmeldung (Strang 2): Better Auth mit Passkey, Einladungslink (24 h, einmalig, QR-Code/WhatsApp), Team-Seite (Person anlegen, einladen, Zugang zurücksetzen), Rolle `auth_service` mit RLS, zentrale `authorize()`, Session → `TenantContext`, Betreiber-Skript `pnpm auth:invite`. Neue Env: `APP_URL`, `BETTER_AUTH_SECRET`.
 - WinWorker-Sync-Dienst (`packages/sync-winworker`): Read-only-Zugriff (mssql) mit vierfachem Schreibschutz, Mapping, Mock-Daten, Push an Import-API mit Wiederholung; Import-Vertrag v1 in `@malerhub/shared`. WinWorker-Abfragen noch Platzhalter (Termin 16.12.2026).
 - Fundament: Monorepo, PGlite-Dev-Setup, Basisschema (tenants, users, roles, audit_log) mit RLS und `withTenant`, Seed, Biome, Vitest, Playwright-Smoke-Test, CI.
