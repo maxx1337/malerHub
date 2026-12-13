@@ -1,6 +1,15 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { auditLog, invitations, passkeys, sessions, tenants, users, verifications } from "../src/schema";
+import {
+  auditLog,
+  entraConfigs,
+  invitations,
+  passkeys,
+  sessions,
+  tenants,
+  users,
+  verifications,
+} from "../src/schema";
 import {
   createTestDatabase,
   expectDbError,
@@ -263,6 +272,55 @@ describe("invitations", () => {
       t.auth.withAuthService((tx) =>
         tx.update(invitations).set({ userId: SEED.users.aAdmin.id }).where(eq(invitations.tokenHash, "x")),
       ),
+      /permission denied/i,
+    );
+  });
+});
+
+describe("entra_configs", () => {
+  beforeAll(async () => {
+    for (const [tenant, dir] of [
+      [SEED.tenants.a.id, "11111111-1111-4111-8111-111111111111"],
+      [SEED.tenants.b.id, "22222222-2222-4222-8222-222222222222"],
+    ] as const) {
+      await t.owner
+        .insert(entraConfigs)
+        .values({ tenantId: tenant, directoryId: dir, clientId: "client", clientSecretEnc: "v1:geheim" });
+    }
+  });
+
+  const pub = { tenantId: entraConfigs.tenantId, enabled: entraConfigs.enabled };
+
+  it("Admin sieht nur die eigene Konfiguration, ohne Secret", async () => {
+    const rows = await t.app.withTenant(seedContext("aAdmin"), (tx) => tx.select(pub).from(entraConfigs));
+    expect(rows.map((r) => r.tenantId)).toEqual([SEED.tenants.a.id]);
+    await expectDbError(
+      t.app.withTenant(seedContext("aAdmin"), (tx) => tx.select().from(entraConfigs)),
+      /permission denied/i,
+    );
+  });
+
+  it("Büro/Worker sehen nichts, niemand in der App darf ändern", async () => {
+    for (const key of ["aOffice", "aWorker1"] as const) {
+      const rows = await t.app.withTenant(seedContext(key), (tx) => tx.select(pub).from(entraConfigs));
+      expect(rows, key).toHaveLength(0);
+    }
+    await expectDbError(
+      t.app.withTenant(seedContext("aAdmin"), (tx) => tx.update(entraConfigs).set({ enabled: false })),
+      /permission denied/i,
+    );
+  });
+
+  it("auth_service liest Konfiguration und Betriebs-Kürzel, ändert nichts", async () => {
+    const rows = await t.auth.withAuthService((tx) =>
+      tx
+        .select({ secret: entraConfigs.clientSecretEnc, slug: tenants.slug })
+        .from(entraConfigs)
+        .innerJoin(tenants, eq(tenants.id, entraConfigs.tenantId)),
+    );
+    expect(rows).toHaveLength(2);
+    await expectDbError(
+      t.auth.withAuthService((tx) => tx.update(entraConfigs).set({ enabled: false })),
       /permission denied/i,
     );
   });
