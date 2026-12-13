@@ -1,0 +1,27 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1797200588391,
+      "tag": "0000_rls_basis",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1797202998344,
+      "tag": "0001_basisschema",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1797202999003,
+      "tag": "0002_rls_force_und_rechte",
+      "breakpoints": true
+    }
+  ]
+}

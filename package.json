@@ -1,0 +1,31 @@
+{
+  "name": "malerhub",
+  "private": true,
+  "type": "module",
+  "packageManager": "pnpm@10.28.0",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "dev": "tsx scripts/dev.ts",
+    "build": "pnpm -r --filter ./apps/* build",
+    "lint": "biome check .",
+    "lint:fix": "biome check --write .",
+    "typecheck": "pnpm -r typecheck",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "test:pg": "vitest run --project db",
+    "e2e": "pnpm --filter @malerhub/web e2e",
+    "db:generate": "pnpm --filter @malerhub/db generate",
+    "db:migrate": "pnpm --filter @malerhub/db migrate",
+    "db:seed": "pnpm --filter @malerhub/db seed",
+    "db:dev": "pnpm --filter @malerhub/db dev-server"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "^2.6.11",
+    "@types/node": "^22.20.8",
+    "tsx": "^4.23.16",
+    "typescript": "~6.0.3",
+    "vitest": "^5.1.2"
+  }
+}

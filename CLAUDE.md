@@ -1,0 +1,84 @@
+# MalerHub
+
+Mobile Web-App (PWA) für Handwerksbetriebe: Büro und Baustelle. Erster Pilot ist ein Malerbetrieb (~20 Mitarbeitende); später Lizenzierung an weitere Betriebe.
+**Mandantenfähig von Anfang an** (ein Tenant pro Betrieb). Keine betriebsspezifische Logik im Code – das gehört in Konfiguration/Daten, nie ins Repo.
+
+Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/security.md), [docs/privacy.md](docs/privacy.md), [docs/testing.md](docs/testing.md), Entscheidungen in [docs/adr/](docs/adr/README.md).
+
+## Nicht verhandelbar
+
+- **DSGVO:** Produktion in Deutschland (Hetzner). Datensparsamkeit, Löschfristen, Rollen-/Rechtekonzept. **Keine Personendaten in Logs.**
+- **Keine Leistungs-/Verhaltenskontrolle:** keine Auswertungen pro Person, keine Bewegungsprofile. Standort nur wenn zwingend, nur letzter Ort (Lager/Baustelle), kurz aufbewahrt, Zugriffe protokolliert.
+- **WinWorker:** nur **lesend** über separaten Sync-Dienst. Niemals in die WinWorker-DB schreiben.
+- **Riffado/OpenPlaud (AGPL):** nur Architektur-Vorbild, **kein Code übernehmen**.
+- **Keine echten Kundendaten** in Dev, Tests, CI oder Fremddiensten – nur generierte Seed-Daten.
+- **App-Sprache Deutsch**, einfache Sprache, große Touch-Ziele. Baustelle: Android; Geschäftsführung: iPhone.
+- **Vorher den Menschen fragen bei:** Schema-Änderungen mit Datenverlust, neuen externen Diensten mit Kosten, allem zu Standort-/Personendaten, Änderungen an RLS-Grundprinzipien, Abweichungen vom Stack.
+
+## Stack
+
+- Next.js 16 (App Router) + TypeScript 6 strict · Tailwind 4 + shadcn/ui (mobile first)
+- PostgreSQL + Drizzle ORM (versionierte SQL-Migrationen)
+- Better Auth (Passkey, Magic Link, Organization, Microsoft/Entra) – Strang 2
+- Hetzner Object Storage (S3, signierte URLs) · pg-boss · Web Push (VAPID) · Service Worker + Dexie (Outbox)
+- PGlite für Dev/Tests (kein Docker) · Vitest · Playwright · Biome
+- Produktion: Docker Compose auf Hetzner, Caddy · Später: H5P, pgvector
+- **Bewusst nicht:** Supabase ([ADR 0002](docs/adr/0002-kein-supabase.md))
+
+## Architektur
+
+- Monorepo (pnpm): `apps/web`, `packages/db`, `packages/shared`, `packages/sync-winworker`.
+- Hybrid: App + Daten in der Cloud; im Büro nur Sync-Dienst (nur ausgehend, API-Key pro Tenant → Import-API → Staging-Tabellen).
+- Rollen: `admin`, `office`, `management`, `worker` (eine pro Person).
+- Audit-Log für Ansehen/Ändern sensibler Daten (`writeAudit`, nur IDs, keine Inhalte).
+- **Mandantentrennung doppelt:** App-Autorisierung **und** Postgres-RLS. Jede Tabelle: `tenant_id`, `ENABLE`+`FORCE RLS`, Policies via `pgPolicy`. App nutzt Rolle `app_user` (kein Superuser/BYPASSRLS).
+- **DB-Zugriff in der App nur so:** `db().withTenant({ tenantId, userId, role }, (tx) => …)` (setzt `SET LOCAL ROLE app_user` + `app.tenant_id`/`app.user_id`/`app.role`). Roher Zugriff ist in `apps/*` per Biome verboten.
+
+## Befehle
+
+| Zweck | Befehl |
+|---|---|
+| Setup | `pnpm install` (Node ≥ 22, pnpm 10) |
+| Dev (PGlite + Next.js, Port 3000, DB 54329) | `pnpm dev` |
+| Nur DB-Server (PGlite, `./.pgdata`) | `pnpm db:dev` |
+| Tests Unit/Integration (PGlite) | `pnpm test` |
+| DB-Tests gegen echtes Postgres | `TEST_DATABASE_URL=postgres://… pnpm test:pg` |
+| E2E (Android-Viewport) | `pnpm e2e` |
+| Lint / Format-Fix | `pnpm lint` / `pnpm lint:fix` |
+| Typecheck | `pnpm typecheck` |
+| Migration erzeugen | `pnpm db:generate` (Custom: `pnpm --filter @malerhub/db exec drizzle-kit generate --custom --name=x`) |
+| Migration anwenden | `MIGRATION_DATABASE_URL=… pnpm db:migrate` |
+| Seed (nie in Produktion) | `MIGRATION_DATABASE_URL=… pnpm db:seed` |
+| Build | `pnpm build` |
+
+Lokale DB zurücksetzen: `.pgdata/` löschen, `pnpm dev` migriert und seedet neu.
+
+## Konventionen
+
+- **Ordner:** Schema `packages/db/src/schema/<tabelle>.ts`; Migrationen `packages/db/migrations`; DB-Tests `packages/db/test/*.test.ts`; App-Servercode `apps/web/src/server`; Module `apps/web/src/modules/<modul>`; E2E `apps/web/e2e`.
+- **Benennung:** Tabellen/Spalten `snake_case` (Plural-Tabellen), TS `camelCase`, Dateien `kebab-case`. UI-Texte und Kommentare Deutsch; Code-Bezeichner Englisch.
+- **Neues Modul:** Skill `neues-modul`. **Schema-Änderung:** Skill `db-migration`.
+- **RLS-Policies:** Bausteine aus `packages/db/src/schema/_rls.ts` (`appUser`, `currentTenantId`, `currentUserId`, `roleIn`). `FORCE RLS` + `GRANT`s per Custom-Migration. Tests mit `createTestDatabase()` / `seedContext()` (siehe docs/testing.md).
+- **Env:** neue Variablen in `packages/shared/src/env.ts` **und** `.env.example`.
+- **Commits:** klein, eine Sache, Präfix nach Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `ci:`), Beschreibung Deutsch. Arbeit per PR, nicht direkt auf `main`.
+
+## Definition of Done
+
+- [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` grün (E2E, wenn UI/Flows betroffen)
+- [ ] Neue/geänderte Tabelle: RLS-Policies **und** RLS-Test (Tenant A ≠ B, Worker nur Eigenes)
+- [ ] `pnpm db:generate` erzeugt keine weitere Migration
+- [ ] Keine Secrets, keine echten Daten, keine Personendaten in Logs
+- [ ] CLAUDE.md, docs/, Skills und CHANGELOG aktualisiert, falls sich etwas geändert hat
+
+## Skills (`.claude/skills/`)
+
+| Skill | Wann |
+|---|---|
+| `neues-modul` | neues Fachmodul / Feature-Bereich anlegen |
+| `db-migration` | jede Schema-/Migrations-/Policy-Änderung |
+| `release-check` | vor Release/Deployment |
+| `frontend-design` (Anthropic) | UI gestalten (Rahmen: einfache Sprache, große Touch-Ziele, Deutsch) |
+| `react-best-practices` (Vercel) | React/Next.js-Code schreiben oder prüfen (Performance) |
+| `webapp-testing` (Anthropic) | laufende App ad hoc im Browser prüfen; Tests im Repo bleiben Playwright/TypeScript |
+
+Herkunft/Lizenzen: `.claude/skills/SOURCES.md`. Projektregeln gehen öffentlichen Skills vor.
