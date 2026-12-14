@@ -9,7 +9,7 @@
  * Gibt nur den Link aus (Token steht nur dort, gespeichert wird der Hash).
  */
 import { parseArgs } from "node:util";
-import { auditLog, invitations, tenants, users } from "@malerhub/db";
+import { auditLog, invitations, type TenantTx, tenantAppUrl, tenants, users } from "@malerhub/db";
 import { connectPostgres, requireOwnerUrl } from "@malerhub/db/admin";
 import { and, eq, isNull, sql } from "drizzle-orm";
 import { hashInviteToken, INVITE_TTL_MS, inviteUrl, newInviteToken } from "../src/tokens";
@@ -63,7 +63,7 @@ try {
   if (!user || (tenantId && user.tenantId !== tenantId)) fail("Person nicht gefunden.");
 
   const token = newInviteToken();
-  await db.transaction(async (tx) => {
+  const linkBase = await db.transaction(async (tx) => {
     await tx.delete(invitations).where(and(eq(invitations.userId, user.id), isNull(invitations.usedAt)));
     const [inv] = await tx
       .insert(invitations)
@@ -82,8 +82,10 @@ try {
       entityId: inv?.id ?? null,
       details: { userId: user.id, by: "operator" },
     });
+    // Passkeys gelten pro Domain: bestätigte eigene Adresse des Betriebs, sonst APP_URL.
+    return tenantAppUrl(tx as unknown as TenantTx, user.tenantId, baseUrl);
   });
-  console.log(inviteUrl(baseUrl, token));
+  console.log(inviteUrl(linkBase, token));
 } finally {
   await close();
 }

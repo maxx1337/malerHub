@@ -50,6 +50,8 @@ Der Smoke-Test prüft: `app_login` hat ohne `SET ROLE` keine Rechte, als `app_us
 12. **Timer:** `sudo cp infra/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now malerhub-backup-full.timer malerhub-backup-diff.timer malerhub-dump.timer malerhub-restore-test.timer`
 13. **Betreiber-Oberfläche (optional, [ADR 0021](adr/0021-betreiber-oberflaeche.md)):** DNS-Eintrag für eine eigene Subdomain (z. B. `betreiber.example.de`) auf den Server, `MALERHUB_OPERATOR_DOMAIN` in `infra/.env` setzen, deployen. Konto anlegen: `infra/scripts/tool.sh operator --new "Name"`, Link auf dem eigenen Gerät öffnen und Passkey einrichten. Danach gehen Betrieb anlegen, Module, Import-Schlüssel, Entra und erster Admin auch im Browser. Sperren: `tool.sh operator --disable <id>`. Optional den Host in Caddy zusätzlich auf feste IP-Adressen beschränken.
 
+14. **Eigene Adresse eines Betriebs (optional, [ADR 0022](adr/0022-eigene-domains.md)):** In der Betreiber-Oberfläche beim Betrieb eintragen. Der Betrieb legt `CNAME` (auf den App-Host) und den angezeigten `TXT`-Eintrag an, danach „DNS prüfen“. Das Zertifikat holt Caddy beim ersten Aufruf (on-demand TLS). Passkeys gelten pro Domain: alle Personen des Betriebs brauchen danach einen neuen Einladungslink; bei Microsoft-Anmeldung die angezeigte Umleitungs-URI in der App-Registrierung ergänzen.
+
 ## Deployment
 
 ```bash

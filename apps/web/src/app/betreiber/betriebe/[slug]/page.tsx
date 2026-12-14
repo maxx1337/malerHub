@@ -1,3 +1,4 @@
+import { customDomainUrl, domainVerificationRecord } from "@malerhub/shared/custom-domain";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
@@ -10,9 +11,12 @@ import {
   createImportKeyAction,
   disableEntraAction,
   inviteAdminAction,
+  removeDomainAction,
   revokeImportKeyAction,
   saveEntraAction,
+  setDomainAction,
   updateTenantAction,
+  verifyDomainAction,
 } from "../../actions";
 import { Field, field, OperatorForm } from "../../operator-form";
 
@@ -35,7 +39,10 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
   const tenant = await operator.db.tenantBySlug(operator.id, slug);
   if (!tenant) notFound();
   const details = await operator.db.tenantDetails(operator.id, tenant.id);
-  const appUrl = serverEnv().APP_URL;
+  const defaultUrl = serverEnv().APP_URL;
+  const { domain } = details;
+  // Links und Microsoft-Rückleitung gelten für die Adresse, unter der der Betrieb arbeitet.
+  const appUrl = domain?.verifiedAt ? customDomainUrl(defaultUrl, domain.hostname) : defaultUrl;
 
   return (
     <Page title={tenant.name}>
@@ -144,6 +151,61 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
         </OperatorForm>
       </Section>
 
+      <Section title="Eigene Adresse">
+        {domain ? (
+          <>
+            <p className="text-lg font-semibold">
+              {domain.hostname} ·{" "}
+              {domain.verifiedAt ? `bestätigt ${date(domain.verifiedAt)}` : "noch nicht bestätigt"}
+            </p>
+            {!domain.verifiedAt && (
+              <>
+                <p className="text-base">Der Betrieb legt bei seinem DNS-Anbieter zwei Einträge an:</p>
+                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-xl bg-neutral-100 p-4 text-base">
+                  <dt className="font-semibold">CNAME</dt>
+                  <dd className="break-all">
+                    {domain.hostname} → {new URL(defaultUrl).hostname}
+                  </dd>
+                  <dt className="font-semibold">TXT</dt>
+                  <dd className="break-all">
+                    {domainVerificationRecord(domain.hostname)} ={" "}
+                    <span className="select-all">{domain.verificationToken}</span>
+                  </dd>
+                </dl>
+                <OperatorForm
+                  action={verifyDomainAction.bind(null, slug)}
+                  submitLabel="DNS prüfen und bestätigen"
+                />
+              </>
+            )}
+            <p className="text-base text-neutral-700">
+              Wichtig: Passkeys gelten nur für die Adresse, unter der sie eingerichtet wurden. Nach dem
+              Wechsel braucht jede Person einen neuen Einladungslink (Team → Login zurücksetzen).
+            </p>
+            <form action={removeDomainAction.bind(null, slug)}>
+              <Button type="submit" variant="danger">
+                Eigene Adresse entfernen
+              </Button>
+            </form>
+          </>
+        ) : (
+          <p className="text-base">Keine. Der Betrieb nutzt {new URL(defaultUrl).hostname}.</p>
+        )}
+        <OperatorForm
+          action={setDomainAction.bind(null, slug)}
+          submitLabel={domain ? "Adresse ändern" : "Adresse eintragen"}
+        >
+          <Field
+            label="Adresse"
+            name="hostname"
+            required
+            maxLength={253}
+            placeholder="app.betrieb.de"
+            hint="Ohne https://. Ändern setzt die Bestätigung zurück."
+          />
+        </OperatorForm>
+      </Section>
+
       <Section title="Microsoft-Anmeldung (Entra)">
         <p className="text-base">
           {details.entra
@@ -151,7 +213,8 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
             : "Nicht eingerichtet."}
         </p>
         <p className="text-base text-neutral-700">
-          Umleitungs-URI (Web): {new URL("/api/auth/entra/callback", appUrl).toString()}
+          Umleitungs-URI (Web): {new URL("/api/auth/entra/callback", defaultUrl).toString()}
+          {appUrl !== defaultUrl && ` und ${new URL("/api/auth/entra/callback", appUrl).toString()}`}
           <br />
           Anmelde-Link fürs Büro: {new URL(`/anmelden?betrieb=${tenant.slug}`, appUrl).toString()}
         </p>

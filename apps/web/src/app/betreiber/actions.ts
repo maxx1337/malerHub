@@ -7,12 +7,14 @@ import {
   newInviteToken,
   parseEncryptionKey,
 } from "@malerhub/auth";
+import { customDomainUrl, normalizeCustomDomain } from "@malerhub/shared/custom-domain";
 import { generateImportKey } from "@malerhub/shared/import-key";
 import { isValidTenantSlug } from "@malerhub/shared/tenant-slug";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import * as z from "zod";
 import { MODULES } from "@/modules/registry";
+import { hasVerificationRecord, newVerificationToken } from "@/server/domain-verification";
 import { serverEnv } from "@/server/env";
 import { type CurrentOperator, requireOperator } from "@/server/operator";
 
@@ -159,7 +161,11 @@ async function inviteLink(
     tokenHash: hashInviteToken(token),
     expiresAt: new Date(Date.now() + INVITE_TTL_MS),
   });
-  return ok ? inviteUrl(serverEnv().APP_URL, token) : null;
+  if (!ok) return null;
+  // Passkeys gelten pro Domain: Link auf die Adresse, unter der der Betrieb arbeitet.
+  const { domain } = await ctx.operator.db.tenantDetails(ctx.operator.id, ctx.tenantId);
+  const appUrl = serverEnv().APP_URL;
+  return inviteUrl(domain?.verifiedAt ? customDomainUrl(appUrl, domain.hostname) : appUrl, token);
 }
 
 const INVITE_HINT = "Einladungslink (24 Stunden gültig, nur einmal nutzbar) – nur jetzt sichtbar:";
@@ -194,4 +200,49 @@ export async function inviteAdminAction(
   if (!ctx || !userId.success) return fail("Admin nicht gefunden.");
   const link = await inviteLink(ctx, userId.data);
   return link ? done(slug, INVITE_HINT, link) : fail("Admin nicht gefunden oder gesperrt.");
+}
+
+export async function setDomainAction(
+  slug: string,
+  _prev: OperatorResult | null,
+  form: FormData,
+): Promise<OperatorResult> {
+  const ctx = await tenantOf(slug);
+  if (!ctx) return fail("Betrieb nicht gefunden.");
+  const hostname = normalizeCustomDomain(String(form.get("hostname") ?? ""));
+  if (!hostname) return fail("Bitte nur den Namen eintragen, z. B. app.betrieb.de (ohne https://).");
+  const env = serverEnv();
+  const reserved = [env.APP_URL, env.OPERATOR_URL].map((u) => (u ? new URL(u).hostname : null));
+  if (reserved.includes(hostname)) return fail("Diese Adresse gehört zu MalerHub selbst.");
+  const ok = await ctx.operator.db.setDomain(ctx.operator.id, ctx.tenantId, {
+    hostname,
+    verificationToken: newVerificationToken(),
+  });
+  if (!ok) return fail("Diese Adresse nutzt schon ein anderer Betrieb.");
+  return done(slug, "Gespeichert. Jetzt die DNS-Einträge anlegen und dann prüfen.");
+}
+
+export async function verifyDomainAction(
+  slug: string,
+  _prev: OperatorResult | null,
+  _form: FormData,
+): Promise<OperatorResult> {
+  const ctx = await tenantOf(slug);
+  if (!ctx) return fail("Betrieb nicht gefunden.");
+  const { domain } = await ctx.operator.db.tenantDetails(ctx.operator.id, ctx.tenantId);
+  if (!domain) return fail("Keine Adresse eingetragen.");
+  if (!(await hasVerificationRecord(domain.hostname, domain.verificationToken))) {
+    return fail("TXT-Eintrag noch nicht gefunden. Neue DNS-Einträge brauchen manchmal bis zu einer Stunde.");
+  }
+  if (!(await ctx.operator.db.markDomainVerified(ctx.operator.id, ctx.tenantId, domain.hostname))) {
+    return fail("Die Adresse wurde inzwischen geändert. Bitte Seite neu laden.");
+  }
+  return done(slug, "Bestätigt. Das Zertifikat wird beim ersten Aufruf automatisch erstellt.");
+}
+
+export async function removeDomainAction(slug: string): Promise<void> {
+  const ctx = await tenantOf(slug);
+  if (!ctx) return;
+  await ctx.operator.db.removeDomain(ctx.operator.id, ctx.tenantId);
+  revalidatePath(`/betreiber/betriebe/${slug}`);
 }

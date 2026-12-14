@@ -100,6 +100,11 @@ Regeln:
 
 Postgres nie öffentlich (kein veröffentlichter Port, App-Netz `internal`); Hetzner-Cloud-Firewall nur 80/443 (+ SSH mit Key, feste IPs); Caddy mit automatischem HTTPS/HSTS; Container ohne Capabilities, `no-new-privileges`, App-Dateisystem schreibgeschützt. Details: [operations.md](operations.md), Backups: [backup.md](backup.md).
 
+## Eigene Adressen der Betriebe ([ADR 0022](adr/0022-eigene-domains.md))
+
+- Gilt erst nach DNS-TXT-Nachweis; Caddy holt Zertifikate nur für bestätigte Domains (Ask-Endpunkt, von außen gesperrt).
+- Eigene Anmeldung je Domain: Passkeys (RP-ID) und Cookies gelten nur dort; Sitzungen nur für Personen des Betriebs, dem die Domain gehört.
+
 ## Betreiber-Oberfläche ([ADR 0021](adr/0021-betreiber-oberflaeche.md))
 
 - Nur unter `OPERATOR_URL` (eigener Host). `apps/web/src/proxy.ts` liefert `/betreiber` und `/api/betreiber` nur dort aus und dort nichts anderes; `getOperator()` prüft den Host zusätzlich.

@@ -4,6 +4,7 @@ import {
   licenseDrivers,
   pushSubscriptions,
   type TenantTx,
+  tenantAppUrl,
   users,
 } from "@malerhub/db";
 import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
@@ -154,7 +155,8 @@ async function tickTenant(deps: LicenseJobDeps, tenantId: string, summary: TickS
   }
 
   if ((claims.escalated > 0 || claims.expiring > 0) && claims.responsibleEmail) {
-    await deps.mailer.send(escalationMail(claims, deps.appUrl));
+    const appUrl = await deps.jobs.withTenant(tenantId, (tx) => tenantAppUrl(tx, tenantId, deps.appUrl));
+    await deps.mailer.send(escalationMail(claims, appUrl));
     summary.mails++;
   }
 

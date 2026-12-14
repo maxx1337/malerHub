@@ -4,7 +4,7 @@ import type { TenantContext } from "@malerhub/db";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
 import { cache } from "react";
-import { auth } from "./auth";
+import { authForHost } from "./auth";
 import { db } from "./db";
 
 export interface CurrentUser {
@@ -14,11 +14,15 @@ export interface CurrentUser {
 
 /** Sitzung → TenantContext (einmal pro Anfrage). `null` ohne gültige Anmeldung. */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  // headers() zuerst: macht die Seite dynamisch, bevor auth() die Server-Env liest (sonst Build ohne Env unmöglich).
+  // headers() zuerst: macht die Seite dynamisch, bevor authForHost() die Server-Env liest (sonst Build ohne Env unmöglich).
   const requestHeaders = await headers();
-  const session = await auth().api.getSession({ headers: requestHeaders });
+  const hostAuth = await authForHost(requestHeaders.get("host"));
+  if (!hostAuth) return null;
+  const session = await hostAuth.auth.api.getSession({ headers: requestHeaders });
   const ctx = await tenantContextFromSession(db(), session);
   if (!ctx || !session) return null;
+  // Eigene Adresse eines Betriebs: nur dessen Personen (ADR 0022).
+  if (hostAuth.tenantId !== undefined && hostAuth.tenantId !== ctx.tenantId) return null;
   return { ctx, displayName: session.user.name };
 });
 

@@ -63,3 +63,16 @@ export function operatorImportKey(): string {
   expect(key).toMatch(IMPORT_KEY_RE);
   return key;
 }
+
+/** SQL als Owner (nur für Testvorbereitung, die in Produktion ein Mensch/DNS erledigt). */
+export function ownerSql(statement: string): void {
+  const script =
+    "const sql = require('postgres')(process.env.MIGRATION_DATABASE_URL, { max: 1, onnotice: () => {} });" +
+    "sql.unsafe(process.argv[1]).then(() => sql.end(), (e) => { console.error(e.message); process.exit(1); });";
+  execFileSync("pnpm", ["--silent", "--filter", "@malerhub/db", "exec", "node", "-e", script, statement], {
+    env: {
+      ...process.env,
+      MIGRATION_DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`,
+    },
+  });
+}
