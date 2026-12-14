@@ -53,5 +53,5 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 
 ## Offene Punkte
 
-- Löschkonzept je Modul. Backups halten gelöschte Daten noch bis zu 31 Tage; Lösch-Jobs müssen nach einem Restore erneut laufen ([backup.md](backup.md)).
+- Löschkonzept je Modul. Backups halten gelöschte Daten noch bis ca. 35 Tage; Lösch-Jobs müssen nach einem Restore erneut laufen ([backup.md](backup.md)).
 - Verzeichnis von Verarbeitungstätigkeiten, AV-Verträge (Hetzner) – organisatorisch, außerhalb des Repos.

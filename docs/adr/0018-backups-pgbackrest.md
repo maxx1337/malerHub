@@ -12,4 +12,4 @@
 - **Owner-Rolle `app_owner` mit `BYPASSRLS`** (kein Superuser), weil alle Tabellen `FORCE RLS` haben und Migrationen/`pg_dump` alle Zeilen sehen müssen. Die App nutzt `app_login` (nur Mitglied von `app_user`). Ergänzt ADR 0005.
 - Postgres-Version wie im CI-Job (17).
 
-**Folgen:** Backups sind bis zu 31 Tage nach einer Löschung noch vorhanden (Löschkonzept berücksichtigt das). Der Smoke-Test `infra/test/smoke.sh` prüft den ganzen Ablauf in CI. Schlüssel (`BACKUP_CIPHER_PASS`, age-Identität) müssen offline gesichert sein.
+**Folgen:** Backups sind bis ca. 35 Tage nach einer Löschung noch vorhanden (Löschkonzept berücksichtigt das). Der Smoke-Test `infra/test/smoke.sh` prüft den ganzen Ablauf in CI. Schlüssel (`BACKUP_CIPHER_PASS`, age-Identität) müssen offline gesichert sein.

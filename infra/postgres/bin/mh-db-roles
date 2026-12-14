@@ -9,17 +9,16 @@
 #   auth_service  NOLOGIN – Anmeldeschicht/Better Auth (Migration 0003, ADR 0014).
 #   import_service NOLOGIN – Import-API des Sync-Dienstes (Migration 0009, ADR 0016).
 #   app_login     LOGIN – Verbindung der App (DATABASE_URL), wird nur per SET ROLE zu einer der drei.
-# Die NOLOGIN-Rollen (APP_ROLES) legt dieses Skript vorab an, weil app_owner kein CREATEROLE hat; die
+# Die NOLOGIN-Rollen (APP_ROLES in mh-roles.sh) legt dieses Skript vorab an, weil app_owner kein CREATEROLE hat; die
 # Migrationen prüfen IF NOT EXISTS und vergeben nur noch Rechte.
 set -euo pipefail
-
-# NOLOGIN-Rollen der App (Migrationen legen sie mit IF NOT EXISTS an). Neue Rolle: hier ergänzen.
-APP_ROLES="app_user,auth_service,import_service"
+# shellcheck source=SCRIPTDIR/mh-roles.sh
+. "$(dirname "$0")/mh-roles.sh"
 
 : "${MALERHUB_DB:?}" "${APP_OWNER_PASSWORD:?}" "${APP_LOGIN_PASSWORD:?}"
 
 psql -v ON_ERROR_STOP=1 --no-psqlrc -U "${POSTGRES_USER:-postgres}" -d postgres \
-  -v app_roles="{$APP_ROLES}" -v db="$MALERHUB_DB" -v owner_pw="$APP_OWNER_PASSWORD" -v login_pw="$APP_LOGIN_PASSWORD" <<'SQL'
+  -v app_roles="{$(IFS=,; echo "${APP_ROLES[*]}")}" -v db="$MALERHUB_DB" -v owner_pw="$APP_OWNER_PASSWORD" -v login_pw="$APP_LOGIN_PASSWORD" <<'SQL'
 SELECT 'CREATE ROLE app_owner LOGIN' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_owner') \gexec
 SELECT format('CREATE ROLE %I NOLOGIN', r) FROM unnest(:'app_roles'::text[]) AS r
  WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) \gexec

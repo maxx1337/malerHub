@@ -1,8 +1,11 @@
 # Nur für den Infra-Smoke-Test (infra/test/smoke.sh): S3-Attrappe mit eigener TLS-CA.
 # Ergänzt infra/compose.yaml; niemals in Produktion verwenden.
+# Dienste, die mit dem Object Storage sprechen, vertrauen der Test-CA.
 x-test-ca: &test-ca
-  PGBACKREST_REPO1_STORAGE_CA_FILE: /test-ca/ca.crt
-  SSL_CERT_FILE: /test-ca/ca.crt
+  environment:
+    PGBACKREST_REPO1_STORAGE_CA_FILE: /test-ca/ca.crt
+    SSL_CERT_FILE: /test-ca/ca.crt
+  volumes: ["${TEST_TMP}/ca:/test-ca:ro"]
 
 services:
   s3:
@@ -31,14 +34,7 @@ services:
         aliases: [s3.test]
 
   postgres:
-    environment: *test-ca
-    volumes: ["${TEST_TMP}/ca:/test-ca:ro"]
+    <<: *test-ca
     depends_on: [s3]
-
-  backup:
-    environment: *test-ca
-    volumes: ["${TEST_TMP}/ca:/test-ca:ro"]
-
-  restore-test:
-    environment: *test-ca
-    volumes: ["${TEST_TMP}/ca:/test-ca:ro"]
+  backup: *test-ca
+  restore-test: *test-ca

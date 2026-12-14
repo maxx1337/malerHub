@@ -7,29 +7,31 @@
 #   4. Bericht (Markdown + JSON) schreiben. Inhalt: nur Tabellennamen und Zeilenzahlen, keine Daten.
 # Exit-Code != 0, wenn eine Prüfung fehlschlägt.
 set -uo pipefail
+# shellcheck source=SCRIPTDIR/mh-roles.sh
+. "$(dirname "$0")/mh-roles.sh"
 
 : "${MALERHUB_DB:?}" "${PGBACKREST_PG1_PATH:?}"
+DATA="$PGBACKREST_PG1_PATH"
 REPORT_DIR="${RESTORE_REPORT_DIR:-/reports}"
 MAX_BACKUP_AGE_H="${RESTORE_MAX_BACKUP_AGE_HOURS:-192}" # 8 Tage: wöchentliches Full + tägliches Diff
 MAX_DUMP_AGE_H="${RESTORE_MAX_DUMP_AGE_HOURS:-48}"
 SOCKET_DIR=/tmp/restore-socket
-DATA="$PGBACKREST_PG1_PATH"
+work=/tmp/restore-work
 
 if [ "$(id -u)" = "0" ]; then
-  install -d -o postgres -g postgres -m 0700 "$DATA" "$SOCKET_DIR"
+  install -d -o postgres -g postgres -m 0700 "$DATA" "$SOCKET_DIR" "$work"
   install -d -o postgres -g postgres -m 0755 "$REPORT_DIR"
-  install -d -o postgres -g postgres -m 0700 /tmp/restore-work
   exec gosu postgres "$0" "$@"
 fi
 
 started_epoch="$(date -u +%s)"
 stamp="$(date -u +%Y%m%dT%H%M%SZ)"
-work=/tmp/restore-work
 failures=()
 declare -A facts=()
 tables_md=""
 
 fail() { failures+=("$1"); echo "FEHLER: $1" >&2; }
+abort() { fail "$1"; exit 1; } # Bericht schreibt der EXIT-Trap
 psql_q() { psql --no-psqlrc -X -qAt -h "$SOCKET_DIR" -U postgres -v ON_ERROR_STOP=1 "$@"; }
 hours_since() { echo $(( ($(date -u +%s) - $1) / 3600 )); }
 
@@ -70,11 +72,10 @@ write_report() {
       printf -- '- %s\n' "${failures[@]}"
     fi
   } >"$md"
-  local facts_json
-  facts_json="$(for k in "${!facts[@]}"; do printf '%s\0%s\0' "$k" "${facts[$k]}"; done |
-    jq -Rs 'split("\u0000") | .[:-1] | [range(0; length; 2) as $i | {(.[$i]): .[$i+1]}] | add // {}')"
+  local facts_args=() k
+  for k in "${!facts[@]}"; do facts_args+=(--arg "$k" "${facts[$k]}"); done
   jq -n --arg result "$result" --arg stamp "$stamp" --argjson duration "$duration" \
-    --argjson facts "$facts_json" --argjson pitr "$(rows_json "$work/pitr.txt")" --argjson dump "$(rows_json "$work/dump.txt")" \
+    --argjson facts "$(jq -n '$ARGS.named' "${facts_args[@]}")" --argjson pitr "$(rows_json "$work/pitr.txt")" --argjson dump "$(rows_json "$work/dump.txt")" \
     --args '{result: $result, stamp: $stamp, duration_s: $duration, facts: $facts,
       rows: {pitr: $pitr, dump: $dump}, failures: $ARGS.positional}' \
     "${failures[@]}" >"$REPORT_DIR/restore-test-$stamp.json"
@@ -87,20 +88,18 @@ write_report() {
   echo "Restore-Test: $result (Bericht: $md)"
 }
 
-cleanup() {
+finish() {
+  write_report
   pg_ctl -D "$DATA" -m immediate stop >/dev/null 2>&1 || true
   rm -rf "${DATA:?}"/* "${work:?}"/* 2>/dev/null || true
+  [ "${#failures[@]}" -eq 0 ] || exit 1
 }
-trap cleanup EXIT
+trap finish EXIT
 
 # --- 1. Backup-Stand prüfen --------------------------------------------------------------
-info="$(pgbackrest info --output=json)" || { fail "pgbackrest info fehlgeschlagen"; write_report; exit 1; }
+info="$(pgbackrest info --output=json)" || abort "pgbackrest info fehlgeschlagen"
 last="$(jq -c '.[0].backup[-1] // empty' <<<"$info")"
-if [ -z "$last" ]; then
-  fail "kein pgBackRest-Backup vorhanden"
-  write_report
-  exit 1
-fi
+[ -n "$last" ] || abort "kein pgBackRest-Backup vorhanden"
 facts[backup_label]="$(jq -r .label <<<"$last")"
 facts[backup_type]="$(jq -r .type <<<"$last")"
 stop_epoch="$(jq -r .timestamp.stop <<<"$last")"
@@ -110,17 +109,12 @@ facts[backup_age_h]="$(hours_since "$stop_epoch")"
   fail "neuestes Backup ist ${facts[backup_age_h]} h alt (Grenze $MAX_BACKUP_AGE_H h)"
 
 # --- 2. PITR-Restore bis zum Ende des WAL-Archivs ------------------------------------------
-if ! pgbackrest restore --archive-mode=off --type=default --log-level-console=warn; then
-  fail "pgbackrest restore fehlgeschlagen"
-  write_report
-  exit 1
-fi
+pgbackrest restore --archive-mode=off --type=default --log-level-console=warn ||
+  abort "pgbackrest restore fehlgeschlagen"
 if ! pg_ctl -D "$DATA" -l "$work/postgres.log" -w -t 600 \
   -o "-c listen_addresses='' -c port=5432 -c unix_socket_directories=$SOCKET_DIR -c archive_mode=off" start >/dev/null; then
   tail -n 20 "$work/postgres.log" >&2
-  fail "wiederhergestelltes Postgres startet nicht"
-  write_report
-  exit 1
+  abort "wiederhergestelltes Postgres startet nicht"
 fi
 # Warten, bis die Wiederherstellung abgeschlossen ist (Promotion nach Ende des Archivs).
 for _ in $(seq 1 600); do
@@ -133,10 +127,11 @@ facts[restored_until]="$(psql_q -d postgres -c "select coalesce(to_char(pg_last_
 facts[migrations]="$(psql_q -d "$MALERHUB_DB" -c 'select count(*) from drizzle.__drizzle_migrations' 2>/dev/null || echo 0)"
 [ "${facts[migrations]}" -gt 0 ] || fail "keine angewendeten Migrationen gefunden"
 
-for role in app_owner app_user app_login; do
-  [ "$(psql_q -d postgres -c "select count(*) from pg_roles where rolname = '$role'")" = "1" ] ||
-    fail "Rolle $role fehlt"
-done
+missing_roles="$(psql_q -d postgres -v roles="{app_owner,app_login,$(IFS=,; echo "${APP_ROLES[*]}")}" <<'SQL'
+select string_agg(r, ' ') from unnest(:'roles'::text[]) r where not exists (select 1 from pg_roles where rolname = r)
+SQL
+)"
+[ -z "$missing_roles" ] || fail "Rollen fehlen: $missing_roles"
 facts[rls_unforced]="$(psql_q -d "$MALERHUB_DB" -c "select count(*) from pg_class c join pg_namespace n on n.oid = c.relnamespace
   where n.nspname = 'public' and c.relkind in ('r','p') and not c.relforcerowsecurity")"
 [ "${facts[rls_unforced]}" = "0" ] || fail "${facts[rls_unforced]} Tabelle(n) ohne FORCE RLS"
@@ -158,7 +153,7 @@ select format('select %L || ''|'' || count(*) from public.%I', c.relname, c.reln
  order by c.relname \gexec
 SQL
 }
-count_rows "$MALERHUB_DB" | sort >"$work/pitr.txt" || fail "Zeilen zählen fehlgeschlagen"
+count_rows "$MALERHUB_DB" | LC_ALL=C sort -t'|' -k1,1 >"$work/pitr.txt" || fail "Zeilen zählen fehlgeschlagen"
 
 # --- 3. pg_dump vom zweiten Ort -----------------------------------------------------------
 : >"$work/dump.txt"
@@ -174,12 +169,12 @@ if [ -n "${DUMP_REMOTE:-}" ] && [ -n "${DUMP_AGE_IDENTITY_FILE:-}" ]; then
     [ "${facts[dump_age_h]}" -le "$MAX_DUMP_AGE_H" ] ||
       fail "neuester pg_dump ist ${facts[dump_age_h]} h alt (Grenze $MAX_DUMP_AGE_H h)"
     mkdir -p "$work/dump"
-    if rclone copyto --s3-no-check-bucket "$DUMP_REMOTE/dumps/$latest" "$work/dump.tar.age" &&
-      age -d -i "$DUMP_AGE_IDENTITY_FILE" "$work/dump.tar.age" | tar -C "$work/dump" -xf - &&
+    if rclone cat --s3-no-check-bucket "$DUMP_REMOTE/dumps/$latest" |
+      age -d -i "$DUMP_AGE_IDENTITY_FILE" | tar -C "$work/dump" -xf - &&
       psql_q -d postgres -c "create database restore_check_dump" &&
       pg_restore -h "$SOCKET_DIR" -U postgres -d restore_check_dump --exit-on-error "$work/dump/db.dump"; then
       facts[dump_restore]="ok"
-      count_rows restore_check_dump | sort >"$work/dump.txt"
+      count_rows restore_check_dump | LC_ALL=C sort -t'|' -k1,1 >"$work/dump.txt"
     else
       facts[dump_restore]="Fehler"
       fail "pg_dump-Restore fehlgeschlagen"
@@ -190,12 +185,10 @@ else
 fi
 
 # Tabellenvergleich: gleiche Tabellen in beiden Restores (Zeilenzahlen dürfen abweichen, da Zeitpunkt verschieden).
-tables_md="$(join -t '|' -a 1 -a 2 -e '–' -o 0,1.2,2.2 "$work/pitr.txt" "$work/dump.txt" |
+tables_md="$(LC_ALL=C join -t '|' -a 1 -a 2 -e '–' -o 0,1.2,2.2 "$work/pitr.txt" "$work/dump.txt" |
   awk -F'|' '{ printf "| %s | %s | %s |\n", $1, $2, $3 }')"
 tables_md="${tables_md:+$tables_md$'\n'}"
 if [ "${facts[dump_restore]:-}" = "ok" ] && ! diff <(cut -d'|' -f1 "$work/pitr.txt") <(cut -d'|' -f1 "$work/dump.txt") >/dev/null; then
   fail "Tabellen im pg_dump weichen vom PITR-Restore ab"
 fi
-
-write_report
-[ "${#failures[@]}" -eq 0 ]
+# Bericht und Exit-Code: finish (EXIT-Trap)

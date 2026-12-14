@@ -8,14 +8,14 @@ set -euo pipefail
 
 cd "$(dirname "$0")/.."
 ref="${1:-origin/main}"
-dc() { docker compose "$@"; }
-envval() { sed -n "s/^$1=//p" .env | tail -n 1; }
-
 [ -f .env ] || { echo "infra/.env fehlt (Vorlage: infra/.env.example)." >&2; exit 1; }
 
+# Werte so, wie Compose sie auflöst (keine eigene .env-Auswertung).
+cfg="$(docker compose --profile tools config --format json)"
+domain="$(jq -er '.services.caddy.environment.MALERHUB_DOMAIN' <<<"$cfg")"
+report="$(jq -er '.services["restore-test"].volumes[] | select(.target == "/reports") | .source' <<<"$cfg")/latest.json"
+
 # Ohne erfolgreichen Restore-Test der letzten 31 Tage kein Release (siehe Skill release-check).
-report="$(envval RESTORE_REPORT_DIR)"
-report="${report:-/var/lib/malerhub/restore-reports}/latest.json"
 if [ "${ALLOW_WITHOUT_RESTORE_TEST:-0}" != "1" ]; then
   if [ ! -f "$report" ] || [ "$(jq -r .result "$report")" != "ERFOLGREICH" ] ||
     [ -n "$(find "$report" -mtime +31)" ]; then
@@ -27,26 +27,26 @@ fi
 
 git fetch --prune origin
 git -c advice.detachedHead=false checkout --detach "$ref"
-MALERHUB_VERSION="$(git rev-parse --short=12 HEAD)"
-export MALERHUB_VERSION
-echo "==> Version $MALERHUB_VERSION"
+version="$(git rev-parse --short=12 HEAD)"
+echo "==> Version $version"
 
-dc --profile tools build --pull
-dc up -d --wait postgres
+docker compose --profile tools build --pull
+docker compose up -d --wait postgres
 
 # Benannter Restore-Punkt: Ziel für Point-in-Time-Recovery, falls die Migration Daten beschädigt.
-dc exec -T postgres psql -X -qAt -U postgres -c "select pg_create_restore_point('deploy-$MALERHUB_VERSION')" >/dev/null
-
-dc exec -T postgres mh-db-roles
+docker compose exec -T postgres mh-backup restore-point "deploy-$version"
+docker compose exec -T postgres mh-db-roles
 # Migrationen laufen in einer Transaktion; bei einem Verbindungsabbruch ist ein zweiter Versuch sicher.
-dc --profile tools run --rm --no-deps migrate || { sleep 5; dc --profile tools run --rm --no-deps migrate; }
-dc up -d --wait --remove-orphans
+docker compose --profile tools run --rm --no-deps migrate ||
+  { echo "Migration: zweiter Versuch" >&2; sleep 5; docker compose --profile tools run --rm --no-deps migrate; }
+docker compose up -d --wait --remove-orphans
 
-domain="$(envval MALERHUB_DOMAIN)"
 for _ in $(seq 1 30); do
   if curl -fsS -m 5 "https://$domain/api/health" >/dev/null; then
-    echo "==> Deployment $MALERHUB_VERSION erfolgreich, https://$domain/api/health ist ok."
+    echo "==> Deployment $version erfolgreich, https://$domain/api/health ist ok."
+    # Vorherige :latest-Images sind jetzt unbenannt und werden entfernt (Platte läuft nicht voll).
     docker image prune -f >/dev/null
+    docker builder prune -f --filter until=168h >/dev/null
     exit 0
   fi
   sleep 2

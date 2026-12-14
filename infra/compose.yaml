@@ -73,7 +73,7 @@ services:
       target: runtime
       args:
         NODE_IMAGE: ${NODE_IMAGE:-node:22-bookworm-slim}
-    image: malerhub-web:${MALERHUB_VERSION:-latest}
+    image: malerhub-web:${MALERHUB_IMAGE_TAG:-latest}
     environment:
       NODE_ENV: production
       APP_URL: https://${MALERHUB_DOMAIN:?}
@@ -95,7 +95,7 @@ services:
   postgres:
     <<: *hardening
     build: ./postgres
-    image: malerhub-postgres:${MALERHUB_VERSION:-latest}
+    image: malerhub-postgres:${MALERHUB_IMAGE_TAG:-latest}
     # Kein "ports:" – Postgres ist von außen nie erreichbar.
     command:
       - postgres
@@ -144,7 +144,7 @@ services:
       target: migrate
       args:
         NODE_IMAGE: ${NODE_IMAGE:-node:22-bookworm-slim}
-    image: malerhub-migrate:${MALERHUB_VERSION:-latest}
+    image: malerhub-migrate:${MALERHUB_IMAGE_TAG:-latest}
     environment:
       MIGRATION_DATABASE_URL: postgres://app_owner:${APP_OWNER_PASSWORD:?}@postgres:5432/${MALERHUB_DB:-malerhub}
       # Für Betreiber-Skripte (infra/scripts/tool.sh)
@@ -159,7 +159,7 @@ services:
 
   backup:
     profiles: [tools]
-    image: malerhub-postgres:${MALERHUB_VERSION:-latest}
+    image: malerhub-postgres:${MALERHUB_IMAGE_TAG:-latest}
     entrypoint: []
     command: ["mh-pg-dump"]
     user: postgres
@@ -171,7 +171,6 @@ services:
       PGPASSWORD: ${APP_OWNER_PASSWORD:?}
       DUMP_AGE_RECIPIENT: ${DUMP_AGE_RECIPIENT:?}
       DUMP_RETENTION_DAYS: ${DUMP_RETENTION_DAYS:-30}
-    tmpfs: [/tmp]
     networks: [db, egress]
     depends_on:
       postgres:
@@ -179,7 +178,7 @@ services:
 
   restore-test:
     profiles: [tools]
-    image: malerhub-postgres:${MALERHUB_VERSION:-latest}
+    image: malerhub-postgres:${MALERHUB_IMAGE_TAG:-latest}
     entrypoint: []
     command: ["mh-restore-test"]
     environment:
@@ -187,10 +186,9 @@ services:
       PGBACKREST_PG1_PATH: /restore/data
       MALERHUB_DB: ${MALERHUB_DB:-malerhub}
       DUMP_AGE_IDENTITY_FILE: /run/secrets/dump_age_identity
-      RESTORE_REPORT_DIR: /reports
     volumes:
       - /restore
-      - ${RESTORE_REPORT_DIR:-/var/lib/malerhub/restore-reports}:/reports
+      - ${RESTORE_REPORT_DIR:?}:/reports
       - ${DUMP_AGE_IDENTITY_FILE:?}:/run/secrets/dump_age_identity:ro
     shm_size: 256mb
     # Kein Zugriff auf das Produktions-Netz der Datenbank – nur ausgehend zum Object Storage.

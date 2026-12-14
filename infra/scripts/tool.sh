@@ -5,6 +5,7 @@
 #   ENTRA_CLIENT_SECRET=… infra/scripts/tool.sh entra …                   Microsoft-Anmeldung einrichten
 #   infra/scripts/tool.sh import-key …                                    API-Schlüssel für den Sync-Dienst
 # Optionen: siehe die jeweiligen Skripte in packages/auth/scripts bzw. packages/db/scripts.
+# Respektiert COMPOSE_PROJECT_NAME/COMPOSE_FILE/COMPOSE_ENV_FILES (so ruft ihn auch der Smoke-Test).
 set -euo pipefail
 cd "$(dirname "$0")/.."
 

@@ -7,7 +7,7 @@
 | Ebene | Werkzeug | Ziel | Häufigkeit | Aufbewahrung |
 |---|---|---|---|---|
 | WAL-Archiv (PITR) | pgBackRest `archive-push` | Bucket 1 (Server-Standort) | laufend, spätestens alle 5 min (`archive_timeout`) | wie Full-Backups |
-| Basis-Backups | pgBackRest `backup` | Bucket 1 | Full So 01:30, Diff Mo–Sa 01:30 | `BACKUP_RETENTION_DAYS` (28 Tage; ältere Full-Backups + WAL werden entfernt) |
+| Basis-Backups | pgBackRest `backup` | Bucket 1 | Full So 01:30, Diff Mo–Sa 01:30 | `BACKUP_RETENTION_DAYS` (28 Tage PITR-Fenster; das Full-Backup davor bleibt, also bis ~35 Tage) |
 | Logischer Dump | `pg_dump` + age | Bucket 2 (anderer Standort) | täglich 02:30 | `DUMP_RETENTION_DAYS` (30 Tage) |
 | Server-Snapshot | Hetzner Backups | Hetzner | täglich | 7 Stände (Hetzner-Vorgabe) |
 | Restore-Test | `mh-restore-test` | Bericht lokal + Bucket 2 `reports/` | monatlich am 1., 04:00 | Berichte unbegrenzt (keine Personendaten) |
@@ -27,7 +27,7 @@
 
 ## Aufbewahrung und Löschfristen (DSGVO)
 
-- Gelöschte Daten verschwinden aus den Backups spätestens nach **31 Tagen** (28 Tage pgBackRest + Diff-Kette bzw. 30 Tage Dump + Lifecycle). Das ist im Verzeichnis der Verarbeitungstätigkeiten so zu dokumentieren.
+- Gelöschte Daten verschwinden aus den Backups nach höchstens **ca. 35 Tagen**: pgBackRest behält bei `retention-full-type=time` das letzte Full-Backup, das älter als 28 Tage ist (wöchentliches Full → bis 35 Tage), und räumt erst nach dem nächsten erfolgreichen Backup auf – fallen Backups aus, entsprechend später. Dumps: 30 Tage + Lifecycle-Regel (31 Tage). Diese Frist gehört ins Verzeichnis der Verarbeitungstätigkeiten.
 - Nach jeder Wiederherstellung müssen Löschungen nach dem Backup-Zeitpunkt erneut ausgeführt werden: Lösch-Jobs der Module sind idempotent und laufen nach einem Restore einmal komplett (Modul-Pflicht, siehe Skill `neues-modul`).
 - Restore-Berichte enthalten nur Tabellennamen und Zeilenzahlen.
 
@@ -53,11 +53,13 @@ Getestet im Smoke-Test (Schritt „Notfall-PITR“).
 
 ```bash
 cd /opt/malerhub/infra
-docker compose stop web caddy postgres
+docker compose stop web caddy
 # Vorher ggf. Hetzner-Volume-/Server-Snapshot als Rückfallebene anlegen.
-docker compose run --rm --no-deps postgres mh-restore name deploy-<commit>    # Restore-Punkt eines Deployments
-#   … mh-restore time "2026-12-24 10:00:00+01"                                 # Zeitpunkt
-#   … mh-restore latest                                                         # bis zum Ende des Archivs
+docker compose exec postgres mh-backup info   # nur für "name": Label des letzten Backups VOR dem Restore-Punkt
+docker compose stop postgres
+docker compose run --rm --no-deps postgres mh-restore name deploy-<commit> <backup-label>   # Restore-Punkt eines Deployments
+#   … mh-restore time "2026-12-24 10:00:00+01"     # Zeitpunkt (Backup wählt pgBackRest)
+#   … mh-restore latest                             # bis zum Ende des Archivs
 docker compose up -d --wait postgres
 docker compose exec postgres mh-backup check   # Archivierung läuft auf dem neuen Timeline-Zweig
 docker compose exec postgres mh-backup full    # frisches Full-Backup nach dem Restore
@@ -79,4 +81,4 @@ docker compose exec postgres mh-backup init && docker compose exec postgres mh-b
 
 ### C) Server komplett verloren
 
-Neuen Server nach [operations.md](operations.md) einrichten (gleiche `.env` aus dem Passwort-Manager), Stack ohne `web` starten, dann A) mit `--type=default` (bis zum Ende des Archivs), anschließend `deploy.sh`.
+Neuen Server nach [operations.md](operations.md) einrichten (gleiche `.env` aus dem Passwort-Manager), Stack ohne `web` starten, dann A) mit `mh-restore latest` (bis zum Ende des Archivs), anschließend `deploy.sh`.
