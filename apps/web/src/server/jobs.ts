@@ -7,6 +7,7 @@ import { serverEnv } from "./env";
 import { mailer } from "./mail";
 import { webPushSender } from "./push";
 import { fileStorage } from "./storage";
+import { runWinworkerApply } from "./winworker-apply";
 
 /**
  * Hintergrund-Jobs mit pg-boss (ADR 0019). Läuft im App-Prozess (gestartet aus `instrumentation.ts`),
@@ -16,6 +17,7 @@ import { fileStorage } from "./storage";
 export const QUEUES = {
   licenseCheck: "license-check-tick",
   cleanup: "cleanup-daily",
+  winworkerApply: "winworker-apply",
 } as const;
 
 const TZ = "Europe/Berlin";
@@ -31,7 +33,10 @@ async function start(): Promise<PgBoss> {
   await boss.createQueue(QUEUES.licenseCheck, { policy: "singleton", retryLimit: 3, retryDelay: 60 });
   await boss.createQueue(QUEUES.cleanup, { policy: "singleton", retryLimit: 3, retryDelay: 300 });
   await boss.schedule(QUEUES.licenseCheck, "*/30 * * * *", null, { tz: TZ });
+  await boss.createQueue(QUEUES.winworkerApply, { policy: "singleton", retryLimit: 3, retryDelay: 60 });
   await boss.schedule(QUEUES.cleanup, "15 3 * * *", null, { tz: TZ });
+  // Sicherheitsnetz; normalerweise stößt die Import-API die Übernahme direkt an.
+  await boss.schedule(QUEUES.winworkerApply, "*/15 * * * *", null, { tz: TZ });
 
   await boss.work(QUEUES.licenseCheck, async () => {
     const summary = await runLicenseCheckTick({
@@ -52,6 +57,13 @@ async function start(): Promise<PgBoss> {
       `Jobs: Aufräumen – ${summary.tenants} Betrieb(e), ${summary.sessions} Sitzung(en), ${summary.invitations} Einladung(en), ${summary.pushSubscriptions} Push-Abo(s) gelöscht`,
     );
   });
+  await boss.work(QUEUES.winworkerApply, async () => {
+    const summary = await runWinworkerApply(jobsDb());
+    if (summary.runs === 0 && summary.invalid === 0) return;
+    console.info(
+      `Jobs: WinWorker-Übernahme – ${summary.runs} Stand/Stände, ${summary.changed} geändert, ${summary.deactivated} inaktiv gesetzt, ${summary.invalid} ungültig`,
+    );
+  });
   console.info("Jobs: gestartet");
   return boss;
 }
@@ -68,14 +80,23 @@ export function startJobsIfEnabled(): Promise<PgBoss | null> {
   return globalForJobs.__malerhubJobs;
 }
 
-/** Führerschein-Lauf sofort anstoßen (z. B. nach dem Eintragen eines Fahrers). Ohne Jobs: nichts. */
-export async function triggerLicenseCheckRun(): Promise<void> {
+async function trigger(queue: string, throttleSeconds: number): Promise<void> {
   const boss = await globalForJobs.__malerhubJobs;
   if (!boss) return;
   try {
-    // Mehrfaches Anstoßen innerhalb einer Minute ergibt einen Lauf.
-    await boss.sendThrottled(QUEUES.licenseCheck, {}, null, 60);
+    // Mehrfaches Anstoßen innerhalb des Zeitfensters ergibt einen Lauf.
+    await boss.sendThrottled(queue, {}, null, throttleSeconds);
   } catch (error) {
     console.warn(`Jobs: Anstoßen fehlgeschlagen (${errorName(error)})`);
   }
+}
+
+/** Führerschein-Lauf sofort anstoßen (z. B. nach dem Eintragen eines Fahrers). Ohne Jobs: nichts. */
+export function triggerLicenseCheckRun(): Promise<void> {
+  return trigger(QUEUES.licenseCheck, 60);
+}
+
+/** WinWorker-Übernahme anstoßen (neuer vollständiger Stand oder freigegebener Lauf). Ohne Jobs: nichts. */
+export function triggerWinworkerApply(): Promise<void> {
+  return trigger(QUEUES.winworkerApply, 10);
 }
