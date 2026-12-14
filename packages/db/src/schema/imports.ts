@@ -15,7 +15,7 @@ import { appUser, currentTenantId, importService, roleIn, sameTenant } from "./_
 import { tenants } from "./tenants";
 
 /**
- * Import-Schnittstelle für den WinWorker-Sync-Dienst (ADR 0013, 0015).
+ * Import-Schnittstelle für den WinWorker-Sync-Dienst (ADR 0013, 0016).
  * Die Import-API schreibt ausschließlich in diese Tabellen (Staging). Die Übernahme
  * in Fachtabellen ist ein eigener, späterer Schritt.
  */

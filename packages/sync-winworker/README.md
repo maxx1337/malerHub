@@ -39,7 +39,7 @@ pnpm --filter @malerhub/sync-winworker start             # Dauerbetrieb
 
 - **16.12.2026:** WinWorker-Tabellen/-Spalten klären und `TODO_…` in `src/source/queries.ts` ersetzen.
   Solange Platzhalter drin sind, verweigert der Dienst die echte DB (nur `mock`).
-- Import-API: umgesetzt ([ADR 0015](../../docs/adr/0015-import-api.md)). Schlüssel: `pnpm db:import-key --tenant <slug> --create "Büro-Server"`.
+- Import-API: umgesetzt ([ADR 0016](../../docs/adr/0016-import-api.md)). Schlüssel: `pnpm db:import-key --tenant <slug> --create "Büro-Server"`.
   Offen: Freigabe von `held`-Läufen und Übernahme in Fachtabellen (mit den Modulen).
 - Auslieferung im Büro (Windows-Dienst bzw. Aufgabenplanung, ggf. als Einzeldatei) – nach dem Termin.
 - Test gegen echten SQL Server (CI-Service-Container), sobald die Abfragen feststehen.

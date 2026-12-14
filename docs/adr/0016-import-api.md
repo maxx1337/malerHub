@@ -1,4 +1,4 @@
-# 0015 Import-API: API-Schlüssel pro Betrieb, Rolle `import_service`, generisches Staging
+# 0016 Import-API: API-Schlüssel pro Betrieb, Rolle `import_service`, generisches Staging
 
 **Status:** angenommen (2026-12-13), Umsetzung Strang 6. Ergänzt [0005](0005-rls-zusaetzlich.md), [0013](0013-winworker-sync-vertrag.md), [0014](0014-anmeldung.md).
 

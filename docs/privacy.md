@@ -21,7 +21,7 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - Sitzungen speichern weder IP-Adresse noch Browserkennung. Login-Zeitpunkte sind für die App nicht lesbar (keine Auswertung, wer wann angemeldet war).
 - Passkeys: nur öffentlicher Schlüssel, Gerätetyp und optionaler Name; die Biometrie bleibt auf dem Handy.
 - Einladungen: nur Hash des Tokens; abgelaufene offene werden beim nächsten Link im Betrieb gelöscht, benutzte bleiben als Nachweis (wer wurde wann eingerichtet). TODO (Strang 4, pg-boss): täglicher Aufräum-Job für Einladungen, abgelaufene Sitzungen und Prüfwerte.
-- E-Mail ist freiwillig (nur für spätere Microsoft-Anmeldung).
+- E-Mail ist freiwillig (nur für die Microsoft-Anmeldung: Erstverknüpfung). Von Microsoft gespeichert wird nur die Objekt-ID (`oid`) des Kontos, kein Profil, kein Foto, keine Tokens.
 
 ## WinWorker-Import
 

@@ -1,5 +1,5 @@
 /**
- * Datenbankzugriff der Import-API (WinWorker-Sync, ADR 0013/0015).
+ * Datenbankzugriff der Import-API (WinWorker-Sync, ADR 0013/0016).
  *
  * Die Import-API kennt keinen angemeldeten Benutzer, nur einen API-Schlüssel. Jeder
  * Zugriff läuft deshalb in einer eigenen Transaktion mit der Rolle `import_service`:

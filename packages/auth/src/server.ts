@@ -8,7 +8,9 @@ import { nextCookies } from "better-auth/next-js";
 import { and, eq } from "drizzle-orm";
 import * as z from "zod";
 import { rlsDrizzleAdapter } from "./adapter";
+import { entraPlugin } from "./entra";
 import { consumeInvitation, findOpenInvitation } from "./invitations";
+import { parseEncryptionKey } from "./secret-box";
 
 export interface AuthConfig {
   authDb: AuthDatabase;
@@ -19,6 +21,8 @@ export interface AuthConfig {
   production: boolean;
   /** Rate Limiting (Standard: nur in Produktion). */
   rateLimit?: boolean;
+  /** Microsoft Entra pro Betrieb (ADR 0015). Ohne Schlüssel abgeschaltet. */
+  entra?: { encryptionKey?: string; authority?: string };
 }
 
 /** Sitzung 30 Tage, verlängert sich bei Nutzung (Baustelle: nicht ständig neu anmelden). */
@@ -125,6 +129,8 @@ export function createAuth(config: AuthConfig) {
     telemetry: { enabled: false },
     logger,
     disabledPaths: DISABLED_PATHS,
+    // Fehler im Anmeldeablauf (z. B. Microsoft-Rückleitung) landen auf der Anmeldeseite.
+    onAPIError: { errorURL: `${origin}/anmelden` },
     emailAndPassword: { enabled: false },
     advanced: {
       cookiePrefix: "malerhub",
@@ -206,6 +212,13 @@ export function createAuth(config: AuthConfig) {
         },
       }),
       invitePlugin(authDb),
+      entraPlugin({
+        authDb,
+        encryptionKey: config.entra?.encryptionKey
+          ? parseEncryptionKey(config.entra.encryptionKey)
+          : undefined,
+        authority: config.entra?.authority,
+      }),
       nextCookies(),
     ],
   });

@@ -10,7 +10,7 @@
 - **Eigene DB-Rolle `auth_service`** (NOLOGIN, kein BYPASSRLS). Jeder Better-Auth-Zugriff läuft in einer Transaktion mit `SET LOCAL ROLE auth_service` (`@malerhub/db/auth`). Sie sieht nur `sessions`, `accounts`, `verifications`, `passkeys`, `invitations` (nur Token-Hash lesen, `used_at` setzen) und wenige Spalten von `users`/`tenants`; kein Anlegen/Löschen von Personen, keine fachlichen Tabellen. `tenant_id` der Anmelde-Tabellen setzt ein Trigger aus `users`.
 - **Einladung:** Admin/Büro erzeugt einen Link (24 h, einmalig, nur SHA-256-Hash gespeichert, Token im URL-Fragment). Die Seite tauscht das Token gegen ein signiertes httpOnly-Cookie (15 min) und richtet damit einen Passkey ein; erst bei erfolgreicher Einrichtung wird die Einladung verbraucht. Neuer Link macht alte ungültig. Verlorenes Handy: Büro setzt den Zugang zurück und schickt einen neuen Link.
 - **Kein Passwort.** Passwort-, Profil- und E-Mail-Endpunkte von Better Auth sind abgeschaltet. Sitzungen ohne IP-Adresse und Browserkennung, 30 Tage, verlängern sich bei Nutzung.
-- **Microsoft Entra** (Büro/Geschäftsführung) folgt als optionale Anbindung pro Betrieb in einem eigenen Schritt. Magic Link erst, wenn ein Mail-Versand entschieden ist (Kosten/Auftragsverarbeitung).
+- **Microsoft Entra** (Büro/Geschäftsführung): optionale Anbindung pro Betrieb, siehe [ADR 0015](0015-entra-pro-betrieb.md). Magic Link erst, wenn ein Mail-Versand entschieden ist (Kosten/Auftragsverarbeitung).
 
 **Folgen:**
 - Die Login-Rolle der App (z. B. `app_login`) braucht zusätzlich `GRANT auth_service TO app_login` (Betrieb, Strang 5).

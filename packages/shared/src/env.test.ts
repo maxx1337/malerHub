@@ -86,4 +86,13 @@ describe("parseSyncWinworkerEnv", () => {
     );
     expect(parseServerEnv({ DATABASE_URL: base.DATABASE_URL }).APP_URL).toBe("http://localhost:3000");
   });
+
+  it("prüft DATA_ENCRYPTION_KEY auf 32 Byte", () => {
+    const url = "postgres://u:p@127.0.0.1:5432/db";
+    const ok = Buffer.alloc(32, 1).toString("base64");
+    expect(parseServerEnv({ DATABASE_URL: url, DATA_ENCRYPTION_KEY: ok }).DATA_ENCRYPTION_KEY).toBe(ok);
+    expect(() =>
+      parseServerEnv({ DATABASE_URL: url, DATA_ENCRYPTION_KEY: Buffer.alloc(16).toString("base64") }),
+    ).toThrowError(/DATA_ENCRYPTION_KEY/);
+  });
 });

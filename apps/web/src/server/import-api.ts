@@ -47,7 +47,7 @@ async function readLimited(req: Request, max: number): Promise<string | null> {
 }
 
 /**
- * Import-API für den WinWorker-Sync (Vertrag v1, ADR 0013/0015).
+ * Import-API für den WinWorker-Sync (Vertrag v1, ADR 0013/0016).
  * Antworten enthalten nie Inhalte; Logs nur Fehlerart, keine Personendaten.
  */
 export async function handleWinworkerImport(req: Request): Promise<Response> {

@@ -21,7 +21,8 @@
     "db:seed": "pnpm --filter @malerhub/db seed",
     "db:dev": "pnpm --filter @malerhub/db dev-server",
     "auth:invite": "pnpm --filter @malerhub/auth invite",
-    "db:import-key": "pnpm --filter @malerhub/db import-key"
+    "db:import-key": "pnpm --filter @malerhub/db import-key",
+    "auth:entra": "pnpm --filter @malerhub/auth entra"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
