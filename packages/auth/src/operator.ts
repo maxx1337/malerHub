@@ -24,6 +24,14 @@ export interface OperatorAuthConfig {
   rateLimit?: boolean;
 }
 
+/** Offene Einladung zum Token: Hash passt, nicht abgelaufen, Betreiber aktiv. */
+const openInvite = (token: string, now: Date) =>
+  and(
+    eq(operators.inviteTokenHash, hashInviteToken(token)),
+    gt(operators.inviteExpiresAt, now),
+    eq(operators.status, "active"),
+  );
+
 /** Einladung eines aktiven Betreibers (vor der Anmeldung, Rolle auth_service). */
 export async function findOperatorInvite(
   authDb: AuthDatabase,
@@ -35,13 +43,7 @@ export async function findOperatorInvite(
     tx
       .select({ userId: operators.id, displayName: operators.displayName })
       .from(operators)
-      .where(
-        and(
-          eq(operators.inviteTokenHash, hashInviteToken(token)),
-          gt(operators.inviteExpiresAt, now),
-          eq(operators.status, "active"),
-        ),
-      ),
+      .where(openInvite(token, now)),
   );
   return row ?? null;
 }
@@ -58,14 +60,7 @@ export async function consumeOperatorInvite(
     tx
       .update(operators)
       .set({ inviteTokenHash: null, inviteExpiresAt: null, updatedAt: now })
-      .where(
-        and(
-          eq(operators.id, operatorId),
-          eq(operators.inviteTokenHash, hashInviteToken(token)),
-          gt(operators.inviteExpiresAt, now),
-          eq(operators.status, "active"),
-        ),
-      )
+      .where(and(eq(operators.id, operatorId), openInvite(token, now)))
       .returning({ id: operators.id }),
   );
   return rows.length === 1;

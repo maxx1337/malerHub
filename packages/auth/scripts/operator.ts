@@ -38,14 +38,13 @@ const idArg = (value: string | undefined) => {
   return id.data;
 };
 
-const operatorUrl = process.env.OPERATOR_URL;
+const operatorUrl = process.env.OPERATOR_URL ?? "";
 if ((values.new || values.invite) && !operatorUrl)
   fail("OPERATOR_URL setzen (Adresse der Betreiber-Oberfläche).");
 const { db, close } = connectPostgres(requireOwnerUrl(), { max: 1 });
 
 /** Neuer Einladungslink; ersetzt einen offenen. */
 async function invite(operatorId: string): Promise<void> {
-  if (!operatorUrl) return;
   const token = newInviteToken();
   const rows = await db
     .update(operators)

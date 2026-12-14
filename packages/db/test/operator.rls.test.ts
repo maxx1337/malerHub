@@ -75,9 +75,7 @@ describe("Betrieb anlegen und ändern", () => {
     const created = await t.operator.createTenant(operatorId, { slug: "neu-betrieb", name: "Neu (Test)" });
     expect(created?.id).toBeDefined();
     expect(await t.operator.createTenant(operatorId, { slug: "neu-betrieb", name: "Doppelt" })).toBeNull();
-    await expect(
-      t.operator.createTenant(operatorId, { slug: "anmelden", name: "Reserviert" }),
-    ).rejects.toThrow();
+    await expect(t.operator.createTenant(operatorId, { slug: "Ungültig!", name: "X" })).rejects.toThrow();
     const entries = await t.owner
       .select()
       .from(auditLog)
@@ -93,6 +91,7 @@ describe("Betrieb anlegen und ändern", () => {
     );
     const tenant = await t.operator.tenantBySlug(operatorId, "neu-betrieb");
     await t.operator.updateTenant(operatorId, tenant?.id ?? "", {
+      name: "Neu (Test)",
       modules: ["license-check", "license-check"],
       status: "suspended",
     });

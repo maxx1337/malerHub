@@ -37,7 +37,7 @@ async function tenantOf(
 }
 
 const done = (slug: string, message: string, secret?: string): OperatorResult => {
-  revalidatePath(`/betreiber/${slug}`);
+  revalidatePath(`/betreiber/betriebe/${slug}`);
   return { ok: true, message, secret };
 };
 
@@ -50,13 +50,11 @@ export async function createTenantAction(
     .object({ slug: z.string().trim().toLowerCase().refine(isValidTenantSlug), name })
     .safeParse({ slug: form.get("slug"), name: form.get("name") });
   if (!input.success) {
-    return fail(
-      "Kürzel: 2–40 Zeichen, nur a–z, 0–9 und Bindestrich (nicht „anmelden“/„einladung“). Name: 2–100 Zeichen.",
-    );
+    return fail("Kürzel: 2–40 Zeichen, nur a–z, 0–9 und Bindestrich. Name: 2–100 Zeichen.");
   }
   const created = await operator.db.createTenant(operator.id, input.data);
   if (!created) return fail("Dieses Kürzel ist schon vergeben.");
-  redirect(`/betreiber/${input.data.slug}`);
+  redirect(`/betreiber/betriebe/${input.data.slug}`);
 }
 
 export async function updateTenantAction(
@@ -108,7 +106,7 @@ export async function revokeImportKeyAction(slug: string, form: FormData): Promi
   const keyId = z.uuid().safeParse(form.get("keyId"));
   if (!ctx || !keyId.success) return;
   await ctx.operator.db.revokeImportKey(ctx.operator.id, ctx.tenantId, keyId.data);
-  revalidatePath(`/betreiber/${slug}`);
+  revalidatePath(`/betreiber/betriebe/${slug}`);
 }
 
 export async function saveEntraAction(
@@ -147,7 +145,7 @@ export async function disableEntraAction(slug: string): Promise<void> {
   const ctx = await tenantOf(slug);
   if (!ctx) return;
   await ctx.operator.db.disableEntra(ctx.operator.id, ctx.tenantId);
-  revalidatePath(`/betreiber/${slug}`);
+  revalidatePath(`/betreiber/betriebe/${slug}`);
 }
 
 /** Neuer Einladungslink für einen Admin (alter offener Link wird ungültig). */

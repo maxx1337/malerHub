@@ -54,7 +54,7 @@ test("Betreiber: Einladung → Passkey → Betrieb anlegen → Modul, Schlüssel
   await page.getByLabel("Name").fill("E2E Testbetrieb");
   await page.getByLabel("Kürzel").fill(slug);
   await page.getByRole("button", { name: "Betrieb anlegen" }).click();
-  await expect(page).toHaveURL(new RegExp(`/betreiber/${slug}$`));
+  await expect(page).toHaveURL(new RegExp(`/betreiber/betriebe/${slug}$`));
   await expect(page.getByRole("heading", { name: "E2E Testbetrieb" })).toBeVisible();
 
   await page.getByLabel("Führerscheinkontrolle").check();

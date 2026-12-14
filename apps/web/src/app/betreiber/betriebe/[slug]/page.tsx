@@ -13,8 +13,8 @@ import {
   revokeImportKeyAction,
   saveEntraAction,
   updateTenantAction,
-} from "../actions";
-import { Field, field, OperatorForm } from "../operator-form";
+} from "../../actions";
+import { Field, field, OperatorForm } from "../../operator-form";
 
 export const metadata: Metadata = { title: "Betrieb – MalerHub Betreiber" };
 

@@ -3,7 +3,7 @@ import type { AuthDatabase } from "@malerhub/db/auth";
 import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { and, eq } from "drizzle-orm";
-import { rlsDrizzleAdapter } from "./adapter";
+import { authSchema, rlsDrizzleAdapter } from "./adapter";
 import { entraPlugin } from "./entra";
 import { consumeInvitation, findOpenInvitation } from "./invitations";
 import { DISABLED_PATHS, logger, passkeyWithInvite } from "./passkey-invite";
@@ -48,7 +48,7 @@ export function createAuth(config: AuthConfig) {
     basePath: "/api/auth",
     secret: config.secret,
     trustedOrigins: [origin],
-    database: rlsDrizzleAdapter(authDb),
+    database: rlsDrizzleAdapter(authDb, authSchema),
     telemetry: { enabled: false },
     logger,
     disabledPaths: DISABLED_PATHS,

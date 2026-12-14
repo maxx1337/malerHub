@@ -3,6 +3,7 @@ import { createOperatorAuth, type OperatorAuth } from "@malerhub/auth";
 import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
 import { cache } from "react";
+import { isOperatorHost } from "@/lib/operator-host";
 import { authDb, type OperatorDatabase, operatorDb } from "./db";
 import { serverEnv } from "./env";
 
@@ -36,10 +37,8 @@ export interface CurrentOperator {
 export const getOperator = cache(async (): Promise<CurrentOperator | null> => {
   const requestHeaders = await headers();
   const auth = operatorAuth();
-  const operatorUrl = serverEnv().OPERATOR_URL;
   // Zweite Sperre neben proxy.ts: nie auf dem App-Host.
-  if (!auth || !operatorUrl || requestHeaders.get("host")?.toLowerCase() !== new URL(operatorUrl).host)
-    notFound();
+  if (!auth || !isOperatorHost(requestHeaders.get("host"))) notFound();
   const session = await auth.api.getSession({ headers: requestHeaders });
   if (!session) return null;
   const db = operatorDb();

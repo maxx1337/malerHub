@@ -16,7 +16,7 @@ const PASSTHROUGH = new Set(["id", "options", "transaction"]);
  * Transaktion mit der Rolle `auth_service` läuft (ADR 0014). So greift RLS auch
  * dann, wenn die Verbindung mehr Rechte hätte (Dev/Test als Superuser).
  */
-export function rlsDrizzleAdapter(authDb: AuthDatabase, schema: Record<string, unknown> = authSchema) {
+export function rlsDrizzleAdapter(authDb: AuthDatabase, schema: Record<string, unknown>) {
   const forTx = (tx: AuthTx, options: BetterAuthOptions): Adapter =>
     // biome-ignore lint/suspicious/noExplicitAny: Drizzle-Transaktion erfüllt die DB-Schnittstelle des Adapters
     drizzleAdapter(tx as any, { provider: "pg", schema })(options);

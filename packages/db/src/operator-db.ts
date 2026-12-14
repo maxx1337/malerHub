@@ -53,7 +53,7 @@ async function run<T>(
   db: AnyDatabase,
   operatorId: string,
   tenantId: string | null,
-  fn: (tx: TenantTx) => Promise<T>,
+  fn: (tx: TenantTx, self: { displayName: string }) => Promise<T>,
 ): Promise<T> {
   if (!UUID_RE.test(operatorId)) throw new OperatorAccessError();
   if (tenantId !== null && !UUID_RE.test(tenantId)) throw new Error("operator: ungültige tenantId");
@@ -64,9 +64,11 @@ async function run<T>(
                  set_config('app.user_id', ${operatorId}, true),
                  set_config('app.role', '', true)`,
     );
-    const [self] = await tx.select({ status: operators.status }).from(operators);
+    const [self] = await tx
+      .select({ status: operators.status, displayName: operators.displayName })
+      .from(operators);
     if (self?.status !== "active") throw new OperatorAccessError();
-    return fn(tx as TenantTx);
+    return fn(tx as TenantTx, self);
   });
 }
 
@@ -90,13 +92,6 @@ async function audit(
   });
 }
 
-const isUniqueViolation = (error: unknown): boolean => {
-  for (let e: unknown = error; e instanceof Error; e = e.cause) {
-    if ((e as { code?: string }).code === "23505") return true;
-  }
-  return false;
-};
-
 export interface OperatorDatabase {
   /** Name des Betreibers; wirft `OperatorAccessError`, wenn gesperrt/unbekannt. */
   self(operatorId: string): Promise<{ displayName: string }>;
@@ -107,7 +102,7 @@ export interface OperatorDatabase {
   updateTenant(
     operatorId: string,
     tenantId: string,
-    input: { name?: string; status?: "active" | "suspended"; modules?: string[] },
+    input: { name: string; status: "active" | "suspended"; modules: string[] },
   ): Promise<void>;
   tenantDetails(operatorId: string, tenantId: string): Promise<OperatorTenantDetails>;
   createImportKey(
@@ -155,13 +150,7 @@ export function toOperatorDatabase(db: AnyDatabase): OperatorDatabase {
   });
 
   return {
-    async self(operatorId) {
-      const [row] = await run(db, operatorId, null, (tx) =>
-        tx.select({ displayName: operators.displayName }).from(operators),
-      );
-      if (!row) throw new OperatorAccessError();
-      return row;
-    },
+    self: (operatorId) => run(db, operatorId, null, async (_tx, { displayName }) => ({ displayName })),
 
     async listTenants(operatorId) {
       const rows = await run(db, operatorId, null, (tx) =>
@@ -180,21 +169,17 @@ export function toOperatorDatabase(db: AnyDatabase): OperatorDatabase {
 
     async createTenant(operatorId, input) {
       if (!isValidTenantSlug(input.slug)) throw new Error("operator: ungültiges Kürzel");
-      try {
-        return await run(db, operatorId, null, async (tx) => {
-          const [row] = await tx
-            .insert(tenants)
-            .values({ slug: input.slug, name: input.name })
-            .returning({ id: tenants.id });
-          if (!row) throw new Error("Betrieb konnte nicht angelegt werden");
-          await tx.execute(sql`select set_config('app.tenant_id', ${row.id}, true)`);
-          await audit(tx, operatorId, row.id, "create", "tenant", row.id);
-          return row;
-        });
-      } catch (error) {
-        if (isUniqueViolation(error)) return null;
-        throw error;
-      }
+      return run(db, operatorId, null, async (tx) => {
+        const [row] = await tx
+          .insert(tenants)
+          .values({ slug: input.slug, name: input.name })
+          .onConflictDoNothing()
+          .returning({ id: tenants.id });
+        if (!row) return null; // Kürzel vergeben
+        await tx.execute(sql`select set_config('app.tenant_id', ${row.id}, true)`);
+        await audit(tx, operatorId, row.id, "create", "tenant", row.id);
+        return row;
+      });
     },
 
     async updateTenant(operatorId, tenantId, input) {
@@ -205,22 +190,20 @@ export function toOperatorDatabase(db: AnyDatabase): OperatorDatabase {
           .where(eq(tenants.id, tenantId))
           .for("update");
         if (!current) throw new Error("Betrieb nicht gefunden");
-        const settings =
-          input.modules === undefined
-            ? undefined
-            : { ...current.settings, modules: [...new Set(input.modules)] };
+        const modules = [...new Set(input.modules)];
         await tx
           .update(tenants)
-          .set({ name: input.name, status: input.status, settings, updatedAt: sql`now()` })
+          .set({
+            name: input.name,
+            status: input.status,
+            settings: { ...current.settings, modules },
+            updatedAt: sql`now()`,
+          })
           .where(eq(tenants.id, tenantId));
-        const fields = Object.entries(input)
-          .filter(([, v]) => v !== undefined)
-          .map(([k]) => k);
-        // Module und Status sind keine Personendaten: als Wert protokollieren, den Namen nur als Feld.
+        // Module und Status sind keine Personendaten: als Wert protokollieren, den Namen nicht.
         await audit(tx, operatorId, tenantId, "update", "tenant", tenantId, {
-          fields,
-          ...(input.status ? { status: input.status } : {}),
-          ...(input.modules ? { modules: settings?.modules } : {}),
+          status: input.status,
+          modules,
         });
       });
     },
@@ -317,21 +300,17 @@ export function toOperatorDatabase(db: AnyDatabase): OperatorDatabase {
       });
     },
 
-    async createAdmin(operatorId, tenantId, input) {
-      try {
-        return await run(db, operatorId, tenantId, async (tx) => {
-          const [row] = await tx
-            .insert(users)
-            .values({ tenantId, roleKey: "admin", displayName: input.displayName, email: input.email })
-            .returning({ id: users.id });
-          if (!row) throw new Error("Admin konnte nicht angelegt werden");
-          await audit(tx, operatorId, tenantId, "create", "user", row.id, { roleKey: "admin" });
-          return row;
-        });
-      } catch (error) {
-        if (isUniqueViolation(error)) return null;
-        throw error;
-      }
+    createAdmin(operatorId, tenantId, input) {
+      return run(db, operatorId, tenantId, async (tx) => {
+        const [row] = await tx
+          .insert(users)
+          .values({ tenantId, roleKey: "admin", displayName: input.displayName, email: input.email })
+          .onConflictDoNothing()
+          .returning({ id: users.id });
+        if (!row) return null; // E-Mail im Betrieb vergeben
+        await audit(tx, operatorId, tenantId, "create", "user", row.id, { roleKey: "admin" });
+        return row;
+      });
     },
 
     replaceAdminInvitation(operatorId, tenantId, input) {
