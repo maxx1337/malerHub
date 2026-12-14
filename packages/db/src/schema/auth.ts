@@ -98,6 +98,13 @@ export const accounts = pgTable(
       to: appUser,
       using: sql`${t.tenantId} = ${currentTenantId} and ${t.userId} = ${currentUserId}`,
     }),
+    pgPolicy("accounts_select_managed", {
+      for: "select",
+      to: appUser,
+      using: sql`${t.tenantId} = ${currentTenantId} and ${roleIn("admin", "office")}`,
+    }),
+    // Verknüpfung lösen (z. B. „Zugang zurücksetzen“): wie bei Passkeys.
+    pgPolicy("accounts_delete", { for: "delete", to: appUser, using: ownOrManagedBy(t.tenantId, t.userId) }),
   ],
 ).enableRLS();
 

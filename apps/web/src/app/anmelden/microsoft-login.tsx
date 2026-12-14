@@ -9,21 +9,21 @@ const STORAGE_KEY = "malerhub.betrieb";
  * haben (meist Büro/Geschäftsführung). Das Betriebskürzel kommt aus dem Link
  * des Büros (`?betrieb=…`) oder wird auf diesem Gerät gemerkt.
  */
-export function MicrosoftLogin({ initialBetrieb }: { initialBetrieb?: string }) {
+export function MicrosoftLogin({ initialTenantSlug }: { initialTenantSlug?: string }) {
   const inputId = useId();
-  const [betrieb, setBetrieb] = useState(initialBetrieb ?? "");
+  const [tenantSlug, setTenantSlug] = useState(initialTenantSlug ?? "");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    if (initialBetrieb) return;
+    if (initialTenantSlug) return;
     const saved = window.localStorage.getItem(STORAGE_KEY);
-    if (saved) setBetrieb(saved);
-  }, [initialBetrieb]);
+    if (saved) setTenantSlug(saved);
+  }, [initialTenantSlug]);
 
   async function signIn(event: React.FormEvent) {
     event.preventDefault();
-    const value = betrieb.trim().toLowerCase();
+    const value = tenantSlug.trim().toLowerCase();
     if (!value) return;
     setBusy(true);
     setError(null);
@@ -31,7 +31,7 @@ export function MicrosoftLogin({ initialBetrieb }: { initialBetrieb?: string }) 
       const res = await fetch("/api/auth/entra/start", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ betrieb: value }),
+        body: JSON.stringify({ tenantSlug: value }),
       });
       const data = (await res.json().catch(() => null)) as { url?: string } | null;
       if (!res.ok || !data?.url) {
@@ -59,8 +59,8 @@ export function MicrosoftLogin({ initialBetrieb }: { initialBetrieb?: string }) 
       <input
         id={inputId}
         name="betrieb"
-        value={betrieb}
-        onChange={(e) => setBetrieb(e.target.value)}
+        value={tenantSlug}
+        onChange={(e) => setTenantSlug(e.target.value)}
         autoCapitalize="none"
         autoCorrect="off"
         spellCheck={false}
@@ -68,7 +68,7 @@ export function MicrosoftLogin({ initialBetrieb }: { initialBetrieb?: string }) 
         maxLength={100}
         className="min-h-14 rounded-xl border-2 border-neutral-300 px-4 text-lg"
       />
-      <Button type="submit" variant="secondary" disabled={busy || !betrieb.trim()}>
+      <Button type="submit" variant="secondary" disabled={busy || !tenantSlug.trim()}>
         {busy ? "Weiter zu Microsoft …" : "Mit Microsoft anmelden"}
       </Button>
       {error && <Notice tone="error">{error}</Notice>}

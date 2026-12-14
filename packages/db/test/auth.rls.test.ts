@@ -1,6 +1,7 @@
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  accounts,
   auditLog,
   entraConfigs,
   invitations,
@@ -195,6 +196,45 @@ describe("passkeys (App-Sicht)", () => {
       );
       expect(deleted, key).toHaveLength(0);
     }
+  });
+});
+
+describe("accounts (App-Sicht)", () => {
+  const link = async (userId: string) => {
+    const [row] = await t.auth.withAuthService((tx) =>
+      tx
+        .insert(accounts)
+        .values({
+          userId,
+          tenantId: SEED.tenants.a.id,
+          providerId: "microsoft-entra",
+          accountId: `dir:${userId}`,
+        })
+        .returning({ id: accounts.id }),
+    );
+    if (!row) throw new Error("kein Konto");
+    return row.id;
+  };
+  const del = (key: Parameters<typeof seedContext>[0], id: string) =>
+    t.app.withTenant(seedContext(key), (tx) =>
+      tx.delete(accounts).where(eq(accounts.id, id)).returning({ id: accounts.id }),
+    );
+
+  it("Büro löst Verknüpfung von Mitarbeitenden, nicht von Admins; fremde Betriebe und Worker nicht", async () => {
+    const worker = await link(SEED.users.aWorker1.id);
+    const admin = await link(SEED.users.aAdmin.id);
+    expect(await del("aWorker2", worker)).toHaveLength(0);
+    expect(await del("bAdmin", worker)).toHaveLength(0);
+    expect(await del("aOffice", admin)).toHaveLength(0);
+    expect(await del("aOffice", worker)).toHaveLength(1);
+    expect(await del("aAdmin", admin)).toHaveLength(1);
+  });
+
+  it("Tokens sind für die App nicht lesbar", async () => {
+    await expectDbError(
+      t.app.withTenant(seedContext("aAdmin"), (tx) => tx.select().from(accounts)),
+      /permission denied/i,
+    );
   });
 });
 

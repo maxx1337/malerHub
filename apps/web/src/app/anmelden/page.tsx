@@ -12,6 +12,7 @@ const ERRORS: Record<string, string> = {
   "kein-zugang":
     "Ihr Microsoft-Konto ist hier keinem Zugang zugeordnet. Bitte im Büro melden – die E-Mail-Adresse muss übereinstimmen.",
   microsoft: "Die Anmeldung mit Microsoft hat nicht geklappt. Bitte noch einmal versuchen.",
+  allgemein: "Die Anmeldung hat nicht geklappt. Bitte noch einmal versuchen.",
 };
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -23,9 +24,10 @@ function first(value: string | string[] | undefined): string | undefined {
 export default async function LoginPage({ searchParams }: { searchParams: SearchParams }) {
   if (await getCurrentUser()) redirect("/");
   const params = await searchParams;
-  const code = first(params.fehler) ?? (first(params.error) ? "microsoft" : undefined);
-  const error = code ? (ERRORS[code] ?? ERRORS.microsoft) : undefined;
-  const betrieb = first(params.betrieb)?.slice(0, 100);
+  // `fehler` kommt aus unserer Microsoft-Rückleitung, `error` allgemein von Better Auth.
+  const code = first(params.fehler) ?? (first(params.error) ? "allgemein" : undefined);
+  const error = code ? (Object.hasOwn(ERRORS, code) ? ERRORS[code] : ERRORS.allgemein) : undefined;
+  const tenantSlug = first(params.betrieb)?.slice(0, 100);
 
   return (
     <Page title="Anmelden">
@@ -38,12 +40,12 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
       <p className="text-base text-neutral-700">
         Noch kein Zugang oder neues Handy? Bitte im Büro nach einem Einladungslink fragen.
       </p>
-      <details className="rounded-xl border-2 border-neutral-200 p-4" open={Boolean(betrieb)}>
+      <details className="rounded-xl border-2 border-neutral-200 p-4" open={Boolean(tenantSlug)}>
         <summary className="min-h-10 cursor-pointer text-lg font-semibold">
           Anmelden mit Microsoft-Konto
         </summary>
         <div className="mt-4">
-          <MicrosoftLogin initialBetrieb={betrieb} />
+          <MicrosoftLogin initialTenantSlug={tenantSlug} />
         </div>
       </details>
     </Page>

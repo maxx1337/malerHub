@@ -94,6 +94,14 @@ export async function resolveEntraUser(
       .limit(2);
     const [only] = candidates;
     if (!only || candidates.length !== 1) return null;
+    // Schon mit einem Microsoft-Konto verknüpft: kein zweites über die E-Mail
+    // (E-Mail-Claims sind im Verzeichnis änderbar). Lösen über „Zugang zurücksetzen“.
+    const [existing] = await tx
+      .select({ id: accounts.id })
+      .from(accounts)
+      .where(and(eq(accounts.userId, only.id), eq(accounts.providerId, ENTRA_PROVIDER_ID)))
+      .limit(1);
+    if (existing) return null;
     await tx.insert(accounts).values({
       tenantId,
       userId: only.id,
@@ -107,11 +115,19 @@ export async function resolveEntraUser(
 export function entraPlugin(options: EntraOptions) {
   const authority = options.authority ?? DEFAULT_AUTHORITY;
 
+  /** Anbieter für den Betrieb; `null`, wenn das Secret nicht zu entschlüsseln ist (falscher Schlüssel). */
   const providerFor = (cfg: EntraConfig) => {
-    if (!options.encryptionKey) throw new Error("DATA_ENCRYPTION_KEY fehlt");
+    if (!options.encryptionKey) return null;
+    let clientSecret: string;
+    try {
+      clientSecret = decryptSecret(cfg.clientSecretEnc, options.encryptionKey, cfg.tenantId);
+    } catch {
+      console.error("Entra: Client-Secret nicht entschlüsselbar (DATA_ENCRYPTION_KEY prüfen)");
+      return null;
+    }
     return microsoft({
       clientId: cfg.clientId,
-      clientSecret: decryptSecret(cfg.clientSecretEnc, options.encryptionKey, cfg.tenantId),
+      clientSecret,
       tenantId: cfg.directoryId,
       authority,
       disableDefaultScope: true,
@@ -131,13 +147,13 @@ export function entraPlugin(options: EntraOptions) {
     endpoints: {
       entraStart: createAuthEndpoint(
         "/entra/start",
-        { method: "POST", body: z.object({ betrieb: z.string().trim().min(1).max(100) }) },
+        { method: "POST", body: z.object({ tenantSlug: z.string().trim().min(1).max(100) }) },
         async (ctx) => {
           const cfg = options.encryptionKey
-            ? await loadConfig(options.authDb, { slug: ctx.body.betrieb })
+            ? await loadConfig(options.authDb, { slug: ctx.body.tenantSlug })
             : null;
-          if (!cfg) throw notAvailable();
-          const provider = providerFor(cfg);
+          const provider = cfg && providerFor(cfg);
+          if (!cfg || !provider) throw notAvailable();
           const nonce = generateRandomString(32);
           const { state, codeVerifier } = await generateState(ctx, {
             additionalData: { malerhubTenantId: cfg.tenantId },
@@ -178,8 +194,8 @@ export function entraPlugin(options: EntraOptions) {
           if (ctx.query.error || !ctx.query.code) throw fail("microsoft");
           const tenantId = typeof state.malerhubTenantId === "string" ? state.malerhubTenantId : null;
           const cfg = tenantId ? await loadConfig(options.authDb, { tenantId }) : null;
-          if (!cfg || !options.encryptionKey) throw fail("microsoft");
-          const provider = providerFor(cfg);
+          const provider = cfg && providerFor(cfg);
+          if (!cfg || !provider) throw fail("microsoft");
 
           const tokens = await provider
             .validateAuthorizationCode({

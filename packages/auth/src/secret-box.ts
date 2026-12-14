@@ -29,8 +29,11 @@ export function encryptSecret(plain: string, key: Buffer, aad: string): string {
 export function decryptSecret(boxed: string, key: Buffer, aad: string): string {
   const [version, iv, tag, ct] = boxed.split(".");
   if (version !== VERSION || !iv || !tag || !ct) throw new Error("Unbekanntes Format");
-  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "base64url"));
+  const authTag = Buffer.from(tag, "base64url");
+  // Nur volle 16-Byte-Tags akzeptieren (Node nähme sonst auch gekürzte an).
+  if (authTag.length !== 16) throw new Error("Ungültiger Tag");
+  const decipher = createDecipheriv("aes-256-gcm", key, Buffer.from(iv, "base64url"), { authTagLength: 16 });
   decipher.setAAD(Buffer.from(aad, "utf8"));
-  decipher.setAuthTag(Buffer.from(tag, "base64url"));
+  decipher.setAuthTag(authTag);
   return Buffer.concat([decipher.update(Buffer.from(ct, "base64url")), decipher.final()]).toString("utf8");
 }

@@ -105,7 +105,7 @@ async function start(betrieb: string) {
     new Request(`${BASE}/api/auth/entra/start`, {
       method: "POST",
       headers: { origin: BASE, "content-type": "application/json" },
-      body: JSON.stringify({ betrieb }),
+      body: JSON.stringify({ tenantSlug: betrieb }),
     }),
   );
 }
@@ -161,6 +161,13 @@ describe("Microsoft Entra pro Betrieb", () => {
     // E-Mail geändert: Zuordnung bleibt über die oid.
     nextClaims = (nonce) => validClaims(nonce, { oid: "oid-office", email: "neu@example.test" });
     expect((await login()).location).toBe(`${BASE}/`);
+  });
+
+  it("schon verknüpfte Person: zweites Microsoft-Konto mit gleicher E-Mail wird nicht verknüpft", async () => {
+    expect((await login()).location).toBe(`${BASE}/`);
+    nextClaims = (nonce) => validClaims(nonce, { oid: "oid-zweit", email: "aoffice@example.test" });
+    expect((await login()).location).toContain("fehler=kein-zugang");
+    expect(await t.owner.select().from(accounts)).toHaveLength(1);
   });
 
   it("Person aus anderem Betrieb (gleiche E-Mail-Adresse wie dort) bekommt keinen Zugang", async () => {

@@ -37,11 +37,13 @@ try {
   if (!tenant) fail("Betrieb nicht gefunden.");
 
   if (values.disable) {
-    await db.transaction(async (tx) => {
-      await tx
+    const changed = await db.transaction(async (tx) => {
+      const rows = await tx
         .update(entraConfigs)
         .set({ enabled: false, updatedAt: new Date() })
-        .where(eq(entraConfigs.tenantId, tenant.id));
+        .where(eq(entraConfigs.tenantId, tenant.id))
+        .returning({ id: entraConfigs.tenantId });
+      if (rows.length === 0) return false;
       await tx.insert(auditLog).values({
         tenantId: tenant.id,
         action: "update",
@@ -49,7 +51,9 @@ try {
         entityId: tenant.id,
         details: { enabled: false, by: "operator" },
       });
+      return true;
     });
+    if (!changed) fail("Für diesen Betrieb ist keine Microsoft-Anmeldung eingerichtet.");
     console.log("Microsoft-Anmeldung abgeschaltet.");
   } else {
     const directoryId = z.uuid().safeParse(values["directory-id"]);
@@ -82,6 +86,8 @@ try {
       });
     });
     const appUrl = process.env.APP_URL ?? "http://localhost:3000";
+    if (!process.env.APP_URL)
+      console.log("Hinweis: APP_URL nicht gesetzt – Adressen unten gelten nur lokal.");
     console.log("Microsoft-Anmeldung eingerichtet.");
     console.log(
       `Umleitungs-URI in der App-Registrierung (Web): ${new URL("/api/auth/entra/callback", appUrl)}`,
