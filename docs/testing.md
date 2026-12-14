@@ -57,6 +57,9 @@ Zwei Mandanten (`a`, `b`), alle Rollen, feste UUIDs (`SEED`). Nur erfundene Date
 
 Playwright installiert Browser über `pnpm --filter @malerhub/web exec playwright install chromium`. Ist ein Chromium schon vorhanden: `PLAYWRIGHT_CHROMIUM_PATH=/pfad/zu/chrome pnpm e2e`.
 
-## Jobs (pg-boss, ab Strang 4)
+## Jobs und Module
 
-Job-Handler als reine Funktionen schreiben und in Vitest direkt aufrufen. Queue-Betrieb nur gegen echtes Postgres testen.
+- Job-Handler sind reine Funktionen: in Vitest direkt aufrufen, mit `t.jobs` (Rolle `job_service`), In-Memory-Speicher, `createFakeMailer()` und einem Push-Fake; Zeit über `now` steuern. Idempotenz testen: zweimal (und parallel) laufen lassen, jede Benachrichtigung genau einmal.
+- Web-Tests mit DB (`apps/web/src/**/*.test.ts`, Projekt `web`) nutzen `@malerhub/db/testing` (in Tests erlaubt) und laufen mit `pnpm test:pg` auch gegen echtes Postgres.
+- Fotos: Test beweist, dass nach Bestätigung Datei **und** Zeile weg sind.
+- E2E `fuehrerschein.spec.ts`: ganzer Ablauf (Büro legt Fahrer an → Fahrer fotografiert, Rückseite offline → Büro prüft über signierte URL → Foto danach 404 → PDF).

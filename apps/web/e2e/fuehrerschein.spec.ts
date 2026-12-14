@@ -1,0 +1,89 @@
+import { type Browser, devices, expect, type Page, test } from "@playwright/test";
+import { signInWithInvite } from "./helpers";
+
+/**
+ * Kompletter Ablauf der Führerscheinkontrolle auf dem Android-Viewport:
+ * Büro trägt Fahrer ein → Fahrer fotografiert (Kamera, ohne Netz, Outbox) → Büro prüft →
+ * Fotos sind gelöscht → PDF-Nachweis. Nur erfundene Seed-Personen.
+ */
+async function newPhone(browser: Browser, baseURL: string, email: string): Promise<Page> {
+  const context = await browser.newContext({ ...devices["Pixel 7"], baseURL });
+  await context.grantPermissions(["camera"]);
+  const page = await context.newPage();
+  await signInWithInvite(context, page, email, baseURL);
+  return page;
+}
+
+async function takePhoto(page: Page, side: "Vorderseite" | "Rückseite") {
+  await expect(page.getByRole("heading", { name: `${side} fotografieren` })).toBeVisible();
+  await page.getByRole("button", { name: "Kamera öffnen" }).click();
+  await page.getByRole("button", { name: "Foto aufnehmen" }).click();
+  await page.getByRole("button", { name: `${side} verwenden` }).click();
+}
+
+test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, Fotos gelöscht, Nachweis", async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  const base = baseURL ?? "";
+
+  // 1. Büro trägt eine Person als Fahrer ein.
+  const office = await newPhone(browser, base, "aoffice@example.test");
+  await office.getByRole("link", { name: "Führerscheinkontrolle" }).click();
+  await office.getByRole("link", { name: "Fahrer, Klassen und Einstellungen" }).click();
+  await office.getByLabel("Person").selectOption({ label: "Willi Werker" });
+  await office.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(office.getByText("Gespeichert. Die Person bekommt die Aufgabe in der App.")).toBeVisible();
+
+  // 2. Fahrer fotografiert Vorder- und Rückseite – die Rückseite ohne Netz.
+  const worker = await newPhone(browser, base, "aworker1@example.test");
+  await worker.getByRole("link", { name: "Führerscheinkontrolle" }).click();
+  await expect(worker.locator('input[type="file"]')).toHaveCount(0); // keine Galerie
+  await takePhoto(worker, "Vorderseite");
+  await expect(worker.getByRole("listitem").filter({ hasText: "Vorderseite" })).toContainText("angekommen");
+
+  await worker.context().setOffline(true);
+  await takePhoto(worker, "Rückseite");
+  await expect(worker.getByRole("listitem").filter({ hasText: "Rückseite" })).toContainText("wird gesendet");
+  await expect(worker.getByText("Beide Fotos sind aufgenommen.")).toBeVisible();
+  await worker.context().setOffline(false);
+  await worker.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(worker.getByText("Danke! Ihre Fotos sind angekommen.")).toBeVisible({ timeout: 30_000 });
+
+  // Worker sieht keine Übersicht und keinen Nachweis.
+  expect((await worker.request.get("/fuehrerschein/nachweis")).status()).toBe(403);
+
+  // 3. Büro prüft: Fotos über kurzlebige signierte URLs.
+  await office.goto("/fuehrerschein/uebersicht");
+  const row = office.getByRole("listitem").filter({ hasText: "Willi Werker" });
+  await expect(row).toContainText("Eingereicht");
+  await row.getByRole("link", { name: "Fotos prüfen" }).click();
+  const front = office.getByRole("img", { name: "Führerschein Vorderseite" });
+  await expect(front).toBeVisible();
+  await expect.poll(() => front.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+  const photoUrl = (await front.getAttribute("src")) ?? "";
+  expect(photoUrl).toMatch(/^\/api\/fuehrerschein\/fotos\/[0-9a-f-]{36}\?exp=\d+&sig=/);
+  expect((await office.request.get(photoUrl)).status()).toBe(200);
+  // ohne Signatur bzw. für andere Personen: kein Zugriff
+  expect((await office.request.get(photoUrl.split("?")[0] ?? "")).status()).toBe(403);
+  expect((await worker.request.get(photoUrl)).status()).toBe(403);
+
+  await office.getByLabel("Gültig bis").fill("2034-05-31");
+  await office.getByRole("button", { name: "Bestätigen und Fotos löschen" }).click();
+  await expect(office.getByText("Geprüft. Die Fotos wurden gelöscht.")).toBeVisible();
+  await expect(office.getByRole("listitem").filter({ hasText: "Willi Werker" })).toContainText("Geprüft");
+
+  // 4. Fotos sind gelöscht: dieselbe (noch gültige) URL liefert nichts mehr.
+  expect((await office.request.get(photoUrl)).status()).toBe(404);
+
+  // 5. PDF-Nachweis
+  const pdf = await office.request.get("/fuehrerschein/nachweis");
+  expect(pdf.status()).toBe(200);
+  expect(pdf.headers()["content-type"]).toBe("application/pdf");
+  expect((await pdf.body()).subarray(0, 5).toString()).toBe("%PDF-");
+
+  // 6. Fahrer: erledigt
+  await worker.reload();
+  await expect(worker.getByText("Alles erledigt.")).toBeVisible();
+});

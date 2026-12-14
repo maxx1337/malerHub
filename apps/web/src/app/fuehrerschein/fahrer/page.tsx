@@ -1,0 +1,62 @@
+import type { Metadata } from "next";
+import Link from "next/link";
+import { Page } from "@/components/ui";
+import {
+  DriverForm,
+  RemoveDriverButton,
+  SettingsForm,
+} from "@/modules/license-check/components/manage-forms";
+import { LICENSE_CLASSES, MODULE_ID } from "@/modules/license-check/domain";
+import { managementData } from "@/modules/license-check/service";
+import { db } from "@/server/db";
+import { requireModule } from "@/server/modules";
+import { requirePermission } from "@/server/session";
+
+export const metadata: Metadata = { title: "Fahrer und Einstellungen – MalerHub" };
+
+export default async function DriversPage() {
+  const { ctx } = await requirePermission("license.manage");
+  await requireModule(ctx, MODULE_ID);
+  const { people, drivers, settings } = await managementData(db(), ctx);
+  const nameOf = new Map(people.map((p) => [p.id, p.displayName]));
+  const driverIds = new Set(drivers.map((d) => d.userId));
+
+  return (
+    <Page title="Fahrer und Einstellungen">
+      <Link href="/fuehrerschein" className="-mt-4 text-base text-sky-800 underline">
+        ← Zurück
+      </Link>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-2xl font-bold">Wer darf fahren?</h2>
+        {drivers.length === 0 && <p className="text-lg">Noch niemand eingetragen.</p>}
+        <ul className="flex flex-col gap-3" aria-label="Fahrer">
+          {drivers.map((d) => (
+            <li key={d.userId} className="flex flex-col gap-2 rounded-xl border-2 border-neutral-200 p-4">
+              <span className="text-lg font-semibold">{nameOf.get(d.userId) ?? "Gesperrte Person"}</span>
+              <span className="text-base text-neutral-700">Klassen: {d.requiredClasses.join(", ")}</span>
+              <RemoveDriverButton userId={d.userId} name={nameOf.get(d.userId) ?? ""} />
+            </li>
+          ))}
+        </ul>
+      </section>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-2xl font-bold">Fahrer eintragen oder Klassen ändern</h2>
+        <DriverForm
+          people={people.map((p) => ({
+            id: p.id,
+            label: `${p.displayName}${driverIds.has(p.id) ? " (eingetragen)" : ""}`,
+          }))}
+          classes={LICENSE_CLASSES}
+        />
+      </section>
+      <section className="flex flex-col gap-3">
+        <h2 className="text-2xl font-bold">Einstellungen</h2>
+        <SettingsForm
+          office={people.filter((p) => p.roleKey === "admin" || p.roleKey === "office")}
+          responsibleUserId={settings.responsibleUserId}
+          intervalMonths={settings.intervalMonths}
+        />
+      </section>
+    </Page>
+  );
+}

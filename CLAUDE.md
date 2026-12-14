@@ -32,8 +32,9 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/s
 - Rollen: `admin`, `office`, `management`, `worker` (eine pro Person).
 - Audit-Log für Ansehen/Ändern sensibler Daten (`writeAudit`, nur IDs, keine Inhalte).
 - **Mandantentrennung doppelt:** App-Autorisierung **und** Postgres-RLS. Jede Tabelle: `tenant_id`, `ENABLE`+`FORCE RLS`, Policies via `pgPolicy`. Ausnahmen ohne `tenant_id` nur für globale Tabellen ohne Mandantendaten (`roles`, `verifications` – letztere nur für `auth_service`). App nutzt Rolle `app_user` (kein Superuser/BYPASSRLS).
-- **DB-Zugriff in der App nur so:** `db().withTenant({ tenantId, userId, role }, (tx) => …)` (setzt `SET LOCAL ROLE app_user` + `app.tenant_id`/`app.user_id`/`app.role`). Roher Zugriff ist in `apps/*` per Biome verboten. Ausnahme Anmeldeschicht: Better Auth nutzt Rolle `auth_service` über `@malerhub/db/auth` (nur `apps/web/src/server/db.ts`). Ausnahme Import-API: Rolle `import_service` über `@malerhub/db/import` (nur `server/db.ts`, dort `importDb()`).
+- **DB-Zugriff in der App nur so:** `db().withTenant({ tenantId, userId, role }, (tx) => …)` (setzt `SET LOCAL ROLE app_user` + `app.tenant_id`/`app.user_id`/`app.role`). Roher Zugriff ist in `apps/*` per Biome verboten. Ausnahme Anmeldeschicht: Better Auth nutzt Rolle `auth_service` über `@malerhub/db/auth` (nur `apps/web/src/server/db.ts`). Ausnahme Import-API: Rolle `import_service` über `@malerhub/db/import` (nur `server/db.ts`, dort `importDb()`). Ausnahme Hintergrund-Jobs: Rolle `job_service` (immer pro Mandant) und `job_queue` (pg-boss) über `@malerhub/db/jobs` (nur `server/db.ts`, dort `jobsDb()`/`newJobQueue()`).
 - **PWA ([ADR 0017](docs/adr/0017-pwa-offline-push.md)):** Service Worker `apps/web/public/sw.js` cacht nur statische Dateien (nie Seiten/Daten; bei Änderung `VERSION` erhöhen). Fotos nur über `CameraCapture` (keine Galerie) und `enqueueUpload` (Outbox); Upload-Endpunkte prüfen `checkOutboxRequest`. Push-Texte ohne Personendaten.
+- **Module & Jobs ([ADR 0019](docs/adr/0019-hintergrund-jobs.md)):** Registry `apps/web/src/modules/registry.ts`, Aktivierung pro Betrieb in `tenants.settings.modules`, Seiten prüfen `requireModule()`. pg-boss läuft im Next-Prozess (`JOBS_ENABLED`); Handler reine, idempotente Funktionen. Fotos über `fileStorage()` (`local`/`s3`), Anzeige nur per signierter URL; Upload-Endpunkte nutzen `readPhotoUpload`. Mail nur über `server/mail.ts` (vorerst nur Log, kein Anbieter). Push an andere Personen nur aus Jobs.
 - **Autorisierung:** Seiten/Server Actions beginnen mit `requireUser()` bzw. `requirePermission("…")` (`apps/web/src/server/session.ts`); Rechte zentral in `packages/auth/src/permissions.ts`.
 
 ## Befehle
@@ -55,6 +56,7 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/s
 | Einladungslink (Betreiber, z. B. erster Admin) | `MIGRATION_DATABASE_URL=… APP_URL=… pnpm auth:invite --tenant <slug> --email <mail>` bzw. `--new-admin "Name"` |
 | VAPID-Schlüssel für Web Push (optional) | `pnpm --filter @malerhub/web exec web-push generate-vapid-keys` |
 | Import-API-Schlüssel (Betreiber) | `MIGRATION_DATABASE_URL=… pnpm db:import-key --tenant <slug> --create "Büro"` (`--list`, `--revoke <präfix>`) |
+| Modul für Betrieb ein-/ausschalten | `MIGRATION_DATABASE_URL=… pnpm db:module --tenant <slug> --enable license-check` (`--disable <id>`, `--list`) |
 | Microsoft-Anmeldung für Betrieb einrichten | `ENTRA_CLIENT_SECRET=… MIGRATION_DATABASE_URL=… pnpm auth:entra --tenant <slug> --directory-id <uuid> --client-id <id>` (`--disable` schaltet ab) |
 | WinWorker-Sync (Mock, nichts senden) | `pnpm --filter @malerhub/sync-winworker start --dry-run` |
 | Infra-Smoke-Test (Docker: Stack, Backup, Restore) | `infra/test/smoke.sh` |

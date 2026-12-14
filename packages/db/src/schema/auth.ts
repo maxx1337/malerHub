@@ -11,7 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { appUser, authService, currentTenantId, currentUserId, roleIn } from "./_rls";
+import { appUser, authService, currentTenantId, currentUserId, jobService, roleIn } from "./_rls";
 import { tenants } from "./tenants";
 import { users } from "./users";
 
@@ -63,6 +63,14 @@ export const sessions = pgTable(
     // Zeitstempel sind für die App nicht lesbar (GRANT nur id/tenant_id/user_id): keine Login-Auswertung.
     pgPolicy("sessions_select", { for: "select", to: appUser, using: ownOrManagedBy(t.tenantId, t.userId) }),
     pgPolicy("sessions_delete", { for: "delete", to: appUser, using: ownOrManagedBy(t.tenantId, t.userId) }),
+    // Aufräum-Job: nur abgelaufene Sitzungen im Betrieb sehen (nötig für DELETE … WHERE) und löschen.
+    ...(["select", "delete"] as const).map((op) =>
+      pgPolicy(`sessions_${op}_expired_job`, {
+        for: op,
+        to: jobService,
+        using: sql`${t.tenantId} = ${currentTenantId} and ${t.expiresAt} < now()`,
+      }),
+    ),
   ],
 ).enableRLS();
 

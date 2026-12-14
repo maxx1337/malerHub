@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, pgPolicy, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { appUser, authService, currentTenantId, currentUserId, roleIn } from "./_rls";
+import { appUser, authService, currentTenantId, currentUserId, jobService, roleIn } from "./_rls";
 import { tenants } from "./tenants";
 import { users } from "./users";
 
@@ -49,6 +49,14 @@ export const invitations = pgTable(
         using: sql`${t.usedAt} is null`,
         withCheck: sql`true`,
       }),
+      // Aufräum-Job: nur abgelaufene, nie benutzte Links sehen und löschen (benutzte bleiben als Nachweis).
+      ...(["select", "delete"] as const).map((op) =>
+        pgPolicy(`invitations_${op}_expired_job`, {
+          for: op,
+          to: jobService,
+          using: sql`${t.tenantId} = ${currentTenantId} and ${t.usedAt} is null and ${t.expiresAt} < now()`,
+        }),
+      ),
     ];
   },
 ).enableRLS();

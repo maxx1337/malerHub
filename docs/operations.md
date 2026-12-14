@@ -25,8 +25,8 @@ Angelegt von `infra/postgres/bin/mh-db-roles` (beim ersten Start und bei jedem D
 | `postgres` | Superuser | nur Notfall/pgBackRest (lokaler Socket im Container) |
 | `app_owner` | `LOGIN`, `BYPASSRLS`, besitzt die Datenbank, kein Superuser | Migrationen, `pg_dump` |
 | `app_user` | `NOLOGIN`, Träger aller Policies | – |
-| `auth_service`, `import_service` | `NOLOGIN`, Anmeldeschicht ([ADR 0014](adr/0014-anmeldung.md)) bzw. Import-API ([ADR 0016](adr/0016-import-api.md)); vorab angelegt, weil `app_owner` kein `CREATEROLE` hat (Liste `APP_ROLES` im Skript) | – |
-| `app_login` | `LOGIN`, Mitglied von `app_user`, `auth_service`, `import_service` **ohne INHERIT** (Rechte nur nach `SET ROLE` durch `withTenant`/`withAuthService`), `statement_timeout` 30 s | App (`DATABASE_URL`) |
+| `auth_service`, `import_service`, `job_service`, `job_queue` | `NOLOGIN`, Anmeldeschicht ([ADR 0014](adr/0014-anmeldung.md)), Import-API ([ADR 0016](adr/0016-import-api.md)) bzw. Hintergrund-Jobs und pg-boss ([ADR 0019](adr/0019-hintergrund-jobs.md)); vorab angelegt, weil `app_owner` kein `CREATEROLE` hat (Liste `APP_ROLES` im Skript) | – |
+| `app_login` | `LOGIN`, Mitglied aller `APP_ROLES` **ohne INHERIT** (Rechte nur nach `SET ROLE` durch `withTenant`/`withAuthService`), `statement_timeout` 30 s | App (`DATABASE_URL`) |
 
 Der Smoke-Test prüft: `app_login` hat ohne `SET ROLE` keine Rechte, als `app_user` ohne Mandanten-Kontext keine Zeilen und darf keine Mandanten anlegen; Einladung (über `auth_service`) und Import-API (über `import_service`) funktionieren; `app_owner` sieht alles.
 
@@ -41,6 +41,7 @@ Der Smoke-Test prüft: `app_login` hat ohne `SET ROLE` keine Rechte, als `app_us
 7. **Secrets:** `cp infra/.env.example infra/.env && chmod 600 infra/.env`, ausfüllen (Passwörter mit `openssl rand -base64 36 | tr -d '/+=' | cut -c1-40`).
    `age-keygen -o /etc/malerhub/dump-age-identity.txt`, dann `chown root:999 … && chmod 640 …` (999 = `postgres` im Container); öffentlichen Schlüssel (`age1…`) als `DUMP_AGE_RECIPIENT` eintragen.
    Optionale App-Funktionen (Microsoft-Anmeldung, Web Push): `cp infra/app.env.example infra/app.env && chmod 600 infra/app.env`, nur benötigte Zeilen setzen (`DATA_ENCRYPTION_KEY`, `VAPID_*`).
+   Fotos (Führerscheinkontrolle) liegen im Volume `fotos` (nur bis zur Prüfung, nicht im Backup). Alternativ Hetzner Object Storage: `STORAGE_DRIVER=s3` und `S3_*` in `app.env` (eigener privater Bucket). Hintergrund-Jobs laufen in der App (`JOBS_ENABLED`, Standard an); E-Mails werden vorerst nur geloggt.
    **Offline ablegen** (Passwort-Manager, getrennt vom Server): `BACKUP_CIPHER_PASS`, die age-Identität, Bucket-Zugangsdaten, `DATA_ENCRYPTION_KEY`. Ohne die ersten drei ist kein Restore möglich; ohne `DATA_ENCRYPTION_KEY` müssen Entra-Secrets neu eingetragen werden.
 8. **DNS:** A/AAAA-Record der Domain auf den Server, bevor Caddy startet (Zertifikat).
 9. **Erstes Deployment:** `ALLOW_WITHOUT_RESTORE_TEST=1 infra/scripts/deploy.sh`

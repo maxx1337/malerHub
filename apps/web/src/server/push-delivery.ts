@@ -13,6 +13,12 @@ export type SendFn = (
   payload: string,
 ) => Promise<unknown>;
 
+/** Versand an gespeicherte Abos (gebunden an VAPID-Schlüssel), für Jobs injizierbar. */
+export type PushSender = (
+  subscriptions: StoredSubscription[],
+  message: PushMessage,
+) => Promise<{ sent: number; expired: string[] }>;
+
 /**
  * Sendet an alle Abos. Abos, die der Push-Dienst als ungültig meldet (404/410, z. B. App
  * deinstalliert), werden als `expired` zurückgegeben und sollen gelöscht werden.

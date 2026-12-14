@@ -1,0 +1,142 @@
+"use client";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CameraCapture } from "@/components/camera-capture";
+import { Notice } from "@/components/ui";
+import { OUTBOX_CHANGED } from "@/lib/outbox/protocol";
+import { type CheckState, formatDay } from "../domain";
+
+type Side = "front" | "back";
+const UPLOAD_URL = "/api/fuehrerschein/fotos";
+const SIDE_LABEL: Record<Side, string> = { front: "Vorderseite", back: "Rückseite" };
+
+export interface MyCheckProps {
+  ownerId: string;
+  check: { id: string; state: CheckState; rejectionReason: string | null; sides: Side[] } | null;
+  latestApproved: { checkedOn: string; licenseExpiresOn: string | null } | null;
+  expiresSoon: boolean;
+}
+
+/** Fotos, die noch in der Outbox auf dem Handy liegen (ohne Netz aufgenommen). */
+async function pendingSides(checkId: string): Promise<Side[]> {
+  const { outboxDb } = await import("@/lib/outbox/outbox");
+  const entries = await outboxDb()
+    .entries.filter((e) => e.url === UPLOAD_URL && e.fields.checkId === checkId)
+    .toArray();
+  return entries.map((e) => e.fields.side as Side);
+}
+
+/**
+ * Eigene Führerscheinkontrolle: Vorder- und Rückseite mit der Kamera aufnehmen (keine Galerie).
+ * Fotos gehen über die Outbox – ohne Netz werden sie später automatisch gesendet.
+ */
+export function MyCheck({ ownerId, check, latestApproved, expiresSoon }: MyCheckProps) {
+  const router = useRouter();
+  const [pending, setPending] = useState<Side[]>([]);
+  const lastCount = useRef(0);
+  const checkId = check?.id;
+
+  const refreshPending = useCallback(async () => {
+    if (!checkId) return;
+    const next = await pendingSides(checkId);
+    // Ein Foto ist angekommen: Stand vom Server holen.
+    if (next.length < lastCount.current) router.refresh();
+    lastCount.current = next.length;
+    setPending(next);
+  }, [checkId, router]);
+
+  useEffect(() => {
+    void refreshPending();
+    window.addEventListener(OUTBOX_CHANGED, refreshPending);
+    return () => window.removeEventListener(OUTBOX_CHANGED, refreshPending);
+  }, [refreshPending]);
+
+  const expiryNotice = expiresSoon && latestApproved?.licenseExpiresOn && (
+    <Notice tone="error">
+      Ihr Führerschein läuft am {formatDay(latestApproved.licenseExpiresOn)} ab. Bitte melden Sie sich im
+      Büro.
+    </Notice>
+  );
+
+  if (!check) {
+    return (
+      <>
+        <Notice tone="success">
+          Alles erledigt.
+          {latestApproved && ` Zuletzt geprüft am ${formatDay(latestApproved.checkedOn)}.`} Die nächste
+          Kontrolle kommt automatisch.
+        </Notice>
+        {expiryNotice}
+      </>
+    );
+  }
+
+  const done = new Set<Side>([...check.sides, ...pending]);
+  const next = (["front", "back"] as const).find((s) => !done.has(s));
+
+  if (check.state === "submitted") {
+    return (
+      <>
+        <Notice tone="success">Danke! Ihre Fotos sind angekommen. Das Büro prüft sie.</Notice>
+        {expiryNotice}
+      </>
+    );
+  }
+
+  return (
+    <section className="flex flex-col gap-4" aria-label="Führerschein fotografieren">
+      {check.state === "rejected" && check.rejectionReason && (
+        <Notice tone="error">
+          Die letzten Fotos wurden abgelehnt: „{check.rejectionReason}“. Bitte noch einmal fotografieren.
+        </Notice>
+      )}
+      {check.state === "overdue" && (
+        <Notice tone="error">Die Kontrolle ist überfällig. Bitte jetzt fotografieren.</Notice>
+      )}
+      <p className="text-lg">
+        Bitte fotografieren Sie Ihren <strong>Original-Führerschein</strong>: Vorder- und Rückseite. Legen Sie
+        ihn auf einen hellen Tisch, alles muss gut lesbar sein.
+      </p>
+      <ol className="flex flex-col gap-2 text-lg">
+        {(["front", "back"] as const).map((side) => (
+          <li
+            key={side}
+            className="flex items-center justify-between rounded-xl border-2 border-neutral-200 p-4"
+          >
+            <span className="font-semibold">{SIDE_LABEL[side]}</span>
+            <span>
+              {check.sides.includes(side)
+                ? "✓ angekommen"
+                : pending.includes(side)
+                  ? "wird gesendet …"
+                  : "fehlt"}
+            </span>
+          </li>
+        ))}
+      </ol>
+      {next ? (
+        <div className="flex flex-col gap-3">
+          <h2 className="text-2xl font-bold">{SIDE_LABEL[next]} fotografieren</h2>
+          <CameraCapture
+            key={next}
+            confirmLabel={`${SIDE_LABEL[next]} verwenden`}
+            onCapture={async (photo) => {
+              const { enqueueUpload } = await import("@/lib/outbox/outbox");
+              await enqueueUpload({
+                ownerId,
+                url: UPLOAD_URL,
+                file: photo,
+                fileName: `${next}.jpg`,
+                fields: { checkId: check.id, side: next },
+              });
+              await refreshPending();
+            }}
+          />
+        </div>
+      ) : (
+        <Notice>Beide Fotos sind aufgenommen. Sie werden gesendet, sobald Netz da ist.</Notice>
+      )}
+      {expiryNotice}
+    </section>
+  );
+}
