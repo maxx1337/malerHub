@@ -17,6 +17,15 @@ describe("parseServerEnv", () => {
     }
   });
 
+  it("Fotospeicher: lokal als Standard, S3 nur vollständig; Jobs nur in Produktion standardmäßig an", () => {
+    const url = "postgres://u:p@127.0.0.1:5432/db";
+    const env = parseServerEnv({ DATABASE_URL: url });
+    expect(env.STORAGE_DRIVER).toBe("local");
+    expect(env.JOBS_ENABLED).toBe(false);
+    expect(parseServerEnv({ DATABASE_URL: url, JOBS_ENABLED: "true" }).JOBS_ENABLED).toBe(true);
+    expect(() => parseServerEnv({ DATABASE_URL: url, STORAGE_DRIVER: "s3" })).toThrowError(/S3_BUCKET/);
+  });
+
   it("verlangt BETTER_AUTH_SECRET nur in Produktion", () => {
     const url = "postgres://u:p@127.0.0.1:5432/db";
     expect(parseServerEnv({ DATABASE_URL: url }).BETTER_AUTH_SECRET.length).toBeGreaterThanOrEqual(32);

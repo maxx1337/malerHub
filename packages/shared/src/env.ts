@@ -46,6 +46,25 @@ const baseSchema = z.object({
     .string()
     .refine((v) => Buffer.from(v, "base64").length === 32, "32 Byte Base64")
     .optional(),
+  /**
+   * Fotos: `local` = Dateisystem (Standard; in Produktion nur mit dauerhaftem Volume),
+   * `s3` = S3-kompatibel (z. B. Hetzner Object Storage, privater Bucket).
+   */
+  STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
+  /** Ordner für `local` (relativ zum Arbeitsverzeichnis der App). */
+  STORAGE_LOCAL_DIR: z.string().min(1).default(".storage"),
+  S3_ENDPOINT: z.url().optional(),
+  S3_REGION: z.string().min(1).default("eu-central"),
+  S3_BUCKET: z.string().min(1).optional(),
+  S3_ACCESS_KEY_ID: z.string().min(1).optional(),
+  S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
+  /** E-Mail: noch kein Anbieter gewählt; `log` schreibt nur Betreff + Empfängerzahl ins Log. */
+  MAIL_TRANSPORT: z.enum(["log"]).default("log"),
+  /**
+   * Hintergrund-Jobs (pg-boss: Erinnerungen, Fotolöschung, Aufräumen) in diesem Prozess starten.
+   * Standard: in Produktion an, sonst aus.
+   */
+  JOBS_ENABLED: z.stringbool().optional(),
 });
 
 export const serverEnvSchema = baseSchema
@@ -56,6 +75,12 @@ export const serverEnvSchema = baseSchema
     const vapid = [env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT];
     if (vapid.some(Boolean) && !vapid.every(Boolean)) {
       ctx.addIssue({ code: "custom", path: ["VAPID_PUBLIC_KEY"], message: "VAPID-Werte nur vollständig" });
+    }
+    if (env.STORAGE_DRIVER === "s3") {
+      for (const key of ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] as const) {
+        if (!env[key])
+          ctx.addIssue({ code: "custom", path: [key], message: "Pflicht bei STORAGE_DRIVER=s3" });
+      }
     }
     // Passkey-Domain, Cookies und Einladungslinks hängen daran: in Produktion ausdrücklich und HTTPS.
     if (env.NODE_ENV === "production") {
@@ -70,6 +95,7 @@ export const serverEnvSchema = baseSchema
     ...env,
     APP_URL: env.APP_URL ?? "http://localhost:3000",
     BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET ?? DEV_AUTH_SECRET,
+    JOBS_ENABLED: env.JOBS_ENABLED ?? env.NODE_ENV === "production",
   }));
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
