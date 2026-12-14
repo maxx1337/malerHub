@@ -55,6 +55,7 @@ Die Registry selbst entsteht mit dem ersten Modul (Strang 4).
 | `import_api_keys` | API-Schlüssel der Import-API (nur Hash + Präfix) | Admin: sehen (ohne Hash), widerrufen; `import_service`: gültige Schlüssel per Hash finden; Anlage nur Betreiber |
 | `import_runs` | Sync-Läufe je Entität (Blöcke, Zeilenzahl, Status `receiving`/`complete`/`held`) | Admin/Büro: sehen; `import_service`: alles im Mandanten des Schlüssels |
 | `import_staging_rows` | empfangene Stammdaten (JSONB, Vertrag v1), nur neuester Schnappschuss | nur `import_service`; App kein Zugriff |
+| `push_subscriptions` | Web-Push-Abos (Endpunkt + Schlüssel, ein Eintrag pro Gerät) | jede Person nur eigene (lesen/anlegen/löschen, kein UPDATE) – auch Admin sieht keine fremden |
 | `entra_configs` | Microsoft-Anmeldung pro Betrieb (Verzeichnis, Client-ID, Secret AES-256-GCM-verschlüsselt) | `auth_service`: lesen; App: `admin` liest ohne Secret; schreiben nur Betreiber-Skript |
 | `invitations` | Einladungslinks (nur Token-Hash, 24 h, einmalig) | Admin/Büro: anlegen/sehen/löschen im Betrieb (Büro nie für Admins); `auth_service`: einlösen (`used_at`) |
 
@@ -69,3 +70,24 @@ Erster Admin eines Betriebs: pnpm auth:invite --tenant <slug> --new-admin "Name"
 
 Jede Seite/Server Action: `requireUser()`/`requirePermission()` → `TenantContext` → `db().withTenant(ctx, …)`.
 
+
+## PWA (Strang 3, [ADR 0017](adr/0017-pwa-offline-push.md))
+
+| Teil | Ort |
+|---|---|
+| Manifest, Icons | `apps/web/src/app/manifest.ts`, `public/icons/`, `src/app/apple-icon.png`, `src/app/icon.svg` |
+| Service Worker | `apps/web/public/sw.js` (nur statische Dateien + `public/offline.html`; Push-Anzeige) |
+| Registrierung, Outbox senden, Offline-Hinweis | `src/components/pwa-client.tsx` (im Root-Layout) |
+| Upload-Outbox (IndexedDB/Dexie) | `src/lib/outbox/outbox.ts`; Vertrag `src/lib/outbox/protocol.ts`, Prüfung für Upload-Endpunkte `src/lib/outbox/server.ts` |
+| Kamera (ohne Galerie, ohne EXIF) | `src/components/camera-capture.tsx` |
+| Web Push | Client `src/app/geraet/push-settings.tsx`, Server `src/server/push.ts` + `push-actions.ts`, Prüfung `src/lib/push/subscription.ts` |
+| Seite „Dieses Handy“ | `/geraet`: installieren, Benachrichtigungen, Kamera prüfen, wartende Uploads |
+
+Foto hochladen in einem Modul:
+
+```ts
+// Client (nach CameraCapture):
+await enqueueUpload({ ownerId: ctx.userId, url: "/api/<modul>/fotos", file: photo, fileName: "foto.jpg", fields: { … } });
+// Server (Route Handler, POST): requireUser() → checkOutboxRequest(request.headers, ctx.userId)
+// → 400/409 zurückgeben oder idempotencyKey speichern (unique), Wiederholungen mit 2xx beantworten.
+```

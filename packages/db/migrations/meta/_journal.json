@@ -85,6 +85,20 @@
       "when": 1797218553259,
       "tag": "0011_import_rechte",
       "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797218743243,
+      "tag": "0012_push_abos",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797218748093,
+      "tag": "0013_push_rechte",
+      "breakpoints": true
     }
   ]
 }

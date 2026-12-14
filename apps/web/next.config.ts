@@ -35,7 +35,11 @@ const nextConfig: NextConfig = {
   transpilePackages: ["@malerhub/db", "@malerhub/shared"],
   serverExternalPackages: ["@electric-sql/pglite", "postgres"],
   async headers() {
-    return [{ source: "/:path*", headers: securityHeaders }];
+    return [
+      { source: "/:path*", headers: securityHeaders },
+      // Service Worker nie aus dem HTTP-Cache: Updates kommen sofort an.
+      { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
+    ];
   },
 };
 
