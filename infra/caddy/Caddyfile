@@ -1,0 +1,31 @@
+# Reverse Proxy mit automatischem HTTPS (Let's Encrypt/ZeroSSL) für MalerHub.
+# Weitere Sicherheits-Header (CSP usw.) setzt die App selbst (apps/web/next.config.ts).
+{
+	email {$ACME_EMAIL}
+	# Keine Zugriffsprotokolle: IP-Adressen und URLs sind personenbezogen (Datensparsamkeit).
+	# Fehler von Caddy selbst landen im Container-Log.
+	# Kein Proxy vor Caddy: X-Forwarded-For wird mit der echten Client-IP überschrieben
+	# (die App nutzt sie für Rate Limiting).
+}
+
+{$MALERHUB_DOMAIN} {
+	encode zstd gzip
+
+	header {
+		# 2 Jahre HSTS. "preload" bewusst nicht: schwer rückgängig zu machen (siehe docs/operations.md).
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		-Server
+		-X-Powered-By
+	}
+
+	# Fotos (Führerschein) gehen per signierter URL direkt an den Object Storage;
+	# die App selbst braucht keine großen Request-Bodies.
+	request_body {
+		max_size 10MB
+	}
+
+	reverse_proxy web:3000 {
+		health_uri /api/health
+		health_interval 30s
+	}
+}

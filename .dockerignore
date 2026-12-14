@@ -1,0 +1,15 @@
+# Build-Kontext für infra/web/Dockerfile klein und frei von Secrets halten.
+**/node_modules
+**/.next
+**/.turbo
+**/coverage
+**/playwright-report
+**/test-results
+**/*.tsbuildinfo
+.git
+.pgdata
+.pgdata-e2e
+.env
+.env.*
+!.env.example
+infra/.env
