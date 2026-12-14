@@ -68,15 +68,36 @@
     {
       "idx": 9,
       "version": "7",
-      "when": 1797218629351,
-      "tag": "0009_push_abos",
+      "when": 1797218552033,
+      "tag": "0009_import_rolle",
       "breakpoints": true
     },
     {
       "idx": 10,
       "version": "7",
-      "when": 1797218633494,
-      "tag": "0010_push_rechte",
+      "when": 1797218552658,
+      "tag": "0010_import_tabellen",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797218553259,
+      "tag": "0011_import_rechte",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797218743243,
+      "tag": "0012_push_abos",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797218748093,
+      "tag": "0013_push_rechte",
       "breakpoints": true
     }
   ]

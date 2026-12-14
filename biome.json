@@ -60,7 +60,8 @@
                   "@electric-sql/pglite": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
                   "drizzle-orm/postgres-js": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
                   "drizzle-orm/pglite": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
-                  "@malerhub/db/auth": "Anmeldeschicht-Zugriff nur in apps/web/src/server/db.ts. Nutze db().withTenant(ctx, fn)."
+                  "@malerhub/db/auth": "Anmeldeschicht-Zugriff nur in apps/web/src/server/db.ts. Nutze db().withTenant(ctx, fn).",
+                  "@malerhub/db/import": "Import-API-Zugriff nur in apps/web/src/server/db.ts (importDb())."
                 }
               }
             }

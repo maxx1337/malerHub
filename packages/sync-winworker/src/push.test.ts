@@ -16,7 +16,7 @@ function setup(responses: (Response | Error)[]) {
   const calls: { url: string; init: RequestInit }[] = [];
   const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     calls.push({ url: String(url), init: init ?? {} });
-    const next = responses.shift() ?? new Response(null, { status: 204 });
+    const next = responses.shift() ?? Response.json({ status: "held", receivedChunks: 1, totalChunks: 1 });
     if (next instanceof Error) throw next;
     return next;
   });
@@ -40,7 +40,7 @@ describe("createImportClient", () => {
   it("sendet vertragskonforme Blöcke mit API-Key und Idempotenz-Schlüssel", async () => {
     const { client, calls } = setup([]);
     const rows = Array.from({ length: WINWORKER_IMPORT_MAX_ROWS + 1 }, (_, i) => material(i));
-    await expect(client.push(RUN_ID, "materials", rows)).resolves.toEqual({ chunks: 2 });
+    await expect(client.push(RUN_ID, "materials", rows)).resolves.toEqual({ chunks: 2, status: "held" });
 
     expect(calls).toHaveLength(2);
     expect(calls[0]?.url).toBe("https://app.example.test/api/import/winworker/v1");

@@ -20,4 +20,5 @@ Neue Entscheidung = neue Datei; alte nicht umschreiben, sondern als „ersetzt d
 | 0013 | [WinWorker-Sync: Schnappschuss-Vertrag und Schreibschutz](0013-winworker-sync-vertrag.md) | angenommen |
 | 0014 | [Anmeldung: Better Auth auf users, Rolle auth_service, Einladung per Link](0014-anmeldung.md) | angenommen |
 | 0015 | [Microsoft-Anmeldung (Entra) pro Betrieb](0015-entra-pro-betrieb.md) | angenommen |
-| 0016 | [PWA: eigener Service Worker, Upload-Outbox, Web Push](0016-pwa-offline-push.md) | angenommen |
+| 0016 | [Import-API: API-Schlüssel, Rolle import_service, Staging](0016-import-api.md) | angenommen |
+| 0017 | [PWA: eigener Service Worker, Upload-Outbox, Web Push](0017-pwa-offline-push.md) | angenommen |

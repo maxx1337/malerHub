@@ -9,6 +9,7 @@
 import { AsyncLocalStorage } from "node:async_hooks";
 import { sql } from "drizzle-orm";
 import { connectPostgres } from "./client";
+import { type ImportDatabase, toImportDatabase } from "./import-db";
 import { type AppDatabase, toAppDatabase } from "./tenant";
 import type { AnyDatabase, TenantTx } from "./types";
 
@@ -47,11 +48,11 @@ export function toAuthDatabase(db: AnyDatabase): AuthDatabase {
   return { withAuthService: (fn) => runAsAuthService(db, fn) };
 }
 
-/** App- und Anmelde-Zugriff über einen gemeinsamen Verbindungspool. */
+/** App-, Anmelde- und Import-Zugriff über einen gemeinsamen Verbindungspool. */
 export function createDatabases(
   url: string,
   opts: { max?: number } = {},
-): { app: AppDatabase; auth: AuthDatabase } {
+): { app: AppDatabase; auth: AuthDatabase; import: ImportDatabase } {
   const { db, close } = connectPostgres(url, opts);
-  return { app: toAppDatabase(db, close), auth: toAuthDatabase(db) };
+  return { app: toAppDatabase(db, close), auth: toAuthDatabase(db), import: toImportDatabase(db) };
 }
