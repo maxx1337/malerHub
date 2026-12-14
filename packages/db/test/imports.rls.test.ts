@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto";
+import { generateImportKey } from "@malerhub/shared/import-key";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { type ChunkInput, generateImportKey, receiveChunk } from "../src/import-db";
+import { type ChunkInput, receiveChunk } from "../src/import-db";
 import { importApiKeys, importRuns, importStagingRows, tenants, users } from "../src/schema";
 import {
   createTestDatabase,

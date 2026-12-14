@@ -16,7 +16,7 @@ function setup(responses: (Response | Error)[]) {
   const calls: { url: string; init: RequestInit }[] = [];
   const fetchMock = vi.fn(async (url: string | URL | Request, init?: RequestInit) => {
     calls.push({ url: String(url), init: init ?? {} });
-    const next = responses.shift() ?? Response.json({ status: "held" });
+    const next = responses.shift() ?? Response.json({ status: "held", receivedChunks: 1, totalChunks: 1 });
     if (next instanceof Error) throw next;
     return next;
   });

@@ -30,6 +30,9 @@ export const currentUserId = sql`app_current_user_id()`;
 /** Rolle des Benutzers der aktuellen Transaktion (gesetzt von `withTenant`). */
 export const currentRole = sql`app_current_role()`;
 
+/** SQL-Ausdruck: Spalte gehört zum Mandanten der aktuellen Transaktion. */
+export const sameTenant = (tenantIdColumn: unknown) => sql`${tenantIdColumn} = ${currentTenantId}`;
+
 /** SQL-Ausdruck: aktuelle Rolle ist eine der genannten. */
 export const roleIn = (...roles: readonly RoleKey[]) => {
   // Policies werden als DDL erzeugt, dort sind keine Parameter möglich -> Literale

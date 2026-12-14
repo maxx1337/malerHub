@@ -11,7 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { appUser, currentTenantId, importService, roleIn } from "./_rls";
+import { appUser, currentTenantId, importService, roleIn, sameTenant } from "./_rls";
 import { tenants } from "./tenants";
 
 /**
@@ -19,8 +19,6 @@ import { tenants } from "./tenants";
  * Die Import-API schreibt ausschließlich in diese Tabellen (Staging). Die Übernahme
  * in Fachtabellen ist ein eigener, späterer Schritt.
  */
-
-const ownTenant = (tenantId: unknown) => sql`${tenantId} = ${currentTenantId}`;
 
 /** API-Schlüssel pro Betrieb. Gespeichert wird nur der SHA-256-Hash; Anlage durch den Betreiber. */
 export const importApiKeys = pgTable(
@@ -43,21 +41,21 @@ export const importApiKeys = pgTable(
     pgPolicy("import_api_keys_select_admin", {
       for: "select",
       to: appUser,
-      using: sql`${ownTenant(t.tenantId)} and ${roleIn("admin")}`,
+      using: sql`${sameTenant(t.tenantId)} and ${roleIn("admin")}`,
     }),
     // Widerrufen durch Admin (GRANT nur auf revoked_at), nur gültige Schlüssel, kein Zurücknehmen.
     pgPolicy("import_api_keys_update_admin", {
       for: "update",
       to: appUser,
-      using: sql`${ownTenant(t.tenantId)} and ${roleIn("admin")} and ${t.revokedAt} is null`,
-      withCheck: sql`${ownTenant(t.tenantId)} and ${t.revokedAt} is not null`,
+      using: sql`${sameTenant(t.tenantId)} and ${roleIn("admin")} and ${t.revokedAt} is null`,
+      withCheck: sql`${sameTenant(t.tenantId)} and ${t.revokedAt} is not null`,
     }),
     // Schlüssel-Suche vor dem Mandanten-Kontext: nur gültige Schlüssel (GRANT nur id, tenant_id, key_hash,
     // revoked_at); sobald der Mandant gesetzt ist, nur noch dessen Schlüssel.
     pgPolicy("import_api_keys_select_import_service", {
       for: "select",
       to: importService,
-      using: sql`${t.revokedAt} is null and (${currentTenantId} is null or ${ownTenant(t.tenantId)})`,
+      using: sql`${t.revokedAt} is null and (${currentTenantId} is null or ${sameTenant(t.tenantId)})`,
     }),
   ],
 ).enableRLS();
@@ -89,13 +87,13 @@ export const importRuns = pgTable(
     pgPolicy("import_runs_select_office", {
       for: "select",
       to: appUser,
-      using: sql`${ownTenant(t.tenantId)} and ${roleIn("admin", "office")}`,
+      using: sql`${sameTenant(t.tenantId)} and ${roleIn("admin", "office")}`,
     }),
     pgPolicy("import_runs_all_import_service", {
       for: "all",
       to: importService,
-      using: ownTenant(t.tenantId),
-      withCheck: ownTenant(t.tenantId),
+      using: sameTenant(t.tenantId),
+      withCheck: sameTenant(t.tenantId),
     }),
   ],
 ).enableRLS();
@@ -120,8 +118,8 @@ export const importStagingRows = pgTable(
     pgPolicy("import_staging_rows_all_import_service", {
       for: "all",
       to: importService,
-      using: ownTenant(t.tenantId),
-      withCheck: ownTenant(t.tenantId),
+      using: sameTenant(t.tenantId),
+      withCheck: sameTenant(t.tenantId),
     }),
   ],
 ).enableRLS();

@@ -56,7 +56,7 @@ Regeln:
 ## Anmeldung ([ADR 0014](adr/0014-anmeldung.md))
 
 - Passkeys (WebAuthn), kein Passwort. Better Auth unter `/api/auth`, Daten in unserer Postgres.
-- Die Import-API greift nur über `@malerhub/db/import` (`withImportKey`, Rolle `import_service`) zu; nur `apps/web/src/server/db.ts` und `server/import-api.ts` dürfen das importieren (Biome).
+- Die Import-API greift nur über `@malerhub/db/import` (`importDb().isValidKey/receive`, Rolle `import_service`) zu; nur `apps/web/src/server/db.ts` darf das importieren (Biome). Schlüsselformat/Hash: `@malerhub/shared/import-key`.
 - Better Auth greift nur über `@malerhub/db/auth` (`withAuthService`, Rolle `auth_service`) zu; nur `apps/web/src/server/db.ts` darf das importieren (Biome).
 - Einladungslink: 256-Bit-Token, nur SHA-256-Hash gespeichert, 24 h, einmalig, Token im URL-Fragment (nie in Server-Logs). Einlösen über signiertes httpOnly-Cookie (`SameSite=Strict`, 15 min).
 - Sitzung: signiertes Cookie (`malerhub.session_token`, in Produktion `Secure`), 30 Tage. Bei jeder Anfrage prüft `tenantContextFromSession` unter RLS, dass Person und Betrieb aktiv sind.

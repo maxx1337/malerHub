@@ -6,27 +6,9 @@
  * erst Schlüssel (Hash) finden, dann `app.tenant_id` auf dessen Betrieb setzen.
  * Danach greifen die Policies wie bei `withTenant` – nur für die Import-Tabellen.
  */
-import { createHash, randomBytes } from "node:crypto";
 import { and, desc, eq, lt, ne, sql } from "drizzle-orm";
 import { importApiKeys, importRuns, importStagingRows, tenants } from "./schema";
 import type { AnyDatabase, TenantTx } from "./types";
-
-const KEY_PREFIX = "mh_imp_";
-const KEY_RE = /^mh_imp_[A-Za-z0-9_-]{43}$/;
-
-/** Neuer Schlüssel: nur einmal anzeigen; gespeichert werden Hash und Präfix. */
-export function generateImportKey(): { key: string; keyHash: string; keyPrefix: string } {
-  const key = `${KEY_PREFIX}${randomBytes(32).toString("base64url")}`;
-  return { key, keyHash: hashImportKey(key), keyPrefix: key.slice(0, KEY_PREFIX.length + 6) };
-}
-
-export function isImportKeyFormat(key: string): boolean {
-  return KEY_RE.test(key);
-}
-
-export function hashImportKey(key: string): string {
-  return createHash("sha256").update(key).digest("hex");
-}
 
 export type ImportEntityName = (typeof importRuns.$inferSelect)["entity"];
 export type ImportRunStatus = (typeof importRuns.$inferSelect)["status"];
@@ -58,15 +40,17 @@ const HOLD_MIN_PREVIOUS_ROWS = 10;
  * Aufbewahrung: je Entität nur der neueste übernommene Schnappschuss (bei `held` zusätzlich dieser).
  */
 export async function receiveChunk(tx: TenantTx, tenantId: string, input: ChunkInput): Promise<ChunkResult> {
-  await tx
-    .delete(importRuns)
-    .where(
-      and(
-        eq(importRuns.tenantId, tenantId),
-        eq(importRuns.status, "receiving"),
-        lt(importRuns.createdAt, sql`now() - ${STALE_AFTER}`),
-      ),
-    );
+  if (input.index === 0) {
+    await tx
+      .delete(importRuns)
+      .where(
+        and(
+          eq(importRuns.tenantId, tenantId),
+          eq(importRuns.status, "receiving"),
+          lt(importRuns.createdAt, sql`now() - ${STALE_AFTER}`),
+        ),
+      );
+  }
 
   await tx
     .insert(importRuns)
@@ -155,29 +139,36 @@ export interface ImportDatabase {
    * `null`, wenn der Schlüssel unbekannt, widerrufen oder der Betrieb gesperrt ist.
    */
   withImportKey<T>(keyHash: string, fn: (tx: TenantTx, tenantId: string) => Promise<T>): Promise<T | null>;
+  /** Schlüssel gültig und Betrieb aktiv? (vor dem Lesen des Bodys) */
+  isValidKey(keyHash: string): Promise<boolean>;
+  /** Block entgegennehmen; `null` bei ungültigem Schlüssel. */
+  receive(keyHash: string, input: ChunkInput): Promise<ChunkResult | null>;
 }
 
 export function toImportDatabase(db: AnyDatabase): ImportDatabase {
-  return {
-    withImportKey: (keyHash, fn) =>
-      db.transaction(async (tx) => {
-        await tx.execute(
-          sql`select set_config('role', 'import_service', true),
+  const withImportKey: ImportDatabase["withImportKey"] = (keyHash, fn) =>
+    db.transaction(async (tx) => {
+      await tx.execute(
+        sql`select set_config('role', 'import_service', true),
                      set_config('app.tenant_id', '', true),
                      set_config('app.user_id', '', true),
                      set_config('app.role', '', true)`,
-        );
-        const [key] = await tx
-          .select({ tenantId: importApiKeys.tenantId })
-          .from(importApiKeys)
-          .where(eq(importApiKeys.keyHash, keyHash));
-        if (!key) return null;
+      );
+      const [key] = await tx
+        .select({ tenantId: importApiKeys.tenantId })
+        .from(importApiKeys)
+        .where(eq(importApiKeys.keyHash, keyHash));
+      if (!key) return null;
 
-        await tx.execute(sql`select set_config('app.tenant_id', ${key.tenantId}, true)`);
-        const [tenant] = await tx.select({ status: tenants.status }).from(tenants);
-        if (tenant?.status !== "active") return null;
+      await tx.execute(sql`select set_config('app.tenant_id', ${key.tenantId}, true)`);
+      const [tenant] = await tx.select({ status: tenants.status }).from(tenants);
+      if (tenant?.status !== "active") return null;
 
-        return fn(tx as TenantTx, key.tenantId);
-      }),
+      return fn(tx as TenantTx, key.tenantId);
+    });
+  return {
+    withImportKey,
+    isValidKey: async (keyHash) => (await withImportKey(keyHash, async () => true)) === true,
+    receive: (keyHash, input) => withImportKey(keyHash, (tx, tenantId) => receiveChunk(tx, tenantId, input)),
   };
 }

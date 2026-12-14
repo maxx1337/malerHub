@@ -21,6 +21,7 @@
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
     "@electric-sql/pglite-socket": "^0.3.3",
+    "@malerhub/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "postgres": "^3.4.11"
   },

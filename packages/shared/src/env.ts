@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { IMPORT_KEY_RE } from "./import-key";
 
 /**
  * Zentrale Prüfung der Umgebungsvariablen. Neue Variablen IMMER hier und in
@@ -74,7 +75,7 @@ export const syncWinworkerEnvSchema = z
     WINWORKER_SQL_TRUST_SERVER_CERT: z.stringbool().default(false),
     MALERHUB_IMPORT_URL: importUrl.optional(),
     /** API-Key des Mandanten (wird in der App erzeugt). Niemals loggen. */
-    MALERHUB_IMPORT_API_KEY: z.string().min(32).optional(),
+    MALERHUB_IMPORT_API_KEY: z.string().regex(IMPORT_KEY_RE).optional(),
     SYNC_INTERVAL_MINUTES: z.coerce.number().int().min(5).max(1440).default(30),
   })
   .superRefine((env, ctx) => {

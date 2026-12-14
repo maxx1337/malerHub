@@ -21,7 +21,7 @@
 
 - `@malerhub/db` – App-API: `createAppDatabase`, Typen, Schema, `writeAudit`.
 - `@malerhub/db/admin` – Owner-Zugriff ohne Mandant (Migration, Seed, Skripte). **In `apps/*` verboten.**
-- `@malerhub/db/import` – Import-API (`withImportKey`, `receiveChunk`, Schlüssel-Hash; Rolle `import_service`). In `apps/*` nur `src/server/db.ts` und `src/server/import-api.ts`.
+- `@malerhub/db/import` – Import-API (`withImportKey`, `isValidKey`, `receive`, `receiveChunk`; Rolle `import_service`). In `apps/*` nur `src/server/db.ts`.
 - `@malerhub/db/auth` – Anmeldeschicht (`withAuthService`, Rolle `auth_service`, `createDatabases`). In `apps/*` nur `src/server/db.ts`.
 - `@malerhub/db/testing` – `createTestDatabase()`, `SEED`, `seedContext()`, `queryRows()`.
 

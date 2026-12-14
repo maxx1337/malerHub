@@ -1,7 +1,9 @@
 import {
   type ImportBatch,
   type ImportEntity,
+  type ImportResponse,
   type ImportRow,
+  importResponseSchema,
   WINWORKER_IMPORT_MAX_ROWS,
   WINWORKER_IMPORT_PATH,
 } from "@malerhub/shared/winworker-import";
@@ -20,7 +22,7 @@ export interface ImportClient {
     runId: string,
     entity: E,
     rows: ImportRow<E>[],
-  ): Promise<{ chunks: number; status: string | null }>;
+  ): Promise<{ chunks: number; status: ImportResponse["status"] | null }>;
 }
 
 export class ImportError extends Error {
@@ -57,7 +59,7 @@ export function createImportClient(options: ImportClientOptions): ImportClient {
   const base = options.baseUrl.endsWith("/") ? options.baseUrl : `${options.baseUrl}/`;
   const url = new URL(WINWORKER_IMPORT_PATH.slice(1), base).toString();
 
-  async function send(batch: ImportBatch): Promise<string | null> {
+  async function send(batch: ImportBatch): Promise<ImportResponse["status"] | null> {
     const body = JSON.stringify(batch);
     const headers = {
       authorization: `Bearer ${options.apiKey}`,
@@ -79,8 +81,8 @@ export function createImportClient(options: ImportClientOptions): ImportClient {
         // Netzwerkfehler/Timeout: wiederholen. Fehlertext ohne URL/Key.
       }
       if (res?.ok) {
-        const answer = (await res.json().catch(() => null)) as { status?: unknown } | null;
-        return typeof answer?.status === "string" ? answer.status : null;
+        const answer = importResponseSchema.safeParse(await res.json().catch(() => null));
+        return answer.success ? answer.data.status : null;
       }
       await res?.body?.cancel(); // Verbindung freigeben
       if (res && !RETRYABLE_STATUS.has(res.status)) {
@@ -99,7 +101,7 @@ export function createImportClient(options: ImportClientOptions): ImportClient {
   return {
     async push(runId, entity, rows) {
       const chunks = chunk(rows);
-      let status: string | null = null;
+      let status: ImportResponse["status"] | null = null;
       for (const [index, part] of chunks.entries()) {
         status = await send({
           runId,

@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
+import { IMPORT_KEY_RE } from "@malerhub/shared/import-key";
 import { expect, test } from "@playwright/test";
 
 const dbPort = Number(process.env.E2E_DB_PORT ?? 54330);
@@ -18,7 +19,7 @@ function operatorImportKey(): string {
     },
   );
   const key = out.toString().trim().split("\n").pop() ?? "";
-  expect(key).toMatch(/^mh_imp_[A-Za-z0-9_-]{43}$/);
+  expect(key).toMatch(IMPORT_KEY_RE);
   return key;
 }
 

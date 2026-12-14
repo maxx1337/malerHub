@@ -1,17 +1,14 @@
 import "server-only";
-import { hashImportKey, isImportKeyFormat, receiveChunk } from "@malerhub/db/import";
-import { importBatchSchema } from "@malerhub/shared/winworker-import";
+import { hashImportKey, isImportKeyFormat } from "@malerhub/shared/import-key";
+import { type ImportResponse, importBatchSchema } from "@malerhub/shared/winworker-import";
 import { importDb } from "./db";
-import { createRateLimiter } from "./rate-limit";
+import { clientIp, createRateLimiter, type RateLimiter } from "./rate-limit";
 
 /** Größter erlaubter Body (500 Zeilen ≈ 250 KB, mit Reserve). */
 export const MAX_BODY_BYTES = 1_000_000;
 
 const globalForLimits = globalThis as unknown as {
-  __malerhubImportLimits?: {
-    ip: ReturnType<typeof createRateLimiter>;
-    key: ReturnType<typeof createRateLimiter>;
-  };
+  __malerhubImportLimits?: { ip: RateLimiter; key: RateLimiter };
 };
 function limits() {
   globalForLimits.__malerhubImportLimits ??= {
@@ -63,9 +60,7 @@ export async function handleWinworkerImport(req: Request): Promise<Response> {
 }
 
 async function handle(req: Request): Promise<Response> {
-  // Hinter Caddy: letzte Adresse in X-Forwarded-For (vom eigenen Proxy angehängt, nicht vom Client fälschbar).
-  const ip = req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "unbekannt";
-  const ipWait = limits().ip.hit(ip);
+  const ipWait = limits().ip.hit(clientIp(req));
   if (ipWait !== null) return tooMany(ipWait);
 
   const key = req.headers.get("authorization")?.match(/^Bearer (\S+)$/)?.[1];
@@ -74,8 +69,7 @@ async function handle(req: Request): Promise<Response> {
   const keyWait = limits().key.hit(keyHash);
   if (keyWait !== null) return tooMany(keyWait);
   // Schlüssel prüfen, bevor der Body gelesen und geparst wird (kein Aufwand für Unbekannte).
-  if (!(await importDb().withImportKey(keyHash, async () => true)))
-    return json(401, { error: "unauthorized" });
+  if (!(await importDb().isValidKey(keyHash))) return json(401, { error: "unauthorized" });
 
   const body = await readLimited(req, MAX_BODY_BYTES);
   if (body === null) return json(413, { error: "payload_too_large" });
@@ -93,20 +87,19 @@ async function handle(req: Request): Promise<Response> {
   }
   const { runId, entity, chunk, rows } = batch.data;
 
-  const result = await importDb().withImportKey(keyHash, (tx, tenantId) =>
-    receiveChunk(tx, tenantId, {
-      runId,
-      entity,
-      index: chunk.index,
-      total: chunk.total,
-      rows: rows.map((r) => ({ externalId: r.externalId, data: r })),
-    }),
-  );
+  const result = await importDb().receive(keyHash, {
+    runId,
+    entity,
+    index: chunk.index,
+    total: chunk.total,
+    rows: rows.map((r) => ({ externalId: r.externalId, data: r })),
+  });
   if (result === null) return json(401, { error: "unauthorized" });
   if (result.kind === "conflict") return json(409, { error: "chunk_total_mismatch" });
-  return json(200, {
+  const answer: ImportResponse = {
     status: result.status,
     receivedChunks: result.receivedChunks,
     totalChunks: result.totalChunks,
-  });
+  };
+  return json(200, answer);
 }

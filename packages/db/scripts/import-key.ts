@@ -9,9 +9,9 @@
  * Gespeichert wird nur der Hash. Den Schlüssel direkt in die .env des Sync-Dienstes eintragen.
  */
 import { parseArgs } from "node:util";
+import { generateImportKey } from "@malerhub/shared/import-key";
 import { and, eq, isNull } from "drizzle-orm";
 import { connectPostgres, requireOwnerUrl } from "../src/admin";
-import { generateImportKey } from "../src/import-db";
 import { auditLog, importApiKeys, tenants } from "../src/schema";
 
 const { values } = parseArgs({
@@ -35,12 +35,13 @@ try {
   const [tenant] = await db.select({ id: tenants.id }).from(tenants).where(eq(tenants.slug, values.tenant));
   if (!tenant) fail("Betrieb nicht gefunden.");
 
-  if (values.create) {
+  const name = values.create;
+  if (name) {
     const { key, keyHash, keyPrefix } = generateImportKey();
     await db.transaction(async (tx) => {
       const [created] = await tx
         .insert(importApiKeys)
-        .values({ tenantId: tenant.id, name: values.create as string, keyHash, keyPrefix })
+        .values({ tenantId: tenant.id, name, keyHash, keyPrefix })
         .returning({ id: importApiKeys.id });
       await tx.insert(auditLog).values({
         tenantId: tenant.id,

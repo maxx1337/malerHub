@@ -32,3 +32,11 @@ export function createRateLimiter(opts: { max: number; windowMs: number; now?: (
     },
   };
 }
+
+/**
+ * Client-Adresse hinter Caddy: letzter Eintrag in X-Forwarded-For (vom eigenen Proxy angehängt,
+ * nicht vom Client fälschbar). Ohne Proxy (lokal) teilen sich alle einen Eimer.
+ */
+export function clientIp(req: Request): string {
+  return req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "unbekannt";
+}
