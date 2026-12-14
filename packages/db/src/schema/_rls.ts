@@ -30,6 +30,13 @@ export const importService = pgRole("import_service").existing();
  */
 export const jobService = pgRole("job_service").existing();
 
+/**
+ * Rolle der Betreiber-Oberfläche (ADR 0021). Mandantenübergreifend nur auf Stammdaten-Ebene
+ * (Betriebe, Module, Import-Schlüssel, Entra, Admins). Betriebsbezogen immer mit gesetztem
+ * `app.tenant_id`; `app.user_id` ist die Betreiber-ID. Keine Fachdaten. Angelegt in Migration 0018.
+ */
+export const operatorService = pgRole("operator_service").existing();
+
 /** Mandant der aktuellen Transaktion (gesetzt von `withTenant`). */
 export const currentTenantId = sql`app_current_tenant_id()`;
 /** Benutzer der aktuellen Transaktion (gesetzt von `withTenant`). */

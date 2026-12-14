@@ -6,7 +6,7 @@
  * eigene Datenbank anlegen, migrieren, seeden und am Ende wieder löschen.
  * Die App-Sicht verbindet sich dort wie in Produktion über eine Login-Rolle
  * ohne Superuser-Rechte (`app_login`, Mitglied von `app_user`, `auth_service`, `import_service`,
- * `job_service`, `job_queue`).
+ * `job_service`, `job_queue`, `operator_service`).
  */
 import { randomBytes } from "node:crypto";
 import type { SQL } from "drizzle-orm";
@@ -15,6 +15,7 @@ import { connectPostgres, migratePgliteDb, migratePostgresUrl, openPglite } from
 import { type AuthDatabase, toAuthDatabase } from "../auth-db";
 import { type ImportDatabase, toImportDatabase } from "../import-db";
 import { type JobsDatabase, toJobsDatabase } from "../jobs-db";
+import { type OperatorDatabase, toOperatorDatabase } from "../operator-db";
 import { seed } from "../seed";
 import { type AppDatabase, toAppDatabase } from "../tenant";
 import type { AnyDatabase } from "../types";
@@ -36,6 +37,8 @@ export interface TestDatabase {
   import: ImportDatabase;
   /** Hintergrund-Jobs (Rolle job_service, Mandant je Aufruf). */
   jobs: JobsDatabase;
+  /** Betreiber-Oberfläche (Rolle operator_service). */
+  operator: OperatorDatabase;
   close(): Promise<void>;
 }
 
@@ -52,6 +55,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
       auth: toAuthDatabase(db),
       import: toImportDatabase(db),
       jobs: toJobsDatabase(db),
+      operator: toOperatorDatabase(db),
       close,
     };
   }
@@ -88,6 +92,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
       auth: toAuthDatabase(app.db),
       import: toImportDatabase(app.db),
       jobs: toJobsDatabase(app.db),
+      operator: toOperatorDatabase(app.db),
       close: cleanup,
     };
   } catch (err) {
@@ -110,7 +115,7 @@ async function ensureLoginRole(admin: postgres.Sql): Promise<void> {
     $$;
   `);
   await admin.unsafe(
-    `GRANT app_user, auth_service, import_service, job_service, job_queue TO ${TEST_LOGIN_ROLE}`,
+    `GRANT app_user, auth_service, import_service, job_service, job_queue, operator_service TO ${TEST_LOGIN_ROLE}`,
   );
 }
 

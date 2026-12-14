@@ -127,6 +127,27 @@
       "when": 1797238339289,
       "tag": "0017_fuehrerschein_aufbewahrung",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797250876468,
+      "tag": "0018_betreiber_rolle",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797250877182,
+      "tag": "0019_betreiber",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797250896703,
+      "tag": "0020_betreiber_rechte",
+      "breakpoints": true
     }
   ]
 }
