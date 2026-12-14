@@ -1,6 +1,14 @@
 import { sql } from "drizzle-orm";
 import { jsonb, pgPolicy, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { appUser, authService, currentTenantId, importService, jobService, operatorService, roleIn } from "./_rls";
+import {
+  appUser,
+  authService,
+  currentTenantId,
+  importService,
+  jobService,
+  operatorService,
+  roleIn,
+} from "./_rls";
 
 /** Ein Mandant = ein Betrieb. */
 export const tenants = pgTable(

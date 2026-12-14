@@ -6,8 +6,16 @@ export {
   findOpenInvitation,
   type OpenInvitation,
 } from "./invitations";
+export {
+  consumeOperatorInvite,
+  createOperatorAuth,
+  findOperatorInvite,
+  OPERATOR_AUTH_PATH,
+  type OperatorAuth,
+  type OperatorAuthConfig,
+} from "./operator";
 export * from "./permissions";
 export { decryptSecret, encryptSecret, parseEncryptionKey } from "./secret-box";
 export { type Auth, type AuthConfig, createAuth } from "./server";
 export { tenantContextFromSession } from "./session";
-export { INVITE_TTL_MS, inviteUrl } from "./tokens";
+export { hashInviteToken, INVITE_TTL_MS, inviteUrl, newInviteToken } from "./tokens";

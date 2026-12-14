@@ -18,6 +18,6 @@ export function isWellFormedInviteToken(token: unknown): token is string {
 }
 
 /** Link zum Teilen (WhatsApp/QR). Token im Fragment: landet nie in Server-Logs oder Referer. */
-export function inviteUrl(baseUrl: string, token: string): string {
-  return `${new URL("/einladung", baseUrl).toString()}#${token}`;
+export function inviteUrl(baseUrl: string, token: string, path = "/einladung"): string {
+  return `${new URL(path, baseUrl).toString()}#${token}`;
 }

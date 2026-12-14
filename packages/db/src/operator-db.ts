@@ -7,13 +7,12 @@
  * Jede Änderung schreibt einen Eintrag ins Audit-Log des Betriebs (nur IDs, `by: "operator"`).
  * App-Code bekommt keine rohe Transaktion, nur diese Methoden.
  */
+import { TENANT_SLUG } from "@malerhub/shared/tenant-slug";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { auditLog, entraConfigs, importApiKeys, invitations, operators, tenants, users } from "./schema";
 import type { AnyDatabase, TenantTx } from "./types";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-/** Kürzel eines Betriebs: Kleinbuchstaben, Ziffern, Bindestriche (erscheint in Anmelde-Links). */
-export const TENANT_SLUG_RE = /^[a-z0-9](?:[a-z0-9-]{0,38}[a-z0-9])?$/;
 
 /** Betreiber gesperrt oder unbekannt: keine Arbeit. */
 export class OperatorAccessError extends Error {
@@ -147,7 +146,10 @@ export function toOperatorDatabase(db: AnyDatabase): OperatorDatabase {
     settings: tenants.settings,
     createdAt: tenants.createdAt,
   };
-  const toTenant = ({ settings, ...t }: { settings: Record<string, unknown> } & Omit<OperatorTenant, "modules">) => ({
+  const toTenant = ({
+    settings,
+    ...t
+  }: { settings: Record<string, unknown> } & Omit<OperatorTenant, "modules">) => ({
     ...t,
     modules: modulesOf(settings),
   });
@@ -169,7 +171,7 @@ export function toOperatorDatabase(db: AnyDatabase): OperatorDatabase {
     },
 
     async tenantBySlug(operatorId, slug) {
-      if (!TENANT_SLUG_RE.test(slug)) return null;
+      if (!TENANT_SLUG.test(slug)) return null;
       const [row] = await run(db, operatorId, null, (tx) =>
         tx.select(tenantColumns).from(tenants).where(eq(tenants.slug, slug)),
       );
@@ -177,7 +179,7 @@ export function toOperatorDatabase(db: AnyDatabase): OperatorDatabase {
     },
 
     async createTenant(operatorId, input) {
-      if (!TENANT_SLUG_RE.test(input.slug)) throw new Error("operator: ungültiges Kürzel");
+      if (!TENANT_SLUG.test(input.slug)) throw new Error("operator: ungültiges Kürzel");
       try {
         return await run(db, operatorId, null, async (tx) => {
           const [row] = await tx
@@ -204,7 +206,9 @@ export function toOperatorDatabase(db: AnyDatabase): OperatorDatabase {
           .for("update");
         if (!current) throw new Error("Betrieb nicht gefunden");
         const settings =
-          input.modules === undefined ? undefined : { ...current.settings, modules: [...new Set(input.modules)] };
+          input.modules === undefined
+            ? undefined
+            : { ...current.settings, modules: [...new Set(input.modules)] };
         await tx
           .update(tenants)
           .set({ name: input.name, status: input.status, settings, updatedAt: sql`now()` })

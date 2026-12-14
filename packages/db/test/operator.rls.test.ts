@@ -27,10 +27,7 @@ beforeAll(async () => {
   t = await createTestDatabase();
   const [op, disabled] = await t.owner
     .insert(operators)
-    .values([
-      { displayName: "Otto Betreiber" },
-      { displayName: "Gesperrt", status: "disabled" },
-    ])
+    .values([{ displayName: "Otto Betreiber" }, { displayName: "Gesperrt", status: "disabled" }])
     .returning({ id: operators.id });
   operatorId = op?.id ?? "";
   disabledOperatorId = disabled?.id ?? "";
@@ -78,14 +75,19 @@ describe("Betrieb anlegen und ändern", () => {
     const created = await t.operator.createTenant(operatorId, { slug: "neu-betrieb", name: "Neu (Test)" });
     expect(created?.id).toBeDefined();
     expect(await t.operator.createTenant(operatorId, { slug: "neu-betrieb", name: "Doppelt" })).toBeNull();
-    const entries = await t.owner.select().from(auditLog).where(eq(auditLog.tenantId, created?.id ?? ""));
+    const entries = await t.owner
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.tenantId, created?.id ?? ""));
     expect(entries).toHaveLength(1);
     expect(entries[0]).toMatchObject({ actorUserId: null, action: "create", entityType: "tenant" });
     expect(entries[0]?.details).toMatchObject({ by: "operator", operatorId });
   });
 
   it("Module und Status ändern, Einstellungen bleiben erhalten", async () => {
-    await t.owner.execute(sql`update tenants set settings = '{"modules":[],"x":1}' where slug = 'neu-betrieb'`);
+    await t.owner.execute(
+      sql`update tenants set settings = '{"modules":[],"x":1}' where slug = 'neu-betrieb'`,
+    );
     const tenant = await t.operator.tenantBySlug(operatorId, "neu-betrieb");
     await t.operator.updateTenant(operatorId, tenant?.id ?? "", {
       modules: ["license-check", "license-check"],
@@ -166,7 +168,11 @@ describe("Betriebsdaten nur im gewählten Betrieb, ohne Geheimnisse", () => {
 describe("Import-Schlüssel, Entra, Admins", () => {
   it("Schlüssel anlegen und widerrufen nur im gewählten Betrieb", async () => {
     const key = generateImportKey();
-    await t.operator.createImportKey(operatorId, A, { name: "Büro", keyHash: key.keyHash, keyPrefix: key.keyPrefix });
+    await t.operator.createImportKey(operatorId, A, {
+      name: "Büro",
+      keyHash: key.keyHash,
+      keyPrefix: key.keyPrefix,
+    });
     const [created] = (await t.operator.tenantDetails(operatorId, A)).importKeys;
     const [bKey] = (await t.operator.tenantDetails(operatorId, B)).importKeys;
     expect(await t.operator.revokeImportKey(operatorId, A, bKey?.id ?? "")).toBe(false);
@@ -176,18 +182,30 @@ describe("Import-Schlüssel, Entra, Admins", () => {
 
   it("Entra einrichten und abschalten", async () => {
     expect(await t.operator.disableEntra(operatorId, A)).toBe(false);
-    const input = { directoryId: "00000000-0000-4000-8000-00000000000a", clientId: "c", clientSecretEnc: "enc" };
+    const input = {
+      directoryId: "00000000-0000-4000-8000-00000000000a",
+      clientId: "c",
+      clientSecretEnc: "enc",
+    };
     await t.operator.saveEntra(operatorId, A, input);
     await t.operator.saveEntra(operatorId, A, { ...input, clientId: "c2" });
-    expect((await t.operator.tenantDetails(operatorId, A)).entra).toMatchObject({ clientId: "c2", enabled: true });
+    expect((await t.operator.tenantDetails(operatorId, A)).entra).toMatchObject({
+      clientId: "c2",
+      enabled: true,
+    });
     expect(await t.operator.disableEntra(operatorId, A)).toBe(true);
     expect((await t.operator.tenantDetails(operatorId, B)).entra?.clientId).toBe("client-b");
   });
 
   it("Admin anlegen und einladen; keine Einladung für andere Rollen oder Betriebe", async () => {
-    const admin = await t.operator.createAdmin(operatorId, A, { displayName: "Neu Admin", email: "neu@example.test" });
+    const admin = await t.operator.createAdmin(operatorId, A, {
+      displayName: "Neu Admin",
+      email: "neu@example.test",
+    });
     expect(admin).not.toBeNull();
-    expect(await t.operator.createAdmin(operatorId, A, { displayName: "X", email: "NEU@example.test" })).toBeNull();
+    expect(
+      await t.operator.createAdmin(operatorId, A, { displayName: "X", email: "NEU@example.test" }),
+    ).toBeNull();
     const invite = (userId: string, tenantId = A) =>
       t.operator.replaceAdminInvitation(operatorId, tenantId, {
         userId,
@@ -198,7 +216,10 @@ describe("Import-Schlüssel, Entra, Admins", () => {
     expect(await invite(admin?.id ?? "")).toBe(true);
     expect(await invite(SEED.users.aOffice.id)).toBe(false);
     expect(await invite(SEED.users.bAdmin.id)).toBe(false);
-    const open = await t.owner.select().from(invitations).where(eq(invitations.userId, admin?.id ?? ""));
+    const open = await t.owner
+      .select()
+      .from(invitations)
+      .where(eq(invitations.userId, admin?.id ?? ""));
     expect(open).toHaveLength(1);
     expect(open[0]?.createdBy).toBeNull();
   });

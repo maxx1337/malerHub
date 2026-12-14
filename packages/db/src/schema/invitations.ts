@@ -1,6 +1,14 @@
 import { sql } from "drizzle-orm";
 import { index, pgPolicy, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { appUser, authService, currentTenantId, currentUserId, jobService, operatorService, roleIn } from "./_rls";
+import {
+  appUser,
+  authService,
+  currentTenantId,
+  currentUserId,
+  jobService,
+  operatorService,
+  roleIn,
+} from "./_rls";
 import { tenants } from "./tenants";
 import { users } from "./users";
 
