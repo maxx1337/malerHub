@@ -29,7 +29,9 @@ async function subscribe(key: SeedUserKey) {
 
 const visibleEndpoints = (key: SeedUserKey) =>
   t.app
-    .withTenant(seedContext(key), (tx) => tx.select({ endpoint: pushSubscriptions.endpoint }).from(pushSubscriptions))
+    .withTenant(seedContext(key), (tx) =>
+      tx.select({ endpoint: pushSubscriptions.endpoint }).from(pushSubscriptions),
+    )
     .then((rows) => rows.map((r) => r.endpoint).sort());
 
 beforeAll(async () => {
