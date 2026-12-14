@@ -8,7 +8,8 @@
 	# (die App nutzt sie für Rate Limiting).
 }
 
-{$MALERHUB_DOMAIN} {
+# Zweite Adresse optional: Betreiber-Oberfläche (ADR 0021). Die App trennt beide nach Host (proxy.ts).
+{$MALERHUB_DOMAIN} {$MALERHUB_OPERATOR_DOMAIN} {
 	encode zstd gzip
 
 	header {

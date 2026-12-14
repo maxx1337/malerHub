@@ -15,6 +15,7 @@
 | `import_service` | NOLOGIN-Gruppenrolle der Import-API ([ADR 0016](adr/0016-import-api.md)). Findet den API-Schlüssel (Hash) ohne Mandanten-Kontext, arbeitet danach nur im Mandanten des Schlüssels auf `import_runs`/`import_staging_rows`. Angelegt in Migration 0009. Die Login-Rolle der App braucht `GRANT import_service TO app_login`. |
 | `job_service` | NOLOGIN-Gruppenrolle der Hintergrund-Jobs ([ADR 0019](adr/0019-hintergrund-jobs.md)). Arbeitet immer pro Mandant (`app.tenant_id`), nur nötige Spalten. Einzige Rolle, die Push-Abos anderer Personen lesen darf. Angelegt in Migration 0014. |
 | `job_queue` | NOLOGIN-Rolle, besitzt die pg-boss-Tabellen (Schema `pgboss`), kein Zugriff auf Fachdaten. Angelegt in Migration 0014. Die Login-Rolle braucht `job_service` und `job_queue`. |
+| `operator_service` | NOLOGIN-Gruppenrolle der Betreiber-Oberfläche ([ADR 0021](adr/0021-betreiber-oberflaeche.md)). Mandantenübergreifend nur Stammdaten: Betriebe (ohne Löschen), Module, Import-Schlüssel (ohne Hash), Entra (Secret nur schreiben), **nur Admins** eines Betriebs, Einladungen für Admins, Audit nur anhängen. Keine Fachdaten, keine Anmeldedaten der Betriebe. `app.user_id` = Betreiber-ID. Angelegt in Migration 0018. |
 | Owner-/Migrationsrolle (`app_owner`) | Besitzt Datenbank und Tabellen, führt Migrationen und `pg_dump` aus (`MIGRATION_DATABASE_URL`). In Produktion `BYPASSRLS`, kein Superuser ([ADR 0018](adr/0018-backups-pgbackrest.md)). |
 
 Der Postgres-CI-Job verbindet die App-Sicht der Tests über eine solche Login-Rolle (`app_login`) – wie in Produktion.
@@ -98,3 +99,9 @@ Regeln:
 ## Betrieb
 
 Postgres nie öffentlich (kein veröffentlichter Port, App-Netz `internal`); Hetzner-Cloud-Firewall nur 80/443 (+ SSH mit Key, feste IPs); Caddy mit automatischem HTTPS/HSTS; Container ohne Capabilities, `no-new-privileges`, App-Dateisystem schreibgeschützt. Details: [operations.md](operations.md), Backups: [backup.md](backup.md).
+
+## Betreiber-Oberfläche ([ADR 0021](adr/0021-betreiber-oberflaeche.md))
+
+- Nur unter `OPERATOR_URL` (eigener Host). `apps/web/src/proxy.ts` liefert `/betreiber` und `/api/betreiber` nur dort aus und dort nichts anderes; `getOperator()` prüft den Host zusätzlich.
+- Eigene Konten (`operators`), nur per `pnpm auth:operator` angelegt/gesperrt; Anmeldung nur per Passkey (zweite Better-Auth-Instanz, Cookie-Präfix `malerhub-op`), Sitzung 8 h ohne Verlängerung.
+- Datenzugriff nur über `operatorDb()` (`@malerhub/db/operator`, Biome-Sperre außerhalb `server/db.ts`). Jede Änderung schreibt ins Audit-Log des Betriebs (`by: "operator"`, `operatorId`), sichtbar für dessen Admin.

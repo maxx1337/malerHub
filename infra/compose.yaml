@@ -53,6 +53,7 @@ services:
       - "443:443/udp"
     environment:
       MALERHUB_DOMAIN: ${MALERHUB_DOMAIN:?}
+      MALERHUB_OPERATOR_DOMAIN: ${MALERHUB_OPERATOR_DOMAIN:-}
       ACME_EMAIL: ${ACME_EMAIL:?}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
@@ -77,6 +78,8 @@ services:
     environment:
       NODE_ENV: production
       APP_URL: https://${MALERHUB_DOMAIN:?}
+      # Betreiber-Oberfläche (ADR 0021), leer = aus.
+      OPERATOR_URL: ${MALERHUB_OPERATOR_DOMAIN:+https://${MALERHUB_OPERATOR_DOMAIN}}
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
       DATABASE_URL: postgres://app_login:${APP_LOGIN_PASSWORD:?}@postgres:5432/${MALERHUB_DB:-malerhub}
       DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
@@ -153,6 +156,7 @@ services:
       MIGRATION_DATABASE_URL: postgres://app_owner:${APP_OWNER_PASSWORD:?}@postgres:5432/${MALERHUB_DB:-malerhub}
       # Für Betreiber-Skripte (infra/scripts/tool.sh)
       APP_URL: https://${MALERHUB_DOMAIN:?}
+      OPERATOR_URL: ${MALERHUB_OPERATOR_DOMAIN:+https://${MALERHUB_OPERATOR_DOMAIN}}
     env_file:
       - path: ./app.env
         required: false

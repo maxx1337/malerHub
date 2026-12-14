@@ -25,7 +25,7 @@ Angelegt von `infra/postgres/bin/mh-db-roles` (beim ersten Start und bei jedem D
 | `postgres` | Superuser | nur Notfall/pgBackRest (lokaler Socket im Container) |
 | `app_owner` | `LOGIN`, `BYPASSRLS`, besitzt die Datenbank, kein Superuser | Migrationen, `pg_dump` |
 | `app_user` | `NOLOGIN`, Träger aller Policies | – |
-| `auth_service`, `import_service`, `job_service`, `job_queue` | `NOLOGIN`, Anmeldeschicht ([ADR 0014](adr/0014-anmeldung.md)), Import-API ([ADR 0016](adr/0016-import-api.md)) bzw. Hintergrund-Jobs und pg-boss ([ADR 0019](adr/0019-hintergrund-jobs.md)); vorab angelegt, weil `app_owner` kein `CREATEROLE` hat (Liste `APP_ROLES` im Skript) | – |
+| `auth_service`, `import_service`, `job_service`, `job_queue`, `operator_service` | `NOLOGIN`, Anmeldeschicht ([ADR 0014](adr/0014-anmeldung.md)), Import-API ([ADR 0016](adr/0016-import-api.md)), Hintergrund-Jobs und pg-boss ([ADR 0019](adr/0019-hintergrund-jobs.md)) bzw. Betreiber-Oberfläche ([ADR 0021](adr/0021-betreiber-oberflaeche.md)); vorab angelegt, weil `app_owner` kein `CREATEROLE` hat (Liste `APP_ROLES` im Skript) | – |
 | `app_login` | `LOGIN`, Mitglied aller `APP_ROLES` **ohne INHERIT** (Rechte nur nach `SET ROLE` durch `withTenant`/`withAuthService`), `statement_timeout` 30 s | App (`DATABASE_URL`) |
 
 Der Smoke-Test prüft: `app_login` hat ohne `SET ROLE` keine Rechte, als `app_user` ohne Mandanten-Kontext keine Zeilen und darf keine Mandanten anlegen; Einladung (über `auth_service`) und Import-API (über `import_service`) funktionieren; `app_owner` sieht alles.
@@ -46,6 +46,7 @@ Der Smoke-Test prüft: `app_login` hat ohne `SET ROLE` keine Rechte, als `app_us
 8. **DNS:** A/AAAA-Record der Domain auf den Server, bevor Caddy startet (Zertifikat).
 9. **Erstes Deployment:** `ALLOW_WITHOUT_RESTORE_TEST=1 infra/scripts/deploy.sh`
 10. **Erster Betrieb und Admin:** Mandant per SQL als `app_owner` anlegen, dann `infra/scripts/tool.sh invite --tenant <slug> --new-admin "Name"`; den ausgegebenen Link der Person geben. Weitere Betreiber-Skripte: `tool.sh import-key` (Schlüssel für den Sync-Dienst), `ENTRA_CLIENT_SECRET=… tool.sh entra` (Microsoft-Anmeldung; Secret nur in der Shell, nie in einer Datei).
+11. **Betreiber-Oberfläche (optional, [ADR 0021](adr/0021-betreiber-oberflaeche.md)):** DNS-Eintrag für eine eigene Subdomain (z. B. `betreiber.example.de`) auf den Server, `MALERHUB_OPERATOR_DOMAIN` in `infra/.env` setzen, deployen. Konto anlegen: `infra/scripts/tool.sh operator --new "Name"`, Link auf dem eigenen Gerät öffnen und Passkey einrichten. Danach gehen Betrieb anlegen, Module, Import-Schlüssel, Entra und erster Admin auch im Browser. Sperren: `tool.sh operator --disable <id>`. Optional den Host in Caddy zusätzlich auf feste IP-Adressen beschränken.
 11. **Backups starten:** `docker compose -f infra/compose.yaml exec postgres mh-backup init`, dann `infra/scripts/backup-job.sh full`, `… dump`, `… restore-test`.
 12. **Timer:** `sudo cp infra/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now malerhub-backup-full.timer malerhub-backup-diff.timer malerhub-dump.timer malerhub-restore-test.timer`
 
