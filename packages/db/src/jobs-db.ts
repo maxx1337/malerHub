@@ -7,6 +7,7 @@
  * kein Zugriff auf Inhalte, die der Job nicht braucht).
  */
 import { and, eq, sql } from "drizzle-orm";
+import { PgBoss } from "pg-boss";
 import { tenants } from "./schema";
 import type { AnyDatabase, TenantTx } from "./types";
 
@@ -56,3 +57,20 @@ export function toJobsDatabase(db: AnyDatabase): JobsDatabase {
     },
   };
 }
+
+/**
+ * pg-boss-Queue. Verbindet sich mit `-c role=job_queue`: Die Queue-Tabellen liegen im Schema
+ * `pgboss` und gehören `job_queue` (Migration 0014); auf App-Tabellen hat diese Rolle keine Rechte.
+ * Die Login-Rolle der App braucht dafür `GRANT job_queue TO <login>`.
+ */
+export function createJobQueue(url: string, opts: { max?: number } = {}): PgBoss {
+  return new PgBoss({
+    connectionString: url,
+    schema: "pgboss",
+    createSchema: false,
+    options: "-c role=job_queue",
+    max: opts.max ?? 2,
+  });
+}
+
+export type { PgBoss };

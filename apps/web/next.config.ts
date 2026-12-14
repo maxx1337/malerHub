@@ -32,8 +32,17 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Schrift für den PDF-Nachweis (wird zur Laufzeit gelesen).
+  outputFileTracingIncludes: { "/fuehrerschein/nachweis": ["./assets/fonts/*.ttf"] },
   transpilePackages: ["@malerhub/db", "@malerhub/shared"],
-  serverExternalPackages: ["@electric-sql/pglite", "postgres"],
+  serverExternalPackages: [
+    "@electric-sql/pglite",
+    "postgres",
+    "pg-boss",
+    "pg",
+    "pdf-lib",
+    "@pdf-lib/fontkit",
+  ],
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },

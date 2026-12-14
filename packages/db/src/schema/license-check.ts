@@ -20,28 +20,6 @@ import { users } from "./users";
  * Speicher; dauerhaft bleiben Prüfdatum, Prüfer, Klassen, Ablaufdatum und Ergebnis.
  */
 
-/** Fahrerlaubnisklassen (EU, FeV). */
-export const LICENSE_CLASSES = [
-  "AM",
-  "A1",
-  "A2",
-  "A",
-  "B",
-  "BE",
-  "B96",
-  "C1",
-  "C1E",
-  "C",
-  "CE",
-  "D1",
-  "D1E",
-  "D",
-  "DE",
-  "L",
-  "T",
-] as const;
-export type LicenseClass = (typeof LICENSE_CLASSES)[number];
-
 const inTenant = (tenantId: unknown) => sql`${tenantId} = ${currentTenantId}`;
 const manager = roleIn("admin", "office");
 const viewer = roleIn("admin", "office", "management");

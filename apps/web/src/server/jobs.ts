@@ -1,0 +1,79 @@
+import "server-only";
+import { runLicenseCheckTick } from "@/modules/license-check/jobs";
+import { runCleanup } from "./cleanup-job";
+import { jobsDb, newJobQueue, type PgBoss } from "./db";
+import { serverEnv } from "./env";
+import { createLogMailer } from "./mail";
+import { webPushSender } from "./push";
+import { fileStorage } from "./storage";
+
+/**
+ * Hintergrund-Jobs mit pg-boss (ADR 0018). Läuft im App-Prozess (gestartet aus `instrumentation.ts`),
+ * pg-boss sorgt dafür, dass jeder geplante Lauf auch bei mehreren Instanzen nur einmal ausgeführt wird.
+ * Handler sind reine, idempotente Funktionen (in Vitest direkt getestet).
+ */
+export const QUEUES = {
+  licenseCheck: "license-check-tick",
+  cleanup: "cleanup-daily",
+} as const;
+
+const TZ = "Europe/Berlin";
+const globalForJobs = globalThis as unknown as { __malerhubJobs?: Promise<PgBoss | null> };
+
+const errorName = (error: unknown) => (error instanceof Error ? error.name : "unbekannt");
+
+async function start(): Promise<PgBoss> {
+  const env = serverEnv();
+  const boss = newJobQueue();
+  // pg-Fehlermeldungen können Werte enthalten: nur die Art loggen.
+  boss.on("error", (error) => console.error(`Jobs: Fehler (${errorName(error)})`));
+  await boss.start();
+
+  await boss.createQueue(QUEUES.licenseCheck, { policy: "singleton", retryLimit: 3, retryDelay: 60 });
+  await boss.createQueue(QUEUES.cleanup, { policy: "singleton", retryLimit: 3, retryDelay: 300 });
+  await boss.schedule(QUEUES.licenseCheck, "*/30 * * * *", null, { tz: TZ });
+  await boss.schedule(QUEUES.cleanup, "15 3 * * *", null, { tz: TZ });
+
+  await boss.work(QUEUES.licenseCheck, async () => {
+    const summary = await runLicenseCheckTick({
+      jobs: jobsDb(),
+      storage: fileStorage(),
+      mailer: createLogMailer(),
+      push: webPushSender(),
+      appUrl: env.APP_URL,
+    });
+    // Nur Anzahlen, keine Personen.
+    console.info(
+      `Jobs: Führerscheinkontrolle – ${summary.tenants} Betrieb(e), ${summary.created} neu, ${summary.pushed} Push, ${summary.mails} E-Mail(s), ${summary.photosDeleted} Foto(s) gelöscht`,
+    );
+  });
+  await boss.work(QUEUES.cleanup, async () => {
+    await runCleanup(jobsDb());
+  });
+  console.info("Jobs: gestartet");
+  return boss;
+}
+
+/** Startet die Jobs einmal pro Prozess, wenn `JOBS_ENABLED` (Standard: nur Produktion). */
+export function startJobsIfEnabled(): Promise<PgBoss | null> {
+  globalForJobs.__malerhubJobs ??= serverEnv().JOBS_ENABLED
+    ? start().catch((error) => {
+        console.error(`Jobs: Start fehlgeschlagen (${errorName(error)})`);
+        globalForJobs.__malerhubJobs = undefined;
+        return null;
+      })
+    : Promise.resolve(null);
+  return globalForJobs.__malerhubJobs;
+}
+
+/** Führerschein-Lauf sofort anstoßen (z. B. nach dem Eintragen eines Fahrers). Ohne Jobs: nichts. */
+export async function triggerLicenseCheckRun(): Promise<void> {
+  const boss = await (globalForJobs.__malerhubJobs ?? Promise.resolve(null));
+  if (!boss) return;
+  try {
+    // Mehrfaches Anstoßen innerhalb einer Minute ergibt einen Lauf.
+    await boss.sendThrottled(QUEUES.licenseCheck, {}, null, 60);
+  } catch (error) {
+    console.warn(`Jobs: Anstoßen fehlgeschlagen (${errorName(error)})`);
+  }
+}

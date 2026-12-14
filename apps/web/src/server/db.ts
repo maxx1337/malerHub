@@ -2,6 +2,7 @@ import "server-only";
 import type { AppDatabase } from "@malerhub/db";
 import { type AuthDatabase, createDatabases } from "@malerhub/db/auth";
 import type { ImportDatabase } from "@malerhub/db/import";
+import { createJobQueue, type JobsDatabase, type PgBoss } from "@malerhub/db/jobs";
 import { serverEnv } from "./env";
 
 /**
@@ -10,7 +11,7 @@ import { serverEnv } from "./env";
  * `authDb()` ist ausschließlich für die Anmeldeschicht (server/auth.ts).
  */
 const globalForDb = globalThis as unknown as {
-  __malerhubDb?: { app: AppDatabase; auth: AuthDatabase; import: ImportDatabase };
+  __malerhubDb?: { app: AppDatabase; auth: AuthDatabase; import: ImportDatabase; jobs: JobsDatabase };
 };
 
 function databases() {
@@ -33,4 +34,16 @@ export function authDb(): AuthDatabase {
 /** Nur für server/import-api.ts (Rolle import_service, Mandant aus dem API-Schlüssel). */
 export function importDb(): ImportDatabase {
   return databases().import;
+}
+
+/** Nur für Hintergrund-Jobs (Rolle job_service, Betrieb je Aufruf). */
+export function jobsDb(): JobsDatabase {
+  return databases().jobs;
+}
+
+export type { JobsDatabase, PgBoss };
+
+/** Neue pg-boss-Instanz (nur `server/jobs.ts`). */
+export function newJobQueue(): PgBoss {
+  return createJobQueue(serverEnv().DATABASE_URL);
 }

@@ -14,7 +14,7 @@
     "typecheck": "pnpm -r typecheck",
     "test": "vitest run",
     "test:watch": "vitest",
-    "test:pg": "vitest run --project db --project auth",
+    "test:pg": "vitest run --project db --project auth --project web",
     "e2e": "pnpm --filter @malerhub/web e2e",
     "db:generate": "pnpm --filter @malerhub/db generate",
     "db:migrate": "pnpm --filter @malerhub/db migrate",
@@ -22,7 +22,8 @@
     "db:dev": "pnpm --filter @malerhub/db dev-server",
     "auth:invite": "pnpm --filter @malerhub/auth invite",
     "db:import-key": "pnpm --filter @malerhub/db import-key",
-    "auth:entra": "pnpm --filter @malerhub/auth entra"
+    "auth:entra": "pnpm --filter @malerhub/auth entra",
+    "db:module": "pnpm --filter @malerhub/db module"
   },
   "devDependencies": {
     "@biomejs/biome": "^2.6.11",
