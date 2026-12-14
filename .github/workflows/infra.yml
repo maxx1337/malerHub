@@ -41,5 +41,7 @@ jobs:
       - uses: actions/checkout@v4
       - name: Compose-Datei mit .env.example gültig
         # Leere Pflichtwerte der Vorlage durch Platzhalter ersetzen.
-        run: docker compose -f infra/compose.yaml --env-file <(sed 's/=$/=x/' infra/.env.example) --profile tools config --quiet
+        run: |
+          sed 's/=$/=x/' infra/.env.example >"$RUNNER_TEMP/env"
+          docker compose -f infra/compose.yaml --env-file "$RUNNER_TEMP/env" --profile tools config --quiet
       - run: infra/test/smoke.sh
