@@ -63,5 +63,7 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 
 ## Offene Punkte
 
+- **Personen löschen** (Team, nur Admin): erst sperren, dann endgültig löschen. Anmeldedaten, Einladungen, Push-Abos und Fahrer-Eintrag gehen mit; das Protokoll behält nur die ID. Nicht möglich, solange Führerscheinkontrollen bestehen (offene: erst als Fahrer entfernen, Fotos werden gelöscht; geprüfte: Aufbewahrungsfrist, die Person bleibt bis dahin gesperrt). Sperren meldet sofort auf allen Geräten ab.
+- **Protokoll** (`/verwaltung/protokoll`): nur Admin, zeigt wer wann welchen Bereich angesehen/geändert hat, ohne Inhalte und ohne Auswertung oder Filter pro Person. Das Ansehen selbst wird protokolliert.
 - Löschkonzept je Modul. Backups halten gelöschte Daten noch bis ca. 35 Tage; Lösch-Jobs müssen nach einem Restore erneut laufen ([backup.md](backup.md)).
 - Verzeichnis von Verarbeitungstätigkeiten, AV-Verträge (Hetzner, SMTP-Anbieter mit EU-Verarbeitung) – organisatorisch, außerhalb des Repos.

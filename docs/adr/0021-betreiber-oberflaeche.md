@@ -1,6 +1,6 @@
 # 0021 Betreiber-Oberfläche: eigene Konten, eigene Adresse, Rolle `operator_service`
 
-**Status:** Entwurf (2026-12-14), wartet auf Bestätigung. Ergänzt [0005](0005-rls-zusaetzlich.md), [0014](0014-anmeldung.md), [0015](0015-entra-pro-betrieb.md), [0016](0016-import-api.md).
+**Status:** angenommen (2026-12-14). Ergänzt [0005](0005-rls-zusaetzlich.md), [0014](0014-anmeldung.md), [0015](0015-entra-pro-betrieb.md), [0016](0016-import-api.md).
 
 **Kontext:** Betriebe anlegen, Module schalten, Import-Schlüssel ausgeben, Microsoft-Anmeldung einrichten und den ersten Admin einladen geht bisher nur per Kommandozeile mit der Owner-Verbindung (bzw. Betrieb anlegen nur per SQL). Für weitere Betriebe soll das über eine Weboberfläche gehen. Diese Arbeit ist **mandantenübergreifend** – das widerspricht dem Grundprinzip „jede Anfrage läuft in genau einem Mandanten“ (ADR 0005) und braucht deshalb enge Grenzen. Betreiber sind keine Mitarbeitenden eines Betriebs.
 

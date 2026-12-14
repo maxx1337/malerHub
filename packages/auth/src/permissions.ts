@@ -10,10 +10,16 @@ export const PERMISSIONS = {
   "users.view": ["admin", "office", "management"],
   /** Mitarbeitende anlegen (Büro nie mit Admin-Rolle, siehe canAssignRole). */
   "users.create": ["admin", "office"],
+  /** Rolle ändern, sperren/entsperren (Büro nie bei Admins, siehe assignableRoles). */
+  "users.manage": ["admin", "office"],
+  /** Gesperrte Personen endgültig löschen. */
+  "users.delete": ["admin"],
   /** Einladungslink erzeugen, Anmeldungen zurücksetzen. */
   "invitations.create": ["admin", "office"],
   /** Audit-Log lesen (keine Auswertung durch Vorgesetzte). */
   "audit.view": ["admin"],
+  /** WinWorker-Importe: zurückgehaltene Läufe freigeben oder verwerfen. */
+  "imports.manage": ["admin"],
   /** Führerscheinkontrolle: Übersicht und PDF-Nachweis (Halterhaftung, ohne Fotos). */
   "license.view": ["admin", "office", "management"],
   /** Führerscheinkontrolle: Fahrer, Klassen, Zuständige Person und Prüfzeitraum festlegen. */

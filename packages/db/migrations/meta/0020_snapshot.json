@@ -1,6 +1,6 @@
 {
-  "id": "5dd0f59e-0d9f-43a4-8fb1-9a2f0a8b162b",
-  "prevId": "f432bda1-d486-4b87-a12f-0a1148075c2f",
+  "id": "69903c48-114c-480f-bbc9-eb56b6c15fc9",
+  "prevId": "8e421850-376c-4e0c-9bde-98fee8179006",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -312,15 +312,6 @@
           ],
           "withCheck": "\"audit_log\".\"tenant_id\" = app_current_tenant_id() and \"audit_log\".\"actor_user_id\" = app_current_user_id()"
         },
-        "audit_log_insert_operator": {
-          "name": "audit_log_insert_operator",
-          "as": "PERMISSIVE",
-          "for": "INSERT",
-          "to": [
-            "operator_service"
-          ],
-          "withCheck": "\"audit_log\".\"tenant_id\" = app_current_tenant_id() and \"audit_log\".\"actor_user_id\" is null and \"audit_log\".\"details\"->>'operatorId' = app_current_user_id()::text"
-        },
         "audit_log_select_admin": {
           "name": "audit_log_select_admin",
           "as": "PERMISSIVE",
@@ -420,34 +411,6 @@
             "app_user"
           ],
           "using": "\"entra_configs\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin')"
-        },
-        "entra_configs_select_operator": {
-          "name": "entra_configs_select_operator",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "operator_service"
-          ],
-          "using": "\"entra_configs\".\"tenant_id\" = app_current_tenant_id()"
-        },
-        "entra_configs_insert_operator": {
-          "name": "entra_configs_insert_operator",
-          "as": "PERMISSIVE",
-          "for": "INSERT",
-          "to": [
-            "operator_service"
-          ],
-          "withCheck": "\"entra_configs\".\"tenant_id\" = app_current_tenant_id()"
-        },
-        "entra_configs_update_operator": {
-          "name": "entra_configs_update_operator",
-          "as": "PERMISSIVE",
-          "for": "UPDATE",
-          "to": [
-            "operator_service"
-          ],
-          "using": "\"entra_configs\".\"tenant_id\" = app_current_tenant_id()",
-          "withCheck": "\"entra_configs\".\"tenant_id\" = app_current_tenant_id()"
         }
       },
       "checkConstraints": {},
@@ -562,34 +525,6 @@
             "app_user"
           ],
           "using": "\"import_api_keys\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin') and \"import_api_keys\".\"revoked_at\" is null",
-          "withCheck": "\"import_api_keys\".\"tenant_id\" = app_current_tenant_id() and \"import_api_keys\".\"revoked_at\" is not null"
-        },
-        "import_api_keys_select_operator": {
-          "name": "import_api_keys_select_operator",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "operator_service"
-          ],
-          "using": "\"import_api_keys\".\"tenant_id\" = app_current_tenant_id()"
-        },
-        "import_api_keys_insert_operator": {
-          "name": "import_api_keys_insert_operator",
-          "as": "PERMISSIVE",
-          "for": "INSERT",
-          "to": [
-            "operator_service"
-          ],
-          "withCheck": "\"import_api_keys\".\"tenant_id\" = app_current_tenant_id() and \"import_api_keys\".\"revoked_at\" is null"
-        },
-        "import_api_keys_update_operator": {
-          "name": "import_api_keys_update_operator",
-          "as": "PERMISSIVE",
-          "for": "UPDATE",
-          "to": [
-            "operator_service"
-          ],
-          "using": "\"import_api_keys\".\"tenant_id\" = app_current_tenant_id() and \"import_api_keys\".\"revoked_at\" is null",
           "withCheck": "\"import_api_keys\".\"tenant_id\" = app_current_tenant_id() and \"import_api_keys\".\"revoked_at\" is not null"
         },
         "import_api_keys_select_import_service": {
@@ -757,6 +692,25 @@
             "app_user"
           ],
           "using": "\"import_runs\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin', 'office')"
+        },
+        "import_runs_update_admin": {
+          "name": "import_runs_update_admin",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"import_runs\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin') and \"import_runs\".\"status\" = 'held'",
+          "withCheck": "\"import_runs\".\"tenant_id\" = app_current_tenant_id() and \"import_runs\".\"status\" = 'complete'"
+        },
+        "import_runs_delete_admin": {
+          "name": "import_runs_delete_admin",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"import_runs\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin') and \"import_runs\".\"status\" <> 'receiving'"
         },
         "import_runs_all_import_service": {
           "name": "import_runs_all_import_service",
@@ -1001,33 +955,6 @@
         }
       },
       "policies": {
-        "invitations_select_operator": {
-          "name": "invitations_select_operator",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "operator_service"
-          ],
-          "using": "\"invitations\".\"tenant_id\" = app_current_tenant_id() and exists (\n      select 1 from users u where u.id = \"invitations\".\"user_id\" and u.tenant_id = app_current_tenant_id() and u.role_key = 'admin')"
-        },
-        "invitations_insert_operator": {
-          "name": "invitations_insert_operator",
-          "as": "PERMISSIVE",
-          "for": "INSERT",
-          "to": [
-            "operator_service"
-          ],
-          "withCheck": "\"invitations\".\"tenant_id\" = app_current_tenant_id() and exists (\n      select 1 from users u where u.id = \"invitations\".\"user_id\" and u.tenant_id = app_current_tenant_id() and u.role_key = 'admin') and \"invitations\".\"created_by\" is null and \"invitations\".\"used_at\" is null"
-        },
-        "invitations_delete_operator": {
-          "name": "invitations_delete_operator",
-          "as": "PERMISSIVE",
-          "for": "DELETE",
-          "to": [
-            "operator_service"
-          ],
-          "using": "\"invitations\".\"tenant_id\" = app_current_tenant_id() and exists (\n      select 1 from users u where u.id = \"invitations\".\"user_id\" and u.tenant_id = app_current_tenant_id() and u.role_key = 'admin') and \"invitations\".\"used_at\" is null"
-        },
         "invitations_select": {
           "name": "invitations_select",
           "as": "PERMISSIVE",
@@ -1664,7 +1591,7 @@
             "id"
           ],
           "onUpdate": "no action",
-          "onDelete": "cascade"
+          "onDelete": "no action"
         },
         "license_checks_reviewer_user_id_users_id_fk": {
           "name": "license_checks_reviewer_user_id_users_id_fk",
@@ -1905,349 +1832,6 @@
             "job_service"
           ],
           "using": "\"license_drivers\".\"tenant_id\" = app_current_tenant_id()"
-        }
-      },
-      "checkConstraints": {},
-      "isRLSEnabled": true
-    },
-    "public.operator_passkeys": {
-      "name": "operator_passkeys",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "operator_id": {
-          "name": "operator_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "name": {
-          "name": "name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "public_key": {
-          "name": "public_key",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "credential_id": {
-          "name": "credential_id",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "counter": {
-          "name": "counter",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "device_type": {
-          "name": "device_type",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "backed_up": {
-          "name": "backed_up",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "transports": {
-          "name": "transports",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "aaguid": {
-          "name": "aaguid",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "operator_passkeys_operator_idx": {
-          "name": "operator_passkeys_operator_idx",
-          "columns": [
-            {
-              "expression": "operator_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "operator_passkeys_operator_id_operators_id_fk": {
-          "name": "operator_passkeys_operator_id_operators_id_fk",
-          "tableFrom": "operator_passkeys",
-          "columnsFrom": [
-            "operator_id"
-          ],
-          "tableTo": "operators",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "operator_passkeys_credential_id_unique": {
-          "name": "operator_passkeys_credential_id_unique",
-          "columns": [
-            "credential_id"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
-      "policies": {
-        "operator_passkeys_auth_service": {
-          "name": "operator_passkeys_auth_service",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "auth_service"
-          ],
-          "using": "true",
-          "withCheck": "true"
-        }
-      },
-      "checkConstraints": {},
-      "isRLSEnabled": true
-    },
-    "public.operator_sessions": {
-      "name": "operator_sessions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "operator_id": {
-          "name": "operator_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "token": {
-          "name": "token",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "expires_at": {
-          "name": "expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "ip_address": {
-          "name": "ip_address",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "user_agent": {
-          "name": "user_agent",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "operator_sessions_operator_idx": {
-          "name": "operator_sessions_operator_idx",
-          "columns": [
-            {
-              "expression": "operator_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "operator_sessions_operator_id_operators_id_fk": {
-          "name": "operator_sessions_operator_id_operators_id_fk",
-          "tableFrom": "operator_sessions",
-          "columnsFrom": [
-            "operator_id"
-          ],
-          "tableTo": "operators",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "operator_sessions_token_unique": {
-          "name": "operator_sessions_token_unique",
-          "columns": [
-            "token"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
-      "policies": {
-        "operator_sessions_auth_service": {
-          "name": "operator_sessions_auth_service",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "auth_service"
-          ],
-          "using": "true",
-          "withCheck": "true"
-        }
-      },
-      "checkConstraints": {},
-      "isRLSEnabled": true
-    },
-    "public.operators": {
-      "name": "operators",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "display_name": {
-          "name": "display_name",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "email": {
-          "name": "email",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "email_verified": {
-          "name": "email_verified",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": false
-        },
-        "status": {
-          "name": "status",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "'active'"
-        },
-        "invite_token_hash": {
-          "name": "invite_token_hash",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "invite_expires_at": {
-          "name": "invite_expires_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        },
-        "updated_at": {
-          "name": "updated_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {},
-      "foreignKeys": {},
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "operators_invite_token_hash_unique": {
-          "name": "operators_invite_token_hash_unique",
-          "columns": [
-            "invite_token_hash"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
-      "policies": {
-        "operators_auth_service": {
-          "name": "operators_auth_service",
-          "as": "PERMISSIVE",
-          "for": "ALL",
-          "to": [
-            "auth_service"
-          ],
-          "using": "true",
-          "withCheck": "true"
-        },
-        "operators_select_self": {
-          "name": "operators_select_self",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "operator_service"
-          ],
-          "using": "id = app_current_user_id()"
         }
       },
       "checkConstraints": {},
@@ -2915,34 +2499,6 @@
             "job_service"
           ],
           "using": "true"
-        },
-        "tenants_select_operator": {
-          "name": "tenants_select_operator",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "operator_service"
-          ],
-          "using": "true"
-        },
-        "tenants_insert_operator": {
-          "name": "tenants_insert_operator",
-          "as": "PERMISSIVE",
-          "for": "INSERT",
-          "to": [
-            "operator_service"
-          ],
-          "withCheck": "true"
-        },
-        "tenants_update_operator": {
-          "name": "tenants_update_operator",
-          "as": "PERMISSIVE",
-          "for": "UPDATE",
-          "to": [
-            "operator_service"
-          ],
-          "using": "true",
-          "withCheck": "true"
         }
       },
       "checkConstraints": {},
@@ -3145,24 +2701,6 @@
             "job_service"
           ],
           "using": "\"users\".\"tenant_id\" = app_current_tenant_id()"
-        },
-        "users_select_operator": {
-          "name": "users_select_operator",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "operator_service"
-          ],
-          "using": "\"users\".\"tenant_id\" = app_current_tenant_id() and \"users\".\"role_key\" = 'admin'"
-        },
-        "users_insert_operator": {
-          "name": "users_insert_operator",
-          "as": "PERMISSIVE",
-          "for": "INSERT",
-          "to": [
-            "operator_service"
-          ],
-          "withCheck": "\"users\".\"tenant_id\" = app_current_tenant_id() and \"users\".\"role_key\" = 'admin'"
         }
       },
       "checkConstraints": {},
