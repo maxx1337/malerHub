@@ -19,3 +19,4 @@ Neue Entscheidung = neue Datei; alte nicht umschreiben, sondern als „ersetzt d
 | 0012 | [TypeScript 6.0 statt 7.0](0012-typescript-6.md) | angenommen |
 | 0013 | [WinWorker-Sync: Schnappschuss-Vertrag und Schreibschutz](0013-winworker-sync-vertrag.md) | angenommen |
 | 0014 | [Anmeldung: Better Auth auf users, Rolle auth_service, Einladung per Link](0014-anmeldung.md) | angenommen |
+| 0015 | [PWA: eigener Service Worker, Upload-Outbox, Web Push](0015-pwa-offline-push.md) | angenommen |

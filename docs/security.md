@@ -64,7 +64,14 @@ Regeln:
 ## HTTP
 
 - Sicherheits-Header und CSP in `apps/web/next.config.ts` (CSP, `nosniff`, `frame-ancestors 'none'`, Referrer-Policy, Permissions-Policy: Kamera ja, Standort nein). E2E prüft die Header.
-- TODO Strang 3/5: nonce-basierte CSP ohne `'unsafe-inline'`; HSTS über Caddy.
+- TODO Strang 5: nonce-basierte CSP ohne `'unsafe-inline'`; HSTS über Caddy.
+- Service Worker (`/sw.js`): `Cache-Control: no-cache`, speichert keine Seiten/API-Antworten; Push-Klicks öffnen nur Pfade der eigenen App.
+
+## PWA und Push ([ADR 0015](adr/0015-pwa-offline-push.md))
+
+- Push-Abos: Server sendet nur an bekannte Push-Dienste (`isAllowedPushEndpoint`, HTTPS, ohne Port/Benutzerinfo) – verhindert, dass ein manipuliertes Abo den Server interne Adressen aufrufen lässt (SSRF). Fehler werden nur mit Statuscode geloggt (Endpunkt = Gerätekennung).
+- VAPID-Schlüssel nur per Env (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`), alle drei oder keiner. Schlüsselwechsel macht alle Abos ungültig (Nutzer müssen neu einschalten).
+- Outbox-Uploads: `Idempotency-Key` (UUID) + `X-Outbox-Owner`; Endpunkte prüfen mit `checkOutboxRequest`, dass das Foto zur angemeldeten Person gehört (409 sonst), und speichern den Key eindeutig.
 - Rate Limiting auf Auth-Endpunkten: Better Auth (Speicher, in Produktion an; Einladung starten: 10 pro 5 min). TODO Strang 6: Import-Endpunkte.
 
 ## Secrets

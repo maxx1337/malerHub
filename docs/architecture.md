@@ -51,6 +51,7 @@ Die Registry selbst entsteht mit dem ersten Modul (Strang 4).
 | `passkeys` | öffentliche Passkey-Schlüssel | `auth_service`: alles; App: eigene, Admin/Büro sehen „eingerichtet“ und dürfen löschen (Büro nie bei Admins) |
 | `accounts` | verknüpfte Anmeldedienste (Entra, folgt) | `auth_service`: alles; App: eigene, ohne Tokens |
 | `verifications` | kurzlebige Prüfwerte (WebAuthn-Challenges), ohne `tenant_id` | nur `auth_service` |
+| `push_subscriptions` | Web-Push-Abos (Endpunkt + Schlüssel, ein Eintrag pro Gerät) | jede Person nur eigene (lesen/anlegen/löschen, kein UPDATE) – auch Admin sieht keine fremden |
 | `invitations` | Einladungslinks (nur Token-Hash, 24 h, einmalig) | Admin/Büro: anlegen/sehen/löschen im Betrieb (Büro nie für Admins); `auth_service`: einlösen (`used_at`) |
 
 ## Anmeldung (Strang 2, [ADR 0014](adr/0014-anmeldung.md))
@@ -64,3 +65,24 @@ Erster Admin eines Betriebs: pnpm auth:invite --tenant <slug> --new-admin "Name"
 
 Jede Seite/Server Action: `requireUser()`/`requirePermission()` → `TenantContext` → `db().withTenant(ctx, …)`.
 
+
+## PWA (Strang 3, [ADR 0015](adr/0015-pwa-offline-push.md))
+
+| Teil | Ort |
+|---|---|
+| Manifest, Icons | `apps/web/src/app/manifest.ts`, `public/icons/`, `src/app/apple-icon.png`, `src/app/icon.svg` |
+| Service Worker | `apps/web/public/sw.js` (nur statische Dateien + `/offline`; Push-Anzeige) |
+| Registrierung, Outbox senden, Offline-Hinweis | `src/components/pwa-client.tsx` (im Root-Layout) |
+| Upload-Outbox (IndexedDB/Dexie) | `src/lib/outbox/outbox.ts`; Vertrag für Upload-Endpunkte `src/lib/outbox/protocol.ts` |
+| Kamera (ohne Galerie, ohne EXIF) | `src/components/camera-capture.tsx` |
+| Web Push | Client `src/app/geraet/push-settings.tsx`, Server `src/server/push.ts`, Prüfung `src/lib/push/subscription.ts` |
+| Seite „Dieses Handy“ | `/geraet`: installieren, Benachrichtigungen, Kamera prüfen, wartende Uploads |
+
+Foto hochladen in einem Modul:
+
+```ts
+// Client (nach CameraCapture):
+await enqueueUpload({ ownerId: ctx.userId, url: "/api/<modul>/fotos", file: photo, fileName: "foto.jpg", fields: { … } });
+// Server (Route Handler, POST): requireUser() → checkOutboxRequest(request.headers, ctx.userId)
+// → 400/409 zurückgeben oder idempotencyKey speichern (unique), Wiederholungen mit 2xx beantworten.
+```
