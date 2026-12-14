@@ -36,5 +36,18 @@ services:
   postgres:
     <<: *test-ca
     depends_on: [s3]
+    # Nur im Test: Verbindungen protokollieren, damit sporadische Abbrüche nachvollziehbar sind.
+    command:
+      - postgres
+      - -c
+      - archive_mode=on
+      - -c
+      - archive_command=pgbackrest archive-push %p
+      - -c
+      - log_error_verbosity=terse
+      - -c
+      - log_connections=on
+      - -c
+      - log_disconnections=on
   backup: *test-ca
   restore-test: *test-ca
