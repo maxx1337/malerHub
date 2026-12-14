@@ -27,3 +27,4 @@ Neue Entscheidung = neue Datei; alte nicht umschreiben, sondern als „ersetzt d
 | 0020 | [Mailversand per SMTP](0020-mailversand-smtp.md) | angenommen |
 | 0021 | [Betreiber-Oberfläche: eigene Konten, eigene Adresse, Rolle operator_service](0021-betreiber-oberflaeche.md) | angenommen |
 | 0022 | [Eigene Adresse pro Betrieb (Custom Domain)](0022-eigene-domains.md) | angenommen |
+| 0023 | [MCP-Server für KI-Assistenten](0023-mcp-server.md) | angenommen (Konzept, Bau später) |
