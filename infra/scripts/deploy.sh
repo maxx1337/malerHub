@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
 # Deployment auf dem Server (als Deploy-Benutzer im Repo-Klon, z. B. /opt/malerhub):
 #   infra/scripts/deploy.sh [git-ref]        Standard: origin/main
-# Ablauf: Restore-Test prüfen → Code holen → Images bauen → Restore-Punkt → Migrationen →
-#         Rollen-Grants → Dienste starten → Health-Check über HTTPS.
+# Ablauf: Restore-Test prüfen → Code holen → Images bauen → Restore-Punkt → Rollen →
+#         Migrationen → Dienste starten → Health-Check über HTTPS.
 # Erstes Deployment (noch kein Restore-Test möglich): ALLOW_WITHOUT_RESTORE_TEST=1
 set -euo pipefail
 
@@ -37,8 +37,9 @@ dc up -d --wait postgres
 # Benannter Restore-Punkt: Ziel für Point-in-Time-Recovery, falls die Migration Daten beschädigt.
 dc exec -T postgres psql -X -qAt -U postgres -c "select pg_create_restore_point('deploy-$MALERHUB_VERSION')" >/dev/null
 
-dc --profile tools run --rm migrate
 dc exec -T postgres mh-db-roles
+# Migrationen laufen in einer Transaktion; bei einem Verbindungsabbruch ist ein zweiter Versuch sicher.
+dc --profile tools run --rm --no-deps migrate || { sleep 5; dc --profile tools run --rm --no-deps migrate; }
 dc up -d --wait --remove-orphans
 
 domain="$(envval MALERHUB_DOMAIN)"

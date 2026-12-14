@@ -25,9 +25,10 @@ Angelegt von `infra/postgres/bin/mh-db-roles` (beim ersten Start und bei jedem D
 | `postgres` | Superuser | nur Notfall/pgBackRest (lokaler Socket im Container) |
 | `app_owner` | `LOGIN`, `BYPASSRLS`, besitzt die Datenbank, kein Superuser | Migrationen, `pg_dump` |
 | `app_user` | `NOLOGIN`, Träger aller Policies | – |
-| `app_login` | `LOGIN`, nur Mitglied von `app_user` (und `auth_service`, sobald vorhanden), `statement_timeout` 30 s | App (`DATABASE_URL`) |
+| `auth_service` | `NOLOGIN`, Anmeldeschicht ([ADR 0014](adr/0014-anmeldung.md)); vorab angelegt, weil `app_owner` kein `CREATEROLE` hat | – |
+| `app_login` | `LOGIN`, Mitglied von `app_user` und `auth_service` **ohne INHERIT** (Rechte nur nach `SET ROLE` durch `withTenant`/`withAuthService`), `statement_timeout` 30 s | App (`DATABASE_URL`) |
 
-Der Smoke-Test prüft: `app_login` sieht ohne Mandanten-Kontext keine Zeilen und darf keine Mandanten anlegen; `app_owner` sieht alles.
+Der Smoke-Test prüft: `app_login` ist Mitglied von `auth_service`, sieht ohne Mandanten-Kontext keine Zeilen und darf keine Mandanten anlegen; `app_owner` sieht alles.
 
 ## Server einrichten (einmalig)
 
@@ -42,9 +43,9 @@ Der Smoke-Test prüft: `app_login` sieht ohne Mandanten-Kontext keine Zeilen und
    **Offline ablegen** (Passwort-Manager, getrennt vom Server): `BACKUP_CIPHER_PASS`, die age-Identität, Bucket-Zugangsdaten. Ohne sie ist kein Restore möglich.
 8. **DNS:** A/AAAA-Record der Domain auf den Server, bevor Caddy startet (Zertifikat).
 9. **Erstes Deployment:** `ALLOW_WITHOUT_RESTORE_TEST=1 infra/scripts/deploy.sh`
-10. **Backups starten:** `docker compose -f infra/compose.yaml exec postgres mh-backup init`, dann `infra/scripts/backup-job.sh full`, `… dump`, `… restore-test`.
-11. **Timer:** `sudo cp infra/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now malerhub-backup-full.timer malerhub-backup-diff.timer malerhub-dump.timer malerhub-restore-test.timer`
-12. **Restore-Berichte:** `sudo install -d -o 999 -g 999 /var/lib/malerhub/restore-reports`
+10. **Erster Betrieb und Admin:** Mandant per SQL als `app_owner` anlegen, dann `infra/scripts/invite.sh --tenant <slug> --new-admin "Name"`; den ausgegebenen Link der Person geben.
+11. **Backups starten:** `docker compose -f infra/compose.yaml exec postgres mh-backup init`, dann `infra/scripts/backup-job.sh full`, `… dump`, `… restore-test`.
+12. **Timer:** `sudo cp infra/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now malerhub-backup-full.timer malerhub-backup-diff.timer malerhub-dump.timer malerhub-restore-test.timer`
 
 ## Deployment
 
@@ -53,7 +54,7 @@ infra/scripts/deploy.sh            # origin/main
 infra/scripts/deploy.sh <commit>   # bestimmter Stand
 ```
 
-Das Skript bricht ab, wenn der letzte Restore-Test älter als 31 Tage oder fehlgeschlagen ist. Danach: Code holen → Images bauen (Tag = Commit) → Restore-Punkt `deploy-<commit>` → Migrationen → Rollen-Grants → Dienste neu starten (`--wait`) → Health-Check über HTTPS. Vorher Skill `release-check`.
+Das Skript bricht ab, wenn der letzte Restore-Test älter als 31 Tage oder fehlgeschlagen ist. Danach: Code holen → Images bauen (Tag = Commit) → Restore-Punkt `deploy-<commit>` → Rollen (`mh-db-roles`) → Migrationen → Dienste neu starten (`--wait`) → Health-Check über HTTPS. Vorher Skill `release-check`.
 
 **Rollback:** `infra/scripts/deploy.sh <vorheriger-commit>`. Migrationen laufen nur vorwärts; hat eine Migration Daten beschädigt: Point-in-Time-Recovery auf den Restore-Punkt `deploy-<commit>` ([backup.md](backup.md)).
 

@@ -73,7 +73,8 @@ dc --profile tools build >/dev/null
 dc up -d --wait --wait-timeout 180 || { dc logs --tail 50; die "Stack startet nicht"; }
 
 step "Migrationen (Owner-Rolle)"
-dc --profile tools run --rm migrate
+# Wie deploy.sh: ein zweiter Versuch (Migrationen sind transaktional).
+dc --profile tools run --rm --no-deps migrate || dc --profile tools run --rm --no-deps migrate || { dc logs --no-log-prefix --tail 40 postgres | grep -v "P00"; die "Migrationen fehlgeschlagen"; }
 
 env_value() { sed -n "s/^$1=//p" "$ENV_FILE"; }
 owner_sql() { dc exec -T -e PGPASSWORD="$(env_value APP_OWNER_PASSWORD)" postgres psql -X -qAt -h 127.0.0.1 -U app_owner -d malerhub -v ON_ERROR_STOP=1 -c "$1"; }
@@ -85,16 +86,30 @@ dc exec -T postgres mh-db-roles
 step "Rollen und RLS"
 owner_sql "insert into tenants (slug, name) values ('test-a', 'Testbetrieb A')"
 [ "$(owner_sql 'select count(*) from tenants')" = "1" ] || die "Owner (BYPASSRLS) sieht Mandanten nicht"
-[ "$(login_sql 'select count(*) from tenants')" = "0" ] || die "App-Login ohne Kontext sieht Mandanten"
+login_sql 'select count(*) from tenants' 2>/dev/null && die "App-Login hat ohne SET ROLE Leserechte"
+[ "$(login_sql 'set role app_user; select count(*) from tenants')" = "0" ] || die "app_user ohne Kontext sieht Mandanten"
 [ "$(login_sql "select rolsuper or rolbypassrls from pg_roles where rolname = current_user")" = "f" ] ||
   die "app_login hat Superuser/BYPASSRLS"
-login_sql "insert into tenants (slug, name) values ('x', 'x')" 2>/dev/null && die "App-Login darf Mandanten anlegen"
+login_sql "set role app_user; insert into tenants (slug, name) values ('x', 'x')" 2>/dev/null && die "App-Login darf Mandanten anlegen"
+[ "$(login_sql "select pg_has_role('auth_service', 'SET') and not pg_has_role('auth_service', 'USAGE')")" = "t" ] ||
+  die "app_login: auth_service nicht per SET ROLE (ohne INHERIT) erreichbar"
+
+step "Einladungslink für den ersten Admin (infra/scripts/invite.sh)"
+link="$(dc --profile tools run --rm -T -w /repo/packages/auth migrate \
+  /repo/node_modules/.bin/tsx scripts/create-invite.ts --tenant test-a --new-admin "Erste Admin")"
+grep -q '^https://localhost/' <<<"$link" || die "kein Einladungslink: $link"
 
 step "Caddy: HTTPS, HSTS, Health"
 dc exec -T caddy cat /data/caddy/pki/authorities/local/root.crt >"$TEST_TMP/caddy-root.crt"
 headers="$(curl -sS --cacert "$TEST_TMP/caddy-root.crt" -D - -o "$TEST_TMP/health.json" https://localhost/api/health)"
 grep -q '"status":"ok"' "$TEST_TMP/health.json" || die "Health-Check nicht ok: $(cat "$TEST_TMP/health.json")"
 grep -qi '^strict-transport-security: max-age=63072000' <<<"$headers" || die "HSTS fehlt"
+
+step "Anmeldeschicht (auth_service per SET ROLE): Einladung einlösen beginnen"
+token="${link#*#}"
+start="$(curl -sS --cacert "$TEST_TMP/caddy-root.crt" -H 'Content-Type: application/json' -H 'Origin: https://localhost' \
+  --data "{\"token\":\"$token\"}" https://localhost/api/auth/invite/start)"
+[ "$(jq -r .displayName <<<"$start" 2>/dev/null)" = "Erste Admin" ] || die "Einladung nicht einlösbar: $start"
 grep -qi '^content-security-policy:' <<<"$headers" || die "CSP fehlt"
 grep -qi '^server:' <<<"$headers" && die "Server-Header sichtbar"
 [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)" = "308" ] || die "HTTP leitet nicht auf HTTPS um"

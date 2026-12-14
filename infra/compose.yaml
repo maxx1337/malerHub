@@ -143,6 +143,8 @@ services:
     image: malerhub-migrate:${MALERHUB_VERSION:-latest}
     environment:
       MIGRATION_DATABASE_URL: postgres://app_owner:${APP_OWNER_PASSWORD:?}@postgres:5432/${MALERHUB_DB:-malerhub}
+      # Für Betreiber-Skripte (Einladungslink, infra/scripts/invite.sh)
+      APP_URL: https://${MALERHUB_DOMAIN:?}
     networks: [db]
     depends_on:
       postgres:
