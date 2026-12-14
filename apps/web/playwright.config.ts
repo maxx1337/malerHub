@@ -1,8 +1,11 @@
 import { defineConfig, devices } from "@playwright/test";
+import { generateVAPIDKeys } from "web-push";
 
 const port = Number(process.env.E2E_PORT ?? 3100);
 const dbPort = Number(process.env.E2E_DB_PORT ?? 54330);
 // Lokal vorinstalliertes Chromium nutzen, falls angegeben (sonst Playwright-Standard).
+// Wegwerf-Schlüssel nur für E2E (pro Lauf neu erzeugt).
+const vapid = generateVAPIDKeys();
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
 
 export default defineConfig({
@@ -13,7 +16,11 @@ export default defineConfig({
   use: {
     // localhost statt 127.0.0.1: Passkeys (WebAuthn) brauchen einen Domainnamen.
     baseURL: `http://localhost:${port}`,
-    ...(executablePath ? { launchOptions: { executablePath } } : {}),
+    launchOptions: {
+      ...(executablePath ? { executablePath } : {}),
+      // Simulierte Kamera (Testbild) für Kamera-Tests, ohne Rückfrage.
+      args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+    },
   },
   projects: [
     // Baustelle: Android
@@ -35,6 +42,9 @@ export default defineConfig({
         APP_URL: `http://localhost:${port}`,
         // Nur für E2E (erfundene Daten), niemals in Produktion verwenden.
         BETTER_AUTH_SECRET: "e2e-secret-nur-fuer-tests-0123456789abcdef",
+        VAPID_PUBLIC_KEY: vapid.publicKey,
+        VAPID_PRIVATE_KEY: vapid.privateKey,
+        VAPID_SUBJECT: "mailto:e2e@example.test",
       },
       url: `http://localhost:${port}/api/health`,
       reuseExistingServer: false,
