@@ -47,7 +47,10 @@ async function start(): Promise<PgBoss> {
     );
   });
   await boss.work(QUEUES.cleanup, async () => {
-    await runCleanup(jobsDb());
+    const summary = await runCleanup(jobsDb());
+    console.info(
+      `Jobs: Aufräumen – ${summary.tenants} Betrieb(e), ${summary.sessions} Sitzung(en), ${summary.invitations} Einladung(en), ${summary.pushSubscriptions} Push-Abo(s) gelöscht`,
+    );
   });
   console.info("Jobs: gestartet");
   return boss;
