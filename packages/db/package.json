@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./admin": "./src/admin.ts",
-    "./testing": "./src/testing/index.ts"
+    "./testing": "./src/testing/index.ts",
+    "./auth": "./src/auth-db.ts"
   },
   "scripts": {
     "generate": "drizzle-kit generate",

@@ -1,17 +1,28 @@
 import "server-only";
-import { type AppDatabase, createAppDatabase } from "@malerhub/db";
+import type { AppDatabase } from "@malerhub/db";
+import { type AuthDatabase, createDatabases } from "@malerhub/db/auth";
 import { serverEnv } from "./env";
 
 /**
  * Einzige DB-Instanz der App. Zugriff nur über `db().withTenant(ctx, fn)`.
  * Roher Zugriff ist per Biome-Regel verboten (siehe biome.json).
+ * `authDb()` ist ausschließlich für die Anmeldeschicht (server/auth.ts).
  */
-const globalForDb = globalThis as unknown as { __malerhubDb?: AppDatabase };
+const globalForDb = globalThis as unknown as { __malerhubDb?: { app: AppDatabase; auth: AuthDatabase } };
 
-export function db(): AppDatabase {
+function databases() {
   if (!globalForDb.__malerhubDb) {
     const env = serverEnv();
-    globalForDb.__malerhubDb = createAppDatabase(env.DATABASE_URL, { max: env.DATABASE_POOL_MAX });
+    globalForDb.__malerhubDb = createDatabases(env.DATABASE_URL, { max: env.DATABASE_POOL_MAX });
   }
   return globalForDb.__malerhubDb;
+}
+
+export function db(): AppDatabase {
+  return databases().app;
+}
+
+/** Nur für server/auth.ts (Rolle auth_service, ohne Mandanten-Kontext). */
+export function authDb(): AuthDatabase {
+  return databases().auth;
 }

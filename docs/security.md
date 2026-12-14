@@ -2,7 +2,7 @@
 
 ## Mandantentrennung (zwei Schichten, beide Pflicht)
 
-1. **App-Autorisierung:** zentrale Prüfung von Tenant, Rolle, Besitz pro Anfrage (kommt mit Strang 2).
+1. **App-Autorisierung:** zentral in `@malerhub/auth` (`PERMISSIONS`, `authorize`, `can`, `assignableRoles`). In der App: `requireUser()` / `requirePermission()` (`apps/web/src/server/session.ts`) vor jedem Zugriff, danach `db().withTenant(ctx, …)`.
 2. **Postgres-RLS** ([ADR 0005](adr/0005-rls-zusaetzlich.md)).
 
 ### Datenbank-Rollen
@@ -11,6 +11,7 @@
 |---|---|
 | `app_user` | NOLOGIN-Gruppenrolle, Träger aller Policies und `GRANT`s. Kein Superuser, kein `BYPASSRLS`. Angelegt in Migration 0000. |
 | Login-Rolle der App (z. B. `app_login`) | `LOGIN`, Mitglied von `app_user` (`GRANT app_user TO app_login`), sonst keine Rechte. Steht in `DATABASE_URL`. Anlage mit Passwort durch `infra/postgres/bin/mh-db-roles`, nicht per Migration ([operations.md](operations.md)). |
+| `auth_service` | NOLOGIN-Gruppenrolle der Anmeldeschicht (Better Auth, [ADR 0014](adr/0014-anmeldung.md)). Ohne Mandanten-Kontext, aber nur Anmelde-Tabellen und wenige Spalten von `users`/`tenants`. Angelegt in Migration 0003. Die Login-Rolle der App braucht `GRANT auth_service TO app_login`. |
 | Owner-/Migrationsrolle (`app_owner`) | Besitzt Datenbank und Tabellen, führt Migrationen und `pg_dump` aus (`MIGRATION_DATABASE_URL`). In Produktion `BYPASSRLS`, kein Superuser ([ADR 0015](adr/0015-backups-pgbackrest.md)). |
 
 Der Postgres-CI-Job verbindet die App-Sicht der Tests über eine solche Login-Rolle (`app_login`) – wie in Produktion.
@@ -51,12 +52,21 @@ Regeln:
 - Biome `noRestrictedImports` verbietet in `apps/*`: `@malerhub/db/admin`, `@malerhub/db/testing`, `postgres`, `@electric-sql/pglite`, `drizzle-orm/postgres-js`, `drizzle-orm/pglite`.
 - Strukturtest: jede Tabelle in `public` hat RLS aktiviert und erzwungen; jede Tabelle mit `tenant_id` hat Policies; `app_user` ist kein Superuser und hat kein `BYPASSRLS`.
 
+## Anmeldung ([ADR 0014](adr/0014-anmeldung.md))
+
+- Passkeys (WebAuthn), kein Passwort. Better Auth unter `/api/auth`, Daten in unserer Postgres.
+- Better Auth greift nur über `@malerhub/db/auth` (`withAuthService`, Rolle `auth_service`) zu; nur `apps/web/src/server/db.ts` darf das importieren (Biome).
+- Einladungslink: 256-Bit-Token, nur SHA-256-Hash gespeichert, 24 h, einmalig, Token im URL-Fragment (nie in Server-Logs). Einlösen über signiertes httpOnly-Cookie (`SameSite=Strict`, 15 min).
+- Sitzung: signiertes Cookie (`malerhub.session_token`, in Produktion `Secure`), 30 Tage. Bei jeder Anfrage prüft `tenantContextFromSession` unter RLS, dass Person und Betrieb aktiv sind.
+- Abgeschaltet: Passwort-, Profil-, E-Mail- und Konto-Verknüpfungs-Endpunkte. Telemetrie von Better Auth aus. Logger gibt nur Meldungstexte aus, keine Objekte.
+- `BETTER_AUTH_SECRET` (mind. 32 Zeichen) ist in Produktion Pflicht; `APP_URL` bestimmt Passkey-Domain und Cookie-Herkunft.
+
 ## HTTP
 
 - Sicherheits-Header und CSP in `apps/web/next.config.ts` (CSP, `nosniff`, `frame-ancestors 'none'`, Referrer-Policy, Permissions-Policy: Kamera ja, Standort nein). E2E prüft die Header.
 - HSTS (2 Jahre, `includeSubDomains`, ohne `preload`) setzt Caddy (`infra/caddy/Caddyfile`); der Smoke-Test prüft HSTS, CSP und HTTP→HTTPS.
 - TODO Strang 3: nonce-basierte CSP ohne `'unsafe-inline'`.
-- TODO Strang 2/6: Rate Limiting auf Auth- und Import-Endpunkten.
+- Rate Limiting auf Auth-Endpunkten: Better Auth (Speicher, in Produktion an; Einladung starten: 10 pro 5 min). TODO Strang 6: Import-Endpunkte.
 
 ## Secrets
 

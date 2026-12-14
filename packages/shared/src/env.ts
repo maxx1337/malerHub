@@ -4,7 +4,10 @@ import { z } from "zod";
  * Zentrale Prüfung der Umgebungsvariablen. Neue Variablen IMMER hier und in
  * `.env.example` ergänzen. Werte niemals loggen.
  */
-export const serverEnvSchema = z.object({
+/** Nur für Entwicklung/Tests. In Produktion ist BETTER_AUTH_SECRET Pflicht. */
+const DEV_AUTH_SECRET = "dev-secret-nicht-fuer-produktion-0123456789";
+
+const baseSchema = z.object({
   NODE_ENV: z.enum(["development", "test", "production"]).default("development"),
   /**
    * Verbindung der App. In Produktion eine Login-Rolle (z. B. `app_login`), die
@@ -13,16 +16,107 @@ export const serverEnvSchema = z.object({
   DATABASE_URL: z.url(),
   /** Pool-Größe. PGlite erlaubt nur 1 Verbindung – das setzen `pnpm dev` und E2E selbst. */
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+  /** Öffentliche Adresse der App (Basis für Einladungslinks, Passkey-Domain, Cookies). */
+  APP_URL: z.url().optional(),
+  /** Signiert Sitzungs-Cookies. Mindestens 32 Zeichen, z. B. `openssl rand -base64 32`. */
+  BETTER_AUTH_SECRET: z.string().min(32).optional(),
 });
+
+export const serverEnvSchema = baseSchema
+  .superRefine((env, ctx) => {
+    if (env.NODE_ENV === "production" && !env.BETTER_AUTH_SECRET) {
+      ctx.addIssue({ code: "custom", path: ["BETTER_AUTH_SECRET"], message: "in Produktion Pflicht" });
+    }
+    // Passkey-Domain, Cookies und Einladungslinks hängen daran: in Produktion ausdrücklich und HTTPS.
+    if (env.NODE_ENV === "production") {
+      if (!env.APP_URL) {
+        ctx.addIssue({ code: "custom", path: ["APP_URL"], message: "in Produktion Pflicht" });
+      } else if (!isLocalUrl(env.APP_URL) && URL.parse(env.APP_URL)?.protocol !== "https:") {
+        ctx.addIssue({ code: "custom", path: ["APP_URL"], message: "in Produktion nur https" });
+      }
+    }
+  })
+  .transform((env) => ({
+    ...env,
+    APP_URL: env.APP_URL ?? "http://localhost:3000",
+    BETTER_AUTH_SECRET: env.BETTER_AUTH_SECRET ?? DEV_AUTH_SECRET,
+  }));
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
-export function parseServerEnv(source: Record<string, string | undefined>): ServerEnv {
-  const result = serverEnvSchema.safeParse(source);
+/** HTTPS Pflicht; HTTP nur für lokale Tests (localhost/127.0.0.1). */
+const isLocalUrl = (value: string) =>
+  ["localhost", "127.0.0.1", "[::1]"].includes(URL.parse(value)?.hostname ?? "");
+// Zod 4 führt refine auch nach gescheitertem z.url() aus – daher URL.parse (wirft nicht).
+const importUrl = z
+  .url()
+  .refine(
+    (value) => isLocalUrl(value) || URL.parse(value)?.protocol === "https:",
+    "Nur HTTPS erlaubt (HTTP nur für localhost)",
+  );
+
+/**
+ * Sync-Dienst im Büro (`packages/sync-winworker`). Läuft getrennt von der App.
+ * Zugangsdaten zur WinWorker-DB: nur ein Benutzer mit Leserechten (siehe Paket-README).
+ */
+export const syncWinworkerEnvSchema = z
+  .object({
+    /** `mock` = erfundene Testdaten (Standard), `mssql` = echte WinWorker-DB (nur lesend). */
+    WINWORKER_SOURCE: z.enum(["mock", "mssql"]).default("mock"),
+    WINWORKER_SQL_SERVER: z.string().min(1).optional(),
+    /** Benannte Instanz (z. B. `WINWORKER`). Ist sie gesetzt, wird der Port über den SQL Browser ermittelt. */
+    WINWORKER_SQL_INSTANCE: z.string().min(1).optional(),
+    WINWORKER_SQL_PORT: z.coerce.number().int().min(1).max(65535).default(1433),
+    WINWORKER_SQL_DATABASE: z.string().min(1).optional(),
+    WINWORKER_SQL_USER: z.string().min(1).optional(),
+    WINWORKER_SQL_PASSWORD: z.string().min(1).optional(),
+    /** Nur setzen, wenn der SQL Server ein selbstsigniertes Zertifikat hat (im Büro-LAN üblich). */
+    WINWORKER_SQL_TRUST_SERVER_CERT: z.stringbool().default(false),
+    MALERHUB_IMPORT_URL: importUrl.optional(),
+    /** API-Key des Mandanten (wird in der App erzeugt). Niemals loggen. */
+    MALERHUB_IMPORT_API_KEY: z.string().min(32).optional(),
+    SYNC_INTERVAL_MINUTES: z.coerce.number().int().min(5).max(1440).default(30),
+  })
+  .superRefine((env, ctx) => {
+    if (env.WINWORKER_SOURCE === "mock") {
+      // Mock-Daten an eine echte App würden dort als vollständiger Schnappschuss alle echten Daten deaktivieren.
+      if (env.MALERHUB_IMPORT_URL && !isLocalUrl(env.MALERHUB_IMPORT_URL)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["WINWORKER_SOURCE"],
+          message: "Mock-Daten nur an localhost senden",
+        });
+      }
+      return;
+    }
+    for (const key of [
+      "WINWORKER_SQL_SERVER",
+      "WINWORKER_SQL_DATABASE",
+      "WINWORKER_SQL_USER",
+      "WINWORKER_SQL_PASSWORD",
+    ] as const) {
+      if (!env[key])
+        ctx.addIssue({ code: "custom", path: [key], message: "Pflicht bei WINWORKER_SOURCE=mssql" });
+    }
+  });
+
+export type SyncWinworkerEnv = z.infer<typeof syncWinworkerEnvSchema>;
+
+function parseEnv<S extends z.ZodType>(schema: S, source: Record<string, string | undefined>): z.infer<S> {
+  // Leere Werte (`X=` in .env) gelten als nicht gesetzt.
+  const result = schema.safeParse(Object.fromEntries(Object.entries(source).filter(([, v]) => v !== "")));
   if (!result.success) {
     // Nur Variablennamen ausgeben, niemals Werte (könnten Secrets enthalten).
     const names = [...new Set(result.error.issues.map((i) => i.path.join(".")))].join(", ");
     throw new Error(`Ungültige oder fehlende Umgebungsvariablen: ${names}`);
   }
   return result.data;
+}
+
+export function parseServerEnv(source: Record<string, string | undefined>): ServerEnv {
+  return parseEnv(serverEnvSchema, source);
+}
+
+export function parseSyncWinworkerEnv(source: Record<string, string | undefined>): SyncWinworkerEnv {
+  return parseEnv(syncWinworkerEnvSchema, source);
 }

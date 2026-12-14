@@ -1,12 +1,13 @@
 import { sql } from "drizzle-orm";
-import { index, pgPolicy, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { appUser, currentTenantId, currentUserId, roleIn } from "./_rls";
+import { boolean, index, pgPolicy, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { appUser, authService, currentTenantId, currentUserId, roleIn } from "./_rls";
 import { roles } from "./roles";
 import { tenants } from "./tenants";
 
 /**
  * Mitarbeitende eines Betriebs. Bewusst minimal (Datensparsamkeit).
- * Login-Daten (Passkeys, Sessions, Entra) kommen mit Strang 2 (Better Auth).
+ * Zugleich das Benutzer-Modell von Better Auth (ADR 0014): Anmeldedaten liegen
+ * in `sessions`, `passkeys`, `accounts`.
  */
 export const users = pgTable(
   "users",
@@ -20,6 +21,8 @@ export const users = pgTable(
       .references(() => roles.key),
     displayName: text("display_name").notNull(),
     email: text("email"),
+    /** Von Better Auth erwartet (z. B. für Entra/Magic Link). */
+    emailVerified: boolean("email_verified").notNull().default(false),
     status: text("status", { enum: ["active", "disabled"] })
       .notNull()
       .default("active"),
@@ -52,6 +55,15 @@ export const users = pgTable(
       for: "delete",
       to: appUser,
       using: sql`${t.tenantId} = ${currentTenantId} and ${roleIn("admin")}`,
+    }),
+    // Anmeldeschicht: Benutzer zur Sitzung/zum Passkey finden (mandantenübergreifend, vor der Anmeldung).
+    // Schreiben nur email_verified/updated_at (GRANT in Migration 0003), kein Anlegen/Löschen.
+    pgPolicy("users_select_auth_service", { for: "select", to: authService, using: sql`true` }),
+    pgPolicy("users_update_auth_service", {
+      for: "update",
+      to: authService,
+      using: sql`true`,
+      withCheck: sql`true`,
     }),
   ],
 ).enableRLS();

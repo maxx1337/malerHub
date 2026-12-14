@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { parseServerEnv } from "./env";
+import { parseServerEnv, parseSyncWinworkerEnv } from "./env";
 
 describe("parseServerEnv", () => {
   it("akzeptiert gültige Werte und setzt Defaults", () => {
@@ -15,5 +15,75 @@ describe("parseServerEnv", () => {
     } catch (e) {
       expect(String(e)).not.toContain("geheim");
     }
+  });
+
+  it("verlangt BETTER_AUTH_SECRET nur in Produktion", () => {
+    const url = "postgres://u:p@127.0.0.1:5432/db";
+    expect(parseServerEnv({ DATABASE_URL: url }).BETTER_AUTH_SECRET.length).toBeGreaterThanOrEqual(32);
+    expect(() => parseServerEnv({ DATABASE_URL: url, NODE_ENV: "production" })).toThrowError(
+      /BETTER_AUTH_SECRET/,
+    );
+    expect(() => parseServerEnv({ DATABASE_URL: url, BETTER_AUTH_SECRET: "zu-kurz" })).toThrowError(
+      /BETTER_AUTH_SECRET/,
+    );
+  });
+});
+
+describe("parseSyncWinworkerEnv", () => {
+  it("Standard ist die Mock-Quelle ohne Zugangsdaten", () => {
+    const env = parseSyncWinworkerEnv({});
+    expect(env.WINWORKER_SOURCE).toBe("mock");
+    expect(env.SYNC_INTERVAL_MINUTES).toBe(30);
+    expect(env.WINWORKER_SQL_TRUST_SERVER_CERT).toBe(false);
+  });
+
+  it("verlangt bei mssql die Verbindungsdaten", () => {
+    expect(() => parseSyncWinworkerEnv({ WINWORKER_SOURCE: "mssql" })).toThrowError(
+      /WINWORKER_SQL_SERVER, WINWORKER_SQL_DATABASE, WINWORKER_SQL_USER, WINWORKER_SQL_PASSWORD/,
+    );
+  });
+
+  it("sendet Mock-Daten nie an eine echte App", () => {
+    expect(() =>
+      parseSyncWinworkerEnv({
+        MALERHUB_IMPORT_URL: "https://app.example.test",
+        MALERHUB_IMPORT_API_KEY: "k".repeat(40),
+      }),
+    ).toThrowError(/WINWORKER_SOURCE/);
+  });
+
+  it("behandelt leere Werte als nicht gesetzt und wirft bei kaputter URL nur den Namen", () => {
+    expect(
+      parseSyncWinworkerEnv({ WINWORKER_SQL_INSTANCE: "", SYNC_INTERVAL_MINUTES: "" }).SYNC_INTERVAL_MINUTES,
+    ).toBe(30);
+    expect(() => parseSyncWinworkerEnv({ MALERHUB_IMPORT_URL: "app.example.test" })).toThrowError(
+      /^Ungültige oder fehlende Umgebungsvariablen: MALERHUB_IMPORT_URL/,
+    );
+  });
+
+  it("erlaubt HTTP nur für localhost", () => {
+    expect(() =>
+      parseSyncWinworkerEnv({ WINWORKER_SOURCE: "mssql", MALERHUB_IMPORT_URL: "http://app.example.test" }),
+    ).toThrowError(/MALERHUB_IMPORT_URL/);
+    expect(parseSyncWinworkerEnv({ MALERHUB_IMPORT_URL: "http://localhost:3000" }).MALERHUB_IMPORT_URL).toBe(
+      "http://localhost:3000",
+    );
+  });
+
+  it("verlangt in Produktion APP_URL mit https (localhost ausgenommen)", () => {
+    const base = {
+      DATABASE_URL: "postgres://u:p@127.0.0.1:5432/db",
+      NODE_ENV: "production",
+      BETTER_AUTH_SECRET: "x".repeat(32),
+    };
+    expect(() => parseServerEnv(base)).toThrowError(/APP_URL/);
+    expect(() => parseServerEnv({ ...base, APP_URL: "http://app.example.test" })).toThrowError(/APP_URL/);
+    expect(parseServerEnv({ ...base, APP_URL: "https://app.example.test" }).APP_URL).toBe(
+      "https://app.example.test",
+    );
+    expect(parseServerEnv({ ...base, APP_URL: "http://localhost:3100" }).APP_URL).toBe(
+      "http://localhost:3100",
+    );
+    expect(parseServerEnv({ DATABASE_URL: base.DATABASE_URL }).APP_URL).toBe("http://localhost:3000");
   });
 });
