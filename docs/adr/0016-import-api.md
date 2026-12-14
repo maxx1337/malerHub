@@ -15,4 +15,4 @@
 - Die Login-Rolle der App braucht zusätzlich `GRANT import_service TO app_login` (Betrieb, Strang 5).
 - Rate Limit gilt pro App-Instanz; bei mehreren Instanzen auf Postgres umstellen.
 - `app_user` hat keinen Zugriff auf Staging-Zeilen (Namen von Mitarbeitenden/Kunden); nur Laufstatus für Admin/Büro.
-- Freigabe von `held`-Läufen: Admin unter „WinWorker-Importe“ (übernehmen ersetzt den alten Stand, verwerfen behält ihn; Audit). Übernahme in Fachtabellen ist offen (mit den Modulen).
+- Freigabe von `held`-Läufen: Admin unter „WinWorker-Importe“ (übernehmen ersetzt den alten Stand, verwerfen behält ihn; Audit). Übernahme in Fachtabellen: Kunden und Baustellen per Job, siehe [0024](0024-stammdaten-uebernahme.md).

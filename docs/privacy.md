@@ -46,7 +46,8 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - Nur Felder aus dem Vertrag `@malerhub/shared/winworker-import` (unbekannte Felder werden abgelehnt). Mitarbeitende: externe ID, Personalnummer, Vor-/Nachname, aktiv – keine Kontakt-, Geburts- oder Lohndaten. Kunden: nur ID + Name und nur mit aktiver Baustelle.
 - Nur aktive Mitarbeitende und Baustellen werden übertragen; Ausgeschiedene fehlen im nächsten Schnappschuss.
 - Staging (`import_staging_rows`): je Entität nur der neueste übernommene Schnappschuss (bei `held` zusätzlich der zurückgehaltene); ältere werden beim nächsten vollständigen Lauf gelöscht, unvollständige nach 24 h. Kein Lesezugriff für die App.
-- Sync-Logs enthalten nur Entitäten, Anzahlen, Zeilenpositionen und Feldnamen.
+- Übernahme in `customers`/`sites` ([ADR 0024](adr/0024-stammdaten-uebernahme.md)): Kundennamen sehen nur Admin, Büro und Geschäftsführung, nie die Baustelle. Was in WinWorker fehlt, wird inaktiv gesetzt, nicht gelöscht. **Offen:** Löschfrist für inaktive Kunden.
+- Sync-Logs und Logs des Übernahme-Jobs enthalten nur Entitäten und Anzahlen.
 
 ## Logs
 

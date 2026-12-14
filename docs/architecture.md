@@ -39,6 +39,7 @@
 Feature-Ordner `apps/web/src/modules/<modul>`, eingetragen in der Registry `apps/web/src/modules/registry.ts`, pro Mandant aktivierbar über `tenants.settings.modules` (Betreiber: `pnpm db:module --tenant <slug> --enable <id>`). Seiten prüfen das mit `requireModule()` (`src/server/modules.ts`, sonst 404).
 
 - **Führerscheinkontrolle** (`license-check`, Route `/fuehrerschein`): Büro legt Fahrer und Klassen fest; je Prüfzeitraum (Standard 6 Monate) Aufgabe + Push; Fahrer fotografiert Vorder-/Rückseite (Outbox, offline); Büro prüft über signierte URLs und bestätigt (Klassen, Ablaufdatum, Prüfdatum, Prüfer) oder lehnt mit Grund ab. **Nach Bestätigung werden die Fotos gelöscht.** Erinnerung nach 3/7 Tagen, danach Mail an die zuständige Büro-Person; Warnung vor Ablauf; Übersicht mit Status und PDF-Nachweis.
+- **Baustellen** (kein Modul, immer an; Route `/baustellen`, Recht `sites.view`): Liste mit Suche aus den WinWorker-Stammdaten ([ADR 0024](adr/0024-stammdaten-uebernahme.md)); Baustelle sieht nur aktive, ohne Kunden.
 - Geplant: Sicherheitsunterweisung (H5P), Wissensdatenbank (pgvector/RAG), Meldungen, Maschinen und Material.
 
 ## Hintergrund-Jobs ([ADR 0019](adr/0019-hintergrund-jobs.md))
@@ -48,6 +49,7 @@ pg-boss im Next.js-Prozess (`src/instrumentation.ts` → `src/server/jobs.ts`, a
 | Queue | Zeitplan | Handler |
 |---|---|---|
 | `license-check-tick` | alle 30 min (+ sofort nach Änderungen, gedrosselt) | `modules/license-check/jobs.ts`: Aufgaben, Erinnerungen, Eskalation, Ablaufwarnung, Ablehnung melden, Fotos löschen |
+| `winworker-apply` | sofort nach vollständigem Import oder Freigabe (gedrosselt), sonst alle 15 min | `server/winworker-apply.ts`: neuesten WinWorker-Stand von Kunden und Baustellen übernehmen, Fehlendes inaktiv setzen ([ADR 0024](adr/0024-stammdaten-uebernahme.md)) |
 | `cleanup-daily` | 03:15 | `server/cleanup-job.ts`: abgelaufene Sitzungen und offene Einladungen, Push-Abos gesperrter Personen |
 
 Fotospeicher: `src/server/storage` (`local`/`s3`, signierte URLs). Mail: `src/server/mail.ts` (`log` oder SMTP, ADR 0020).
@@ -65,8 +67,10 @@ Fotospeicher: `src/server/storage` (`local`/`s3`, signierte URLs). Mail: `src/se
 | `accounts` | verknüpfte Anmeldedienste (Microsoft: `<Verzeichnis-ID>:<oid>`, keine Tokens) | `auth_service`: alles; App: eigene, Admin/Büro im Betrieb (ohne Tokens); lösen wie Passkeys (Büro nie bei Admins) |
 | `verifications` | kurzlebige Prüfwerte (WebAuthn-Challenges), ohne `tenant_id` | nur `auth_service` |
 | `import_api_keys` | API-Schlüssel der Import-API (nur Hash + Präfix) | Admin: sehen (ohne Hash), widerrufen; `import_service`: gültige Schlüssel per Hash finden; Anlage nur Betreiber (Skript oder `operator_service`) |
-| `import_runs` | Sync-Läufe je Entität (Blöcke, Zeilenzahl, Status `receiving`/`complete`/`held`) | Admin/Büro: sehen; Admin: `held` freigeben (nur `status` → `complete`) oder verwerfen; `import_service`: alles im Mandanten des Schlüssels |
-| `import_staging_rows` | empfangene Stammdaten (JSONB, Vertrag v1), nur neuester Schnappschuss | nur `import_service`; App kein Zugriff |
+| `import_runs` | Sync-Läufe je Entität (Blöcke, Zeilenzahl, Status `receiving`/`complete`/`held`, `applied_at`) | Admin/Büro: sehen; Admin: `held` freigeben (nur `status` → `complete`) oder verwerfen; `import_service`: alles im Mandanten des Schlüssels; `job_service`: vollständige lesen, `applied_at` setzen |
+| `import_staging_rows` | empfangene Stammdaten (JSONB, Vertrag v1), nur neuester Schnappschuss | `import_service`; `job_service`: nur lesen, nur vollständige Läufe; App kein Zugriff |
+| `customers` | Kunden aus WinWorker (externe ID, Name, aktiv) | lesen `admin/office/management`; `worker` nichts; schreiben nur `job_service` (kein DELETE) |
+| `sites` | Baustellen aus WinWorker (Nummer, Bezeichnung, Adresse, Kunde, Zeitraum, aktiv) | lesen `admin/office/management` alle, `worker` nur aktive; schreiben nur `job_service` (kein DELETE) |
 | `push_subscriptions` | Web-Push-Abos (Endpunkt + Schlüssel, ein Eintrag pro Gerät) | jede Person nur eigene (lesen/anlegen/löschen, kein UPDATE) – auch Admin sieht keine fremden |
 | `entra_configs` | Microsoft-Anmeldung pro Betrieb (Verzeichnis, Client-ID, Secret AES-256-GCM-verschlüsselt) | `auth_service`: lesen; App: `admin` liest ohne Secret; schreiben nur Betreiber (Skript oder `operator_service`) |
 | `invitations` | Einladungslinks (nur Token-Hash, 24 h, einmalig) | Admin/Büro: anlegen/sehen/löschen im Betrieb (Büro nie für Admins); `auth_service`: einlösen (`used_at`); `job_service`: abgelaufene löschen |
