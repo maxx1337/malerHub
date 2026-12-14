@@ -7,6 +7,7 @@ import { type NextRequest, NextResponse } from "next/server";
  * Statische Dateien von Next (`/_next/…`) laufen nicht durch den Proxy.
  */
 const operatorHost = process.env.OPERATOR_URL ? URL.parse(process.env.OPERATOR_URL)?.host : undefined;
+// Gültigkeit (eigener Host, https) prüft serverEnv() beim Start (instrumentation).
 
 export function isOperatorPath(pathname: string): boolean {
   return /^\/(api\/)?betreiber(\/|$)/.test(pathname);
@@ -14,7 +15,8 @@ export function isOperatorPath(pathname: string): boolean {
 
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const onOperatorHost = operatorHost !== undefined && request.headers.get("host") === operatorHost;
+  const onOperatorHost =
+    operatorHost !== undefined && request.headers.get("host")?.toLowerCase() === operatorHost;
   if (isOperatorPath(pathname) === onOperatorHost) return NextResponse.next();
   if (onOperatorHost && pathname === "/") return NextResponse.redirect(new URL("/betreiber", request.url));
   return new NextResponse(null, { status: 404 });

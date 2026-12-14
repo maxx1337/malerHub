@@ -74,7 +74,7 @@ test("Betreiber: Einladung → Passkey → Betrieb anlegen → Modul, Schlüssel
     /^http:\/\/localhost:\d+\/einladung#[A-Za-z0-9_-]{43}$/,
   );
   await expect(page.getByRole("listitem").filter({ hasText: "Erika Admin" })).toContainText(
-    "noch kein Zugang",
+    "noch nicht eingelöst",
   );
 
   await page.goto(`${operatorUrl}/betreiber`);

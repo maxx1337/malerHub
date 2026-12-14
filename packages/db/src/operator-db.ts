@@ -7,7 +7,7 @@
  * Jede Änderung schreibt einen Eintrag ins Audit-Log des Betriebs (nur IDs, `by: "operator"`).
  * App-Code bekommt keine rohe Transaktion, nur diese Methoden.
  */
-import { TENANT_SLUG } from "@malerhub/shared/tenant-slug";
+import { isValidTenantSlug } from "@malerhub/shared/tenant-slug";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
 import { auditLog, entraConfigs, importApiKeys, invitations, operators, tenants, users } from "./schema";
 import type { AnyDatabase, TenantTx } from "./types";
@@ -39,8 +39,8 @@ export interface OperatorTenantDetails {
     displayName: string;
     email: string | null;
     status: "active" | "disabled";
-    /** Hat einen Einladungslink eingelöst (Anmeldung eingerichtet). */
-    hasSignedUp: boolean;
+    /** Hat einen Einladungslink eingelöst (Passkey eingerichtet). Microsoft-Anmeldung sieht der Betreiber nicht. */
+    inviteUsed: boolean;
   }[];
 }
 
@@ -171,7 +171,7 @@ export function toOperatorDatabase(db: AnyDatabase): OperatorDatabase {
     },
 
     async tenantBySlug(operatorId, slug) {
-      if (!TENANT_SLUG.test(slug)) return null;
+      if (!isValidTenantSlug(slug)) return null;
       const [row] = await run(db, operatorId, null, (tx) =>
         tx.select(tenantColumns).from(tenants).where(eq(tenants.slug, slug)),
       );
@@ -179,7 +179,7 @@ export function toOperatorDatabase(db: AnyDatabase): OperatorDatabase {
     },
 
     async createTenant(operatorId, input) {
-      if (!TENANT_SLUG.test(input.slug)) throw new Error("operator: ungültiges Kürzel");
+      if (!isValidTenantSlug(input.slug)) throw new Error("operator: ungültiges Kürzel");
       try {
         return await run(db, operatorId, null, async (tx) => {
           const [row] = await tx
@@ -236,6 +236,7 @@ export function toOperatorDatabase(db: AnyDatabase): OperatorDatabase {
             revokedAt: importApiKeys.revokedAt,
           })
           .from(importApiKeys)
+          .where(eq(importApiKeys.tenantId, tenantId))
           .orderBy(desc(importApiKeys.createdAt));
         const [entra] = await tx
           .select({
@@ -244,16 +245,18 @@ export function toOperatorDatabase(db: AnyDatabase): OperatorDatabase {
             enabled: entraConfigs.enabled,
             updatedAt: entraConfigs.updatedAt,
           })
-          .from(entraConfigs);
+          .from(entraConfigs)
+          .where(eq(entraConfigs.tenantId, tenantId));
         const admins = await tx
           .select({
             id: users.id,
             displayName: users.displayName,
             email: users.email,
             status: users.status,
-            hasSignedUp: sql<boolean>`exists (select 1 from ${invitations} i where i.user_id = ${users.id} and i.used_at is not null)`,
+            inviteUsed: sql<boolean>`exists (select 1 from ${invitations} i where i.user_id = ${users.id} and i.used_at is not null)`,
           })
           .from(users)
+          .where(and(eq(users.tenantId, tenantId), eq(users.roleKey, "admin")))
           .orderBy(asc(users.displayName));
         return { importKeys, entra: entra ?? null, admins };
       });
@@ -276,7 +279,13 @@ export function toOperatorDatabase(db: AnyDatabase): OperatorDatabase {
         const rows = await tx
           .update(importApiKeys)
           .set({ revokedAt: sql`now()` })
-          .where(and(eq(importApiKeys.id, keyId), isNull(importApiKeys.revokedAt)))
+          .where(
+            and(
+              eq(importApiKeys.id, keyId),
+              eq(importApiKeys.tenantId, tenantId),
+              isNull(importApiKeys.revokedAt),
+            ),
+          )
           .returning({ id: importApiKeys.id });
         if (rows.length === 0) return false;
         await audit(tx, operatorId, tenantId, "update", "import_api_key", keyId, { revoked: true });
@@ -332,11 +341,24 @@ export function toOperatorDatabase(db: AnyDatabase): OperatorDatabase {
         const [admin] = await tx
           .select({ id: users.id })
           .from(users)
-          .where(and(eq(users.id, input.userId), eq(users.status, "active")));
+          .where(
+            and(
+              eq(users.id, input.userId),
+              eq(users.tenantId, tenantId),
+              eq(users.roleKey, "admin"),
+              eq(users.status, "active"),
+            ),
+          );
         if (!admin) return false;
         await tx
           .delete(invitations)
-          .where(and(eq(invitations.userId, input.userId), isNull(invitations.usedAt)));
+          .where(
+            and(
+              eq(invitations.tenantId, tenantId),
+              eq(invitations.userId, input.userId),
+              isNull(invitations.usedAt),
+            ),
+          );
         const [row] = await tx
           .insert(invitations)
           .values({ tenantId, ...input })

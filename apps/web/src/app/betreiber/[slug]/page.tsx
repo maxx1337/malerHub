@@ -83,7 +83,7 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
               <span className="text-base text-neutral-700">
                 {a.email ?? "ohne E-Mail"}
                 {a.status !== "active" && " · gesperrt"}
-                {a.hasSignedUp ? " · Zugang eingerichtet" : " · noch kein Zugang"}
+                {a.inviteUsed ? " · Einladung eingelöst" : " · Einladung noch nicht eingelöst"}
               </span>
               {a.status === "active" && (
                 <OperatorForm

@@ -8,7 +8,7 @@ import {
   parseEncryptionKey,
 } from "@malerhub/auth";
 import { generateImportKey } from "@malerhub/shared/import-key";
-import { TENANT_SLUG } from "@malerhub/shared/tenant-slug";
+import { isValidTenantSlug } from "@malerhub/shared/tenant-slug";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import * as z from "zod";
@@ -28,10 +28,12 @@ const INVALID = fail("Bitte die Eingaben prüfen.");
 const name = z.string().trim().min(2).max(100);
 
 /** Betreiber + Betrieb zum Kürzel; `null`, wenn es ihn nicht gibt. */
-async function tenantOf(slug: string): Promise<{ operator: CurrentOperator; tenantId: string } | null> {
+async function tenantOf(
+  slug: string,
+): Promise<{ operator: CurrentOperator; tenantId: string; modules: string[] } | null> {
   const operator = await requireOperator();
   const tenant = await operator.db.tenantBySlug(operator.id, slug);
-  return tenant ? { operator, tenantId: tenant.id } : null;
+  return tenant ? { operator, tenantId: tenant.id, modules: tenant.modules } : null;
 }
 
 const done = (slug: string, message: string, secret?: string): OperatorResult => {
@@ -45,9 +47,13 @@ export async function createTenantAction(
 ): Promise<OperatorResult> {
   const operator = await requireOperator();
   const input = z
-    .object({ slug: z.string().trim().toLowerCase().regex(TENANT_SLUG), name })
+    .object({ slug: z.string().trim().toLowerCase().refine(isValidTenantSlug), name })
     .safeParse({ slug: form.get("slug"), name: form.get("name") });
-  if (!input.success) return fail("Kürzel: 2–40 Zeichen, nur a–z, 0–9 und Bindestrich. Name: 2–100 Zeichen.");
+  if (!input.success) {
+    return fail(
+      "Kürzel: 2–40 Zeichen, nur a–z, 0–9 und Bindestrich (nicht „anmelden“/„einladung“). Name: 2–100 Zeichen.",
+    );
+  }
   const created = await operator.db.createTenant(operator.id, input.data);
   if (!created) return fail("Dieses Kürzel ist schon vergeben.");
   redirect(`/betreiber/${input.data.slug}`);
@@ -69,7 +75,9 @@ export async function updateTenantAction(
     })
     .safeParse({ name: form.get("name"), status: form.get("status"), modules: form.getAll("modules") });
   if (!input.success) return INVALID;
-  await ctx.operator.db.updateTenant(ctx.operator.id, ctx.tenantId, input.data);
+  // Module, die das Formular nicht kennt (nicht in der Registry), bleiben unverändert.
+  const modules = [...input.data.modules, ...ctx.modules.filter((m) => !known.has(m))];
+  await ctx.operator.db.updateTenant(ctx.operator.id, ctx.tenantId, { ...input.data, modules });
   return done(slug, "Gespeichert.");
 }
 
