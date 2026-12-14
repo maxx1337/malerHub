@@ -11,9 +11,9 @@ Internet ─443/80─> caddy ──edge──> web (Next.js) ──db (intern)�
 | Dienst | Image | Zweck |
 |---|---|---|
 | `caddy` | `caddy:2` | HTTPS (Let's Encrypt), HSTS, HTTP→HTTPS, keine Zugriffslogs |
-| `web` | `infra/web/Dockerfile` | App, läuft als `node`, Dateisystem schreibgeschützt |
+| `web` | `infra/web/Dockerfile` | App (Next.js `standalone`, ohne Entwicklungs-Pakete), läuft als `node`, Dateisystem schreibgeschützt |
 | `postgres` | `infra/postgres/Dockerfile` | Postgres 17 + pgBackRest, keine veröffentlichten Ports |
-| `migrate` | `infra/web/Dockerfile` (Ziel `migrate`) | Einmal-Job: Migrationen als `app_owner` |
+| `migrate` | `infra/web/Dockerfile` (Ziel `migrate`) | Einmal-Job: Migrationen und Betreiber-Skripte als `app_owner` (mit esbuild gebündelt, nur Node.js) |
 | `backup` / `restore-test` | wie `postgres` | Einmal-Jobs: `pg_dump`, Restore-Test |
 
 ## Datenbank-Rollen
@@ -45,10 +45,10 @@ Der Smoke-Test prüft: `app_login` hat ohne `SET ROLE` keine Rechte, als `app_us
    **Offline ablegen** (Passwort-Manager, getrennt vom Server): `BACKUP_CIPHER_PASS`, die age-Identität, Bucket-Zugangsdaten, `DATA_ENCRYPTION_KEY`. Ohne die ersten drei ist kein Restore möglich; ohne `DATA_ENCRYPTION_KEY` müssen Entra-Secrets neu eingetragen werden.
 8. **DNS:** A/AAAA-Record der Domain auf den Server, bevor Caddy startet (Zertifikat).
 9. **Erstes Deployment:** `ALLOW_WITHOUT_RESTORE_TEST=1 infra/scripts/deploy.sh`
-10. **Erster Betrieb und Admin:** Mandant per SQL als `app_owner` anlegen, dann `infra/scripts/tool.sh invite --tenant <slug> --new-admin "Name"`; den ausgegebenen Link der Person geben. Weitere Betreiber-Skripte: `tool.sh import-key` (Schlüssel für den Sync-Dienst), `ENTRA_CLIENT_SECRET=… tool.sh entra` (Microsoft-Anmeldung; Secret nur in der Shell, nie in einer Datei).
-11. **Betreiber-Oberfläche (optional, [ADR 0021](adr/0021-betreiber-oberflaeche.md)):** DNS-Eintrag für eine eigene Subdomain (z. B. `betreiber.example.de`) auf den Server, `MALERHUB_OPERATOR_DOMAIN` in `infra/.env` setzen, deployen. Konto anlegen: `infra/scripts/tool.sh operator --new "Name"`, Link auf dem eigenen Gerät öffnen und Passkey einrichten. Danach gehen Betrieb anlegen, Module, Import-Schlüssel, Entra und erster Admin auch im Browser. Sperren: `tool.sh operator --disable <id>`. Optional den Host in Caddy zusätzlich auf feste IP-Adressen beschränken.
+10. **Erster Betrieb und Admin:** Mandant per SQL als `app_owner` anlegen, dann `infra/scripts/tool.sh invite --tenant <slug> --new-admin "Name"`; den ausgegebenen Link der Person geben. Weitere Betreiber-Skripte: `tool.sh import-key` (Schlüssel für den Sync-Dienst), `tool.sh module` (Modul ein-/ausschalten), `ENTRA_CLIENT_SECRET=… tool.sh entra` (Microsoft-Anmeldung; Secret nur in der Shell, nie in einer Datei).
 11. **Backups starten:** `docker compose -f infra/compose.yaml exec postgres mh-backup init`, dann `infra/scripts/backup-job.sh full`, `… dump`, `… restore-test`.
 12. **Timer:** `sudo cp infra/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now malerhub-backup-full.timer malerhub-backup-diff.timer malerhub-dump.timer malerhub-restore-test.timer`
+13. **Betreiber-Oberfläche (optional, [ADR 0021](adr/0021-betreiber-oberflaeche.md)):** DNS-Eintrag für eine eigene Subdomain (z. B. `betreiber.example.de`) auf den Server, `MALERHUB_OPERATOR_DOMAIN` in `infra/.env` setzen, deployen. Konto anlegen: `infra/scripts/tool.sh operator --new "Name"`, Link auf dem eigenen Gerät öffnen und Passkey einrichten. Danach gehen Betrieb anlegen, Module, Import-Schlüssel, Entra und erster Admin auch im Browser. Sperren: `tool.sh operator --disable <id>`. Optional den Host in Caddy zusätzlich auf feste IP-Adressen beschränken.
 
 ## Deployment
 
@@ -75,11 +75,10 @@ Das Skript bricht ab, wenn der letzte Restore-Test älter als 31 Tage oder fehlg
 
 ## Lokal testen
 
-`infra/test/smoke.sh` baut alle Images und startet den Stack mit einer S3-Attrappe (versitygw, eigene TLS-CA). Geprüft werden Rollen/RLS, Betreiber-Skripte, Einladung, Import-API, HTTPS/HSTS/CSP, WAL-Archiv, Full-Backup, `pg_dump`, Restore-Test mit PITR und dass der Restore-Test einen fehlenden Dump als Fehler meldet. Läuft in CI (Workflow „Infra“).
+`infra/test/smoke.sh` baut alle Images und startet den Stack mit einer S3-Attrappe (versitygw, eigene TLS-CA). Geprüft werden Rollen/RLS, Betreiber-Skripte, Einladung, Import-API, HTTPS/HSTS/CSP, WAL-Archiv, Full-Backup, `pg_dump`, Restore-Test mit PITR und dass der Restore-Test einen fehlenden Dump als Fehler meldet. Läuft in CI (Workflow „Infra“); dort liegen die Build-Schichten im GitHub-Actions-Cache (`infra/test/compose.ci.yaml`).
 
 ## Offen / später
 
-- Next.js-`output: "standalone"` für ein kleineres Image (Änderung in `apps/web/next.config.ts`).
 - Migrations-Job: brach lokal 2-mal in den ersten ~15 Smoke-Läufen mit einem Verbindungsfehler von postgres.js ab, danach in 37 Läufen nicht mehr (Ursache nicht belegt). `deploy.sh` versucht es einmal neu (Migrationen sind transaktional); der Smoke-Test nicht und protokolliert Verbindungen (`log_connections`), damit ein erneuter Fall in CI auswertbar ist.
 - Images in CI bauen und signiert in eine Registry schieben statt auf dem Server zu bauen.
 - Rate Limiting liegt in der App (Strang 2/6); Caddy setzt `X-Forwarded-For` auf die echte Client-IP.

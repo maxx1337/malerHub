@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
-# Image der Next.js-App. Build-Kontext ist das Repo-Root:
+# Images der Next.js-App. Build-Kontext ist das Repo-Root:
 #   docker build -f infra/web/Dockerfile .
-# Ziele: "runtime" (App) und "migrate" (einmalig: Migrationen mit Owner-Rolle).
+# Ziele: "runtime" (App) und "migrate" (Einmal-Job: Migrationen und Betreiber-Skripte mit Owner-Rolle).
 
 ARG NODE_IMAGE=node:22-bookworm-slim
 
@@ -18,36 +18,48 @@ FROM base AS deps
 COPY pnpm-lock.yaml pnpm-workspace.yaml package.json ./
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm fetch --frozen-lockfile
 
-FROM deps AS build
+FROM deps AS install
 COPY . .
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --offline
+
+# App bauen. output "standalone" (apps/web/next.config.ts) legt den Server samt verfolgten
+# Abhängigkeiten nach apps/web/.next/standalone.
+FROM install AS build
 RUN pnpm --filter @malerhub/web build
 
-# Einmal-Job für Migrationen (braucht tsx + Migrationsdateien, nicht Teil der App).
-FROM build AS migrate
-ENV NODE_ENV=production
-WORKDIR /repo/packages/db
-USER node
-# Ohne pnpm/corepack zur Laufzeit (kein Netz im DB-Netz nötig).
-CMD ["/repo/node_modules/.bin/tsx", "scripts/migrate.ts"]
+# Migrationen und Betreiber-Skripte (infra/scripts/tool.sh) zu je einer Datei bündeln:
+# kein tsx, kein node_modules im Image. PGlite lädt packages/db/src/admin.ts nur bei Bedarf.
+FROM install AS tools
+RUN pnpm exec esbuild \
+      packages/db/scripts/migrate.ts packages/db/scripts/import-key.ts packages/db/scripts/module.ts \
+      packages/auth/scripts/create-invite.ts packages/auth/scripts/configure-entra.ts \
+      packages/auth/scripts/operator.ts \
+      --bundle --platform=node --target=node22 --format=esm --log-level=warning \
+      --outdir=/tools/scripts --entry-names='[name]' --out-extension:.js=.mjs \
+      '--external:@electric-sql/*' '--external:drizzle-orm/pglite*' \
+ && cp -r packages/db/migrations /tools/migrations
 
-# Entwicklungsabhängigkeiten entfernen. Die App läuft im gebauten Workspace, weil Next.js
-# externe Pakete (z. B. postgres) über Symlinks in .next/node_modules relativ dazu auflöst.
-FROM build AS prune
-RUN --mount=type=cache,id=pnpm,target=/pnpm/store \
-    CI=true pnpm install --prod --frozen-lockfile --offline \
- && rm -rf apps/web/.next/cache
+# Einmal-Job. Die Migrationen liegen neben scripts/ (admin.ts sucht sie unter ../migrations).
+FROM ${NODE_IMAGE} AS migrate
+ENV NODE_ENV=production
+COPY --from=tools --chown=root:root /tools /tools
+WORKDIR /tools
+USER node
+CMD ["node", "scripts/migrate.mjs"]
 
 FROM ${NODE_IMAGE} AS runtime
 ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
-    PORT=3000
-COPY --from=prune --chown=root:root /repo /app
+    PORT=3000 \
+    HOSTNAME=0.0.0.0
+WORKDIR /app/apps/web
+COPY --from=build --chown=root:root /repo/apps/web/.next/standalone /app
+COPY --from=build --chown=root:root /repo/apps/web/.next/static .next/static
+COPY --from=build --chown=root:root /repo/apps/web/public public
 # Fotospeicher (Volume, Container sonst read_only): nur für node les- und schreibbar.
 RUN install -d -o node -g node -m 700 /var/lib/malerhub/fotos
-WORKDIR /app/apps/web
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \
   CMD ["node", "-e", "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))"]
-CMD ["node_modules/.bin/next", "start"]
+CMD ["node", "server.js"]
