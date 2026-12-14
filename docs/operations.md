@@ -78,6 +78,7 @@ Das Skript bricht ab, wenn der letzte Restore-Test älter als 31 Tage oder fehlg
 ## Offen / später
 
 - Next.js-`output: "standalone"` für ein kleineres Image (Änderung in `apps/web/next.config.ts`).
+- Migrations-Job: brach lokal 2-mal in den ersten ~15 Smoke-Läufen mit einem Verbindungsfehler von postgres.js ab, danach in 37 Läufen nicht mehr (Ursache nicht belegt). `deploy.sh` versucht es einmal neu (Migrationen sind transaktional); der Smoke-Test nicht und protokolliert Verbindungen (`log_connections`), damit ein erneuter Fall in CI auswertbar ist.
 - Images in CI bauen und signiert in eine Registry schieben statt auf dem Server zu bauen.
 - Rate Limiting liegt in der App (Strang 2/6); Caddy setzt `X-Forwarded-For` auf die echte Client-IP.
 - HSTS `preload` erst, wenn alle Subdomains dauerhaft HTTPS haben (schwer rückgängig zu machen).

@@ -21,13 +21,7 @@ RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm fetch --frozen-lockfile
 FROM deps AS build
 COPY . .
 RUN --mount=type=cache,id=pnpm,target=/pnpm/store pnpm install --frozen-lockfile --offline
-# Next.js wertet beim Build Seiten aus, die die Server-Env prüfen (z. B. auth() vor headers()).
-# Nur Platzhalter, nicht im Image gespeichert, keine Verbindung beim Build; zur Laufzeit setzt
-# Compose die echten Werte (Server-Env wird zur Laufzeit gelesen, nicht eingebettet).
-RUN DATABASE_URL=postgres://build:build@127.0.0.1:1/build \
-    APP_URL=https://build.invalid \
-    BETTER_AUTH_SECRET=build-placeholder-not-used-at-runtime-000000 \
-    pnpm --filter @malerhub/web build
+RUN pnpm --filter @malerhub/web build
 
 # Einmal-Job für Migrationen (braucht tsx + Migrationsdateien, nicht Teil der App).
 FROM build AS migrate

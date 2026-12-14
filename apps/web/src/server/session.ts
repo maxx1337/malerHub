@@ -14,7 +14,9 @@ export interface CurrentUser {
 
 /** Sitzung → TenantContext (einmal pro Anfrage). `null` ohne gültige Anmeldung. */
 export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
-  const session = await auth().api.getSession({ headers: await headers() });
+  // headers() zuerst: macht die Seite dynamisch, bevor auth() die Server-Env liest (sonst Build ohne Env unmöglich).
+  const requestHeaders = await headers();
+  const session = await auth().api.getSession({ headers: requestHeaders });
   const ctx = await tenantContextFromSession(db(), session);
   if (!ctx || !session) return null;
   return { ctx, displayName: session.user.name };
