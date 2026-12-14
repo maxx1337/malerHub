@@ -21,7 +21,7 @@
     "dexie": "^4.4.7",
     "drizzle-orm": "^0.45.4",
     "next": "^16.5.1",
-    "nodemailer": "^8.0.11",
+    "nodemailer": "^10.6.7",
     "pdf-lib": "^1.17.1",
     "qrcode": "^1.5.4",
     "react": "^19.3.1",
