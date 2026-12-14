@@ -33,12 +33,22 @@ describe("Aufräum-Job", () => {
     ]);
     await t.owner.update(users).set({ status: "disabled" }).where(eq(users.id, w2));
 
-    expect(await runCleanup(t.jobs)).toEqual({ tenants: 2 });
+    expect(await runCleanup(t.jobs)).toEqual({
+      tenants: 2,
+      sessions: 1,
+      invitations: 1,
+      pushSubscriptions: 1,
+    });
     expect((await t.owner.select().from(sessions)).map((s) => s.token)).toEqual(["neu"]);
     expect((await t.owner.select().from(invitations)).map((i) => i.tokenHash)).toEqual(["x2"]);
     expect((await t.owner.select().from(pushSubscriptions)).map((p) => p.userId)).toEqual([w1]);
     // zweiter Lauf ändert nichts (idempotent)
-    await runCleanup(t.jobs);
+    expect(await runCleanup(t.jobs)).toEqual({
+      tenants: 2,
+      sessions: 0,
+      invitations: 0,
+      pushSubscriptions: 0,
+    });
     expect((await t.owner.select().from(sessions)).length).toBe(1);
   });
 });
