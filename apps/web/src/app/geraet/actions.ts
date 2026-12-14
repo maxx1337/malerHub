@@ -1,14 +1,19 @@
 "use server";
 import { pushSubscriptions } from "@malerhub/db";
 import { and, eq } from "drizzle-orm";
+import { z } from "zod";
 import { pushSubscriptionSchema } from "@/lib/push/subscription";
 import { db } from "@/server/db";
 import { sendPushToSelf } from "@/server/push";
 import { requireUser } from "@/server/session";
 
+const endpointSchema = z.string().min(1).max(2048);
+
 /** Ist dieses Gerät (Endpunkt) für die angemeldete Person registriert? */
-export async function isPushRegistered(endpoint: string): Promise<boolean> {
+export async function isPushRegistered(input: string): Promise<boolean> {
   const { ctx } = await requireUser();
+  const endpoint = endpointSchema.safeParse(input).data;
+  if (!endpoint) return false;
   const rows = await db().withTenant(ctx, (tx) =>
     tx
       .select({ id: pushSubscriptions.id })
@@ -33,8 +38,10 @@ export async function savePushSubscription(input: unknown): Promise<{ ok: boolea
   return { ok: inserted.length > 0 || (await isPushRegistered(endpoint)) };
 }
 
-export async function deletePushSubscription(endpoint: string): Promise<void> {
+export async function deletePushSubscription(input: string): Promise<void> {
   const { ctx } = await requireUser();
+  const endpoint = endpointSchema.safeParse(input).data;
+  if (!endpoint) return;
   await db().withTenant(ctx, (tx) =>
     tx
       .delete(pushSubscriptions)

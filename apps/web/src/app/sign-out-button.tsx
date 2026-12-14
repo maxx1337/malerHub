@@ -14,14 +14,18 @@ export function SignOutButton() {
   const [pendingPhotos, setPendingPhotos] = useState(0);
 
   async function signOut(force: boolean) {
-    const outbox = await import("@/lib/outbox/outbox");
-    const { pending, failed } = await outbox.outboxCounts();
-    if (!force && pending + failed > 0) {
-      setPendingPhotos(pending + failed);
-      return;
+    // Gerätespeicher darf das Abmelden nie verhindern (z. B. IndexedDB gesperrt).
+    const outbox = await import("@/lib/outbox/outbox").catch(() => undefined);
+    if (!force) {
+      const counts = await outbox?.outboxCounts().catch(() => undefined);
+      const waiting = counts ? counts.pending + counts.failed : 0;
+      if (waiting > 0) {
+        setPendingPhotos(waiting);
+        return;
+      }
     }
     await unsubscribeThisDevice().catch(() => {});
-    await outbox.clearOutbox();
+    await outbox?.clearOutbox().catch(() => {});
     await authClient.signOut();
     router.replace("/anmelden");
     router.refresh();

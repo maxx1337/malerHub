@@ -8,10 +8,14 @@ export function isStandalone(): boolean {
   );
 }
 
-/** Registrierung des Service Workers (nur im Produktions-Build vorhanden, siehe PwaClient). */
-export async function swRegistration(): Promise<ServiceWorkerRegistration | undefined> {
+/**
+ * Aktive Registrierung des Service Workers (nur im Produktions-Build, siehe PwaClient).
+ * Wartet kurz, falls die Registrierung beim ersten Besuch noch läuft.
+ */
+export async function swRegistration(timeoutMs = 5_000): Promise<ServiceWorkerRegistration | undefined> {
   if (!("serviceWorker" in navigator)) return undefined;
-  return navigator.serviceWorker.getRegistration("/");
+  const timeout = new Promise<undefined>((resolve) => setTimeout(resolve, timeoutMs));
+  return Promise.race([navigator.serviceWorker.ready, timeout]);
 }
 
 export async function currentPushSubscription(): Promise<PushSubscription | null> {

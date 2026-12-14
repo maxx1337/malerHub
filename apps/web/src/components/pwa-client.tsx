@@ -22,16 +22,24 @@ export function PwaClient() {
 
   useEffect(() => {
     let stopped = false;
+    let running = false;
     const sync = async () => {
-      const outbox = await import("@/lib/outbox/outbox");
-      if (navigator.onLine) {
-        // Nur ein Tab sendet gleichzeitig (Web Locks, falls vorhanden).
-        const run = () => outbox.processOutbox();
-        await (navigator.locks
-          ? navigator.locks.request("malerhub-outbox", { ifAvailable: true }, run)
-          : run());
+      if (running) return;
+      running = true;
+      try {
+        const outbox = await import("@/lib/outbox/outbox");
+        if (navigator.onLine) {
+          // Nur ein Tab sendet gleichzeitig: ohne Lock (`null`) übernimmt ein anderer Tab.
+          await (navigator.locks
+            ? navigator.locks.request("malerhub-outbox", { ifAvailable: true }, (lock) =>
+                lock ? outbox.processOutbox() : undefined,
+              )
+            : outbox.processOutbox());
+        }
+        if (!stopped) setPending((await outbox.outboxCounts()).pending);
+      } finally {
+        running = false;
       }
-      if (!stopped) setPending((await outbox.outboxCounts()).pending);
     };
     const trigger = () => {
       setOnline(navigator.onLine);

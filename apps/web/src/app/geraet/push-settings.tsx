@@ -18,7 +18,7 @@ export function PushSettings({ vapidPublicKey }: { vapidPublicKey?: string }) {
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
 
   useEffect(() => {
-    void (async () => setState(await detectState(vapidPublicKey)))();
+    detectState(vapidPublicKey).then(setState, () => setState("off"));
   }, [vapidPublicKey]);
 
   async function run(action: () => Promise<void>) {
