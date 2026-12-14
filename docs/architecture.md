@@ -58,14 +58,14 @@ Fotospeicher: `src/server/storage` (`local`/`s3`, signierte URLs). Mail: `src/se
 |---|---|---|
 | `roles` | feste Rollen (global) | nur lesen |
 | `tenants` | Betriebe | eigener Mandant lesen; `admin` darf nur `name` ändern (Status, Slug, Einstellungen/Module pflegt der Betreiber) |
-| `users` | Mitarbeitende (minimal: Name, E-Mail, Rolle, Status; E-Mail eindeutig pro Mandant ohne Groß-/Kleinschreibung) | `admin/office/management`: alle im Mandanten; `worker`: nur sich; anlegen/ändern `admin/office` (Büro nie → Admin); löschen `admin` |
+| `users` | Mitarbeitende (minimal: Name, E-Mail, Rolle, Status; E-Mail eindeutig pro Mandant ohne Groß-/Kleinschreibung) | `admin/office/management`: alle im Mandanten; `worker`: nur sich; anlegen/ändern `admin/office` (Büro nie → Admin); löschen `admin` (App: nur gesperrte Personen ohne Führerscheinkontrollen; `license_checks.user_id` ohne Kaskade) |
 | `audit_log` | wer hat was wann angesehen/geändert | lesen nur `admin` (keine Auswertung durch Vorgesetzte); anhängen nur im eigenen Namen; kein UPDATE/DELETE |
 | `sessions` | Sitzungen (Better Auth). Ohne IP/Browserkennung | `auth_service`: alles; App: eigene, Admin/Büro auch die von Mitarbeitenden (nur IDs, keine Zeitstempel/Tokens), beenden |
 | `passkeys` | öffentliche Passkey-Schlüssel | `auth_service`: alles; App: eigene, Admin/Büro sehen „eingerichtet“ und dürfen löschen (Büro nie bei Admins) |
 | `accounts` | verknüpfte Anmeldedienste (Microsoft: `<Verzeichnis-ID>:<oid>`, keine Tokens) | `auth_service`: alles; App: eigene, Admin/Büro im Betrieb (ohne Tokens); lösen wie Passkeys (Büro nie bei Admins) |
 | `verifications` | kurzlebige Prüfwerte (WebAuthn-Challenges), ohne `tenant_id` | nur `auth_service` |
 | `import_api_keys` | API-Schlüssel der Import-API (nur Hash + Präfix) | Admin: sehen (ohne Hash), widerrufen; `import_service`: gültige Schlüssel per Hash finden; Anlage nur Betreiber |
-| `import_runs` | Sync-Läufe je Entität (Blöcke, Zeilenzahl, Status `receiving`/`complete`/`held`) | Admin/Büro: sehen; `import_service`: alles im Mandanten des Schlüssels |
+| `import_runs` | Sync-Läufe je Entität (Blöcke, Zeilenzahl, Status `receiving`/`complete`/`held`) | Admin/Büro: sehen; Admin: `held` freigeben (nur `status` → `complete`) oder verwerfen; `import_service`: alles im Mandanten des Schlüssels |
 | `import_staging_rows` | empfangene Stammdaten (JSONB, Vertrag v1), nur neuester Schnappschuss | nur `import_service`; App kein Zugriff |
 | `push_subscriptions` | Web-Push-Abos (Endpunkt + Schlüssel, ein Eintrag pro Gerät) | jede Person nur eigene (lesen/anlegen/löschen, kein UPDATE) – auch Admin sieht keine fremden |
 | `entra_configs` | Microsoft-Anmeldung pro Betrieb (Verzeichnis, Client-ID, Secret AES-256-GCM-verschlüsselt) | `auth_service`: lesen; App: `admin` liest ohne Secret; schreiben nur Betreiber-Skript |

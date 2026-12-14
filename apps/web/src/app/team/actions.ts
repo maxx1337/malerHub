@@ -1,17 +1,10 @@
 "use server";
-import {
-  assignableRoles,
-  createInvitation,
-  ForbiddenError,
-  inviteUrl,
-  type Permission,
-} from "@malerhub/auth";
+import { assignableRoles, createInvitation, inviteUrl, type Permission } from "@malerhub/auth";
 import {
   accounts,
   invitations,
   passkeys,
   ROLE_KEYS,
-  type RoleKey,
   sessions,
   type TenantContext,
   type TenantTx,
@@ -24,30 +17,17 @@ import QRCode from "qrcode";
 import * as z from "zod";
 import { db } from "@/server/db";
 import { serverEnv } from "@/server/env";
-import { requirePermission } from "@/server/session";
+import { permittedContext } from "@/server/session";
+import { changeRole, deleteUser, manageableTarget, type Result, setUserStatus } from "@/server/team";
 
 export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; message: string };
 
 const uuid = z.uuid();
 const NO_PERMISSION = { ok: false, message: "Dafür haben Sie keine Berechtigung." } as const;
 
-/** Anmeldung + Recht prüfen; fehlendes Recht als freundliche Meldung statt Fehlerseite. */
-async function guard(permission: Permission): Promise<TenantContext | null> {
-  try {
-    return (await requirePermission(permission)).ctx;
-  } catch (e) {
-    if (e instanceof ForbiddenError) return null;
-    throw e; // z. B. Weiterleitung zur Anmeldung
-  }
-}
-
-/** Darf der Handelnde diese Person verwalten (gleicher Betrieb per RLS, Büro nie Admins)? */
+/** Aktive Person, die der Handelnde verwalten darf (gleicher Betrieb per RLS, Büro nie Admins)? */
 async function mayManage(tx: TenantTx, ctx: TenantContext, userId: string): Promise<boolean> {
-  const [target] = await tx
-    .select({ roleKey: users.roleKey, status: users.status })
-    .from(users)
-    .where(eq(users.id, userId));
-  return !!target && target.status === "active" && assignableRoles(ctx).includes(target.roleKey as RoleKey);
+  return (await manageableTarget(tx, ctx, userId))?.status === "active";
 }
 
 const createUserSchema = z.object({
@@ -61,7 +41,7 @@ const createUserSchema = z.object({
 
 /** Person anlegen (Admin/Büro; Büro nie mit Admin-Rolle). */
 export async function createUserAction(_prev: unknown, form: FormData): Promise<ActionResult> {
-  const ctx = await guard("users.create");
+  const ctx = await permittedContext("users.create");
   if (!ctx) return NO_PERMISSION;
   const parsed = createUserSchema.safeParse({
     displayName: form.get("displayName"),
@@ -96,7 +76,7 @@ export interface InviteResult {
 
 /** Einladungslink + QR-Code erzeugen. Der Link wird nur jetzt angezeigt. */
 export async function createInviteAction(userId: string): Promise<ActionResult<InviteResult>> {
-  const ctx = await guard("invitations.create");
+  const ctx = await permittedContext("invitations.create");
   if (!ctx) return NO_PERMISSION;
   if (!uuid.safeParse(userId).success) return { ok: false, message: "Ungültige Person." };
   try {
@@ -119,7 +99,7 @@ export async function createInviteAction(userId: string): Promise<ActionResult<I
  * Microsoft-Verknüpfung der Person entfernen.
  */
 export async function resetLoginAction(userId: string): Promise<ActionResult> {
-  const ctx = await guard("invitations.create");
+  const ctx = await permittedContext("invitations.create");
   if (!ctx) return NO_PERMISSION;
   if (!uuid.safeParse(userId).success) return { ok: false, message: "Ungültige Person." };
   const ofUser = <T extends typeof passkeys | typeof sessions | typeof invitations | typeof accounts>(t: T) =>
@@ -148,4 +128,38 @@ export async function resetLoginAction(userId: string): Promise<ActionResult> {
   }
   revalidatePath("/team");
   return { ok: true, data: undefined };
+}
+
+/** Ergebnis von team.ts als Action-Antwort; Seite neu laden bei Erfolg. */
+async function managed(permission: Permission, userId: string, run: (ctx: TenantContext) => Promise<Result>) {
+  const ctx = await permittedContext(permission);
+  if (!ctx) return NO_PERMISSION;
+  if (!uuid.safeParse(userId).success) return { ok: false, message: "Ungültige Person." } as const;
+  let result: Result;
+  try {
+    result = await run(ctx);
+  } catch {
+    return { ok: false, message: "Das hat nicht geklappt. Bitte erneut versuchen." } as const;
+  }
+  if (!result.ok) return result;
+  revalidatePath("/team");
+  return { ok: true, data: undefined } as const;
+}
+
+const roleSchema = z.enum(ROLE_KEYS);
+
+export async function changeRoleAction(userId: string, roleKey: string): Promise<ActionResult> {
+  const role = roleSchema.safeParse(roleKey);
+  if (!role.success) return { ok: false, message: "Ungültige Rolle." };
+  return managed("users.manage", userId, (ctx) => changeRole(db(), ctx, userId, role.data));
+}
+
+export async function setStatusAction(userId: string, disabled: boolean): Promise<ActionResult> {
+  return managed("users.manage", userId, (ctx) =>
+    setUserStatus(db(), ctx, userId, disabled ? "disabled" : "active"),
+  );
+}
+
+export async function deleteUserAction(userId: string): Promise<ActionResult> {
+  return managed("users.delete", userId, (ctx) => deleteUser(db(), ctx, userId));
 }
