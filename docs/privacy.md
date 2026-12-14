@@ -20,6 +20,8 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - Keine personenbezogenen Daten in Logs (keine Namen, E-Mails, Telefonnummern, Fotos, Tokens). IDs sind erlaubt.
 - Fehlermeldungen an Clients ohne interne Details.
 
+- Produktion: Caddy ohne Zugriffslogs, Postgres-Log ohne `DETAIL` (keine Werte aus Constraint-Fehlern), Container-Logs rotiert (50 MB je Dienst).
+
 ## Entwicklung und Tests
 
 - **Keine echten Kundendaten** in Entwicklung, Tests, CI oder Fremddiensten. Nur generierte Daten (`packages/db/src/seed.ts`, Domain `example.test`).
@@ -28,5 +30,5 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 
 ## Offene Punkte
 
-- Löschkonzept je Modul (mit Backup-Aufbewahrung abstimmen, Strang 5).
+- Löschkonzept je Modul. Backups halten gelöschte Daten noch bis zu 31 Tage; Lösch-Jobs müssen nach einem Restore erneut laufen ([backup.md](backup.md)).
 - Verzeichnis von Verarbeitungstätigkeiten, AV-Verträge (Hetzner) – organisatorisch, außerhalb des Repos.

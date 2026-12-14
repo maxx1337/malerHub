@@ -1,0 +1,81 @@
+# Betrieb (Produktion)
+
+Ein Server bei Hetzner (Standort Deutschland), Docker Compose, Caddy. Alles liegt in `infra/`.
+Backups und Wiederherstellung: [backup.md](backup.md). Entscheidungen: [ADR 0008](adr/0008-hetzner-selfhosting.md), [ADR 0015](adr/0015-backups-pgbackrest.md).
+
+```
+Internet ─443/80─> caddy ──edge──> web (Next.js) ──db (intern)──> postgres ──egress──> Object Storage (WAL, Backups)
+                                                                   backup/restore-test (Einmal-Jobs) ──> Object Storage
+```
+
+| Dienst | Image | Zweck |
+|---|---|---|
+| `caddy` | `caddy:2` | HTTPS (Let's Encrypt), HSTS, HTTP→HTTPS, keine Zugriffslogs |
+| `web` | `infra/web/Dockerfile` | App, läuft als `node`, Dateisystem schreibgeschützt |
+| `postgres` | `infra/postgres/Dockerfile` | Postgres 17 + pgBackRest, keine veröffentlichten Ports |
+| `migrate` | `infra/web/Dockerfile` (Ziel `migrate`) | Einmal-Job: Migrationen als `app_owner` |
+| `backup` / `restore-test` | wie `postgres` | Einmal-Jobs: `pg_dump`, Restore-Test |
+
+## Datenbank-Rollen
+
+Angelegt von `infra/postgres/bin/mh-db-roles` (beim ersten Start und bei jedem Deployment, idempotent):
+
+| Rolle | Rechte | Verwendet von |
+|---|---|---|
+| `postgres` | Superuser | nur Notfall/pgBackRest (lokaler Socket im Container) |
+| `app_owner` | `LOGIN`, `BYPASSRLS`, besitzt die Datenbank, kein Superuser | Migrationen, `pg_dump` |
+| `app_user` | `NOLOGIN`, Träger aller Policies | – |
+| `app_login` | `LOGIN`, nur Mitglied von `app_user` (und `auth_service`, sobald vorhanden), `statement_timeout` 30 s | App (`DATABASE_URL`) |
+
+Der Smoke-Test prüft: `app_login` sieht ohne Mandanten-Kontext keine Zeilen und darf keine Mandanten anlegen; `app_owner` sieht alles.
+
+## Server einrichten (einmalig)
+
+1. **Server:** Hetzner Cloud, Standort `fsn1` oder `nbg1`, Ubuntu LTS. Empfehlung: ≥ 4 vCPU / 8 GB RAM, weil die Images auf dem Server gebaut werden. Hetzner-**Backups** (tägliche Server-Snapshots) aktivieren – kostenpflichtig, vorher freigeben lassen.
+2. **Cloud-Firewall** (Hetzner, nicht `ufw`: Docker umgeht `ufw`): eingehend nur TCP 22 (nur feste Admin-IPs), TCP 80, TCP 443, UDP 443. Postgres hat keinen veröffentlichten Port.
+3. **SSH:** nur Schlüssel (`PasswordAuthentication no`, `PermitRootLogin no`), `unattended-upgrades` aktiv, Zeitzone `Europe/Berlin`.
+4. **Pakete:** Docker Engine + Compose-Plugin (offizielles Docker-Repo), `git`, `jq`, `curl`, `age`.
+5. **Benutzer** `malerhub` (Mitglied der Gruppe `docker`), Repo nach `/opt/malerhub` klonen (Deploy-Key, nur lesend).
+6. **Object Storage:** zwei Buckets anlegen (privat): `…-pgbackrest` am Server-Standort, `…-dumps` am **anderen** deutschen Standort. Je Bucket eigene Zugangsschlüssel. Details: [backup.md](backup.md).
+7. **Secrets:** `cp infra/.env.example infra/.env && chmod 600 infra/.env`, ausfüllen (Passwörter mit `openssl rand -base64 36 | tr -d '/+=' | cut -c1-40`).
+   `age-keygen -o /etc/malerhub/dump-age-identity.txt`, dann `chown root:999 … && chmod 640 …` (999 = `postgres` im Container); öffentlichen Schlüssel (`age1…`) als `DUMP_AGE_RECIPIENT` eintragen.
+   **Offline ablegen** (Passwort-Manager, getrennt vom Server): `BACKUP_CIPHER_PASS`, die age-Identität, Bucket-Zugangsdaten. Ohne sie ist kein Restore möglich.
+8. **DNS:** A/AAAA-Record der Domain auf den Server, bevor Caddy startet (Zertifikat).
+9. **Erstes Deployment:** `ALLOW_WITHOUT_RESTORE_TEST=1 infra/scripts/deploy.sh`
+10. **Backups starten:** `docker compose -f infra/compose.yaml exec postgres mh-backup init`, dann `infra/scripts/backup-job.sh full`, `… dump`, `… restore-test`.
+11. **Timer:** `sudo cp infra/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now malerhub-backup-full.timer malerhub-backup-diff.timer malerhub-dump.timer malerhub-restore-test.timer`
+12. **Restore-Berichte:** `sudo install -d -o 999 -g 999 /var/lib/malerhub/restore-reports`
+
+## Deployment
+
+```bash
+infra/scripts/deploy.sh            # origin/main
+infra/scripts/deploy.sh <commit>   # bestimmter Stand
+```
+
+Das Skript bricht ab, wenn der letzte Restore-Test älter als 31 Tage oder fehlgeschlagen ist. Danach: Code holen → Images bauen (Tag = Commit) → Restore-Punkt `deploy-<commit>` → Migrationen → Rollen-Grants → Dienste neu starten (`--wait`) → Health-Check über HTTPS. Vorher Skill `release-check`.
+
+**Rollback:** `infra/scripts/deploy.sh <vorheriger-commit>`. Migrationen laufen nur vorwärts; hat eine Migration Daten beschädigt: Point-in-Time-Recovery auf den Restore-Punkt `deploy-<commit>` ([backup.md](backup.md)).
+
+## Updates
+
+- **Basis-Images** (Postgres-Minor, Caddy, Node): `deploy.sh` baut mit `--pull`. Renovate/CI-Job „Infra“ prüft wöchentlich.
+- **Postgres-Major-Upgrade:** nicht automatisch. Über `pg_dump`/Restore oder `pg_upgrade` in einem eigenen, geplanten Schritt; danach neues Full-Backup und `mh-backup init` (neue Stanza-Version).
+- **Server:** `unattended-upgrades`; Neustarts außerhalb der Backup-Zeiten (01:30–05:00).
+
+## Logs und Überwachung
+
+- Container-Logs: `docker compose logs`, rotiert (5 × 10 MB je Dienst). Caddy schreibt keine Zugriffslogs (IP-Adressen sind personenbezogen); Postgres loggt ohne `DETAIL` (`log_error_verbosity=terse`), damit keine Werte wie E-Mail-Adressen im Log landen.
+- Fehlgeschlagene Backup-Jobs: `malerhub-alert@.service` schreibt ins Journal und ruft optional `ALERT_WEBHOOK_URL` auf (z. B. eigenes Uptime Kuma/ntfy; ein externer Dienst nur mit AV-Vertrag und ohne Personendaten).
+- Zusätzlich empfohlen: externer Uptime-Check auf `https://<domain>/api/health`, Warnung bei Plattenplatz < 20 %.
+
+## Lokal testen
+
+`infra/test/smoke.sh` baut alle Images und startet den Stack mit einer S3-Attrappe (versitygw, eigene TLS-CA). Geprüft werden Rollen/RLS, HTTPS/HSTS/CSP, WAL-Archiv, Full-Backup, `pg_dump`, Restore-Test mit PITR und dass der Restore-Test einen fehlenden Dump als Fehler meldet. Läuft in CI (Workflow „Infra“).
+
+## Offen / später
+
+- Next.js-`output: "standalone"` für ein kleineres Image (Änderung in `apps/web/next.config.ts`).
+- Images in CI bauen und signiert in eine Registry schieben statt auf dem Server zu bauen.
+- Rate Limiting liegt in der App (Strang 2/6); Caddy setzt `X-Forwarded-For` auf die echte Client-IP.
+- HSTS `preload` erst, wenn alle Subdomains dauerhaft HTTPS haben (schwer rückgängig zu machen).

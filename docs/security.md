@@ -10,8 +10,8 @@
 | Rolle | Zweck |
 |---|---|
 | `app_user` | NOLOGIN-Gruppenrolle, Träger aller Policies und `GRANT`s. Kein Superuser, kein `BYPASSRLS`. Angelegt in Migration 0000. |
-| Login-Rolle der App (z. B. `app_login`) | `LOGIN`, Mitglied von `app_user` (`GRANT app_user TO app_login`), sonst keine Rechte. Steht in `DATABASE_URL`. Anlage mit Passwort durch den Betrieb (Strang 5), nicht per Migration. |
-| Owner-/Migrationsrolle | Besitzt die Tabellen, führt Migrationen und Seed aus (`MIGRATION_DATABASE_URL`). Wegen `FORCE RLS` sieht sie ohne `BYPASSRLS` keine Zeilen; Festlegung in Strang 5 (offen). |
+| Login-Rolle der App (z. B. `app_login`) | `LOGIN`, Mitglied von `app_user` (`GRANT app_user TO app_login`), sonst keine Rechte. Steht in `DATABASE_URL`. Anlage mit Passwort durch `infra/postgres/bin/mh-db-roles`, nicht per Migration ([operations.md](operations.md)). |
+| Owner-/Migrationsrolle (`app_owner`) | Besitzt Datenbank und Tabellen, führt Migrationen und `pg_dump` aus (`MIGRATION_DATABASE_URL`). In Produktion `BYPASSRLS`, kein Superuser ([ADR 0015](adr/0015-backups-pgbackrest.md)). |
 
 Der Postgres-CI-Job verbindet die App-Sicht der Tests über eine solche Login-Rolle (`app_login`) – wie in Produktion.
 
@@ -54,7 +54,8 @@ Regeln:
 ## HTTP
 
 - Sicherheits-Header und CSP in `apps/web/next.config.ts` (CSP, `nosniff`, `frame-ancestors 'none'`, Referrer-Policy, Permissions-Policy: Kamera ja, Standort nein). E2E prüft die Header.
-- TODO Strang 3/5: nonce-basierte CSP ohne `'unsafe-inline'`; HSTS über Caddy.
+- HSTS (2 Jahre, `includeSubDomains`, ohne `preload`) setzt Caddy (`infra/caddy/Caddyfile`); der Smoke-Test prüft HSTS, CSP und HTTP→HTTPS.
+- TODO Strang 3: nonce-basierte CSP ohne `'unsafe-inline'`.
 - TODO Strang 2/6: Rate Limiting auf Auth- und Import-Endpunkten.
 
 ## Secrets
@@ -66,6 +67,6 @@ Regeln:
 
 - Renovate (`renovate.json`), `pnpm audit --prod` in CI.
 
-## Betrieb (Strang 5)
+## Betrieb
 
-Postgres nie öffentlich; Hetzner-Firewall nur 80/443 (+ SSH mit Key); Caddy mit automatischem HTTPS/HSTS.
+Postgres nie öffentlich (kein veröffentlichter Port, App-Netz `internal`); Hetzner-Cloud-Firewall nur 80/443 (+ SSH mit Key, feste IPs); Caddy mit automatischem HTTPS/HSTS; Container ohne Capabilities, `no-new-privileges`, App-Dateisystem schreibgeschützt. Details: [operations.md](operations.md), Backups: [backup.md](backup.md).
