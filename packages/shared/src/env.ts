@@ -58,8 +58,19 @@ const baseSchema = z.object({
   S3_BUCKET: z.string().min(1).optional(),
   S3_ACCESS_KEY_ID: z.string().min(1).optional(),
   S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
-  /** E-Mail: noch kein Anbieter gewählt; `log` schreibt nur Betreff + Empfängerzahl ins Log. */
-  MAIL_TRANSPORT: z.enum(["log"]).default("log"),
+  /**
+   * E-Mail: `log` schreibt nur Betreff + Empfängerzahl ins Log (Standard, kein Versand),
+   * `smtp` versendet über den Standard-SMTP-Server des Betreibers (ADR 0020).
+   */
+  MAIL_TRANSPORT: z.enum(["log", "smtp"]).default("log"),
+  SMTP_HOST: z.string().min(1).optional(),
+  /** 587 = STARTTLS (Standard; bei Hetzner Cloud sind 25 und 465 ausgehend gesperrt), 465 = TLS. */
+  SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
+  SMTP_USER: z.string().min(1).optional(),
+  /** Niemals loggen. */
+  SMTP_PASSWORD: z.string().min(1).optional(),
+  /** Absender, z. B. `MalerHub <noreply@example.de>` (Domain mit SPF/DKIM beim SMTP-Anbieter). */
+  MAIL_FROM: z.string().min(3).optional(),
   /**
    * Hintergrund-Jobs (pg-boss: Erinnerungen, Fotolöschung, Aufräumen) in diesem Prozess starten.
    * Standard: in Produktion an, sonst aus.
@@ -80,6 +91,19 @@ export const serverEnvSchema = baseSchema
       for (const key of ["S3_ENDPOINT", "S3_BUCKET", "S3_ACCESS_KEY_ID", "S3_SECRET_ACCESS_KEY"] as const) {
         if (!env[key])
           ctx.addIssue({ code: "custom", path: [key], message: "Pflicht bei STORAGE_DRIVER=s3" });
+      }
+    }
+    if (env.MAIL_TRANSPORT === "smtp") {
+      for (const key of ["SMTP_HOST", "MAIL_FROM"] as const) {
+        if (!env[key])
+          ctx.addIssue({ code: "custom", path: [key], message: "Pflicht bei MAIL_TRANSPORT=smtp" });
+      }
+      if (Boolean(env.SMTP_USER) !== Boolean(env.SMTP_PASSWORD)) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["SMTP_USER"],
+          message: "SMTP_USER und SMTP_PASSWORD nur zusammen",
+        });
       }
     }
     // Passkey-Domain, Cookies und Einladungslinks hängen daran: in Produktion ausdrücklich und HTTPS.
