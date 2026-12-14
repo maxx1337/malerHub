@@ -8,6 +8,7 @@ import {
   sessions,
   type TenantContext,
   type TenantTx,
+  tenantAppUrl,
   users,
   writeAudit,
 } from "@malerhub/db";
@@ -82,11 +83,14 @@ export async function createInviteAction(userId: string): Promise<ActionResult<I
   try {
     const created = await db().withTenant(ctx, async (tx) =>
       (await mayManage(tx, ctx, userId))
-        ? createInvitation(tx, { tenantId: ctx.tenantId, userId, createdBy: ctx.userId })
+        ? {
+            ...(await createInvitation(tx, { tenantId: ctx.tenantId, userId, createdBy: ctx.userId })),
+            baseUrl: await tenantAppUrl(tx, ctx.tenantId, serverEnv().APP_URL),
+          }
         : null,
     );
     if (!created) return { ok: false, message: "Für diese Person können Sie keinen Link erstellen." };
-    const url = inviteUrl(serverEnv().APP_URL, created.token);
+    const url = inviteUrl(created.baseUrl, created.token);
     const qrSvg = await QRCode.toString(url, { type: "svg", errorCorrectionLevel: "M", margin: 1 });
     return { ok: true, data: { url, qrSvg, expiresAt: created.expiresAt.toISOString() } };
   } catch {

@@ -26,3 +26,4 @@ Neue Entscheidung = neue Datei; alte nicht umschreiben, sondern als „ersetzt d
 | 0019 | [Hintergrund-Jobs, Fotospeicher und Mail-Adapter](0019-hintergrund-jobs.md) | angenommen |
 | 0020 | [Mailversand per SMTP](0020-mailversand-smtp.md) | angenommen |
 | 0021 | [Betreiber-Oberfläche: eigene Konten, eigene Adresse, Rolle operator_service](0021-betreiber-oberflaeche.md) | angenommen |
+| 0022 | [Eigene Adresse pro Betrieb (Custom Domain)](0022-eigene-domains.md) | angenommen |

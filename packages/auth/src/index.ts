@@ -1,3 +1,4 @@
+export { findVerifiedDomain } from "./domains";
 export { ENTRA_PROVIDER_ID } from "./entra";
 export {
   type CreatedInvitation,

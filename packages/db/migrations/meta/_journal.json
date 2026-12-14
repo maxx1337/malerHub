@@ -162,6 +162,20 @@
       "when": 1797252702321,
       "tag": "0022_betreiber_rechte",
       "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1797254953775,
+      "tag": "0023_eigene_domains",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1797254958339,
+      "tag": "0024_eigene_domains_rechte",
+      "breakpoints": true
     }
   ]
 }
