@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Physisches Backup mit pgBackRest (im Postgres-Container ausführen).
+#   mh-backup full|diff|incr   Backup anlegen; danach entfernt pgBackRest abgelaufene Backups/WAL.
+#   mh-backup init             Stanza anlegen (einmalig) und Archivierung prüfen.
+#   mh-backup check            WAL-Archivierung prüfen.
+#   mh-backup info             Übersicht der Backups.
+set -euo pipefail
+
+run() {
+  if [ "$(id -u)" = "0" ]; then gosu postgres pgbackrest "$@"; else pgbackrest "$@"; fi
+}
+
+case "${1:-}" in
+  full | diff | incr) run backup --type="$1" ;;
+  init)
+    run stanza-create
+    run check
+    ;;
+  check) run check ;;
+  info) run info ;;
+  *)
+    echo "Aufruf: mh-backup full|diff|incr|init|check|info" >&2
+    exit 2
+    ;;
+esac

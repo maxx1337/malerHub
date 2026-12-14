@@ -1,0 +1,28 @@
+#!/usr/bin/env bash
+# Logisches Backup (pg_dump) an den zweiten Ort (eigener Bucket in einem anderen Standort).
+# Verschlüsselt mit age an einen öffentlichen Schlüssel: der Server kann Dumps schreiben,
+# aber nur wer die Identität (privater Schlüssel) hat, kann sie lesen.
+# Läuft im Einmal-Container "backup" (docker compose run --rm backup mh-pg-dump).
+set -euo pipefail
+
+: "${PGHOST:?}" "${PGDATABASE:?}" "${PGUSER:?}" "${PGPASSWORD:?}"
+: "${DUMP_AGE_RECIPIENT:?}" "${DUMP_REMOTE:?}" "${DUMP_RETENTION_DAYS:?}"
+
+stamp="$(date -u +%Y%m%dT%H%M%SZ)"
+work="$(mktemp -d)"
+trap 'rm -rf "$work"' EXIT
+umask 077
+
+# Rollen ohne Passwörter + Datenbank im Custom-Format. Owner hat BYPASSRLS, sieht also alle Zeilen.
+pg_dumpall --globals-only --no-role-passwords >"$work/globals.sql"
+pg_dump --format=custom --compress=zstd:6 --no-password --file="$work/db.dump"
+pg_restore --list "$work/db.dump" >/dev/null # Archiv lesbar?
+
+tar -C "$work" -cf - globals.sql db.dump | age -r "$DUMP_AGE_RECIPIENT" >"$work/dump.tar.age"
+rclone copyto --s3-no-check-bucket "$work/dump.tar.age" "$DUMP_REMOTE/dumps/$PGDATABASE-$stamp.tar.age"
+
+# Aufbewahrung: ältere Dumps löschen (zusätzlich Lifecycle-Regel am Bucket, siehe docs/backup.md).
+rclone delete --s3-no-check-bucket --min-age "${DUMP_RETENTION_DAYS}d" "$DUMP_REMOTE/dumps/"
+
+size="$(stat -c %s "$work/dump.tar.age")"
+echo "mh-pg-dump: $PGDATABASE-$stamp.tar.age hochgeladen ($size Bytes)."

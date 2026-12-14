@@ -1,0 +1,7 @@
+[Unit]
+Description=MalerHub Fehlermeldung für %i
+
+[Service]
+Type=oneshot
+User=malerhub
+ExecStart=/opt/malerhub/infra/scripts/alert.sh %i

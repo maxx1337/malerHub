@@ -1,0 +1,11 @@
+[Unit]
+Description=MalerHub: nächtlicher pg_dump an den zweiten Ort
+
+[Timer]
+OnCalendar=*-*-* 02:30:00
+Persistent=true
+RandomizedDelaySec=10m
+Unit=malerhub-job@dump.service
+
+[Install]
+WantedBy=timers.target

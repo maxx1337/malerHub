@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Point-in-Time-Recovery in das Produktions-Datenverzeichnis (Notfall, siehe docs/backup.md).
+# Postgres muss gestoppt sein:
+#   docker compose stop web caddy postgres
+#   docker compose run --rm --no-deps postgres mh-restore latest
+#   docker compose run --rm --no-deps postgres mh-restore name deploy-<commit>
+#   docker compose run --rm --no-deps postgres mh-restore time "2026-12-24 10:00:00+01"
+# --delta: nur abweichende Dateien werden ersetzt. Danach Postgres starten; es spielt WAL bis zum
+# Ziel ein und wird dann wieder schreibbar (neuer Timeline-Zweig, wird weiter archiviert).
+set -euo pipefail
+
+if [ "$(id -u)" = "0" ]; then exec gosu postgres "$0" "$@"; fi
+
+case "${1:-}" in
+  latest) pgbackrest restore --delta --type=default ;;
+  name | time)
+    [ -n "${2:-}" ] || { echo "Ziel fehlt." >&2; exit 2; }
+    pgbackrest restore --delta --type="$1" --target="$2" --target-action=promote
+    ;;
+  *)
+    echo "Aufruf: mh-restore latest | name <restore-punkt> | time <zeitpunkt>" >&2
+    exit 2
+    ;;
+esac
+echo "mh-restore: fertig. Jetzt: docker compose up -d --wait postgres && docker compose exec postgres mh-backup full"
