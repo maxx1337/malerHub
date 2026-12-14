@@ -26,6 +26,25 @@ describe("parseServerEnv", () => {
     expect(() => parseServerEnv({ DATABASE_URL: url, STORAGE_DRIVER: "s3" })).toThrowError(/S3_BUCKET/);
   });
 
+  it("E-Mail: log als Standard, SMTP nur mit Host/Absender, Benutzer und Passwort nur zusammen", () => {
+    const url = "postgres://u:p@127.0.0.1:5432/db";
+    expect(parseServerEnv({ DATABASE_URL: url }).MAIL_TRANSPORT).toBe("log");
+    expect(() => parseServerEnv({ DATABASE_URL: url, MAIL_TRANSPORT: "smtp" })).toThrowError(
+      /SMTP_HOST, MAIL_FROM/,
+    );
+    const smtp = {
+      DATABASE_URL: url,
+      MAIL_TRANSPORT: "smtp",
+      SMTP_HOST: "smtp.example.test",
+      MAIL_FROM: "a@example.test",
+    };
+    expect(parseServerEnv(smtp).SMTP_PORT).toBe(587);
+    expect(() => parseServerEnv({ ...smtp, SMTP_USER: "u" })).toThrowError(/SMTP_USER/);
+    expect(parseServerEnv({ ...smtp, SMTP_USER: "u", SMTP_PASSWORD: "p", SMTP_PORT: "465" }).SMTP_PORT).toBe(
+      465,
+    );
+  });
+
   it("verlangt BETTER_AUTH_SECRET nur in Produktion", () => {
     const url = "postgres://u:p@127.0.0.1:5432/db";
     expect(parseServerEnv({ DATABASE_URL: url }).BETTER_AUTH_SECRET.length).toBeGreaterThanOrEqual(32);

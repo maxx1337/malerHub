@@ -37,7 +37,7 @@ async function start(): Promise<PgBoss> {
     const summary = await runLicenseCheckTick({
       jobs: jobsDb(),
       storage: fileStorage(),
-      mailer: mailer(),
+      mailer: mailer(env),
       push: webPushSender(),
       appUrl: env.APP_URL,
     });
