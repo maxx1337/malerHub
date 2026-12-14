@@ -8,9 +8,9 @@ on:
       - ".dockerignore"
       - ".github/workflows/infra.yml"
       - "pnpm-lock.yaml"
-      - "apps/web/next.config.ts"
-      - "apps/web/package.json"
-      - "packages/db/**"
+      # Der Smoke-Test baut und startet die App: auch App-Änderungen können das Image brechen.
+      - "apps/**"
+      - "packages/**"
   push:
     branches: [main]
   schedule:

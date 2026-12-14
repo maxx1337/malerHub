@@ -91,13 +91,19 @@ login_sql 'select count(*) from tenants' 2>/dev/null && die "App-Login hat ohne 
 [ "$(login_sql "select rolsuper or rolbypassrls from pg_roles where rolname = current_user")" = "f" ] ||
   die "app_login hat Superuser/BYPASSRLS"
 login_sql "set role app_user; insert into tenants (slug, name) values ('x', 'x')" 2>/dev/null && die "App-Login darf Mandanten anlegen"
-[ "$(login_sql "select pg_has_role('auth_service', 'SET') and not pg_has_role('auth_service', 'USAGE')")" = "t" ] ||
-  die "app_login: auth_service nicht per SET ROLE (ohne INHERIT) erreichbar"
+for role in app_user auth_service import_service; do
+  [ "$(login_sql "select pg_has_role('$role', 'SET') and not pg_has_role('$role', 'USAGE')")" = "t" ] ||
+    die "app_login: $role nicht nur per SET ROLE (ohne INHERIT) erreichbar"
+done
 
-step "Einladungslink für den ersten Admin (infra/scripts/invite.sh)"
-link="$(dc --profile tools run --rm -T -w /repo/packages/auth migrate \
-  /repo/node_modules/.bin/tsx scripts/create-invite.ts --tenant test-a --new-admin "Erste Admin")"
+# Wie infra/scripts/tool.sh (dort mit infra/.env statt der Test-Env).
+tool() { dc --profile tools run --rm -T --no-deps -w "$1" migrate /repo/node_modules/.bin/tsx "${@:2}"; }
+
+step "Betreiber-Skripte: Einladungslink (erster Admin), API-Schlüssel für den Sync"
+link="$(tool /repo/packages/auth scripts/create-invite.ts --tenant test-a --new-admin "Erste Admin")"
 grep -q '^https://localhost/' <<<"$link" || die "kein Einladungslink: $link"
+import_key="$(tool /repo/packages/db scripts/import-key.ts --tenant test-a --create "Smoke" | grep -o 'mh_imp_[A-Za-z0-9_-]*' | head -n 1)"
+[ -n "$import_key" ] || die "kein Import-Schlüssel erzeugt"
 
 step "Caddy: HTTPS, HSTS, Health"
 dc exec -T caddy cat /data/caddy/pki/authorities/local/root.crt >"$TEST_TMP/caddy-root.crt"
@@ -110,6 +116,14 @@ token="${link#*#}"
 start="$(curl -sS --cacert "$TEST_TMP/caddy-root.crt" -H 'Content-Type: application/json' -H 'Origin: https://localhost' \
   --data "{\"token\":\"$token\"}" https://localhost/api/auth/invite/start)"
 [ "$(jq -r .displayName <<<"$start" 2>/dev/null)" = "Erste Admin" ] || die "Einladung nicht einlösbar: $start"
+
+step "Import-API (import_service per SET ROLE): Schlüssel gültig, leerer Batch abgelehnt"
+import_post() {
+  curl -sS --cacert "$TEST_TMP/caddy-root.crt" -o /dev/null -w '%{http_code}' -H "Authorization: Bearer $1" \
+    -H 'Content-Type: application/json' --data '{}' https://localhost/api/import/winworker/v1
+}
+[ "$(import_post "$import_key")" = "400" ] || die "Import-API erkennt gültigen Schlüssel nicht"
+[ "$(import_post "${import_key%?}x")" = "401" ] || die "Import-API nimmt falschen Schlüssel an"
 grep -qi '^content-security-policy:' <<<"$headers" || die "CSP fehlt"
 grep -qi '^server:' <<<"$headers" && die "Server-Header sichtbar"
 [ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)" = "308" ] || die "HTTP leitet nicht auf HTTPS um"
