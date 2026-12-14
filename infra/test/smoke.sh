@@ -6,6 +6,7 @@
 # Lokal und in CI (.github/workflows/infra.yml). Braucht Docker mit Compose, openssl und jq.
 #   infra/test/smoke.sh            # räumt am Ende auf
 #   KEEP=1 infra/test/smoke.sh     # Stack zum Nachsehen stehen lassen
+#   SMOKE_COMPOSE_EXTRA=test/compose.ci.yaml   # weitere Compose-Datei (CI: Build-Cache)
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -14,7 +15,7 @@ cd "$(dirname "$0")/.."
 TEST_TMP="$(mktemp -d)"
 export TEST_TMP
 export COMPOSE_PROJECT_NAME=malerhub-smoke
-export COMPOSE_FILE=compose.yaml:test/compose.test.yaml
+export COMPOSE_FILE=compose.yaml:test/compose.test.yaml${SMOKE_COMPOSE_EXTRA:+:$SMOKE_COMPOSE_EXTRA}
 export COMPOSE_ENV_FILES="$TEST_TMP/env"
 
 step() { printf '\n==> %s\n' "$*"; }

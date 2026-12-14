@@ -1,0 +1,16 @@
+# Nur in CI (.github/workflows/infra.yml): Docker-Build-Cache im GitHub-Actions-Cache.
+# Ergänzt infra/compose.yaml + test/compose.test.yaml über SMOKE_COMPOSE_EXTRA (infra/test/smoke.sh).
+# Ein Scope je Image, sonst überschreiben sich die Cache-Einträge gegenseitig.
+services:
+  web:
+    build:
+      cache_from: ["type=gha,scope=web"]
+      cache_to: ["type=gha,scope=web,mode=max"]
+  migrate:
+    build:
+      cache_from: ["type=gha,scope=migrate"]
+      cache_to: ["type=gha,scope=migrate,mode=max"]
+  postgres:
+    build:
+      cache_from: ["type=gha,scope=postgres"]
+      cache_to: ["type=gha,scope=postgres,mode=max"]

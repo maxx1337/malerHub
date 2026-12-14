@@ -32,8 +32,13 @@ const securityHeaders = [
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  // Docker-Image (infra/web/Dockerfile) enthält nur den Server und die verfolgten Dateien.
+  // `next start` (E2E) funktioniert weiter, warnt aber; im Image läuft `node server.js`.
+  output: "standalone",
   // Schrift für den PDF-Nachweis (wird zur Laufzeit gelesen).
   outputFileTracingIncludes: { "/fuehrerschein/nachweis": ["./assets/fonts/*.ttf"] },
+  // Das Image basiert auf Debian (glibc): musl-Varianten von sharp nicht mitnehmen.
+  outputFileTracingExcludes: { "*": ["../../node_modules/.pnpm/@img+sharp-*linuxmusl*/**"] },
   transpilePackages: ["@malerhub/db", "@malerhub/shared"],
   serverExternalPackages: [
     "@electric-sql/pglite",
