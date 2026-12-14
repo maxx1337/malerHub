@@ -42,6 +42,7 @@ export default defineConfig({
         DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`,
         DATABASE_POOL_MAX: "1",
         APP_URL: `http://localhost:${port}`,
+        OPERATOR_URL: `http://betreiber.localhost:${port}`,
         // Nur für E2E (erfundene Daten), niemals in Produktion verwenden.
         BETTER_AUTH_SECRET: "e2e-secret-nur-fuer-tests-0123456789abcdef",
         VAPID_PUBLIC_KEY: vapid.publicKey,

@@ -129,7 +129,7 @@ export const serverEnvSchema = baseSchema
           message: "eigener Host, nicht der von APP_URL",
         });
       }
-      if (env.NODE_ENV === "production" && operator?.protocol !== "https:") {
+      if (env.NODE_ENV === "production" && !isLocalUrl(env.OPERATOR_URL) && operator?.protocol !== "https:") {
         ctx.addIssue({ code: "custom", path: ["OPERATOR_URL"], message: "in Produktion nur https" });
       }
     }
@@ -143,9 +143,11 @@ export const serverEnvSchema = baseSchema
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
-/** HTTPS Pflicht; HTTP nur für lokale Tests (localhost/127.0.0.1). */
-const isLocalUrl = (value: string) =>
-  ["localhost", "127.0.0.1", "[::1]"].includes(URL.parse(value)?.hostname ?? "");
+/** HTTPS Pflicht; HTTP nur für lokale Tests (localhost, *.localhost, 127.0.0.1). */
+const isLocalUrl = (value: string) => {
+  const host = URL.parse(value)?.hostname ?? "";
+  return ["localhost", "127.0.0.1", "[::1]"].includes(host) || host.endsWith(".localhost");
+};
 // Zod 4 führt refine auch nach gescheitertem z.url() aus – daher URL.parse (wirft nicht).
 const importUrl = z
   .url()
