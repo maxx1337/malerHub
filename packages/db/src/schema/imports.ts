@@ -89,6 +89,19 @@ export const importRuns = pgTable(
       to: appUser,
       using: sql`${sameTenant(t.tenantId)} and ${roleIn("admin", "office")}`,
     }),
+    // Zurückgehaltenen Lauf freigeben (Admin, GRANT nur auf status): nur `held` → `complete`.
+    pgPolicy("import_runs_update_admin", {
+      for: "update",
+      to: appUser,
+      using: sql`${sameTenant(t.tenantId)} and ${roleIn("admin")} and ${t.status} = 'held'`,
+      withCheck: sql`${sameTenant(t.tenantId)} and ${t.status} = 'complete'`,
+    }),
+    // Zurückgehaltenen Lauf verwerfen bzw. beim Freigeben den alten Schnappschuss ersetzen (Admin).
+    pgPolicy("import_runs_delete_admin", {
+      for: "delete",
+      to: appUser,
+      using: sql`${sameTenant(t.tenantId)} and ${roleIn("admin")} and ${t.status} <> 'receiving'`,
+    }),
     pgPolicy("import_runs_all_import_service", {
       for: "all",
       to: importService,

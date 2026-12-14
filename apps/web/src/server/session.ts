@@ -1,5 +1,5 @@
 import "server-only";
-import { authorize, type Permission, tenantContextFromSession } from "@malerhub/auth";
+import { authorize, can, type Permission, tenantContextFromSession } from "@malerhub/auth";
 import type { TenantContext } from "@malerhub/db";
 import { headers } from "next/headers";
 import { redirect } from "next/navigation";
@@ -34,4 +34,13 @@ export async function requirePermission(permission: Permission): Promise<Current
   const user = await requireUser();
   authorize(user.ctx, permission);
   return user;
+}
+
+/**
+ * Für Server Actions: wie `requirePermission`, aber fehlendes Recht als `null` statt Fehler,
+ * damit die Oberfläche eine freundliche Meldung zeigt. Ohne Anmeldung weiter zur Anmeldeseite.
+ */
+export async function permittedContext(permission: Permission): Promise<TenantContext | null> {
+  const { ctx } = await requireUser();
+  return can(ctx, permission) ? ctx : null;
 }

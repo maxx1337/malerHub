@@ -8,6 +8,7 @@ import { db } from "@/server/db";
 import { requireUser } from "@/server/session";
 import { CreateUserForm } from "./create-user-form";
 import { MemberActions } from "./member-actions";
+import { MemberAdmin } from "./member-admin";
 
 export const metadata: Metadata = { title: "Team – MalerHub" };
 
@@ -46,6 +47,10 @@ export default async function TeamPage() {
     return { members: members.map((m) => ({ ...m, hasLogin: setUp.has(m.id) })), roleList };
   });
   const allowedRoles = assignableRoles(ctx);
+  const isAllowed = (roleKey: string) => allowedRoles.includes(roleKey as (typeof allowedRoles)[number]);
+  const assignable = roleList.filter((r) => isAllowed(r.key));
+  const mayManage = can(ctx, "users.manage");
+  const mayDelete = can(ctx, "users.delete");
 
   return (
     <Page title="Team">
@@ -63,20 +68,26 @@ export default async function TeamPage() {
                 {mayInvite && (m.hasLogin ? " · Zugang eingerichtet" : " · noch kein Zugang")}
               </span>
             </div>
-            {mayInvite &&
-              m.status === "active" &&
-              allowedRoles.includes(m.roleKey as (typeof allowedRoles)[number]) && (
-                <MemberActions userId={m.id} displayName={m.displayName} hasLogin={m.hasLogin} />
-              )}
+            {mayInvite && m.status === "active" && isAllowed(m.roleKey) && (
+              <MemberActions userId={m.id} displayName={m.displayName} hasLogin={m.hasLogin} />
+            )}
+            {mayManage && m.id !== ctx.userId && isAllowed(m.roleKey) && (
+              <MemberAdmin
+                userId={m.id}
+                displayName={m.displayName}
+                roleKey={m.roleKey}
+                disabled={m.status !== "active"}
+                roles={assignable}
+                mayDelete={mayDelete}
+              />
+            )}
           </li>
         ))}
       </ul>
       {can(ctx, "users.create") && (
         <section className="flex flex-col gap-3">
           <h2 className="text-2xl font-bold">Person hinzufügen</h2>
-          <CreateUserForm
-            roles={roleList.filter((r) => allowedRoles.includes(r.key as (typeof allowedRoles)[number]))}
-          />
+          <CreateUserForm roles={assignable} />
         </section>
       )}
     </Page>

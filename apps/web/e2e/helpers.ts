@@ -1,4 +1,5 @@
 import { execFileSync } from "node:child_process";
+import { IMPORT_KEY_RE } from "@malerhub/shared/import-key";
 import { type BrowserContext, expect, type Page } from "@playwright/test";
 
 const dbPort = Number(process.env.E2E_DB_PORT ?? 54330);
@@ -44,4 +45,21 @@ export async function signInWithInvite(context: BrowserContext, page: Page, emai
   await page.getByRole("button", { name: "Zugang einrichten" }).click();
   await page.getByRole("link", { name: "Zur App" }).click();
   await expect(page.getByText("Hallo")).toBeVisible();
+}
+
+/** API-Schlüssel über das Betreiber-Skript erzeugen (wie bei der Einrichtung eines Betriebs). */
+export function operatorImportKey(): string {
+  const out = execFileSync(
+    "pnpm",
+    ["--silent", "--filter", "@malerhub/db", "import-key", "--tenant", "muster-maler", "--create", "E2E"],
+    {
+      env: {
+        ...process.env,
+        MIGRATION_DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`,
+      },
+    },
+  );
+  const key = out.toString().trim().split("\n").pop() ?? "";
+  expect(key).toMatch(IMPORT_KEY_RE);
+  return key;
 }

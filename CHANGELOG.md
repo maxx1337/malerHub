@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- Betriebs-Admin in der App: auf „Team“ Rolle ändern, sperren/entsperren (meldet überall ab) und gesperrte Personen endgültig löschen (nur Admin; nicht sich selbst, mindestens ein Admin bleibt, nicht bei vorhandenen Führerscheinkontrollen). Neue Seiten „WinWorker-Importe“ (zurückgehaltene Stände übernehmen oder verwerfen) und „Protokoll“ (Audit-Log, nur Admin). Migrationen 0018/0019: `license_checks.user_id` ohne Kaskade, Admin-Policies und Rechte auf `import_runs`.
 - Betrieb: kleinere Images und schnellerer CI-Build. App-Image mit Next.js `output: "standalone"` (ca. 95 statt 397 MB), `migrate`-Image mit gebündelten Skripten ohne `node_modules` (ca. 80 statt 491 MB) und unabhängig vom App-Build, Docker-Build-Cache im Workflow „Infra“. Neu: `tool.sh module`. Für Büro/Baustelle ändert sich nichts.
 - Aufräum-Job meldet im Log, wie viele Sitzungen, Einladungen und Push-Abos er gelöscht hat (nur Anzahlen).
 - E-Mail-Versand per SMTP (ADR 0020): Standard-SMTP-Server des Betreibers per Env, nur mit TLS, Fehler ohne Adressen im Log. Ohne Konfiguration weiter nur Log. Eigener SMTP-Server pro Betrieb ist geplant. Neue Env (optional): `SMTP_HOST`, `SMTP_PORT`, `SMTP_USER`, `SMTP_PASSWORD`, `MAIL_FROM`; `MAIL_TRANSPORT` kennt jetzt `smtp`.

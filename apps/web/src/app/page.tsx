@@ -22,6 +22,10 @@ export default async function Home() {
           </NavLink>
         ))}
         {can(ctx, "users.view") && <NavLink href="/team">Team und Einladungen</NavLink>}
+        {can(ctx, "imports.manage") && <NavLink href="/verwaltung/importe">WinWorker-Importe</NavLink>}
+        {can(ctx, "audit.view") && (
+          <NavLink href="/verwaltung/protokoll">Protokoll (wer hat was geändert)</NavLink>
+        )}
         <NavLink href="/geraet">Dieses Handy (App, Benachrichtigungen, Kamera)</NavLink>
       </nav>
       <div className="mt-auto">
