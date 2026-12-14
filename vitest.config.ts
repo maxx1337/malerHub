@@ -1,3 +1,4 @@
+import { fileURLToPath } from "node:url";
 import { defineConfig } from "vitest/config";
 
 export default defineConfig({
@@ -36,11 +37,14 @@ export default defineConfig({
         },
       },
       {
+        resolve: { alias: { "@": fileURLToPath(new URL("./apps/web/src", import.meta.url)) } },
         test: {
           name: "web",
           root: "./apps/web",
           include: ["src/**/*.test.ts"],
           passWithNoTests: true,
+          testTimeout: 30_000,
+          hookTimeout: 60_000,
         },
       },
     ],

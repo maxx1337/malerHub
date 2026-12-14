@@ -55,13 +55,14 @@
               "options": {
                 "paths": {
                   "@malerhub/db/admin": "Roher DB-Zugriff ist in der App verboten. Nutze db().withTenant(ctx, fn).",
-                  "@malerhub/db/testing": "Test-Helfer gehören nicht in App-Code.",
+                  "@malerhub/db/testing": "Test-Helfer geh\u00f6ren nicht in App-Code.",
                   "postgres": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
                   "@electric-sql/pglite": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
                   "drizzle-orm/postgres-js": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
                   "drizzle-orm/pglite": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
                   "@malerhub/db/auth": "Anmeldeschicht-Zugriff nur in apps/web/src/server/db.ts. Nutze db().withTenant(ctx, fn).",
-                  "@malerhub/db/import": "Import-API-Zugriff nur in apps/web/src/server/db.ts (importDb())."
+                  "@malerhub/db/import": "Import-API-Zugriff nur in apps/web/src/server/db.ts (importDb()).",
+                  "@malerhub/db/jobs": "Job-Zugriff nur in apps/web/src/server/db.ts (jobsDb())."
                 }
               }
             }
@@ -79,11 +80,29 @@
               "options": {
                 "paths": {
                   "@malerhub/db/admin": "Roher DB-Zugriff ist in der App verboten. Nutze db().withTenant(ctx, fn).",
-                  "@malerhub/db/testing": "Test-Helfer gehören nicht in App-Code.",
+                  "@malerhub/db/testing": "Test-Helfer geh\u00f6ren nicht in App-Code.",
                   "postgres": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
                   "@electric-sql/pglite": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
                   "drizzle-orm/postgres-js": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn).",
                   "drizzle-orm/pglite": "Direkte DB-Verbindungen sind verboten. Nutze db().withTenant(ctx, fn)."
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    {
+      "includes": ["apps/**/*.test.ts"],
+      "linter": {
+        "rules": {
+          "style": {
+            "noRestrictedImports": {
+              "level": "error",
+              "options": {
+                "paths": {
+                  "postgres": "Direkte DB-Verbindungen sind verboten. Nutze createTestDatabase() aus @malerhub/db/testing.",
+                  "@malerhub/db/admin": "Roher DB-Zugriff ist verboten. Nutze createTestDatabase() aus @malerhub/db/testing."
                 }
               }
             }
