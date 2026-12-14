@@ -24,7 +24,6 @@ export const pushSubscriptionSchema = z.object({
   endpoint: z.string().max(2048).refine(isAllowedPushEndpoint, "Unbekannter Push-Dienst"),
   keys: z.object({ p256dh: base64url.length(87), auth: base64url.min(16).max(32) }),
 });
-export type PushSubscriptionInput = z.infer<typeof pushSubscriptionSchema>;
 
 /**
  * Inhalt einer Benachrichtigung. Läuft über die Push-Dienste von Google/Apple/Mozilla

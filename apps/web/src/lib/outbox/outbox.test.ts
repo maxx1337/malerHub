@@ -13,7 +13,7 @@ import {
 import { IDEMPOTENCY_HEADER, OUTBOX_OWNER_HEADER } from "./protocol";
 
 let db: OutboxDb;
-let clock = 1_000_000;
+let clock: number;
 const now = () => clock;
 const owner = "00000000-0000-4000-8000-000000000104";
 
@@ -44,7 +44,7 @@ describe("Outbox", () => {
   it("sendet Foto + Felder mit Idempotency-Key und Besitzer, löscht nach Erfolg", async () => {
     const id = await enqueue();
     const fetchImpl = respond(201);
-    expect(await processOutbox({ db, fetchImpl, now })).toEqual({ uploaded: 1, needsLogin: false });
+    expect(await processOutbox({ db, fetchImpl, now })).toBe(1);
 
     const [url, init] = fetchImpl.mock.calls[0] ?? [];
     expect(url).toBe("/api/test/fotos");
@@ -71,7 +71,7 @@ describe("Outbox", () => {
     expect(early).not.toHaveBeenCalled();
 
     clock += backoffMs(0);
-    expect((await processOutbox({ db, fetchImpl: respond(201), now })).uploaded).toBe(1);
+    expect(await processOutbox({ db, fetchImpl: respond(201), now })).toBe(1);
   });
 
   it.each([500, 503, 409, 429])("Status %i: später erneut versuchen", async (status) => {
@@ -84,7 +84,7 @@ describe("Outbox", () => {
     await enqueue();
     await enqueue();
     const fetchImpl = respond(401);
-    expect(await processOutbox({ db, fetchImpl, now })).toEqual({ uploaded: 0, needsLogin: true });
+    expect(await processOutbox({ db, fetchImpl, now })).toBe(0);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(await outboxCounts(db)).toEqual({ pending: 2, failed: 0 });
   });

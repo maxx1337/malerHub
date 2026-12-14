@@ -71,6 +71,9 @@ export function CameraCapture({
     canvas.height = Math.round(video.videoHeight * scale);
     canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
     const photo = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    // Pixelspeicher sofort freigeben (iPhone begrenzt Canvas-Speicher).
+    canvas.width = 0;
+    canvas.height = 0;
     stop();
     if (!photo) {
       setState({

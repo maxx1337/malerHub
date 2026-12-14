@@ -19,15 +19,13 @@ export interface OutboxEntry {
   attempts: number;
   nextAttemptAt: number;
   status: "pending" | "failed";
-  /** HTTP-Status des letzten Fehlversuchs (keine Inhalte). */
-  lastStatus?: number;
 }
 
 export type OutboxDb = Dexie & { entries: EntityTable<OutboxEntry, "id"> };
 
 export function createOutboxDb(name = "malerhub-outbox"): OutboxDb {
   const db = new Dexie(name) as OutboxDb;
-  db.version(1).stores({ entries: "id, status, nextAttemptAt" });
+  db.version(1).stores({ entries: "id, status, [status+nextAttemptAt]" });
   return db;
 }
 
@@ -71,12 +69,7 @@ export const backoffMs = (attempts: number) => Math.min(5_000 * 2 ** attempts, 1
 /** Vorübergehende Fehler: später erneut versuchen. 409 = Foto gehört zu einer anderen Anmeldung. */
 const RETRY_STATUS = new Set([408, 409, 425, 429]);
 
-export interface ProcessResult {
-  uploaded: number;
-  /** Nicht angemeldet: Senden pausiert, bis wieder jemand angemeldet ist. */
-  needsLogin: boolean;
-}
-
+/** Fällige Uploads nacheinander senden. Gibt die Zahl erfolgreicher Uploads zurück. */
 export async function processOutbox({
   db = outboxDb(),
   fetchImpl = fetch,
@@ -85,37 +78,34 @@ export async function processOutbox({
   db?: OutboxDb;
   fetchImpl?: typeof fetch;
   now?: () => number;
-} = {}): Promise<ProcessResult> {
-  const due = await db.entries
-    .where("nextAttemptAt")
-    .belowOrEqual(now())
-    .filter((e) => e.status === "pending")
-    .sortBy("createdAt");
+} = {}): Promise<number> {
+  // Nur IDs laden; Fotos einzeln lesen, damit nie mehrere gleichzeitig im Speicher liegen.
+  const dueIds = await db.entries
+    .where("[status+nextAttemptAt]")
+    .between(["pending", Dexie.minKey], ["pending", now()], true, true)
+    .primaryKeys();
   let uploaded = 0;
-  for (const entry of due) {
+  for (const id of dueIds) {
+    const entry = await db.entries.get(id);
+    if (!entry) continue;
     const status = await send(entry, fetchImpl);
     if (status !== undefined && status >= 200 && status < 300) {
-      await db.entries.delete(entry.id);
+      await db.entries.delete(id);
       uploaded++;
     } else if (status === 401) {
-      return finish(uploaded, true);
+      break; // Nicht angemeldet: nach der Anmeldung geht es weiter.
     } else if (status === undefined || status >= 500 || RETRY_STATUS.has(status)) {
-      await db.entries.update(entry.id, {
+      await db.entries.update(id, {
         attempts: entry.attempts + 1,
         nextAttemptAt: now() + backoffMs(entry.attempts),
-        lastStatus: status,
       });
     } else {
       // Dauerhafter Fehler (z. B. 400, 403, 413): nicht endlos wiederholen, in der Geräte-Ansicht zeigen.
-      await db.entries.update(entry.id, { status: "failed", lastStatus: status });
+      await db.entries.update(id, { status: "failed" });
     }
   }
-  return finish(uploaded, false);
-}
-
-function finish(uploaded: number, needsLogin: boolean): ProcessResult {
   if (uploaded > 0) notify();
-  return { uploaded, needsLogin };
+  return uploaded;
 }
 
 /** HTTP-Status oder `undefined` bei Netzfehler. */

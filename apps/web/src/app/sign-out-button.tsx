@@ -3,7 +3,7 @@ import { authClient } from "@malerhub/auth/client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Notice } from "@/components/ui";
-import { unsubscribeThisDevice } from "./geraet/push-settings";
+import { unsubscribeThisDevice } from "@/lib/pwa";
 
 /**
  * Abmelden räumt das Handy auf: Push-Abo dieses Geräts und wartende Fotos werden gelöscht
@@ -24,8 +24,7 @@ export function SignOutButton() {
         return;
       }
     }
-    await unsubscribeThisDevice().catch(() => {});
-    await outbox?.clearOutbox().catch(() => {});
+    await Promise.all([unsubscribeThisDevice().catch(() => {}), outbox?.clearOutbox().catch(() => {})]);
     await authClient.signOut();
     router.replace("/anmelden");
     router.refresh();

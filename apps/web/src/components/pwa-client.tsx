@@ -48,20 +48,25 @@ export function PwaClient() {
     const onVisible = () => document.visibilityState === "visible" && trigger();
 
     trigger();
-    const timer = setInterval(trigger, RETRY_INTERVAL_MS);
     window.addEventListener("online", trigger);
     window.addEventListener("offline", trigger);
     window.addEventListener(OUTBOX_CHANGED, trigger);
     document.addEventListener("visibilitychange", onVisible);
     return () => {
       stopped = true;
-      clearInterval(timer);
       window.removeEventListener("online", trigger);
       window.removeEventListener("offline", trigger);
       window.removeEventListener(OUTBOX_CHANGED, trigger);
       document.removeEventListener("visibilitychange", onVisible);
     };
   }, []);
+
+  // Wiederholen nur, solange Fotos warten.
+  useEffect(() => {
+    if (pending === 0) return;
+    const timer = setInterval(() => window.dispatchEvent(new Event(OUTBOX_CHANGED)), RETRY_INTERVAL_MS);
+    return () => clearInterval(timer);
+  }, [pending]);
 
   if (online && pending === 0) return null;
   return (

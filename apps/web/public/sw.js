@@ -4,7 +4,7 @@
  * Service Worker von MalerHub (bewusst ohne Framework, siehe ADR 0015).
  *
  * - Statische Dateien (`/_next/static`, `/icons`) werden zwischengespeichert (Cache-first, Hash im Namen).
- * - Seiten kommen immer vom Server (Network-first). Ohne Netz erscheint `/offline`.
+ * - Seiten kommen immer vom Server (Network-first). Ohne Netz erscheint `/offline.html` (eigenständig).
  *   Seiten, API-Antworten und Fotos werden NICHT zwischengespeichert (Personendaten bleiben auf dem Server).
  * - Web Push: zeigt Benachrichtigungen; ein Tipp öffnet die angegebene Seite der App.
  *
@@ -13,23 +13,25 @@
  */
 const VERSION = "1";
 const STATIC_CACHE = `malerhub-static-v${VERSION}`;
-/** Offline-Seite samt ihrer Dateien: eigener Cache, wird nie gekürzt (bleibt in sich stimmig). */
-const OFFLINE_CACHE = `malerhub-offline-v${VERSION}`;
-const OFFLINE_URL = "/offline";
+const OFFLINE_URL = "/offline.html";
 const MAX_STATIC_ENTRIES = 300;
 
 const sw = /** @type {ServiceWorkerGlobalScope} */ (/** @type {unknown} */ (self));
 
 sw.addEventListener("install", (event) => {
-  event.waitUntil(precacheOfflinePage().then(() => sw.skipWaiting()));
+  event.waitUntil(
+    caches
+      .open(STATIC_CACHE)
+      .then((cache) => cache.add(new Request(OFFLINE_URL, { cache: "reload" })))
+      .then(() => sw.skipWaiting()),
+  );
 });
 
 sw.addEventListener("activate", (event) => {
   event.waitUntil(
     (async () => {
       const keys = await caches.keys();
-      const current = [STATIC_CACHE, OFFLINE_CACHE];
-      await Promise.all(keys.filter((k) => !current.includes(k)).map((k) => caches.delete(k)));
+      await Promise.all(keys.filter((k) => k !== STATIC_CACHE).map((k) => caches.delete(k)));
       await sw.registration.navigationPreload?.enable();
       await sw.clients.claim();
     })(),
@@ -45,21 +47,10 @@ sw.addEventListener("fetch", (event) => {
   if (request.mode === "navigate") {
     event.respondWith(networkOrOffline(event));
   } else if (url.pathname.startsWith("/_next/static/") || url.pathname.startsWith("/icons/")) {
-    event.respondWith(cacheFirst(request));
+    event.respondWith(cacheFirst(event));
   }
   // Alles andere (API, Server Actions, RSC-Daten) geht unverändert ans Netz.
 });
-
-/** Offline-Seite samt ihrer CSS/JS-Dateien vorab speichern. */
-async function precacheOfflinePage() {
-  const cache = await caches.open(OFFLINE_CACHE);
-  const res = await fetch(OFFLINE_URL, { cache: "no-store" });
-  if (!res.ok) return;
-  const html = await res.clone().text();
-  await cache.put(OFFLINE_URL, res);
-  const assets = new Set(html.match(/\/_next\/static\/[^"'\s)]+/g) ?? []);
-  await Promise.all([...assets].map((asset) => cache.add(asset).catch(() => {})));
-}
 
 /** @param {FetchEvent} event */
 async function networkOrOffline(event) {
@@ -73,16 +64,14 @@ async function networkOrOffline(event) {
   }
 }
 
-/** @param {Request} request */
-async function cacheFirst(request) {
-  const cached = await caches.match(request);
+/** @param {FetchEvent} event */
+async function cacheFirst(event) {
+  const cache = await caches.open(STATIC_CACHE);
+  const cached = await cache.match(event.request);
   if (cached) return cached;
-  const res = await fetch(request);
-  if (res.ok) {
-    const cache = await caches.open(STATIC_CACHE);
-    await cache.put(request, res.clone());
-    await trimCache(cache);
-  }
+  const res = await fetch(event.request);
+  // Speichern im Hintergrund: die Seite bekommt die Datei sofort.
+  if (res.ok) event.waitUntil(cache.put(event.request, res.clone()).then(() => trimCache(cache)));
   return res;
 }
 
@@ -90,7 +79,9 @@ async function cacheFirst(request) {
 async function trimCache(cache) {
   const keys = await cache.keys();
   const excess = keys.length - MAX_STATIC_ENTRIES;
-  for (const key of keys.slice(0, Math.max(0, excess))) await cache.delete(key);
+  for (const key of keys.slice(0, Math.max(0, excess))) {
+    if (new URL(key.url).pathname !== OFFLINE_URL) await cache.delete(key);
+  }
 }
 
 /** Nur Pfade innerhalb der App öffnen (kein offener Redirect über Push-Inhalte). @param {unknown} value */

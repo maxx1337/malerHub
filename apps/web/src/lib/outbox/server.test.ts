@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { checkOutboxRequest, IDEMPOTENCY_HEADER, OUTBOX_OWNER_HEADER } from "./protocol";
+import { IDEMPOTENCY_HEADER, OUTBOX_OWNER_HEADER } from "./protocol";
+import { checkOutboxRequest } from "./server";
 
 const user = "00000000-0000-4000-8000-000000000104";
 const key = "11111111-1111-4111-8111-111111111111";

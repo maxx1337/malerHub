@@ -3,8 +3,8 @@ import { useEffect, useState } from "react";
 import { Button, Notice } from "@/components/ui";
 import { detectPlatform } from "@/lib/device";
 import { base64UrlToBytes } from "@/lib/push/subscription";
-import { currentPushSubscription, isStandalone, swRegistration } from "@/lib/pwa";
-import { deletePushSubscription, isPushRegistered, savePushSubscription, sendTestPush } from "./actions";
+import { isStandalone, swRegistration, unsubscribeThisDevice } from "@/lib/pwa";
+import { isPushRegistered, savePushSubscription, sendTestPush } from "@/server/push-actions";
 
 type State = "loading" | "not-configured" | "ios-install-first" | "unsupported" | "denied" | "off" | "on";
 
@@ -39,7 +39,7 @@ export function PushSettings({ vapidPublicKey }: { vapidPublicKey?: string }) {
         setState("denied");
         return;
       }
-      const reg = await swRegistration();
+      const reg = await swRegistration(5_000);
       if (!reg || !vapidPublicKey) throw new Error("Kein Service Worker");
       // Altes Abo (z. B. von einer früheren Anmeldung auf diesem Handy) ersetzen.
       await (await reg.pushManager.getSubscription())?.unsubscribe();
@@ -94,24 +94,17 @@ export function PushSettings({ vapidPublicKey }: { vapidPublicKey?: string }) {
   );
 }
 
-/** Abo dieses Geräts beim Server löschen und im Browser beenden (Ausschalten, Abmelden). */
-export async function unsubscribeThisDevice(): Promise<void> {
-  const sub = await currentPushSubscription();
-  if (!sub) return;
-  await deletePushSubscription(sub.endpoint);
-  await sub.unsubscribe();
-}
-
 async function detectState(vapidPublicKey: string | undefined): Promise<State> {
   if (!vapidPublicKey) return "not-configured";
-  const supported = "Notification" in window && "PushManager" in window && (await swRegistration());
-  if (!supported) {
+  // Beim ersten Besuch kann die Registrierung noch laufen: kurz warten.
+  const reg = "Notification" in window && "PushManager" in window ? await swRegistration(5_000) : undefined;
+  if (!reg) {
     return detectPlatform(navigator.userAgent) === "ios" && !isStandalone()
       ? "ios-install-first"
       : "unsupported";
   }
   if (Notification.permission === "denied") return "denied";
-  const sub = await currentPushSubscription();
+  const sub = await reg.pushManager.getSubscription();
   return sub && Notification.permission === "granted" && (await isPushRegistered(sub.endpoint))
     ? "on"
     : "off";
