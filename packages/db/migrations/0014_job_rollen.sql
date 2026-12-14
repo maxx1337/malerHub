@@ -1,4 +1,4 @@
--- Hintergrund-Jobs (pg-boss, ADR 0018). Zwei Rollen, beide ohne Login, ohne Superuser, ohne BYPASSRLS:
+-- Hintergrund-Jobs (pg-boss, ADR 0019). Zwei Rollen, beide ohne Login, ohne Superuser, ohne BYPASSRLS:
 --  * job_service: fachliche Job-Logik (Erinnerungen, Aufräumen). Arbeitet wie import_service je
 --    Betrieb mit gesetztem app.tenant_id und sieht nur, was die Policies `TO job_service` erlauben.
 --  * job_queue: besitzt die Queue-Tabellen von pg-boss im eigenen Schema `pgboss`, keine Rechte auf

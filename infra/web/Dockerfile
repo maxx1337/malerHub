@@ -43,6 +43,8 @@ ENV NODE_ENV=production \
     NEXT_TELEMETRY_DISABLED=1 \
     PORT=3000
 COPY --from=prune --chown=root:root /repo /app
+# Fotospeicher (Volume, Container sonst read_only): nur für node les- und schreibbar.
+RUN install -d -o node -g node -m 700 /var/lib/malerhub/fotos
 WORKDIR /app/apps/web
 USER node
 EXPOSE 3000
