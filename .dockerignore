@@ -13,3 +13,4 @@
 .env.*
 !.env.example
 infra/.env
+infra/app.env

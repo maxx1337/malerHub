@@ -13,6 +13,6 @@
    - `app.role` ergänzt die Vorgabe (tenant_id, user_id), damit Policies rollenabhängig sein können, ohne in einer Policy die `users`-Tabelle abzufragen (würde bei `users` selbst rekursiv). Vertrauensniveau wie `app.tenant_id`: wird ausschließlich vom Server aus der Session gesetzt.
    - Ohne Kontext liefern alle Policies keine Zeilen.
    - App-Code bekommt nur `AppDatabase` (`withTenant`, `ping`). Roher Zugriff (`@malerhub/db/admin`, Treiber) ist in `apps/*` per Biome-Regel verboten.
-   - Migrationen/Seed laufen mit separater Owner-Rolle. Für Datenmigrationen auf Tabellen mit `FORCE RLS` braucht diese Rolle in Produktion `BYPASSRLS` (festgelegt in [ADR 0015](0015-backups-pgbackrest.md): `app_owner` mit `BYPASSRLS`, kein Superuser).
+   - Migrationen/Seed laufen mit separater Owner-Rolle. Für Datenmigrationen auf Tabellen mit `FORCE RLS` braucht diese Rolle in Produktion `BYPASSRLS` (festgelegt in [ADR 0018](0018-backups-pgbackrest.md): `app_owner` mit `BYPASSRLS`, kein Superuser).
 
 **Folgen:** Jede neue Tabelle braucht Policies und einen RLS-Test (Mandant A sieht B nicht; Worker sieht nur Eigenes). Ein Strukturtest prüft, dass jede Tabelle RLS aktiviert und erzwungen hat.

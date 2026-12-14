@@ -7,27 +7,31 @@
 #                 Kein Superuser. BYPASSRLS ist nötig, weil alle Tabellen FORCE RLS haben.
 #   app_user      NOLOGIN – Träger aller Policies und GRANTs der App (Migration 0000).
 #   auth_service  NOLOGIN – Anmeldeschicht/Better Auth (Migration 0003, ADR 0014).
-#   app_login     LOGIN – Verbindung der App (DATABASE_URL), darf nur per SET ROLE app_user/auth_service werden.
-# Die NOLOGIN-Rollen legt dieses Skript vorab an, weil app_owner kein CREATEROLE hat; die
+#   import_service NOLOGIN – Import-API des Sync-Dienstes (Migration 0009, ADR 0016).
+#   app_login     LOGIN – Verbindung der App (DATABASE_URL), wird nur per SET ROLE zu einer der drei.
+# Die NOLOGIN-Rollen (APP_ROLES) legt dieses Skript vorab an, weil app_owner kein CREATEROLE hat; die
 # Migrationen prüfen IF NOT EXISTS und vergeben nur noch Rechte.
 set -euo pipefail
+
+# NOLOGIN-Rollen der App (Migrationen legen sie mit IF NOT EXISTS an). Neue Rolle: hier ergänzen.
+APP_ROLES="app_user,auth_service,import_service"
 
 : "${MALERHUB_DB:?}" "${APP_OWNER_PASSWORD:?}" "${APP_LOGIN_PASSWORD:?}"
 
 psql -v ON_ERROR_STOP=1 --no-psqlrc -U "${POSTGRES_USER:-postgres}" -d postgres \
-  -v db="$MALERHUB_DB" -v owner_pw="$APP_OWNER_PASSWORD" -v login_pw="$APP_LOGIN_PASSWORD" <<'SQL'
+  -v app_roles="{$APP_ROLES}" -v db="$MALERHUB_DB" -v owner_pw="$APP_OWNER_PASSWORD" -v login_pw="$APP_LOGIN_PASSWORD" <<'SQL'
 SELECT 'CREATE ROLE app_owner LOGIN' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_owner') \gexec
-SELECT 'CREATE ROLE app_user NOLOGIN' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_user') \gexec
-SELECT 'CREATE ROLE auth_service NOLOGIN' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'auth_service') \gexec
+SELECT format('CREATE ROLE %I NOLOGIN', r) FROM unnest(:'app_roles'::text[]) AS r
+ WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = r) \gexec
 SELECT 'CREATE ROLE app_login LOGIN' WHERE NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'app_login') \gexec
 
 ALTER ROLE app_owner LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION BYPASSRLS PASSWORD :'owner_pw';
-ALTER ROLE app_user NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
-ALTER ROLE auth_service NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS;
+SELECT format('ALTER ROLE %I NOLOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS', r)
+  FROM unnest(:'app_roles'::text[]) AS r \gexec
 ALTER ROLE app_login LOGIN NOSUPERUSER NOCREATEDB NOCREATEROLE NOREPLICATION NOBYPASSRLS PASSWORD :'login_pw';
 -- Ohne INHERIT: app_login hat selbst keine Rechte, nur nach SET ROLE (withTenant/withAuthService).
 -- Eine rohe Abfrage ohne diese Helfer scheitert also an fehlenden Rechten statt an RLS allein.
-GRANT app_user, auth_service TO app_login WITH INHERIT FALSE, SET TRUE;
+SELECT format('GRANT %I TO app_login WITH INHERIT FALSE, SET TRUE', r) FROM unnest(:'app_roles'::text[]) AS r \gexec
 
 -- Schutz gegen hängende Anfragen/Transaktionen der App.
 ALTER ROLE app_login SET statement_timeout = '30s';

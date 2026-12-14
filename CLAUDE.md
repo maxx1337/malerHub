@@ -19,7 +19,7 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/s
 
 - Next.js 16 (App Router) + TypeScript 6 strict · Tailwind 4 + shadcn/ui (mobile first)
 - PostgreSQL + Drizzle ORM (versionierte SQL-Migrationen)
-- Better Auth: Passkey + Einladungslink (QR/WhatsApp), kein Passwort ([ADR 0014](docs/adr/0014-anmeldung.md)); Microsoft/Entra pro Betrieb folgt
+- Better Auth: Passkey + Einladungslink (QR/WhatsApp), kein Passwort ([ADR 0014](docs/adr/0014-anmeldung.md)); optional Microsoft/Entra pro Betrieb ([ADR 0015](docs/adr/0015-entra-pro-betrieb.md))
 - Hetzner Object Storage (S3, signierte URLs) · pg-boss · Web Push (VAPID) · Service Worker + Dexie (Outbox)
 - PGlite für Dev/Tests (kein Docker) · Vitest · Playwright · Biome
 - Produktion: Docker Compose auf Hetzner, Caddy · Später: H5P, pgvector
@@ -32,7 +32,8 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/s
 - Rollen: `admin`, `office`, `management`, `worker` (eine pro Person).
 - Audit-Log für Ansehen/Ändern sensibler Daten (`writeAudit`, nur IDs, keine Inhalte).
 - **Mandantentrennung doppelt:** App-Autorisierung **und** Postgres-RLS. Jede Tabelle: `tenant_id`, `ENABLE`+`FORCE RLS`, Policies via `pgPolicy`. Ausnahmen ohne `tenant_id` nur für globale Tabellen ohne Mandantendaten (`roles`, `verifications` – letztere nur für `auth_service`). App nutzt Rolle `app_user` (kein Superuser/BYPASSRLS).
-- **DB-Zugriff in der App nur so:** `db().withTenant({ tenantId, userId, role }, (tx) => …)` (setzt `SET LOCAL ROLE app_user` + `app.tenant_id`/`app.user_id`/`app.role`). Roher Zugriff ist in `apps/*` per Biome verboten. Ausnahme Anmeldeschicht: Better Auth nutzt Rolle `auth_service` über `@malerhub/db/auth` (nur `apps/web/src/server/db.ts`).
+- **DB-Zugriff in der App nur so:** `db().withTenant({ tenantId, userId, role }, (tx) => …)` (setzt `SET LOCAL ROLE app_user` + `app.tenant_id`/`app.user_id`/`app.role`). Roher Zugriff ist in `apps/*` per Biome verboten. Ausnahme Anmeldeschicht: Better Auth nutzt Rolle `auth_service` über `@malerhub/db/auth` (nur `apps/web/src/server/db.ts`). Ausnahme Import-API: Rolle `import_service` über `@malerhub/db/import` (nur `server/db.ts`, dort `importDb()`).
+- **PWA ([ADR 0017](docs/adr/0017-pwa-offline-push.md)):** Service Worker `apps/web/public/sw.js` cacht nur statische Dateien (nie Seiten/Daten; bei Änderung `VERSION` erhöhen). Fotos nur über `CameraCapture` (keine Galerie) und `enqueueUpload` (Outbox); Upload-Endpunkte prüfen `checkOutboxRequest`. Push-Texte ohne Personendaten.
 - **Autorisierung:** Seiten/Server Actions beginnen mit `requireUser()` bzw. `requirePermission("…")` (`apps/web/src/server/session.ts`); Rechte zentral in `packages/auth/src/permissions.ts`.
 
 ## Befehle
@@ -52,6 +53,9 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/s
 | Seed (nie in Produktion) | `MIGRATION_DATABASE_URL=… pnpm db:seed` |
 | Build | `pnpm build` |
 | Einladungslink (Betreiber, z. B. erster Admin) | `MIGRATION_DATABASE_URL=… APP_URL=… pnpm auth:invite --tenant <slug> --email <mail>` bzw. `--new-admin "Name"` |
+| VAPID-Schlüssel für Web Push (optional) | `pnpm --filter @malerhub/web exec web-push generate-vapid-keys` |
+| Import-API-Schlüssel (Betreiber) | `MIGRATION_DATABASE_URL=… pnpm db:import-key --tenant <slug> --create "Büro"` (`--list`, `--revoke <präfix>`) |
+| Microsoft-Anmeldung für Betrieb einrichten | `ENTRA_CLIENT_SECRET=… MIGRATION_DATABASE_URL=… pnpm auth:entra --tenant <slug> --directory-id <uuid> --client-id <id>` (`--disable` schaltet ab) |
 | WinWorker-Sync (Mock, nichts senden) | `pnpm --filter @malerhub/sync-winworker start --dry-run` |
 | Infra-Smoke-Test (Docker: Stack, Backup, Restore) | `infra/test/smoke.sh` |
 | Deployment (auf dem Server) | `infra/scripts/deploy.sh` – siehe docs/operations.md |

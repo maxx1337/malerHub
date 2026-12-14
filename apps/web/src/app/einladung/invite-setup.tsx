@@ -1,6 +1,7 @@
 "use client";
 import { authClient } from "@malerhub/auth/client";
 import { useEffect, useState } from "react";
+import { InstallHint } from "@/components/install-hint";
 import { Button, LinkButton, Notice } from "@/components/ui";
 import { detectPlatform, type Platform, passkeyErrorMessage } from "@/lib/device";
 
@@ -118,24 +119,4 @@ function PlatformHint({ platform }: { platform: Platform }) {
     );
   }
   return <Notice>Ihr Gerät fragt gleich nach Fingerabdruck, Gesicht oder PIN.</Notice>;
-}
-
-function InstallHint({ platform }: { platform: Platform }) {
-  if (platform === "ios") {
-    return (
-      <Notice>
-        <strong>Tipp:</strong> In Safari unten auf Teilen tippen → „Zum Home-Bildschirm“. Dann haben Sie
-        MalerHub wie eine App auf dem iPhone.
-      </Notice>
-    );
-  }
-  if (platform === "android") {
-    return (
-      <Notice>
-        <strong>Tipp:</strong> In Chrome oben rechts auf ⋮ tippen → „Zum Startbildschirm hinzufügen“. Dann
-        haben Sie MalerHub wie eine App auf dem Handy.
-      </Notice>
-    );
-  }
-  return null;
 }

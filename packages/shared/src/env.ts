@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { IMPORT_KEY_RE } from "./import-key";
 
 /**
  * Zentrale Prüfung der Umgebungsvariablen. Neue Variablen IMMER hier und in
@@ -20,12 +21,41 @@ const baseSchema = z.object({
   APP_URL: z.url().optional(),
   /** Signiert Sitzungs-Cookies. Mindestens 32 Zeichen, z. B. `openssl rand -base64 32`. */
   BETTER_AUTH_SECRET: z.string().min(32).optional(),
+  /**
+   * Web Push (VAPID). Optional: ohne Schlüssel bleibt Push aus. Erzeugen mit
+   * `pnpm --filter @malerhub/web exec web-push generate-vapid-keys`. Privaten Schlüssel nie loggen.
+   */
+  VAPID_PUBLIC_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{87}$/)
+    .optional(),
+  VAPID_PRIVATE_KEY: z
+    .string()
+    .regex(/^[A-Za-z0-9_-]{43}$/)
+    .optional(),
+  /** Kontakt für die Push-Dienste: `mailto:` oder `https:`-Adresse des Betreibers (nicht des Kunden). */
+  VAPID_SUBJECT: z
+    .string()
+    .regex(/^(mailto:|https:\/\/)\S+$/)
+    .optional(),
+  /**
+   * Schlüssel für verschlüsselte Felder (z. B. Entra-Client-Secrets), 32 Byte Base64:
+   * `openssl rand -base64 32`. Ohne ihn ist die Microsoft-Anmeldung abgeschaltet.
+   */
+  DATA_ENCRYPTION_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, "base64").length === 32, "32 Byte Base64")
+    .optional(),
 });
 
 export const serverEnvSchema = baseSchema
   .superRefine((env, ctx) => {
     if (env.NODE_ENV === "production" && !env.BETTER_AUTH_SECRET) {
       ctx.addIssue({ code: "custom", path: ["BETTER_AUTH_SECRET"], message: "in Produktion Pflicht" });
+    }
+    const vapid = [env.VAPID_PUBLIC_KEY, env.VAPID_PRIVATE_KEY, env.VAPID_SUBJECT];
+    if (vapid.some(Boolean) && !vapid.every(Boolean)) {
+      ctx.addIssue({ code: "custom", path: ["VAPID_PUBLIC_KEY"], message: "VAPID-Werte nur vollständig" });
     }
     // Passkey-Domain, Cookies und Einladungslinks hängen daran: in Produktion ausdrücklich und HTTPS.
     if (env.NODE_ENV === "production") {
@@ -74,7 +104,7 @@ export const syncWinworkerEnvSchema = z
     WINWORKER_SQL_TRUST_SERVER_CERT: z.stringbool().default(false),
     MALERHUB_IMPORT_URL: importUrl.optional(),
     /** API-Key des Mandanten (wird in der App erzeugt). Niemals loggen. */
-    MALERHUB_IMPORT_API_KEY: z.string().min(32).optional(),
+    MALERHUB_IMPORT_API_KEY: z.string().regex(IMPORT_KEY_RE).optional(),
     SYNC_INTERVAL_MINUTES: z.coerce.number().int().min(5).max(1440).default(30),
   })
   .superRefine((env, ctx) => {

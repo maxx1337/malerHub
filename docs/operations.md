@@ -1,7 +1,7 @@
 # Betrieb (Produktion)
 
 Ein Server bei Hetzner (Standort Deutschland), Docker Compose, Caddy. Alles liegt in `infra/`.
-Backups und Wiederherstellung: [backup.md](backup.md). Entscheidungen: [ADR 0008](adr/0008-hetzner-selfhosting.md), [ADR 0015](adr/0015-backups-pgbackrest.md).
+Backups und Wiederherstellung: [backup.md](backup.md). Entscheidungen: [ADR 0008](adr/0008-hetzner-selfhosting.md), [ADR 0018](adr/0018-backups-pgbackrest.md).
 
 ```
 Internet ─443/80─> caddy ──edge──> web (Next.js) ──db (intern)──> postgres ──egress──> Object Storage (WAL, Backups)

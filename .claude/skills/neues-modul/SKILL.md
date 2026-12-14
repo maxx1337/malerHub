@@ -33,6 +33,7 @@ apps/web/e2e/<modul>.spec.ts               # E2E auf Android-Viewport
 3. Eingaben mit Zod validieren (`packages/shared`).
 4. UI: Deutsch, einfache Sprache, große Touch-Ziele, Barrierefreiheit (Skill `frontend-design` für Gestaltung).
 5. Registry-Eintrag (`module.ts`) und Aktivierung pro Mandant über `tenants.settings.modules`. (Die Registry entsteht mit dem ersten Modul; bis dahin dort anlegen.)
+5a. Fotos/Uploads: `CameraCapture` (nur Kamera) → `enqueueUpload(...)` (Outbox, funktioniert ohne Netz). Endpunkt: Route Handler mit `requireUser()` + `checkOutboxRequest(request.headers, ctx.userId)`, `idempotencyKey` als eindeutige Spalte speichern, Wiederholung mit 2xx beantworten (docs/architecture.md → PWA). Benachrichtigungen ohne Personendaten im Text.
 6. Jobs (Erinnerungen): pg-boss-Handler als reine, idempotente Funktionen; in Vitest direkt aufrufen.
 7. Tests: Unit (Use-Cases), RLS, E2E (Pixel-7-Viewport).
 8. Doku: `docs/architecture.md` (Module), ggf. ADR, CLAUDE.md falls Konventionen neu.

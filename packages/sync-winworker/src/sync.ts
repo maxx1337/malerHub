@@ -59,8 +59,17 @@ export async function runSync({
 
     const counts = `${rows.length} gültig, ${rejected.length} verworfen`;
     if (client) {
-      const { chunks } = await client.push(runId, entity, rows);
+      const { chunks, status } = await client.push(runId, entity, rows);
       logger.info(`${entity}: ${counts}, übertragen in ${chunks} Block/Blöcken.`);
+      if (status === "held") {
+        logger.warn(
+          `${entity}: von der App zurückgehalten (deutlich weniger Zeilen als zuletzt), bitte prüfen.`,
+        );
+      } else if (status !== "complete") {
+        logger.warn(
+          `${entity}: App meldet den Schnappschuss nicht als vollständig (${status ?? "ohne Antwort"}).`,
+        );
+      }
     } else {
       logger.info(`${entity}: ${counts} (Probelauf, nichts gesendet).`);
     }

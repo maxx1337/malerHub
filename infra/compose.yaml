@@ -80,6 +80,10 @@ services:
       BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET:?}
       DATABASE_URL: postgres://app_login:${APP_LOGIN_PASSWORD:?}@postgres:5432/${MALERHUB_DB:-malerhub}
       DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
+    # Optionale Funktionen (Entra-Verschlüsselung, Web Push): infra/app.env.example
+    env_file:
+      - path: ./app.env
+        required: false
     read_only: true
     tmpfs: [/tmp, /app/apps/web/.next/cache]
     cap_drop: [ALL]
@@ -143,8 +147,11 @@ services:
     image: malerhub-migrate:${MALERHUB_VERSION:-latest}
     environment:
       MIGRATION_DATABASE_URL: postgres://app_owner:${APP_OWNER_PASSWORD:?}@postgres:5432/${MALERHUB_DB:-malerhub}
-      # Für Betreiber-Skripte (Einladungslink, infra/scripts/invite.sh)
+      # Für Betreiber-Skripte (infra/scripts/tool.sh)
       APP_URL: https://${MALERHUB_DOMAIN:?}
+    env_file:
+      - path: ./app.env
+        required: false
     networks: [db]
     depends_on:
       postgres:

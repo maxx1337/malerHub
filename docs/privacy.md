@@ -21,12 +21,21 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - Sitzungen speichern weder IP-Adresse noch Browserkennung. Login-Zeitpunkte sind für die App nicht lesbar (keine Auswertung, wer wann angemeldet war).
 - Passkeys: nur öffentlicher Schlüssel, Gerätetyp und optionaler Name; die Biometrie bleibt auf dem Handy.
 - Einladungen: nur Hash des Tokens; abgelaufene offene werden beim nächsten Link im Betrieb gelöscht, benutzte bleiben als Nachweis (wer wurde wann eingerichtet). TODO (Strang 4, pg-boss): täglicher Aufräum-Job für Einladungen, abgelaufene Sitzungen und Prüfwerte.
-- E-Mail ist freiwillig (nur für spätere Microsoft-Anmeldung).
+- E-Mail ist freiwillig (nur für die Microsoft-Anmeldung: Erstverknüpfung). Von Microsoft gespeichert wird nur die Objekt-ID (`oid`) des Kontos, kein Profil, kein Foto, keine Tokens.
+
+## Handy (PWA)
+
+- Service Worker speichert nur App-Dateien (Code, Icons) und die Offline-Seite – keine Seiten mit Daten.
+- Fotos ohne Netz liegen nur bis zum erfolgreichen Upload in IndexedDB auf dem Handy und werden danach sofort gelöscht. Abmelden löscht sie (mit Warnung). Fehlgeschlagene Uploads löscht die Person selbst unter „Dieses Handy“.
+- Kamera: nur Live-Aufnahme, keine Galerie. Fotos werden neu erzeugt, ohne EXIF-Daten (kein Aufnahmeort, kein Gerätemodell).
+- Push: Erlaubnis nur nach Tipp. Gespeichert werden nur Endpunkt und Schlüssel (keine Gerätekennung, kein Browser). Löschen beim Ausschalten, Abmelden, wenn der Push-Dienst das Abo ablehnt, und mit der Person. **Benachrichtigungstexte ohne Namen oder andere Personendaten** (laufen über Google/Apple/Mozilla/Microsoft, verschlüsselt). TODO Strang 4: Abos gesperrter Personen per Job löschen.
+- Keine Auswertung, wer Benachrichtigungen erhält oder öffnet.
 
 ## WinWorker-Import
 
 - Nur Felder aus dem Vertrag `@malerhub/shared/winworker-import` (unbekannte Felder werden abgelehnt). Mitarbeitende: externe ID, Personalnummer, Vor-/Nachname, aktiv – keine Kontakt-, Geburts- oder Lohndaten. Kunden: nur ID + Name und nur mit aktiver Baustelle.
 - Nur aktive Mitarbeitende und Baustellen werden übertragen; Ausgeschiedene fehlen im nächsten Schnappschuss.
+- Staging (`import_staging_rows`): je Entität nur der neueste übernommene Schnappschuss (bei `held` zusätzlich der zurückgehaltene); ältere werden beim nächsten vollständigen Lauf gelöscht, unvollständige nach 24 h. Kein Lesezugriff für die App.
 - Sync-Logs enthalten nur Entitäten, Anzahlen, Zeilenpositionen und Feldnamen.
 
 ## Logs

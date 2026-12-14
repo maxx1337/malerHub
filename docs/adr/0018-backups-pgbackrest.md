@@ -1,4 +1,4 @@
-# 0015 Backups mit pgBackRest, pg_dump und monatlichem Restore-Test
+# 0018 Backups mit pgBackRest, pg_dump und monatlichem Restore-Test
 
 **Status:** angenommen (2026-12-14)
 

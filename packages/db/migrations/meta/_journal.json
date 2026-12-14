@@ -43,6 +43,62 @@
       "when": 1797204590606,
       "tag": "0005_auth_rechte",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1797205763900,
+      "tag": "0006_entra",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1797205764447,
+      "tag": "0007_entra_rechte",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1797218240554,
+      "tag": "0008_accounts_loesen",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1797218552033,
+      "tag": "0009_import_rolle",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1797218552658,
+      "tag": "0010_import_tabellen",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1797218553259,
+      "tag": "0011_import_rechte",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1797218743243,
+      "tag": "0012_push_abos",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1797218748093,
+      "tag": "0013_push_rechte",
+      "breakpoints": true
     }
   ]
 }

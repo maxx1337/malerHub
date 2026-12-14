@@ -29,6 +29,26 @@ describe("parseServerEnv", () => {
   });
 });
 
+describe("VAPID (Web Push)", () => {
+  const url = "postgres://u:p@127.0.0.1:5432/db";
+  const keys = {
+    VAPID_PUBLIC_KEY: "B".repeat(87),
+    VAPID_PRIVATE_KEY: "p".repeat(43),
+    VAPID_SUBJECT: "mailto:betrieb@example.test",
+  };
+
+  it("ist optional, aber nur vollständig gültig", () => {
+    expect(parseServerEnv({ DATABASE_URL: url }).VAPID_PUBLIC_KEY).toBeUndefined();
+    expect(parseServerEnv({ DATABASE_URL: url, ...keys }).VAPID_SUBJECT).toBe(keys.VAPID_SUBJECT);
+    expect(() => parseServerEnv({ DATABASE_URL: url, VAPID_PUBLIC_KEY: keys.VAPID_PUBLIC_KEY })).toThrowError(
+      /VAPID_PUBLIC_KEY/,
+    );
+    expect(() => parseServerEnv({ DATABASE_URL: url, ...keys, VAPID_SUBJECT: "http://x" })).toThrowError(
+      /VAPID_SUBJECT/,
+    );
+  });
+});
+
 describe("parseSyncWinworkerEnv", () => {
   it("Standard ist die Mock-Quelle ohne Zugangsdaten", () => {
     const env = parseSyncWinworkerEnv({});
@@ -47,7 +67,7 @@ describe("parseSyncWinworkerEnv", () => {
     expect(() =>
       parseSyncWinworkerEnv({
         MALERHUB_IMPORT_URL: "https://app.example.test",
-        MALERHUB_IMPORT_API_KEY: "k".repeat(40),
+        MALERHUB_IMPORT_API_KEY: `mh_imp_${"k".repeat(43)}`,
       }),
     ).toThrowError(/WINWORKER_SOURCE/);
   });
@@ -85,5 +105,14 @@ describe("parseSyncWinworkerEnv", () => {
       "http://localhost:3100",
     );
     expect(parseServerEnv({ DATABASE_URL: base.DATABASE_URL }).APP_URL).toBe("http://localhost:3000");
+  });
+
+  it("prüft DATA_ENCRYPTION_KEY auf 32 Byte", () => {
+    const url = "postgres://u:p@127.0.0.1:5432/db";
+    const ok = Buffer.alloc(32, 1).toString("base64");
+    expect(parseServerEnv({ DATABASE_URL: url, DATA_ENCRYPTION_KEY: ok }).DATA_ENCRYPTION_KEY).toBe(ok);
+    expect(() =>
+      parseServerEnv({ DATABASE_URL: url, DATA_ENCRYPTION_KEY: Buffer.alloc(16).toString("base64") }),
+    ).toThrowError(/DATA_ENCRYPTION_KEY/);
   });
 });

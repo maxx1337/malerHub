@@ -1,0 +1,125 @@
+import { sql } from "drizzle-orm";
+import {
+  index,
+  integer,
+  jsonb,
+  pgPolicy,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core";
+import { appUser, currentTenantId, importService, roleIn, sameTenant } from "./_rls";
+import { tenants } from "./tenants";
+
+/**
+ * Import-Schnittstelle für den WinWorker-Sync-Dienst (ADR 0013, 0016).
+ * Die Import-API schreibt ausschließlich in diese Tabellen (Staging). Die Übernahme
+ * in Fachtabellen ist ein eigener, späterer Schritt.
+ */
+
+/** API-Schlüssel pro Betrieb. Gespeichert wird nur der SHA-256-Hash; Anlage durch den Betreiber. */
+export const importApiKeys = pgTable(
+  "import_api_keys",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    /** Bezeichnung, z. B. „Büro-Server“. */
+    name: text("name").notNull(),
+    /** Erste Zeichen des Schlüssels zum Wiedererkennen (kein Geheimnis). */
+    keyPrefix: text("key_prefix").notNull(),
+    keyHash: text("key_hash").notNull().unique(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    revokedAt: timestamp("revoked_at", { withTimezone: true }),
+  },
+  (t) => [
+    index("import_api_keys_tenant_idx").on(t.tenantId),
+    pgPolicy("import_api_keys_select_admin", {
+      for: "select",
+      to: appUser,
+      using: sql`${sameTenant(t.tenantId)} and ${roleIn("admin")}`,
+    }),
+    // Widerrufen durch Admin (GRANT nur auf revoked_at), nur gültige Schlüssel, kein Zurücknehmen.
+    pgPolicy("import_api_keys_update_admin", {
+      for: "update",
+      to: appUser,
+      using: sql`${sameTenant(t.tenantId)} and ${roleIn("admin")} and ${t.revokedAt} is null`,
+      withCheck: sql`${sameTenant(t.tenantId)} and ${t.revokedAt} is not null`,
+    }),
+    // Schlüssel-Suche vor dem Mandanten-Kontext: nur gültige Schlüssel (GRANT nur id, tenant_id, key_hash,
+    // revoked_at); sobald der Mandant gesetzt ist, nur noch dessen Schlüssel.
+    pgPolicy("import_api_keys_select_import_service", {
+      for: "select",
+      to: importService,
+      using: sql`${t.revokedAt} is null and (${currentTenantId} is null or ${sameTenant(t.tenantId)})`,
+    }),
+  ],
+).enableRLS();
+
+/** Ein Sync-Lauf je Entität. Wird erst „complete“, wenn alle Blöcke da sind. */
+export const importRuns = pgTable(
+  "import_runs",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    /** Lauf-ID des Sync-Dienstes. */
+    runId: uuid("run_id").notNull(),
+    entity: text("entity", { enum: ["customers", "sites", "employees", "materials"] }).notNull(),
+    chunksTotal: integer("chunks_total").notNull(),
+    receivedChunks: integer("received_chunks").array().notNull().default(sql`'{}'::integer[]`),
+    rowCount: integer("row_count").notNull().default(0),
+    /** `held` = deutlich kleiner als der letzte Schnappschuss, wird nicht übernommen (Prüfung nötig). */
+    status: text("status", { enum: ["receiving", "complete", "held"] })
+      .notNull()
+      .default("receiving"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    completedAt: timestamp("completed_at", { withTimezone: true }),
+  },
+  (t) => [
+    uniqueIndex("import_runs_tenant_run_entity_idx").on(t.tenantId, t.runId, t.entity),
+    index("import_runs_tenant_entity_status_idx").on(t.tenantId, t.entity, t.status),
+    pgPolicy("import_runs_select_office", {
+      for: "select",
+      to: appUser,
+      using: sql`${sameTenant(t.tenantId)} and ${roleIn("admin", "office")}`,
+    }),
+    pgPolicy("import_runs_all_import_service", {
+      for: "all",
+      to: importService,
+      using: sameTenant(t.tenantId),
+      withCheck: sameTenant(t.tenantId),
+    }),
+  ],
+).enableRLS();
+
+/** Zeilen eines Laufs, wie geprüft empfangen (Vertrag `@malerhub/shared/winworker-import`). */
+export const importStagingRows = pgTable(
+  "import_staging_rows",
+  {
+    tenantId: uuid("tenant_id")
+      .notNull()
+      .references(() => tenants.id, { onDelete: "cascade" }),
+    importRunId: uuid("import_run_id")
+      .notNull()
+      .references(() => importRuns.id, { onDelete: "cascade" }),
+    externalId: text("external_id").notNull(),
+    data: jsonb("data").$type<Record<string, unknown>>().notNull(),
+  },
+  (t) => [
+    primaryKey({ columns: [t.importRunId, t.externalId] }),
+    index("import_staging_rows_tenant_idx").on(t.tenantId),
+    // Kein Zugriff für app_user: enthält Namen von Mitarbeitenden/Kunden; Übernahme folgt per Job.
+    pgPolicy("import_staging_rows_all_import_service", {
+      for: "all",
+      to: importService,
+      using: sameTenant(t.tenantId),
+      withCheck: sameTenant(t.tenantId),
+    }),
+  ],
+).enableRLS();

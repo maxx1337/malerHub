@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Keine Verbindung – MalerHub</title>
+<!-- Vom Service Worker angezeigt, wenn eine Seite ohne Netz nicht lädt. Eigenständig (kein JS, keine Personendaten). -->
+<style>
+  body { margin: 0; font: 1.125rem/1.5 system-ui, sans-serif; color: #1a1a1a; background: #fff; }
+  main { max-width: 28rem; margin: 0 auto; padding: 2rem 1.25rem; display: flex; flex-direction: column; gap: 1.5rem; }
+  h1 { margin: 0; font-size: 1.875rem; }
+  p { margin: 0; }
+  .notice { border: 2px solid #bae6fd; background: #f0f9ff; color: #082f49; border-radius: .75rem; padding: 1rem; }
+  a { display: flex; min-height: 3.5rem; align-items: center; justify-content: center; border-radius: .75rem;
+      background: #075985; color: #fff; font-weight: 600; text-decoration: none; }
+</style>
+</head>
+<body>
+<main>
+  <h1>Keine Verbindung</h1>
+  <p style="font-size:1.25rem">Ihr Handy ist gerade nicht mit dem Internet verbunden.</p>
+  <p class="notice" role="status">Bereits aufgenommene Fotos bleiben auf dem Handy gespeichert und werden automatisch hochgeladen, sobald wieder Netz da ist.</p>
+  <a href="/">Erneut versuchen</a>
+</main>
+</body>
+</html>

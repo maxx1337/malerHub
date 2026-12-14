@@ -14,6 +14,7 @@ export function auth(): Auth {
       baseUrl: env.APP_URL,
       secret: env.BETTER_AUTH_SECRET,
       production: env.NODE_ENV === "production",
+      entra: { encryptionKey: env.DATA_ENCRYPTION_KEY },
     });
   }
   return globalForAuth.__malerhubAuth;
