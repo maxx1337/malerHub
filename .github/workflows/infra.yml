@@ -1,0 +1,58 @@
+name: Infra
+
+# Produktions-Images bauen und Backup/Restore end-to-end prüfen (infra/test/smoke.sh).
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - ".dockerignore"
+      - ".github/workflows/infra.yml"
+      - "pnpm-lock.yaml"
+      - "apps/web/next.config.ts"
+      - "apps/web/package.json"
+      - "packages/db/**"
+  push:
+    branches: [main]
+  schedule:
+    # Wöchentlich: neue Basis-Images (Postgres, Caddy, Node) gegen den Stack prüfen.
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shellcheck:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck -x infra/scripts/*.sh infra/test/*.sh infra/postgres/bin/* infra/postgres/initdb/*.sh
+
+  smoke:
+    name: Stack, Backup und Restore-Test (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose-Datei gültig
+        run: docker compose -f infra/compose.yaml --env-file infra/.env.example config --quiet
+        env:
+          # .env.example hat leere Pflichtwerte; für die Syntaxprüfung Platzhalter setzen.
+          POSTGRES_PASSWORD: x
+          APP_OWNER_PASSWORD: x
+          APP_LOGIN_PASSWORD: x
+          BETTER_AUTH_SECRET: x
+          BACKUP_S3_BUCKET: x
+          BACKUP_S3_ACCESS_KEY: x
+          BACKUP_S3_SECRET_KEY: x
+          BACKUP_CIPHER_PASS: x
+          DUMP_S3_BUCKET: x
+          DUMP_S3_ACCESS_KEY: x
+          DUMP_S3_SECRET_KEY: x
+          DUMP_AGE_RECIPIENT: x
+      - run: infra/test/smoke.sh

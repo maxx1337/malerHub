@@ -1,0 +1,44 @@
+# Nur für den Infra-Smoke-Test (infra/test/smoke.sh): S3-Attrappe mit eigener TLS-CA.
+# Ergänzt infra/compose.yaml; niemals in Produktion verwenden.
+x-test-ca: &test-ca
+  PGBACKREST_REPO1_STORAGE_CA_FILE: /test-ca/ca.crt
+  SSL_CERT_FILE: /test-ca/ca.crt
+
+services:
+  s3:
+    image: versity/versitygw:latest
+    command:
+      - --access
+      - ${BACKUP_S3_ACCESS_KEY}
+      - --secret
+      - ${BACKUP_S3_SECRET_KEY}
+      - --region
+      - ${BACKUP_S3_REGION}
+      - --allow-any-region
+      - --cert
+      - /test-ca/s3.crt
+      - --key
+      - /test-ca/s3.key
+      - --port
+      - ":443"
+      - posix
+      - /data
+    volumes:
+      - ${TEST_TMP}/ca:/test-ca:ro
+      - ${TEST_TMP}/s3:/data
+    networks:
+      egress:
+        aliases: [s3.test]
+
+  postgres:
+    environment: *test-ca
+    volumes: ["${TEST_TMP}/ca:/test-ca:ro"]
+    depends_on: [s3]
+
+  backup:
+    environment: *test-ca
+    volumes: ["${TEST_TMP}/ca:/test-ca:ro"]
+
+  restore-test:
+    environment: *test-ca
+    volumes: ["${TEST_TMP}/ca:/test-ca:ro"]
