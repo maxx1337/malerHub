@@ -3,7 +3,7 @@
  * Ausschließlich erfundene Namen/Adressen (example.test). Niemals echte Daten.
  * Feste UUIDs, damit Tests und E2E stabil darauf verweisen können.
  */
-import { auditLog, type RoleKey, tenants, users } from "./schema";
+import { auditLog, licenseCheckSettings, type RoleKey, tenants, users } from "./schema";
 import type { AnyDatabase } from "./types";
 
 const u = (n: number) => `00000000-0000-4000-8000-${n.toString().padStart(12, "0")}`;
@@ -41,7 +41,7 @@ export function seedContext(key: SeedUserKey) {
 export async function seed(db: AnyDatabase): Promise<void> {
   await db
     .insert(tenants)
-    .values(Object.values(SEED.tenants).map((t) => ({ ...t, settings: { modules: [] } })))
+    .values(Object.values(SEED.tenants).map((t) => ({ ...t, settings: { modules: ["license-check"] } })))
     .onConflictDoNothing();
 
   await db
@@ -55,6 +55,15 @@ export async function seed(db: AnyDatabase): Promise<void> {
         email: `${key.toLowerCase()}@example.test`,
       })),
     )
+    .onConflictDoNothing();
+
+  // Führerscheinkontrolle: zuständig ist das Büro (Standardwerte für Zeiträume).
+  await db
+    .insert(licenseCheckSettings)
+    .values([
+      { tenantId: SEED.tenants.a.id, responsibleUserId: SEED.users.aOffice.id },
+      { tenantId: SEED.tenants.b.id, responsibleUserId: SEED.users.bOffice.id },
+    ])
     .onConflictDoNothing();
 
   await db

@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, index, pgPolicy, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { appUser, authService, currentTenantId, currentUserId, roleIn } from "./_rls";
+import { appUser, authService, currentTenantId, currentUserId, jobService, roleIn } from "./_rls";
 import { roles } from "./roles";
 import { tenants } from "./tenants";
 
@@ -64,6 +64,12 @@ export const users = pgTable(
       to: authService,
       using: sql`true`,
       withCheck: sql`true`,
+    }),
+    // Job-Dienst: Status und E-Mail (nur zuständige Person für Eskalationen) im Betrieb, GRANT nur auf diese Spalten.
+    pgPolicy("users_select_job", {
+      for: "select",
+      to: jobService,
+      using: sql`${t.tenantId} = ${currentTenantId}`,
     }),
   ],
 ).enableRLS();

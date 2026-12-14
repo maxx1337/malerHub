@@ -5,7 +5,8 @@
  * Mit TEST_DATABASE_URL (echtes Postgres, z. B. CI-Service): pro Aufruf eine
  * eigene Datenbank anlegen, migrieren, seeden und am Ende wieder löschen.
  * Die App-Sicht verbindet sich dort wie in Produktion über eine Login-Rolle
- * ohne Superuser-Rechte (`app_login`, Mitglied von `app_user`, `auth_service`, `import_service`).
+ * ohne Superuser-Rechte (`app_login`, Mitglied von `app_user`, `auth_service`, `import_service`,
+ * `job_service`, `job_queue`).
  */
 import { randomBytes } from "node:crypto";
 import type { SQL } from "drizzle-orm";
@@ -13,6 +14,7 @@ import postgres from "postgres";
 import { connectPostgres, migratePgliteDb, migratePostgresUrl, openPglite } from "../admin";
 import { type AuthDatabase, toAuthDatabase } from "../auth-db";
 import { type ImportDatabase, toImportDatabase } from "../import-db";
+import { type JobsDatabase, toJobsDatabase } from "../jobs-db";
 import { seed } from "../seed";
 import { type AppDatabase, toAppDatabase } from "../tenant";
 import type { AnyDatabase } from "../types";
@@ -32,6 +34,8 @@ export interface TestDatabase {
   auth: AuthDatabase;
   /** Import-API (Rolle import_service, Mandant aus dem API-Schlüssel). */
   import: ImportDatabase;
+  /** Hintergrund-Jobs (Rolle job_service, Mandant je Aufruf). */
+  jobs: JobsDatabase;
   close(): Promise<void>;
 }
 
@@ -47,6 +51,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
       app: toAppDatabase(db, async () => {}),
       auth: toAuthDatabase(db),
       import: toImportDatabase(db),
+      jobs: toJobsDatabase(db),
       close,
     };
   }
@@ -82,6 +87,7 @@ export async function createTestDatabase(): Promise<TestDatabase> {
       app: toAppDatabase(app.db, async () => {}),
       auth: toAuthDatabase(app.db),
       import: toImportDatabase(app.db),
+      jobs: toJobsDatabase(app.db),
       close: cleanup,
     };
   } catch (err) {
@@ -103,7 +109,9 @@ async function ensureLoginRole(admin: postgres.Sql): Promise<void> {
     END
     $$;
   `);
-  await admin.unsafe(`GRANT app_user, auth_service, import_service TO ${TEST_LOGIN_ROLE}`);
+  await admin.unsafe(
+    `GRANT app_user, auth_service, import_service, job_service, job_queue TO ${TEST_LOGIN_ROLE}`,
+  );
 }
 
 /** Rohes SQL ausführen und Zeilen treiberunabhängig zurückgeben (PGlite vs. postgres-js). */

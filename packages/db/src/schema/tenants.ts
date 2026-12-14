@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { jsonb, pgPolicy, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { appUser, authService, currentTenantId, importService, roleIn } from "./_rls";
+import { appUser, authService, currentTenantId, importService, jobService, roleIn } from "./_rls";
 
 /** Ein Mandant = ein Betrieb. */
 export const tenants = pgTable(
@@ -37,5 +37,7 @@ export const tenants = pgTable(
       to: importService,
       using: sql`${t.id} = ${currentTenantId}`,
     }),
+    // Job-Dienst: aktive Betriebe und deren Module finden (GRANT nur auf id, status, settings).
+    pgPolicy("tenants_select_job", { for: "select", to: jobService, using: sql`true` }),
   ],
 ).enableRLS();
