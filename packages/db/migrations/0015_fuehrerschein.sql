@@ -40,6 +40,8 @@ CREATE TABLE "license_checks" (
 	"escalated_at" timestamp with time zone,
 	"expiry_warned_at" timestamp with time zone,
 	"rejection_reason" text,
+	"rejected_at" timestamp with time zone,
+	"rejection_notified_at" timestamp with time zone,
 	"checked_on" date,
 	"reviewer_user_id" uuid,
 	"reviewer_name" text,
@@ -76,8 +78,12 @@ CREATE UNIQUE INDEX "license_check_photos_side_uq" ON "license_check_photos" USI
 CREATE INDEX "license_checks_tenant_user_idx" ON "license_checks" USING btree ("tenant_id","user_id");--> statement-breakpoint
 CREATE UNIQUE INDEX "license_checks_one_open_uq" ON "license_checks" USING btree ("user_id") WHERE "license_checks"."status" = 'open';--> statement-breakpoint
 CREATE INDEX "license_drivers_tenant_idx" ON "license_drivers" USING btree ("tenant_id");--> statement-breakpoint
+CREATE POLICY "invitations_select_expired_job" ON "invitations" AS PERMISSIVE FOR SELECT TO "job_service" USING ("invitations"."tenant_id" = app_current_tenant_id() and "invitations"."used_at" is null and "invitations"."expires_at" < now());--> statement-breakpoint
+CREATE POLICY "invitations_delete_expired_job" ON "invitations" AS PERMISSIVE FOR DELETE TO "job_service" USING ("invitations"."tenant_id" = app_current_tenant_id() and "invitations"."used_at" is null and "invitations"."expires_at" < now());--> statement-breakpoint
 CREATE POLICY "push_subscriptions_select_job" ON "push_subscriptions" AS PERMISSIVE FOR SELECT TO "job_service" USING ("push_subscriptions"."tenant_id" = app_current_tenant_id());--> statement-breakpoint
 CREATE POLICY "push_subscriptions_delete_job" ON "push_subscriptions" AS PERMISSIVE FOR DELETE TO "job_service" USING ("push_subscriptions"."tenant_id" = app_current_tenant_id());--> statement-breakpoint
+CREATE POLICY "sessions_select_expired_job" ON "sessions" AS PERMISSIVE FOR SELECT TO "job_service" USING ("sessions"."tenant_id" = app_current_tenant_id() and "sessions"."expires_at" < now());--> statement-breakpoint
+CREATE POLICY "sessions_delete_expired_job" ON "sessions" AS PERMISSIVE FOR DELETE TO "job_service" USING ("sessions"."tenant_id" = app_current_tenant_id() and "sessions"."expires_at" < now());--> statement-breakpoint
 CREATE POLICY "tenants_select_job" ON "tenants" AS PERMISSIVE FOR SELECT TO "job_service" USING (true);--> statement-breakpoint
 CREATE POLICY "users_select_job" ON "users" AS PERMISSIVE FOR SELECT TO "job_service" USING ("users"."tenant_id" = app_current_tenant_id());--> statement-breakpoint
 CREATE POLICY "license_check_photos_select" ON "license_check_photos" AS PERMISSIVE FOR SELECT TO "app_user" USING ("license_check_photos"."tenant_id" = app_current_tenant_id() and (app_current_role() in ('admin', 'office') or "license_check_photos"."user_id" = app_current_user_id()));--> statement-breakpoint

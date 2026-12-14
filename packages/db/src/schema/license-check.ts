@@ -160,6 +160,9 @@ export const licenseChecks = pgTable(
     escalatedAt: timestamp("escalated_at", { withTimezone: true }),
     expiryWarnedAt: timestamp("expiry_warned_at", { withTimezone: true }),
     rejectionReason: text("rejection_reason"),
+    rejectedAt: timestamp("rejected_at", { withTimezone: true }),
+    /** Hinweis „bitte neu fotografieren“ gesendet (Job). */
+    rejectionNotifiedAt: timestamp("rejection_notified_at", { withTimezone: true }),
     // Ergebnis der Prüfung (bleibt als Nachweis).
     checkedOn: date("checked_on"),
     reviewerUserId: uuid("reviewer_user_id").references(() => users.id, { onDelete: "set null" }),

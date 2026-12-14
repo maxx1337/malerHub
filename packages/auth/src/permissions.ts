@@ -14,6 +14,12 @@ export const PERMISSIONS = {
   "invitations.create": ["admin", "office"],
   /** Audit-Log lesen (keine Auswertung durch Vorgesetzte). */
   "audit.view": ["admin"],
+  /** Führerscheinkontrolle: Übersicht und PDF-Nachweis (Halterhaftung, ohne Fotos). */
+  "license.view": ["admin", "office", "management"],
+  /** Führerscheinkontrolle: Fahrer, Klassen, Zuständige Person und Prüfzeitraum festlegen. */
+  "license.manage": ["admin", "office"],
+  /** Führerscheinkontrolle: Fotos ansehen und Prüfung bestätigen/ablehnen (nie die eigene). */
+  "license.review": ["admin", "office"],
 } as const satisfies Record<string, readonly RoleKey[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

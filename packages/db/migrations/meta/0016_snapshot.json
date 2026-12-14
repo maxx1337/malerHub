@@ -1,6 +1,6 @@
 {
-  "id": "4afb2dc7-cc81-4dab-bc91-f5c87f87c755",
-  "prevId": "c1d922d3-be29-4bbb-8c12-8471b9eb6682",
+  "id": "14bfbc47-b319-419a-8832-59145c97fd99",
+  "prevId": "ddd213fc-d7f7-4e9e-acbf-5cf44568900c",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -981,6 +981,24 @@
           ],
           "using": "\"invitations\".\"used_at\" is null",
           "withCheck": "true"
+        },
+        "invitations_select_expired_job": {
+          "name": "invitations_select_expired_job",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "job_service"
+          ],
+          "using": "\"invitations\".\"tenant_id\" = app_current_tenant_id() and \"invitations\".\"used_at\" is null and \"invitations\".\"expires_at\" < now()"
+        },
+        "invitations_delete_expired_job": {
+          "name": "invitations_delete_expired_job",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "job_service"
+          ],
+          "using": "\"invitations\".\"tenant_id\" = app_current_tenant_id() and \"invitations\".\"used_at\" is null and \"invitations\".\"expires_at\" < now()"
         }
       },
       "checkConstraints": {},
@@ -1437,6 +1455,18 @@
         "rejection_reason": {
           "name": "rejection_reason",
           "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rejected_at": {
+          "name": "rejected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rejection_notified_at": {
+          "name": "rejection_notified_at",
+          "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
         },
@@ -2308,6 +2338,24 @@
             "app_user"
           ],
           "using": "\"sessions\".\"tenant_id\" = app_current_tenant_id() and (\"sessions\".\"user_id\" = app_current_user_id() or app_current_role() in ('admin') or (app_current_role() in ('office') and exists (\n      select 1 from users u where u.id = \"sessions\".\"user_id\" and u.tenant_id = app_current_tenant_id() and u.role_key <> 'admin')))"
+        },
+        "sessions_select_expired_job": {
+          "name": "sessions_select_expired_job",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "job_service"
+          ],
+          "using": "\"sessions\".\"tenant_id\" = app_current_tenant_id() and \"sessions\".\"expires_at\" < now()"
+        },
+        "sessions_delete_expired_job": {
+          "name": "sessions_delete_expired_job",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "job_service"
+          ],
+          "using": "\"sessions\".\"tenant_id\" = app_current_tenant_id() and \"sessions\".\"expires_at\" < now()"
         }
       },
       "checkConstraints": {},

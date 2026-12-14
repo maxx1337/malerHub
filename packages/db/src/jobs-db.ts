@@ -13,8 +13,8 @@ import type { AnyDatabase, TenantTx } from "./types";
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
 export interface JobsDatabase {
-  /** Aktive Betriebe, in denen das Modul eingeschaltet ist (`tenants.settings.modules`). */
-  tenantsWithModule(moduleId: string): Promise<string[]>;
+  /** Aktive Betriebe; mit `moduleId` nur die, in denen das Modul eingeschaltet ist (`tenants.settings.modules`). */
+  activeTenants(moduleId?: string): Promise<string[]>;
   /** Führt `fn` als `job_service` im Betrieb `tenantId` aus. */
   withTenant<T>(tenantId: string, fn: (tx: TenantTx) => Promise<T>): Promise<T>;
 }
@@ -34,7 +34,7 @@ async function run<T>(db: AnyDatabase, tenantId: string, fn: (tx: TenantTx) => P
 
 export function toJobsDatabase(db: AnyDatabase): JobsDatabase {
   return {
-    async tenantsWithModule(moduleId) {
+    async activeTenants(moduleId) {
       const rows = await run(db, "", (tx) =>
         tx
           .select({ id: tenants.id })
@@ -42,7 +42,9 @@ export function toJobsDatabase(db: AnyDatabase): JobsDatabase {
           .where(
             and(
               eq(tenants.status, "active"),
-              sql`${tenants.settings} -> 'modules' @> ${JSON.stringify([moduleId])}::jsonb`,
+              moduleId === undefined
+                ? undefined
+                : sql`${tenants.settings} -> 'modules' @> ${JSON.stringify([moduleId])}::jsonb`,
             ),
           ),
       );

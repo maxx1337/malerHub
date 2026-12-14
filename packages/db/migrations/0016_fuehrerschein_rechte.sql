@@ -34,3 +34,12 @@ GRANT UPDATE ("notified_at", "first_reminder_at", "second_reminder_at", "escalat
 GRANT SELECT, DELETE ON "license_check_photos" TO job_service;
 --> statement-breakpoint
 GRANT SELECT ("id", "tenant_id", "user_id", "endpoint", "p256dh", "auth"), DELETE ON "push_subscriptions" TO job_service;
+--> statement-breakpoint
+GRANT UPDATE ("rejected_at") ON "license_checks" TO app_user;
+--> statement-breakpoint
+GRANT UPDATE ("rejection_notified_at") ON "license_checks" TO job_service;
+--> statement-breakpoint
+-- Aufräum-Job: abgelaufene Sitzungen und nie benutzte, abgelaufene Einladungen löschen (Policies begrenzen auf „abgelaufen“).
+GRANT SELECT ("id", "tenant_id", "expires_at"), DELETE ON "sessions" TO job_service;
+--> statement-breakpoint
+GRANT SELECT ("id", "tenant_id", "used_at", "expires_at"), DELETE ON "invitations" TO job_service;

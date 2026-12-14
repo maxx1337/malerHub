@@ -2,11 +2,13 @@ import { randomUUID } from "node:crypto";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
+  invitations,
   licenseCheckPhotos,
   licenseCheckSettings,
   licenseChecks,
   licenseDrivers,
   pushSubscriptions,
+  sessions,
   users,
 } from "../src/schema";
 import {
@@ -237,9 +239,10 @@ describe("job_service", () => {
   });
 
   it("findet Betriebe mit eingeschaltetem Modul", async () => {
-    const ids = await t.jobs.tenantsWithModule("license-check");
+    const ids = await t.jobs.activeTenants("license-check");
     expect(ids.sort()).toEqual([SEED.tenants.a.id, SEED.tenants.b.id].sort());
-    expect(await t.jobs.tenantsWithModule("gibt-es-nicht")).toEqual([]);
+    expect(await t.jobs.activeTenants("gibt-es-nicht")).toEqual([]);
+    expect((await t.jobs.activeTenants()).length).toBe(2);
   });
 
   it("vermerkt Benachrichtigungen, darf aber kein Prüfergebnis setzen", async () => {
@@ -290,6 +293,28 @@ describe("job_service", () => {
       tx.select({ userId: pushSubscriptions.userId }).from(pushSubscriptions),
     );
     expect(a.map((r) => r.userId)).toEqual([SEED.users.aWorker1.id]);
+  });
+
+  it("löscht nur abgelaufene Sitzungen und nie benutzte, abgelaufene Einladungen", async () => {
+    const a = SEED.tenants.a.id;
+    const past = new Date(Date.now() - 60_000);
+    const future = new Date(Date.now() + 3_600_000);
+    const userId = SEED.users.aWorker1.id;
+    await t.owner.insert(sessions).values([
+      { tenantId: a, userId, token: "abgelaufen", expiresAt: past },
+      { tenantId: a, userId, token: "gueltig", expiresAt: future },
+    ]);
+    await t.owner.insert(invitations).values([
+      { tenantId: a, userId, tokenHash: "h1", expiresAt: past },
+      { tenantId: a, userId, tokenHash: "h2", expiresAt: past, usedAt: past },
+      { tenantId: a, userId, tokenHash: "h3", expiresAt: future },
+    ]);
+    const deleted = await t.jobs.withTenant(a, async (tx) => ({
+      sessions: await tx.delete(sessions).returning({ id: sessions.id }),
+      invitations: await tx.delete(invitations).returning({ id: invitations.id }),
+    }));
+    expect(deleted.sessions.length).toBe(1);
+    expect(deleted.invitations.length).toBe(1);
   });
 
   it("ohne Betrieb sieht der Job keine fachlichen Daten", async () => {
