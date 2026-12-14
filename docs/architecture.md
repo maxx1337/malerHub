@@ -72,7 +72,7 @@ Fotospeicher: `src/server/storage` (`local`/`s3`, signierte URLs). Mail: `src/se
 | `invitations` | Einladungslinks (nur Token-Hash, 24 h, einmalig) | Admin/Büro: anlegen/sehen/löschen im Betrieb (Büro nie für Admins); `auth_service`: einlösen (`used_at`); `job_service`: abgelaufene löschen |
 | `license_check_settings` | Führerschein: Prüfzeitraum, Fristen, zuständige Büro-Person (eine Zeile je Betrieb) | lesen alle; ändern `admin/office`; `job_service`: lesen |
 | `license_drivers` | wer fährt, welche Klassen nötig | `admin/office/management`: alle; `worker`: nur sich; pflegen `admin/office`; `job_service`: lesen |
-| `license_checks` | eine Prüfung je Fahrer und Zeitraum: Status, Erinnerungs-Zeitstempel, Ergebnis (Prüfdatum, Prüfer, Klassen, Ablaufdatum) | wie `license_drivers`; prüfen `admin/office`, nie die eigene; `job_service`: lesen, anlegen, Zeitstempel setzen |
+| `license_checks` | eine Prüfung je Fahrer und Zeitraum: Status, Erinnerungs-Zeitstempel, Ergebnis (Prüfdatum, Prüfer, Klassen, Ablaufdatum) | wie `license_drivers`; prüfen `admin/office`, nie die eigene; `job_service`: lesen, anlegen, Zeitstempel setzen, geprüfte nach Ablauf der Aufbewahrung löschen |
 | `license_check_photos` | Verweis auf Fotos (Speicherschlüssel), nur bis zur Bestätigung | Fahrer: eigene hochladen; `admin/office`: sehen, verwerfen; löschen nur verworfene; `job_service`: lesen/löschen |
 
 ## Anmeldung (Strang 2, [ADR 0014](adr/0014-anmeldung.md))

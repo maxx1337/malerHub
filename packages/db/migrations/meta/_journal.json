@@ -120,6 +120,13 @@
       "when": 1797219863684,
       "tag": "0016_fuehrerschein_rechte",
       "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1797238339289,
+      "tag": "0017_fuehrerschein_aufbewahrung",
+      "breakpoints": true
     }
   ]
 }

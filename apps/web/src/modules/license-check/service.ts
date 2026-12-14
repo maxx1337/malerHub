@@ -551,6 +551,9 @@ export async function approveCheck(
         licenseExpiresOn: input.licenseExpiresOn,
         reviewerUserId: ctx.userId,
         reviewerName: reviewer?.displayName ?? "",
+        // Ablehnungsgrund wird mit der Bestätigung gegenstandslos (Datensparsamkeit).
+        rejectionReason: null,
+        rejectedAt: null,
         updatedAt: sql`now()`,
       })
       .where(eq(licenseChecks.id, check.id));

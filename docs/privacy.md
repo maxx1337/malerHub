@@ -38,7 +38,8 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - Dauerhaft bleiben nur: Prüfdatum, Prüfer, Klassen, Ablaufdatum, Ergebnis (bzw. Ablehnungsgrund bis zur neuen Einreichung).
 - Push-/Mail-Texte ohne Namen. Die Eskalations-Mail nennt nur die Anzahl überfälliger Prüfungen und den Link zur Übersicht.
 - Keine Auswertung, wer wie schnell reagiert; die Übersicht zeigt nur den aktuellen Status je Fahrer.
-- Offen: Aufbewahrungsfrist der Prüfergebnisse festlegen (Nachweispflicht des Halters) und als Job umsetzen.
+- **Aufbewahrung der Prüfergebnisse:** bis zum 31.12. des dritten Jahres nach Ende des Prüfzeitraums, danach löscht der Job sie (`retainUntil`). Die jeweils letzte Kontrolle eingetragener Fahrer bleibt. Begründung: Eine Kontrolle belegt Fahrten höchstens bis zum Ende ihres Zeitraums; Strafverfolgung des Halters nach § 21 Abs. 1 Nr. 2 / Abs. 2 Nr. 3 StVG (Höchststrafe 1 Jahr) verjährt nach 3 Jahren (§ 78 Abs. 3 Nr. 5 StGB), zivilrechtliche Ansprüche regelmäßig nach 3 Jahren ab Jahresende (§§ 195, 199 BGB). Eine gesetzliche Aufbewahrungspflicht gibt es nicht; Speicherbegrenzung nach Art. 5 Abs. 1 lit. e DSGVO. Mit der Bestätigung wird ein früherer Ablehnungsgrund gelöscht.
+- Hinweis: Ein Gesetzentwurf des Bundesrats (BT-Drs. 21/1386) sieht vor, dass eine einmalige Vorlage genügt, wenn kein Anlass besteht; Stand Dezember 2026 nicht als verabschiedet bestätigt. Der Prüfzeitraum ist pro Betrieb einstellbar.
 
 ## WinWorker-Import
 

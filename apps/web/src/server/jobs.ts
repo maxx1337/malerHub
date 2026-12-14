@@ -43,7 +43,7 @@ async function start(): Promise<PgBoss> {
     });
     // Nur Anzahlen, keine Personen.
     console.info(
-      `Jobs: Führerscheinkontrolle – ${summary.tenants} Betrieb(e), ${summary.created} neu, ${summary.pushed} Push, ${summary.mails} E-Mail(s), ${summary.photosDeleted} Foto(s) gelöscht`,
+      `Jobs: Führerscheinkontrolle – ${summary.tenants} Betrieb(e), ${summary.created} neu, ${summary.pushed} Push, ${summary.mails} E-Mail(s), ${summary.photosDeleted} Foto(s), ${summary.resultsDeleted} alte Nachweis(e) gelöscht`,
     );
   });
   await boss.work(QUEUES.cleanup, async () => {

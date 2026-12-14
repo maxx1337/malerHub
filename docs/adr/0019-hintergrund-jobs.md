@@ -8,7 +8,7 @@
 - **pg-boss im Next.js-Prozess** (`src/instrumentation.ts`, nur wenn `JOBS_ENABLED`, Standard: an in Produktion). Kein eigener Worker-Container, kein Redis. Queues: `license-check-tick` (alle 30 min, Europe/Berlin, `singleton`) und `cleanup-daily` (03:15). Mehrere App-Instanzen sind sicher: pg-boss sperrt per `SKIP LOCKED`, die Handler sind idempotent.
 - **Zwei neue NOLOGIN-Rollen** (Migration 0014):
   - `job_queue` besitzt die pg-boss-Tabellen im Schema `pgboss` (pg-boss verbindet mit `-c role=job_queue`, `createSchema: false`). Kein Zugriff auf Fachdaten.
-  - `job_service` führt die Fachlogik aus, immer pro Mandant (`app.tenant_id` gesetzt, RLS-Policies je Tabelle). Liest nur die nötigen Spalten (Spalten-`GRANT`s), darf Erinnerungs-Zeitstempel setzen, Fotos löschen und abgelaufene Sitzungen/Einladungen sowie Push-Abos gesperrter Personen löschen.
+  - `job_service` führt die Fachlogik aus, immer pro Mandant (`app.tenant_id` gesetzt, RLS-Policies je Tabelle). Liest nur die nötigen Spalten (Spalten-`GRANT`s), darf Erinnerungs-Zeitstempel setzen, Fotos und abgelaufene Prüfergebnisse löschen und abgelaufene Sitzungen/Einladungen sowie Push-Abos gesperrter Personen löschen.
   - Zugriff nur über `@malerhub/db/jobs`, importierbar nur in `apps/web/src/server/db.ts` (Biome).
 - **Push an andere Personen nur über `job_service`**: Die App selbst (`app_user`) sieht weiterhin nur eigene Abos. Damit beantwortet sich die offene Frage aus ADR 0017.
 - **Idempotenz:** Jede Stufe (Aufgabe, 1./2. Erinnerung, Eskalation, Ablaufwarnung, Ablehnung) hat einen Zeitstempel; gesetzt per bedingtem `UPDATE … WHERE stufe IS NULL RETURNING`, gesendet erst nach dem Commit. Höchstens eine Push-Nachricht pro Person und Lauf.

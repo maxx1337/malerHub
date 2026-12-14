@@ -104,6 +104,20 @@ export const isSubmitted = (facts: Pick<CheckFacts, "sides">) =>
 export const deadlineStart = (c: { createdAt: Date; rejectedAt: Date | null }): Date =>
   c.rejectedAt && c.rejectedAt > c.createdAt ? c.rejectedAt : c.createdAt;
 
+/**
+ * Aufbewahrung geprüfter Kontrollen (docs/privacy.md): Eine Kontrolle belegt Fahrten bis höchstens
+ * zum Ende ihres Prüfzeitraums. Strafverfolgung nach § 21 StVG verjährt nach 3 Jahren (§ 78 Abs. 3
+ * Nr. 5 StGB), zivilrechtliche Ansprüche nach 3 Jahren zum Jahresende (§§ 195, 199 BGB). Daher:
+ * löschen nach dem 31.12. des dritten Jahres nach Ende des Prüfzeitraums.
+ */
+export const RETENTION_YEARS = 3;
+
+/** Letzter Tag der Aufbewahrung einer geprüften Kontrolle. */
+export function retainUntil(checkedOn: string, intervalMonths: number): string {
+  const coveredUntil = addMonths(checkedOn, intervalMonths);
+  return `${Number(coveredUntil.slice(0, 4)) + RETENTION_YEARS}-12-31`;
+}
+
 /** Status für Anzeige und Übersicht. */
 export function checkState(facts: CheckFacts, settings: LicenseSettings, now: Date): CheckState {
   if (facts.status === "approved") return "approved";

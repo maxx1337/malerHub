@@ -193,6 +193,12 @@ export const licenseChecks = pgTable(
       using: inTenant(t.tenantId),
       withCheck: inTenant(t.tenantId),
     }),
+    // Aufbewahrungsfrist abgelaufen (docs/privacy.md): nur geprüfte Kontrollen.
+    pgPolicy("license_checks_delete_job", {
+      for: "delete",
+      to: jobService,
+      using: sql`${inTenant(t.tenantId)} and ${t.status} = 'approved'`,
+    }),
   ],
 ).enableRLS();
 

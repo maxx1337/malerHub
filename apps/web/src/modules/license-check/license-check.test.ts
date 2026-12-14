@@ -27,6 +27,7 @@ import {
   DEFAULT_SETTINGS,
   expiresSoon,
   needsNewCheck,
+  retainUntil,
   today,
 } from "./domain";
 import { MESSAGES, runLicenseCheckTick, storagePrefix } from "./jobs";
@@ -58,6 +59,11 @@ describe("Fachlogik", () => {
     expect(needsNewCheck(last, 6, "2026-07-10")).toBe(true);
     expect(needsNewCheck({ ...last, licenseExpiresOn: "2026-03-01" }, 6, "2026-03-02")).toBe(true);
     expect(needsNewCheck({ ...last, licenseExpiresOn: null }, 6, "2026-03-02")).toBe(false);
+  });
+
+  it("Aufbewahrung: bis 31.12. des dritten Jahres nach Ende des Prüfzeitraums", () => {
+    expect(retainUntil("2026-03-10", 6)).toBe("2029-12-31");
+    expect(retainUntil("2026-08-10", 6)).toBe("2030-12-31");
   });
 
   it("Prüfdatum in der Zukunft wird abgelehnt", () => {
@@ -435,5 +441,41 @@ describe("Job (pg-boss-Handler, direkt aufgerufen)", () => {
     expect(
       await t.owner.select().from(licenseCheckPhotos).where(eq(licenseCheckPhotos.storageKey, discardedKey)),
     ).toEqual([]);
+  });
+
+  it("löscht alte Nachweise nach Ablauf der Aufbewahrung, die letzte Kontrolle bleibt", async () => {
+    const userId = SEED.users.aWorker1.id;
+    const tenantId = SEED.tenants.a.id;
+    const approved = (checkedOn: string) => ({
+      tenantId,
+      userId,
+      status: "approved" as const,
+      checkedOn,
+      reviewerName: "Prüfer",
+      licenseClasses: ["B"],
+    });
+    const [old, recent] = await t.owner
+      .insert(licenseChecks)
+      .values([approved("2019-01-10"), approved("2025-01-10")])
+      .returning({ id: licenseChecks.id });
+    const latestBefore = await t.owner
+      .select({ id: licenseChecks.id })
+      .from(licenseChecks)
+      .where(eq(licenseChecks.userId, userId));
+
+    const summary = await tick();
+    expect(summary.resultsDeleted).toBe(1);
+    const left = new Set(
+      (
+        await t.owner
+          .select({ id: licenseChecks.id })
+          .from(licenseChecks)
+          .where(eq(licenseChecks.userId, userId))
+      ).map((r) => r.id),
+    );
+    expect(left.has(old?.id ?? "")).toBe(false);
+    expect(left.has(recent?.id ?? "")).toBe(true);
+    expect(left.size).toBe(latestBefore.length - 1);
+    expect((await tick()).resultsDeleted).toBe(0);
   });
 });

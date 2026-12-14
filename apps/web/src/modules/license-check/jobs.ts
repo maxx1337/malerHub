@@ -20,6 +20,7 @@ import {
   isSubmitted,
   MODULE_ID,
   needsNewCheck,
+  retainUntil,
   today,
 } from "./domain";
 import { deletePhotoFiles, latestApprovedByUser, loadSettings, sidesByCheck } from "./queries";
@@ -46,6 +47,7 @@ export interface TickSummary {
   pushed: number;
   mails: number;
   photosDeleted: number;
+  resultsDeleted: number;
 }
 
 const URL = "/fuehrerschein";
@@ -84,7 +86,14 @@ export function storagePrefix(tenantId: string): string {
 }
 
 export async function runLicenseCheckTick(deps: LicenseJobDeps): Promise<TickSummary> {
-  const summary: TickSummary = { tenants: 0, created: 0, pushed: 0, mails: 0, photosDeleted: 0 };
+  const summary: TickSummary = {
+    tenants: 0,
+    created: 0,
+    pushed: 0,
+    mails: 0,
+    photosDeleted: 0,
+    resultsDeleted: 0,
+  };
   let failed = 0;
   for (const tenantId of await deps.jobs.activeTenants(MODULE_ID)) {
     try {
@@ -150,6 +159,40 @@ async function tickTenant(deps: LicenseJobDeps, tenantId: string, summary: TickS
   }
 
   summary.photosDeleted += await deleteDiscardedAndOrphanedPhotos(deps, tenantId, now);
+  summary.resultsDeleted += await deps.jobs.withTenant(tenantId, (tx) => deleteExpiredResults(tx, now));
+}
+
+/**
+ * Geprüfte Kontrollen nach Ablauf der Aufbewahrung löschen (`retainUntil`). Die jeweils letzte
+ * Kontrolle eingetragener Fahrer bleibt immer (Grundlage für die nächste Fälligkeit).
+ */
+async function deleteExpiredResults(tx: TenantTx, now: Date): Promise<number> {
+  const { intervalMonths } = await loadSettings(tx);
+  const day = today(now);
+  const drivers = await tx.select({ userId: licenseDrivers.userId }).from(licenseDrivers);
+  const keep = new Set(
+    [
+      ...(
+        await latestApprovedByUser(
+          tx,
+          drivers.map((d) => d.userId),
+        )
+      ).values(),
+    ].map((l) => l.id),
+  );
+  const approved = await tx
+    .select({ id: licenseChecks.id, checkedOn: licenseChecks.checkedOn })
+    .from(licenseChecks)
+    .where(eq(licenseChecks.status, "approved"));
+  const expired = approved
+    .filter((c) => c.checkedOn && !keep.has(c.id) && retainUntil(c.checkedOn, intervalMonths) < day)
+    .map((c) => c.id);
+  if (expired.length === 0) return 0;
+  const deleted = await tx
+    .delete(licenseChecks)
+    .where(and(inArray(licenseChecks.id, expired), eq(licenseChecks.status, "approved")))
+    .returning({ id: licenseChecks.id });
+  return deleted.length;
 }
 
 /** Ohne Namen: E-Mails laufen über einen externen Dienst. Details nur in der App. */

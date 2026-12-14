@@ -265,6 +265,22 @@ describe("job_service", () => {
     );
   });
 
+  it("löscht nur geprüfte Kontrollen (Aufbewahrung), keine offenen", async () => {
+    const deleted = await t.jobs.withTenant(SEED.tenants.a.id, (tx) =>
+      tx
+        .delete(licenseChecks)
+        .where(eq(licenseChecks.id, checkOf.aWorker1 ?? ""))
+        .returning({ id: licenseChecks.id }),
+    );
+    expect(deleted).toEqual([]);
+    expect(
+      await t.owner
+        .select()
+        .from(licenseChecks)
+        .where(eq(licenseChecks.id, checkOf.aWorker1 ?? "")),
+    ).toHaveLength(1);
+  });
+
   it("liest von Personen nur Status und E-Mail, keine Namen", async () => {
     const rows = await t.jobs.withTenant(SEED.tenants.a.id, (tx) =>
       tx.select({ id: users.id, email: users.email }).from(users),
