@@ -4,9 +4,6 @@
  */
 
 import { fileURLToPath } from "node:url";
-import { PGlite } from "@electric-sql/pglite";
-import { drizzle as drizzlePglite } from "drizzle-orm/pglite";
-import { migrate as migratePglite } from "drizzle-orm/pglite/migrator";
 import { migrate as migratePostgres } from "drizzle-orm/postgres-js/migrator";
 import { connectPostgres } from "./client";
 import * as schema from "./schema";
@@ -40,7 +37,12 @@ export async function migratePostgresUrl(url: string): Promise<void> {
 }
 
 /** PGlite-Instanz öffnen (Speicher oder Verzeichnis) und Drizzle darüberlegen. */
+// PGlite wird erst bei Bedarf geladen: das migrate-Image (infra/web/Dockerfile) enthält es nicht.
 export async function openPglite(dataDir?: string) {
+  const [{ PGlite }, { drizzle: drizzlePglite }] = await Promise.all([
+    import("@electric-sql/pglite"),
+    import("drizzle-orm/pglite"),
+  ]);
   const pg = dataDir ? new PGlite(dataDir) : new PGlite();
   await pg.waitReady;
   const db = drizzlePglite(pg, { schema, casing: "snake_case" }) as unknown as AnyDatabase;
@@ -48,6 +50,7 @@ export async function openPglite(dataDir?: string) {
 }
 
 export async function migratePgliteDb(db: AnyDatabase): Promise<void> {
+  const { migrate: migratePglite } = await import("drizzle-orm/pglite/migrator");
   // biome-ignore lint/suspicious/noExplicitAny: Treiber-spezifischer Typ
   await migratePglite(db as any, { migrationsFolder: MIGRATIONS_DIR });
 }

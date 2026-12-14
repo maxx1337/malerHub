@@ -44,4 +44,12 @@ jobs:
         run: |
           sed 's/=$/=x/' infra/.env.example >"$RUNNER_TEMP/env"
           docker compose -f infra/compose.yaml --env-file "$RUNNER_TEMP/env" --profile tools config --quiet
+      # Build-Cache der Images im GitHub-Actions-Cache (infra/test/compose.ci.yaml).
+      - uses: docker/setup-buildx-action@v4
+        id: buildx
+      # Stellt ACTIONS_RUNTIME_TOKEN/ACTIONS_RESULTS_URL für den gha-Cache von Compose bereit.
+      - uses: crazy-max/ghaction-github-runtime@v4
       - run: infra/test/smoke.sh
+        env:
+          BUILDX_BUILDER: ${{ steps.buildx.outputs.name }}
+          SMOKE_COMPOSE_EXTRA: test/compose.ci.yaml
