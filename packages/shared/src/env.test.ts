@@ -29,6 +29,26 @@ describe("parseServerEnv", () => {
   });
 });
 
+describe("VAPID (Web Push)", () => {
+  const url = "postgres://u:p@127.0.0.1:5432/db";
+  const keys = {
+    VAPID_PUBLIC_KEY: "B".repeat(87),
+    VAPID_PRIVATE_KEY: "p".repeat(43),
+    VAPID_SUBJECT: "mailto:betrieb@example.test",
+  };
+
+  it("ist optional, aber nur vollständig gültig", () => {
+    expect(parseServerEnv({ DATABASE_URL: url }).VAPID_PUBLIC_KEY).toBeUndefined();
+    expect(parseServerEnv({ DATABASE_URL: url, ...keys }).VAPID_SUBJECT).toBe(keys.VAPID_SUBJECT);
+    expect(() => parseServerEnv({ DATABASE_URL: url, VAPID_PUBLIC_KEY: keys.VAPID_PUBLIC_KEY })).toThrowError(
+      /VAPID_PUBLIC_KEY/,
+    );
+    expect(() => parseServerEnv({ DATABASE_URL: url, ...keys, VAPID_SUBJECT: "http://x" })).toThrowError(
+      /VAPID_SUBJECT/,
+    );
+  });
+});
+
 describe("parseSyncWinworkerEnv", () => {
   it("Standard ist die Mock-Quelle ohne Zugangsdaten", () => {
     const env = parseSyncWinworkerEnv({});
