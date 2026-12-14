@@ -91,6 +91,7 @@ export const STATE_LABEL: Record<CheckState, string> = {
 export interface CheckFacts {
   status: "open" | "approved";
   createdAt: Date;
+  rejectedAt: Date | null;
   rejectionReason: string | null;
   /** Vorhandene (nicht verworfene) Fotoseiten. */
   sides: ReadonlySet<"front" | "back">;
@@ -99,11 +100,15 @@ export interface CheckFacts {
 export const isSubmitted = (facts: Pick<CheckFacts, "sides">) =>
   facts.sides.has("front") && facts.sides.has("back");
 
+/** Ab wann Fristen zählen: Anlage der Kontrolle, nach einer Ablehnung deren Zeitpunkt. */
+export const deadlineStart = (c: { createdAt: Date; rejectedAt: Date | null }): Date =>
+  c.rejectedAt && c.rejectedAt > c.createdAt ? c.rejectedAt : c.createdAt;
+
 /** Status für Anzeige und Übersicht. */
 export function checkState(facts: CheckFacts, settings: LicenseSettings, now: Date): CheckState {
   if (facts.status === "approved") return "approved";
   if (isSubmitted(facts)) return "submitted";
-  if (daysSince(facts.createdAt, now) >= settings.escalationDays) return "overdue";
+  if (daysSince(deadlineStart(facts), now) >= settings.escalationDays) return "overdue";
   return facts.rejectionReason ? "rejected" : "open";
 }
 
@@ -151,7 +156,8 @@ export const approveInput = z.object({
   licenseClasses: z.array(licenseClass).min(1).max(LICENSE_CLASSES.length),
   /** leer = unbefristet */
   licenseExpiresOn: isoDay.nullable(),
-  checkedOn: isoDay,
+  /** Prüfdatum nicht in der Zukunft (sonst bliebe die nächste Kontrolle jahrelang aus). */
+  checkedOn: isoDay.refine((d) => d <= today(), "Prüfdatum darf nicht in der Zukunft liegen."),
 });
 
 export const rejectInput = z.object({

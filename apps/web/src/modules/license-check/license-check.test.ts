@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { ForbiddenError } from "@malerhub/auth";
-import { auditLog, licenseCheckPhotos, licenseChecks, pushSubscriptions } from "@malerhub/db";
+import {
+  auditLog,
+  licenseCheckPhotos,
+  licenseCheckSettings,
+  licenseChecks,
+  pushSubscriptions,
+} from "@malerhub/db";
 import {
   createTestDatabase,
   SEED,
@@ -14,7 +20,15 @@ import type { PushMessage } from "@/lib/push/subscription";
 import { createFakeMailer } from "@/server/mail";
 import type { PushSender } from "@/server/push-delivery";
 import { createMemoryStorage } from "@/server/storage/types";
-import { addMonths, checkState, DEFAULT_SETTINGS, expiresSoon, needsNewCheck, today } from "./domain";
+import {
+  addMonths,
+  approveInput,
+  checkState,
+  DEFAULT_SETTINGS,
+  expiresSoon,
+  needsNewCheck,
+  today,
+} from "./domain";
 import { MESSAGES, runLicenseCheckTick, storagePrefix } from "./jobs";
 import {
   approveCheck,
@@ -46,9 +60,20 @@ describe("Fachlogik", () => {
     expect(needsNewCheck({ ...last, licenseExpiresOn: null }, 6, "2026-03-02")).toBe(false);
   });
 
+  it("Prüfdatum in der Zukunft wird abgelehnt", () => {
+    const input = { checkId: randomUUID(), licenseClasses: ["B"], licenseExpiresOn: null };
+    expect(approveInput.safeParse({ ...input, checkedOn: today() }).success).toBe(true);
+    expect(approveInput.safeParse({ ...input, checkedOn: "2999-01-01" }).success).toBe(false);
+  });
+
   it("Status: eingereicht nur mit beiden Seiten, überfällig nach der Eskalationsfrist", () => {
     const now = new Date("2026-03-20T10:00:00Z");
-    const base = { status: "open" as const, rejectionReason: null, sides: new Set<"front" | "back">() };
+    const base = {
+      status: "open" as const,
+      rejectedAt: null,
+      rejectionReason: null,
+      sides: new Set<"front" | "back">(),
+    };
     const created = (days: number) => new Date(now.getTime() - days * DAY);
     expect(checkState({ ...base, createdAt: created(1) }, DEFAULT_SETTINGS, now)).toBe("open");
     expect(checkState({ ...base, createdAt: created(11) }, DEFAULT_SETTINGS, now)).toBe("overdue");
@@ -61,6 +86,14 @@ describe("Fachlogik", () => {
     ).toBe("submitted");
     expect(
       checkState({ ...base, createdAt: created(1), rejectionReason: "unscharf" }, DEFAULT_SETTINGS, now),
+    ).toBe("rejected");
+    // Nach einer Ablehnung zählen die Fristen neu.
+    expect(
+      checkState(
+        { ...base, createdAt: created(11), rejectedAt: created(1), rejectionReason: "unscharf" },
+        DEFAULT_SETTINGS,
+        now,
+      ),
     ).toBe("rejected");
     expect(expiresSoon("2026-04-10", 30, "2026-03-20")).toBe(true);
     expect(expiresSoon(null, 30, "2026-03-20")).toBe(false);
@@ -148,6 +181,10 @@ describe("Ablauf (App-Schicht + RLS)", () => {
     await storage.put(storageKey, new Uint8Array([1]), "image/jpeg");
     expect((await recordPhoto(t.app, ctx("aWorker1"), input)).target).toBe("ok");
     expect(await photoUploadTarget(t.app, ctx("aWorker1"), checkId, idempotencyKey)).toBe("duplicate");
+    // Wiederholung mit demselben Key verwirft das gespeicherte Foto nicht.
+    expect(
+      (await recordPhoto(t.app, ctx("aWorker1"), { ...input, storageKey: `${storageKey}x` })).target,
+    ).toBe("duplicate");
 
     const rows = await t.owner
       .select()
@@ -300,7 +337,18 @@ describe("Job (pg-boss-Handler, direkt aufgerufen)", () => {
     await tick(7);
     expect(messagesFor("bWorker1")).toEqual([MESSAGES.reminder.title]);
     expect(mailer.sent).toEqual([]);
+    // Ohne zuständige Person wird nicht eskaliert, sondern nachgeholt, sobald jemand eingetragen ist.
+    const bTenant = ctx("bOffice").tenantId;
+    await t.owner
+      .update(licenseCheckSettings)
+      .set({ responsibleUserId: null })
+      .where(eq(licenseCheckSettings.tenantId, bTenant));
     await tick(10);
+    expect(mailer.sent.map((m) => m.to[0])).toEqual(["aoffice@example.test"]);
+    await t.owner
+      .update(licenseCheckSettings)
+      .set({ responsibleUserId: SEED.users.bOffice.id })
+      .where(eq(licenseCheckSettings.tenantId, bTenant));
     await tick(11);
     // je Betrieb eine Mail (A: aOffice-Kontrolle, B: bWorker1), keine weiteren
     expect(mailer.sent.length).toBe(2);

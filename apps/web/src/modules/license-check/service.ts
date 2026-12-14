@@ -144,6 +144,7 @@ export async function overview(
         id: licenseChecks.id,
         userId: licenseChecks.userId,
         createdAt: licenseChecks.createdAt,
+        rejectedAt: licenseChecks.rejectedAt,
         rejectionReason: licenseChecks.rejectionReason,
       })
       .from(licenseChecks)
@@ -164,6 +165,7 @@ export async function overview(
             {
               status: "open",
               createdAt: check.createdAt,
+              rejectedAt: check.rejectedAt,
               rejectionReason: check.rejectionReason,
               sides: sides.get(check.id) ?? new Set(),
             },
@@ -242,7 +244,13 @@ export async function myCheck(
       check = {
         id: open.id,
         state: checkState(
-          { status: "open", createdAt: open.createdAt, rejectionReason: open.rejectionReason, sides },
+          {
+            status: "open",
+            createdAt: open.createdAt,
+            rejectedAt: open.rejectedAt,
+            rejectionReason: open.rejectionReason,
+            sides,
+          },
           settings,
           now,
         ),
@@ -324,8 +332,9 @@ export async function removeDriver(
     ).map((r) => r.id);
     const discardedKeys = await discardPhotos(tx, openIds);
     await tx.delete(licenseDrivers).where(eq(licenseDrivers.id, driver.id));
-    // Kontrollen mit Fotos bleiben, bis die Dateien gelöscht sind (`purgeDiscardedPhotos`).
-    await deleteAbandonedChecks(tx);
+    // Offene Kontrolle weg (Foto-Zeilen per Cascade). Dateien löscht die Action; schlägt das fehl,
+    // entfernt der Job sie als verwaiste Dateien.
+    if (openIds.length > 0) await tx.delete(licenseChecks).where(inArray(licenseChecks.id, openIds));
     await writeAudit(tx, {
       action: "delete",
       entityType: "license_driver",
@@ -396,6 +405,14 @@ export async function photoUploadTarget(
   });
 }
 
+/**
+ * Sperrt eine Kontrolle für Foto-Änderungen bis zum Ende der Transaktion (Upload ↔ Prüfung).
+ * Advisory Lock statt FOR UPDATE, weil der Fahrer keine UPDATE-Rechte auf die Kontrolle hat.
+ */
+async function lockCheckPhotos(tx: TenantTx, checkId: string): Promise<void> {
+  await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${checkId}, 0))`);
+}
+
 /** Foto speichern; ein älteres Foto derselben Seite wird verworfen (neu aufgenommen). */
 export async function recordPhoto(
   db: AppDatabase,
@@ -403,6 +420,8 @@ export async function recordPhoto(
   input: { checkId: string; side: Side; idempotencyKey: string; storageKey: string; byteSize: number },
 ): Promise<{ target: UploadTarget; discardedKeys: string[] }> {
   return db.withTenant(ctx, async (tx) => {
+    // Sperre zuerst: gleichzeitige Uploads und eine laufende Prüfung warten aufeinander.
+    await lockCheckPhotos(tx, input.checkId);
     const [check] = await tx
       .select({ id: licenseChecks.id })
       .from(licenseChecks)
@@ -413,9 +432,12 @@ export async function recordPhoto(
           eq(licenseChecks.status, "open"),
         ),
       );
-    // Kein FOR UPDATE: das verlangte UPDATE-Rechte (RLS) auf die Kontrolle. Gleichzeitige Uploads
-    // derselben Seite verhindert der eindeutige Index (check_id, side).
     if (!check) return { target: "closed", discardedKeys: [] };
+    const [seen] = await tx
+      .select({ id: licenseCheckPhotos.id })
+      .from(licenseCheckPhotos)
+      .where(eq(licenseCheckPhotos.idempotencyKey, input.idempotencyKey));
+    if (seen) return { target: "duplicate", discardedKeys: [] };
     const previous = await tx
       .update(licenseCheckPhotos)
       .set({ discardedAt: sql`now()` })
@@ -428,12 +450,8 @@ export async function recordPhoto(
         ),
       )
       .returning({ key: licenseCheckPhotos.storageKey });
-    const inserted = await tx
-      .insert(licenseCheckPhotos)
-      .values({ tenantId: ctx.tenantId, userId: ctx.userId, ...input })
-      .onConflictDoNothing()
-      .returning({ id: licenseCheckPhotos.id });
-    if (inserted.length === 0) return { target: "duplicate", discardedKeys: [] };
+    // Ohne ON CONFLICT: ein Konflikt bricht die Transaktion ab, das Verwerfen oben gilt dann nicht.
+    await tx.insert(licenseCheckPhotos).values({ tenantId: ctx.tenantId, userId: ctx.userId, ...input });
     return { target: "ok", discardedKeys: previous.map((p) => p.key) };
   });
 }
@@ -531,6 +549,7 @@ async function discardPhotos(tx: TenantTx, checkIds: string[]): Promise<string[]
 
 /** Offene, fremde Kontrolle sperren (für die Prüfung). */
 async function lockReviewable(tx: TenantTx, ctx: TenantContext, checkId: string) {
+  await lockCheckPhotos(tx, checkId);
   const [check] = await tx
     .select({ id: licenseChecks.id, userId: licenseChecks.userId })
     .from(licenseChecks)
@@ -636,22 +655,8 @@ export async function purgeDiscardedPhotos(
     await tx
       .delete(licenseCheckPhotos)
       .where(and(inArray(licenseCheckPhotos.storageKey, deleted), isNotNull(licenseCheckPhotos.discardedAt)));
-    await deleteAbandonedChecks(tx);
   });
   return deleted.length;
-}
-
-/** Offene Kontrollen ausgetragener Fahrer ohne (verworfene) Fotos entfernen. RLS: nur Admin/Büro. */
-async function deleteAbandonedChecks(tx: TenantTx): Promise<void> {
-  await tx
-    .delete(licenseChecks)
-    .where(
-      and(
-        eq(licenseChecks.status, "open"),
-        sql`not exists (select 1 from license_drivers d where d.user_id = ${licenseChecks.userId})`,
-        sql`not exists (select 1 from license_check_photos p where p.check_id = ${licenseChecks.id})`,
-      ),
-    );
 }
 
 // --- Verwaltungsseite (Admin/Büro) ---

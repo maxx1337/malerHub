@@ -16,6 +16,7 @@ import type { FileStorage } from "@/server/storage/types";
 import {
   DEFAULT_SETTINGS,
   daysSince,
+  deadlineStart,
   expiresSoon,
   isSubmitted,
   MODULE_ID,
@@ -171,6 +172,16 @@ export function escalationMail(
   };
 }
 
+/** E-Mail der zuständigen Person, wenn sie aktiv ist und eine hat. */
+async function responsibleAddress(tx: TenantTx, userId: string | null): Promise<string | null> {
+  if (!userId) return null;
+  const [person] = await tx
+    .select({ email: users.email, status: users.status })
+    .from(users)
+    .where(eq(users.id, userId));
+  return person?.status === "active" ? (person.email ?? null) : null;
+}
+
 async function claimNotifications(tx: TenantTx, tenantId: string, now: Date): Promise<Claims> {
   const [settingsRow] = await tx.select().from(licenseCheckSettings);
   const settings = settingsRow ?? DEFAULT_SETTINGS;
@@ -244,7 +255,7 @@ async function claimNotifications(tx: TenantTx, tenantId: string, now: Date): Pr
       .map((c) => c.id),
   );
   const waiting = open.filter((c) => !submitted.has(c.id));
-  const age = (c: { createdAt: Date }) => daysSince(c.createdAt, now);
+  const age = (c: { createdAt: Date; rejectedAt: Date | null }) => daysSince(deadlineStart(c), now);
 
   const messages = new Map<string, MessageKind>();
   const want = (userId: string, kind: MessageKind) => {
@@ -278,10 +289,14 @@ async function claimNotifications(tx: TenantTx, tenantId: string, now: Date): Pr
     const ids = waiting.filter((c) => age(c) >= days).map((c) => c.id);
     for (const row of await claim(ids, column)) want(row.userId, "reminder");
   }
-  const escalated = await claim(
-    waiting.filter((c) => age(c) >= settings.escalationDays).map((c) => c.id),
-    "escalatedAt",
-  );
+  // Eskalation nur vermerken, wenn jemand die Mail bekommt; sonst später nachholen.
+  const responsibleEmail = await responsibleAddress(tx, settings.responsibleUserId);
+  const escalated = responsibleEmail
+    ? await claim(
+        waiting.filter((c) => age(c) >= settings.escalationDays).map((c) => c.id),
+        "escalatedAt",
+      )
+    : [];
 
   // Abgelehnt: Hinweis „neu fotografieren“ (bedingt auf den letzten Ablehnungszeitpunkt).
   const rejectedIds = waiting.filter((c) => c.rejectedAt).map((c) => c.id);
@@ -308,15 +323,6 @@ async function claimNotifications(tx: TenantTx, tenantId: string, now: Date): Pr
     "expiryWarnedAt",
   );
   for (const row of expiring) want(row.userId, "expiry");
-
-  let responsibleEmail: string | null = null;
-  if ((escalated.length > 0 || expiring.length > 0) && settings.responsibleUserId) {
-    const [person] = await tx
-      .select({ email: users.email, status: users.status })
-      .from(users)
-      .where(eq(users.id, settings.responsibleUserId));
-    responsibleEmail = person?.status === "active" ? (person.email ?? null) : null;
-  }
 
   return {
     messages,
