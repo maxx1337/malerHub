@@ -24,7 +24,9 @@ export default defineConfig({
   },
   projects: [
     // Baustelle: Android
-    { name: "android", use: { ...devices["Pixel 7"] } },
+    // channel "chromium": voller Browser im neuen Headless-Modus (die Headless-Shell kennt keine
+    // Benachrichtigungen und meldet sie immer als blockiert).
+    { name: "android", use: { ...devices["Pixel 7"], channel: "chromium" } },
   ],
   webServer: [
     {

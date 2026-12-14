@@ -31,12 +31,13 @@ test("ohne Netz zeigt die App die Offline-Seite und einen Hinweis", async ({ pag
 });
 
 test("Dieses Handy: Kamera prüfen und Benachrichtigungen anbieten", async ({ page, context, baseURL }) => {
+  // Headless-Chromium meldet Benachrichtigungen sonst als „blockiert“ (wie nach Ablehnen).
+  await context.grantPermissions(["camera", "notifications"]);
   await signInWithInvite(context, page, "aworker2@example.test", baseURL ?? "");
   await page.getByRole("link", { name: /Dieses Handy/ }).click();
   await expect(page.getByRole("heading", { name: "Dieses Handy" })).toBeVisible();
 
   // Kamera: simuliertes Testbild (playwright.config.ts), keine Galerie-Auswahl.
-  await context.grantPermissions(["camera"]);
   await expect(page.locator('input[type="file"]')).toHaveCount(0);
   await page.getByRole("button", { name: "Kamera öffnen" }).click();
   await page.getByRole("button", { name: "Foto aufnehmen" }).click();
