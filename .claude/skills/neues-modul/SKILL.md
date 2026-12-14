@@ -36,8 +36,8 @@ apps/web/e2e/<modul>.spec.ts               # E2E auf Android-Viewport
 5a. Fotos/Uploads: `CameraCapture` (nur Kamera) → `enqueueUpload(...)` (Outbox, funktioniert ohne Netz). Endpunkt: Route Handler mit `requireUser()` + `readPhotoUpload(request, ctx.userId)` (`src/server/uploads.ts`), Datei über `fileStorage()`, Anzeige nur per signierter URL; `idempotencyKey` als eindeutige Spalte speichern, Wiederholung mit 2xx beantworten (docs/architecture.md → PWA). Benachrichtigungen ohne Personendaten im Text.
 6. Jobs (Erinnerungen): pg-boss-Handler als reine, idempotente Funktionen; in Vitest direkt aufrufen.
 7. Tests: Unit (Use-Cases), RLS, E2E (Pixel-7-Viewport).
-8. Doku: `docs/architecture.md` (Module), ggf. ADR, CLAUDE.md falls Konventionen neu.
+8. Doku: `docs/architecture.md` (Module), ggf. ADR, AGENTS.md falls Konventionen neu.
 
 ## Definition of Done
 
-Siehe CLAUDE.md. Zusätzlich: Worker sieht nur eigene Daten (App-Test **und** RLS-Test).
+Siehe AGENTS.md. Zusätzlich: Worker sieht nur eigene Daten (App-Test **und** RLS-Test).

@@ -7,7 +7,7 @@ import { z } from "zod";
  *   Die Import-API schreibt nur in Staging-Tabellen; erst wenn alle Blöcke eines Laufs da sind,
  *   gilt der Schnappschuss (fehlende Datensätze = in WinWorker gelöscht/inaktiv).
  * - **Datensparsamkeit:** nur Felder, die die App braucht. Neue Felder mit Personenbezug nur
- *   nach Rücksprache (CLAUDE.md, docs/privacy.md).
+ *   nach Rücksprache (AGENTS.md, docs/privacy.md).
  * - Der Mandant ergibt sich aus dem API-Key, nie aus dem Inhalt.
  */
 export const WINWORKER_IMPORT_PATH = "/api/import/winworker/v1";

@@ -19,4 +19,4 @@ Ergebnis als Liste mit ✓/✗ und Belegen (Befehlsausgabe) berichten. Nichts al
 10. **Datenschutz:** keine Personendaten in neuen Logs; Löschfristen/Jobs für neue Daten vorhanden.
 11. **Backup-Restore-Test:** letzter automatischer Restore-Test < 31 Tage und erfolgreich: auf dem Server `jq . /var/lib/malerhub/restore-reports/latest.json` (Bericht verlinken). Ohne erfolgreichen Restore-Test kein Release – `infra/scripts/deploy.sh` bricht sonst ab. Bei Änderungen in `infra/`: `infra/test/smoke.sh` bzw. CI-Job „Infra“ grün.
 12. **Changelog:** `CHANGELOG.md` ergänzt (Was ist neu, was ändert sich für Büro/Baustelle, Migrationen).
-13. **Doku:** CLAUDE.md, docs/ und Skills aktuell.
+13. **Doku:** AGENTS.md, docs/ und Skills aktuell.

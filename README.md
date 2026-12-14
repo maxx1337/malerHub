@@ -1,6 +1,6 @@
 # MalerHub
 
-PWA für Handwerksbetriebe (Büro + Baustelle), mandantenfähig. Einstieg für Entwicklung: [CLAUDE.md](CLAUDE.md).
+PWA für Handwerksbetriebe (Büro + Baustelle), mandantenfähig. Einstieg für Entwicklung: [AGENTS.md](AGENTS.md).
 
 ```bash
 pnpm install
