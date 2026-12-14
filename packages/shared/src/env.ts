@@ -37,6 +37,14 @@ const baseSchema = z.object({
     .string()
     .regex(/^(mailto:|https:\/\/)\S+$/)
     .optional(),
+  /**
+   * Schlüssel für verschlüsselte Felder (z. B. Entra-Client-Secrets), 32 Byte Base64:
+   * `openssl rand -base64 32`. Ohne ihn ist die Microsoft-Anmeldung abgeschaltet.
+   */
+  DATA_ENCRYPTION_KEY: z
+    .string()
+    .refine((v) => Buffer.from(v, "base64").length === 32, "32 Byte Base64")
+    .optional(),
 });
 
 export const serverEnvSchema = baseSchema

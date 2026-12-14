@@ -7,6 +7,7 @@ import {
   type Permission,
 } from "@malerhub/auth";
 import {
+  accounts,
   invitations,
   passkeys,
   ROLE_KEYS,
@@ -113,18 +114,22 @@ export async function createInviteAction(userId: string): Promise<ActionResult<I
   }
 }
 
-/** Handy verloren/gewechselt: Passkeys, Sitzungen und offene Einladungslinks der Person entfernen. */
+/**
+ * Handy verloren/gewechselt: Passkeys, Sitzungen, offene Einladungslinks und
+ * Microsoft-Verknüpfung der Person entfernen.
+ */
 export async function resetLoginAction(userId: string): Promise<ActionResult> {
   const ctx = await guard("invitations.create");
   if (!ctx) return NO_PERMISSION;
   if (!uuid.safeParse(userId).success) return { ok: false, message: "Ungültige Person." };
-  const ofUser = <T extends typeof passkeys | typeof sessions | typeof invitations>(t: T) =>
+  const ofUser = <T extends typeof passkeys | typeof sessions | typeof invitations | typeof accounts>(t: T) =>
     and(eq(t.tenantId, ctx.tenantId), eq(t.userId, userId));
   try {
     const done = await db().withTenant(ctx, async (tx) => {
       if (!(await mayManage(tx, ctx, userId))) return false;
       const p = await tx.delete(passkeys).where(ofUser(passkeys)).returning({ id: passkeys.id });
       const s = await tx.delete(sessions).where(ofUser(sessions)).returning({ id: sessions.id });
+      const a = await tx.delete(accounts).where(ofUser(accounts)).returning({ id: accounts.id });
       const i = await tx
         .delete(invitations)
         .where(and(ofUser(invitations), isNull(invitations.usedAt)))
@@ -133,7 +138,7 @@ export async function resetLoginAction(userId: string): Promise<ActionResult> {
         action: "delete",
         entityType: "login",
         entityId: userId,
-        details: { passkeys: p.length, sessions: s.length, invitations: i.length },
+        details: { passkeys: p.length, sessions: s.length, invitations: i.length, accounts: a.length },
       });
       return true;
     });

@@ -10,13 +10,15 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "invite": "tsx scripts/create-invite.ts"
+    "invite": "tsx scripts/create-invite.ts",
+    "entra": "tsx scripts/configure-entra.ts"
   },
   "dependencies": {
     "@better-auth/passkey": "^1.7.30",
     "@malerhub/db": "workspace:*",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
+    "jose": "^6.3.1",
     "zod": "^4.6.7"
   },
   "devDependencies": {

@@ -39,6 +39,7 @@ Der Strukturtest in `packages/db/test/rls.test.ts` schlägt fehl, wenn eine neue
 
 - `packages/auth/test/*.test.ts`: Einladungen (Hash, 24 h, einmalig, gesperrte Person), Better-Auth-Endpunkte über `auth.handler(new Request(…))`, Sitzung → `TenantContext`. `createTestDatabase()` liefert dafür `t.auth` (Rolle `auth_service`).
 - `packages/db/test/auth.rls.test.ts`: RLS/Grants der Anmelde-Tabellen.
+- `packages/auth/test/entra.test.ts`: Microsoft-Anmeldung gegen einen lokalen Schein-Identitätsanbieter (`node:http`, mit `jose` signierte ID-Tokens, JWKS) – echter Ablauf mit State-Cookie, Nonce, Aussteller/Zielgruppe, Zuordnung nur im Betrieb. Kein Zugriff auf Microsoft.
 - E2E `apps/web/e2e/auth.spec.ts`: kompletter Ablauf mit virtuellem Passkey (Chrome DevTools `WebAuthn.addVirtualAuthenticator`); Einladungslink über `pnpm auth:invite`. Basis-URL ist `localhost` (WebAuthn akzeptiert keine IP-Adressen).
 
 ## PWA testen

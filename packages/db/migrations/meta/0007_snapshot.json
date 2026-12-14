@@ -1,6 +1,6 @@
 {
-  "id": "580be6d3-0ec6-4b1d-a136-1bffecd98505",
-  "prevId": "12d87d3b-9073-497b-9afa-575812edb7c7",
+  "id": "53275d44-8563-4c0e-bc18-aef1ff4e9737",
+  "prevId": "e5703115-a7a2-487c-ab97-64c27b08e2b3",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -302,6 +302,97 @@
             "app_user"
           ],
           "using": "\"audit_log\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin')"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.entra_configs": {
+      "name": "entra_configs",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "directory_id": {
+          "name": "directory_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "client_secret_enc": {
+          "name": "client_secret_enc",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "entra_configs_tenant_id_tenants_id_fk": {
+          "name": "entra_configs_tenant_id_tenants_id_fk",
+          "tableFrom": "entra_configs",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "entra_configs_select_auth_service": {
+          "name": "entra_configs_select_auth_service",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "auth_service"
+          ],
+          "using": "true"
+        },
+        "entra_configs_select_admin": {
+          "name": "entra_configs_select_admin",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"entra_configs\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin')"
         }
       },
       "checkConstraints": {},
@@ -649,148 +740,6 @@
             "app_user"
           ],
           "using": "\"passkeys\".\"tenant_id\" = app_current_tenant_id() and (\"passkeys\".\"user_id\" = app_current_user_id() or app_current_role() in ('admin') or (app_current_role() in ('office') and exists (\n      select 1 from users u where u.id = \"passkeys\".\"user_id\" and u.tenant_id = app_current_tenant_id() and u.role_key <> 'admin')))"
-        }
-      },
-      "checkConstraints": {},
-      "isRLSEnabled": true
-    },
-    "public.push_subscriptions": {
-      "name": "push_subscriptions",
-      "schema": "",
-      "columns": {
-        "id": {
-          "name": "id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true,
-          "default": "gen_random_uuid()"
-        },
-        "tenant_id": {
-          "name": "tenant_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "user_id": {
-          "name": "user_id",
-          "type": "uuid",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "endpoint": {
-          "name": "endpoint",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "p256dh": {
-          "name": "p256dh",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "auth": {
-          "name": "auth",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "push_subscriptions_tenant_user_idx": {
-          "name": "push_subscriptions_tenant_user_idx",
-          "columns": [
-            {
-              "expression": "tenant_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            },
-            {
-              "expression": "user_id",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "with": {},
-          "method": "btree",
-          "concurrently": false
-        }
-      },
-      "foreignKeys": {
-        "push_subscriptions_tenant_id_tenants_id_fk": {
-          "name": "push_subscriptions_tenant_id_tenants_id_fk",
-          "tableFrom": "push_subscriptions",
-          "columnsFrom": [
-            "tenant_id"
-          ],
-          "tableTo": "tenants",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        },
-        "push_subscriptions_user_id_users_id_fk": {
-          "name": "push_subscriptions_user_id_users_id_fk",
-          "tableFrom": "push_subscriptions",
-          "columnsFrom": [
-            "user_id"
-          ],
-          "tableTo": "users",
-          "columnsTo": [
-            "id"
-          ],
-          "onUpdate": "no action",
-          "onDelete": "cascade"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {
-        "push_subscriptions_endpoint_unique": {
-          "name": "push_subscriptions_endpoint_unique",
-          "columns": [
-            "endpoint"
-          ],
-          "nullsNotDistinct": false
-        }
-      },
-      "policies": {
-        "push_subscriptions_select_own": {
-          "name": "push_subscriptions_select_own",
-          "as": "PERMISSIVE",
-          "for": "SELECT",
-          "to": [
-            "app_user"
-          ],
-          "using": "\"push_subscriptions\".\"tenant_id\" = app_current_tenant_id() and \"push_subscriptions\".\"user_id\" = app_current_user_id()"
-        },
-        "push_subscriptions_insert_own": {
-          "name": "push_subscriptions_insert_own",
-          "as": "PERMISSIVE",
-          "for": "INSERT",
-          "to": [
-            "app_user"
-          ],
-          "withCheck": "\"push_subscriptions\".\"tenant_id\" = app_current_tenant_id() and \"push_subscriptions\".\"user_id\" = app_current_user_id()"
-        },
-        "push_subscriptions_delete_own": {
-          "name": "push_subscriptions_delete_own",
-          "as": "PERMISSIVE",
-          "for": "DELETE",
-          "to": [
-            "app_user"
-          ],
-          "using": "\"push_subscriptions\".\"tenant_id\" = app_current_tenant_id() and \"push_subscriptions\".\"user_id\" = app_current_user_id()"
         }
       },
       "checkConstraints": {},

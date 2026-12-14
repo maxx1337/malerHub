@@ -1,7 +1,7 @@
 // @ts-check
 /// <reference lib="webworker" />
 /**
- * Service Worker von MalerHub (bewusst ohne Framework, siehe ADR 0015).
+ * Service Worker von MalerHub (bewusst ohne Framework, siehe ADR 0016).
  *
  * - Statische Dateien (`/_next/static`, `/icons`) werden zwischengespeichert (Cache-first, Hash im Namen).
  * - Seiten kommen immer vom Server (Network-first). Ohne Netz erscheint `/offline.html` (eigenständig).

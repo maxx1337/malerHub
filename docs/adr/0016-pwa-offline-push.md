@@ -1,4 +1,4 @@
-# 0015 PWA: eigener Service Worker, Upload-Outbox in der Seite, Web Push ohne Drittanbieter
+# 0016 PWA: eigener Service Worker, Upload-Outbox in der Seite, Web Push ohne Drittanbieter
 
 **Status:** angenommen (2026-12-14), Umsetzung Strang 3.
 
