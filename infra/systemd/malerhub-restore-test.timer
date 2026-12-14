@@ -1,0 +1,11 @@
+[Unit]
+Description=MalerHub: monatlicher Restore-Test
+
+[Timer]
+OnCalendar=*-*-01 04:00:00
+Persistent=true
+RandomizedDelaySec=30m
+Unit=malerhub-job@restore-test.service
+
+[Install]
+WantedBy=timers.target

@@ -3,7 +3,7 @@
 Mobile Web-App (PWA) für Handwerksbetriebe: Büro und Baustelle. Erster Pilot ist ein Malerbetrieb (~20 Mitarbeitende); später Lizenzierung an weitere Betriebe.
 **Mandantenfähig von Anfang an** (ein Tenant pro Betrieb). Keine betriebsspezifische Logik im Code – das gehört in Konfiguration/Daten, nie ins Repo.
 
-Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/security.md), [docs/privacy.md](docs/privacy.md), [docs/testing.md](docs/testing.md), Entscheidungen in [docs/adr/](docs/adr/README.md).
+Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/security.md), [docs/operations.md](docs/operations.md), [docs/backup.md](docs/backup.md), [docs/privacy.md](docs/privacy.md), [docs/testing.md](docs/testing.md), Entscheidungen in [docs/adr/](docs/adr/README.md).
 
 ## Nicht verhandelbar
 
@@ -57,6 +57,8 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/s
 | Import-API-Schlüssel (Betreiber) | `MIGRATION_DATABASE_URL=… pnpm db:import-key --tenant <slug> --create "Büro"` (`--list`, `--revoke <präfix>`) |
 | Microsoft-Anmeldung für Betrieb einrichten | `ENTRA_CLIENT_SECRET=… MIGRATION_DATABASE_URL=… pnpm auth:entra --tenant <slug> --directory-id <uuid> --client-id <id>` (`--disable` schaltet ab) |
 | WinWorker-Sync (Mock, nichts senden) | `pnpm --filter @malerhub/sync-winworker start --dry-run` |
+| Infra-Smoke-Test (Docker: Stack, Backup, Restore) | `infra/test/smoke.sh` |
+| Deployment (auf dem Server) | `infra/scripts/deploy.sh` – siehe docs/operations.md |
 
 Lokale DB zurücksetzen: `.pgdata/` löschen, `pnpm dev` migriert und seedet neu.
 Lokal anmelden: bei laufendem `pnpm dev` z. B. `MIGRATION_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:54329/postgres pnpm auth:invite --tenant muster-maler --email aoffice@example.test`, Link im Browser öffnen (Passkey per Chrome-DevTools → WebAuthn simulierbar).

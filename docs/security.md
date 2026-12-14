@@ -10,10 +10,10 @@
 | Rolle | Zweck |
 |---|---|
 | `app_user` | NOLOGIN-Gruppenrolle, Träger aller Policies und `GRANT`s. Kein Superuser, kein `BYPASSRLS`. Angelegt in Migration 0000. |
-| Login-Rolle der App (z. B. `app_login`) | `LOGIN`, Mitglied von `app_user` (`GRANT app_user TO app_login`), sonst keine Rechte. Steht in `DATABASE_URL`. Anlage mit Passwort durch den Betrieb (Strang 5), nicht per Migration. |
+| Login-Rolle der App (z. B. `app_login`) | `LOGIN`, Mitglied von `app_user` (`GRANT app_user TO app_login`), sonst keine Rechte. Steht in `DATABASE_URL`. Anlage mit Passwort durch `infra/postgres/bin/mh-db-roles`, nicht per Migration ([operations.md](operations.md)). |
 | `auth_service` | NOLOGIN-Gruppenrolle der Anmeldeschicht (Better Auth, [ADR 0014](adr/0014-anmeldung.md)). Ohne Mandanten-Kontext, aber nur Anmelde-Tabellen und wenige Spalten von `users`/`tenants`. Angelegt in Migration 0003. Die Login-Rolle der App braucht `GRANT auth_service TO app_login`. |
 | `import_service` | NOLOGIN-Gruppenrolle der Import-API ([ADR 0016](adr/0016-import-api.md)). Findet den API-Schlüssel (Hash) ohne Mandanten-Kontext, arbeitet danach nur im Mandanten des Schlüssels auf `import_runs`/`import_staging_rows`. Angelegt in Migration 0009. Die Login-Rolle der App braucht `GRANT import_service TO app_login`. |
-| Owner-/Migrationsrolle | Besitzt die Tabellen, führt Migrationen und Seed aus (`MIGRATION_DATABASE_URL`). Wegen `FORCE RLS` sieht sie ohne `BYPASSRLS` keine Zeilen; Festlegung in Strang 5 (offen). |
+| Owner-/Migrationsrolle (`app_owner`) | Besitzt Datenbank und Tabellen, führt Migrationen und `pg_dump` aus (`MIGRATION_DATABASE_URL`). In Produktion `BYPASSRLS`, kein Superuser ([ADR 0018](adr/0018-backups-pgbackrest.md)). |
 
 Der Postgres-CI-Job verbindet die App-Sicht der Tests über eine solche Login-Rolle (`app_login`) – wie in Produktion.
 
@@ -67,7 +67,8 @@ Regeln:
 ## HTTP
 
 - Sicherheits-Header und CSP in `apps/web/next.config.ts` (CSP, `nosniff`, `frame-ancestors 'none'`, Referrer-Policy, Permissions-Policy: Kamera ja, Standort nein). E2E prüft die Header.
-- TODO Strang 5: nonce-basierte CSP ohne `'unsafe-inline'`; HSTS über Caddy.
+- HSTS (2 Jahre, `includeSubDomains`, ohne `preload`) setzt Caddy (`infra/caddy/Caddyfile`); der Smoke-Test prüft HSTS, CSP und HTTP→HTTPS.
+- TODO: nonce-basierte CSP ohne `'unsafe-inline'`.
 - Rate Limiting auf Auth-Endpunkten: Better Auth (Speicher, in Produktion an; Einladung starten: 10 pro 5 min). Import-API (`/api/import/winworker/v1`): 120/min je IP, 60/min je Schlüssel, Body max. 1 MB (Speicher, pro Instanz).
 - Service Worker (`/sw.js`): `Cache-Control: no-cache`, speichert keine Seiten/API-Antworten; Push-Klicks öffnen nur Pfade der eigenen App.
 
@@ -86,6 +87,6 @@ Regeln:
 
 - Renovate (`renovate.json`), `pnpm audit --prod` in CI.
 
-## Betrieb (Strang 5)
+## Betrieb
 
-Postgres nie öffentlich; Hetzner-Firewall nur 80/443 (+ SSH mit Key); Caddy mit automatischem HTTPS/HSTS.
+Postgres nie öffentlich (kein veröffentlichter Port, App-Netz `internal`); Hetzner-Cloud-Firewall nur 80/443 (+ SSH mit Key, feste IPs); Caddy mit automatischem HTTPS/HSTS; Container ohne Capabilities, `no-new-privileges`, App-Dateisystem schreibgeschützt. Details: [operations.md](operations.md), Backups: [backup.md](backup.md).

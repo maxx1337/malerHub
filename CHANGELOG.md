@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- Betrieb: Docker Compose für Produktion (Caddy mit HTTPS/HSTS, App, Postgres 17), Datenbank-Rollen (`app_owner`, `app_login`), pgBackRest (WAL-Archiv, PITR) und täglicher verschlüsselter `pg_dump` nach Hetzner Object Storage, monatlicher automatischer Restore-Test mit Bericht, Deploy-Skript, systemd-Timer, Smoke-Test in CI. Für Büro/Baustelle ändert sich nichts.
 - PWA (Strang 3): Manifest und Icons, Service Worker mit Offline-Seite (cacht nur statische Dateien), Upload-Outbox in IndexedDB (Dexie) mit Wiederholung und Idempotency-Key, Kamera-Komponente ohne Galerie und ohne EXIF, Web Push (VAPID, Erlaubnis nur nach Tipp, iPhone-Hinweis, Testnachricht), Seite „Dieses Handy“, Abmelden räumt Push-Abo und wartende Fotos auf. Neue Tabelle `push_subscriptions` (RLS: nur eigene). Neue Env (optional): `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`.
 
 - Import-API für den WinWorker-Sync (`POST /api/import/winworker/v1`): API-Schlüssel pro Betrieb (nur Hash, Betreiber-Skript `pnpm db:import-key`), Rolle `import_service` mit RLS, Staging-Tabellen mit Schnappschuss-Regeln (idempotent, `held` bei starker Schrumpfung, Aufbewahrung nur neuester Stand), Rate Limit, Body-Limit.
