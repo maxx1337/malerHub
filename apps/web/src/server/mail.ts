@@ -22,6 +22,11 @@ export function createLogMailer(log: (line: string) => void = console.info): Mai
   };
 }
 
+/** Mailer laut `MAIL_TRANSPORT` (derzeit nur `log`). Neuer Anbieter: hier auswählen. */
+export function mailer(): Mailer {
+  return createLogMailer();
+}
+
 /** Für Tests: sammelt Nachrichten. */
 export function createFakeMailer(): Mailer & { sent: MailMessage[] } {
   const sent: MailMessage[] = [];

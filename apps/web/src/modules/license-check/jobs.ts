@@ -1,20 +1,19 @@
 import {
   licenseCheckPhotos,
-  licenseCheckSettings,
   licenseChecks,
   licenseDrivers,
   pushSubscriptions,
   type TenantTx,
   users,
 } from "@malerhub/db";
-import { and, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { errorName } from "@/lib/error-name";
 import type { PushMessage } from "@/lib/push/subscription";
 import type { JobsDatabase } from "@/server/db";
 import type { Mailer } from "@/server/mail";
 import type { PushSender } from "@/server/push-delivery";
 import type { FileStorage } from "@/server/storage/types";
 import {
-  DEFAULT_SETTINGS,
   daysSince,
   deadlineStart,
   expiresSoon,
@@ -23,6 +22,7 @@ import {
   needsNewCheck,
   today,
 } from "./domain";
+import { deletePhotoFiles, latestApprovedByUser, loadSettings, sidesByCheck } from "./queries";
 
 /**
  * Job „Führerscheinkontrolle“ (pg-boss, z. B. alle 30 Minuten). Idempotent: jede Benachrichtigung
@@ -103,8 +103,6 @@ export async function runLicenseCheckTick(deps: LicenseJobDeps): Promise<TickSum
   return summary;
 }
 
-const errorName = (error: unknown) => (error instanceof Error ? error.name : "unbekannt");
-
 interface Claims {
   messages: Map<string, MessageKind>;
   escalated: number;
@@ -183,8 +181,7 @@ async function responsibleAddress(tx: TenantTx, userId: string | null): Promise<
 }
 
 async function claimNotifications(tx: TenantTx, tenantId: string, now: Date): Promise<Claims> {
-  const [settingsRow] = await tx.select().from(licenseCheckSettings);
-  const settings = settingsRow ?? DEFAULT_SETTINGS;
+  const settings = await loadSettings(tx);
   const day = today(now);
 
   // Fahrer mit aktiver Anmeldung (gesperrte Personen bekommen nichts).
@@ -196,27 +193,13 @@ async function claimNotifications(tx: TenantTx, tenantId: string, now: Date): Pr
   const driverIds = drivers.map((d) => d.userId);
   if (driverIds.length === 0) return emptyClaims();
 
-  const approved = await tx
-    .selectDistinctOn([licenseChecks.userId], {
-      id: licenseChecks.id,
-      userId: licenseChecks.userId,
-      checkedOn: licenseChecks.checkedOn,
-      licenseExpiresOn: licenseChecks.licenseExpiresOn,
-      expiryWarnedAt: licenseChecks.expiryWarnedAt,
-    })
-    .from(licenseChecks)
-    .where(and(eq(licenseChecks.status, "approved"), inArray(licenseChecks.userId, driverIds)))
-    .orderBy(licenseChecks.userId, desc(licenseChecks.checkedOn), desc(licenseChecks.updatedAt));
-  const approvedByUser = new Map(approved.map((a) => [a.userId, a]));
+  const approvedByUser = await latestApprovedByUser(tx, driverIds);
+  const approved = [...approvedByUser.values()];
 
   // 1. Fällige Kontrollen anlegen (eindeutiger Index: höchstens eine offene je Person).
   const due = driverIds.filter((userId) => {
     const latest = approvedByUser.get(userId);
-    return needsNewCheck(
-      latest ? { checkedOn: latest.checkedOn ?? day, licenseExpiresOn: latest.licenseExpiresOn } : undefined,
-      settings.intervalMonths,
-      day,
-    );
+    return needsNewCheck(latest, settings.intervalMonths, day);
   });
   const created =
     due.length === 0
@@ -232,29 +215,11 @@ async function claimNotifications(tx: TenantTx, tenantId: string, now: Date): Pr
     .select()
     .from(licenseChecks)
     .where(and(eq(licenseChecks.status, "open"), inArray(licenseChecks.userId, driverIds)));
-  const photoRows =
-    open.length === 0
-      ? []
-      : await tx
-          .select({ checkId: licenseCheckPhotos.checkId, side: licenseCheckPhotos.side })
-          .from(licenseCheckPhotos)
-          .where(
-            and(
-              inArray(
-                licenseCheckPhotos.checkId,
-                open.map((c) => c.id),
-              ),
-              isNull(licenseCheckPhotos.discardedAt),
-            ),
-          );
-  const submitted = new Set(
-    open
-      .filter((c) =>
-        isSubmitted({ sides: new Set(photoRows.filter((p) => p.checkId === c.id).map((p) => p.side)) }),
-      )
-      .map((c) => c.id),
+  const sides = await sidesByCheck(
+    tx,
+    open.map((c) => c.id),
   );
-  const waiting = open.filter((c) => !submitted.has(c.id));
+  const waiting = open.filter((c) => !isSubmitted({ sides: sides.get(c.id) ?? new Set() }));
   const age = (c: { createdAt: Date; rejectedAt: Date | null }) => daysSince(deadlineStart(c), now);
 
   const messages = new Map<string, MessageKind>();
@@ -355,31 +320,17 @@ async function deleteDiscardedAndOrphanedPhotos(
       .select({ key: licenseCheckPhotos.storageKey, discardedAt: licenseCheckPhotos.discardedAt })
       .from(licenseCheckPhotos),
   );
-  const discarded = rows.filter((r) => r.discardedAt).map((r) => r.key);
   const known = new Set(rows.map((r) => r.key));
-  const deleted: string[] = [];
-  for (const key of discarded) {
-    try {
-      await deps.storage.delete(key);
-      deleted.push(key);
-    } catch (error) {
-      console.warn(`Führerscheinkontrolle: Foto konnte nicht gelöscht werden (${errorName(error)})`);
-    }
-  }
-  if (deleted.length > 0) {
-    await deps.jobs.withTenant(tenantId, (tx) =>
-      tx
-        .delete(licenseCheckPhotos)
-        .where(
-          and(inArray(licenseCheckPhotos.storageKey, deleted), isNotNull(licenseCheckPhotos.discardedAt)),
-        ),
-    );
-  }
+  const deleted = await deletePhotoFiles(
+    deps.storage,
+    rows.filter((r) => r.discardedAt).map((r) => r.key),
+    (fn) => deps.jobs.withTenant(tenantId, fn),
+  );
   let orphans = 0;
   for (const object of await deps.storage.list(storagePrefix(tenantId))) {
     if (known.has(object.key) || now.getTime() - object.lastModified.getTime() < ORPHAN_AFTER_MS) continue;
     await deps.storage.delete(object.key);
     orphans++;
   }
-  return deleted.length + orphans;
+  return deleted + orphans;
 }

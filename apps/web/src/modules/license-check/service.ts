@@ -10,7 +10,7 @@ import {
   users,
   writeAudit,
 } from "@malerhub/db";
-import { and, asc, desc, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type * as z from "zod";
 import type { FileStorage } from "@/server/storage/types";
 import {
@@ -28,6 +28,14 @@ import {
   type settingsInput,
   today,
 } from "./domain";
+import {
+  type ApprovedFacts,
+  approvedFacts,
+  deletePhotoFiles,
+  latestApprovedByUser,
+  loadSettings,
+  sidesByCheck,
+} from "./queries";
 
 /**
  * Anwendungsfälle der Führerscheinkontrolle. Erste Schicht: `authorize` (Rolle) und Besitzprüfung;
@@ -36,62 +44,6 @@ import {
  */
 
 type Side = "front" | "back";
-
-export interface ApprovedFacts {
-  checkedOn: string;
-  reviewerName: string;
-  licenseClasses: string[];
-  licenseExpiresOn: string | null;
-}
-
-export async function loadSettings(tx: TenantTx): Promise<LicenseSettings> {
-  const [row] = await tx.select().from(licenseCheckSettings);
-  return row ?? DEFAULT_SETTINGS;
-}
-
-/** Nicht verworfene Fotoseiten je Kontrolle. */
-async function sidesByCheck(tx: TenantTx, checkIds: string[]): Promise<Map<string, Set<Side>>> {
-  const map = new Map<string, Set<Side>>();
-  if (checkIds.length === 0) return map;
-  const rows = await tx
-    .select({ checkId: licenseCheckPhotos.checkId, side: licenseCheckPhotos.side })
-    .from(licenseCheckPhotos)
-    .where(and(inArray(licenseCheckPhotos.checkId, checkIds), isNull(licenseCheckPhotos.discardedAt)));
-  for (const r of rows) {
-    const set = map.get(r.checkId) ?? new Set<Side>();
-    set.add(r.side);
-    map.set(r.checkId, set);
-  }
-  return map;
-}
-
-/** Letzte geprüfte Kontrolle je Person (sichtbar nach RLS). */
-async function latestApprovedByUser(tx: TenantTx, userIds?: string[]): Promise<Map<string, ApprovedFacts>> {
-  const rows = await tx
-    .selectDistinctOn([licenseChecks.userId], {
-      userId: licenseChecks.userId,
-      checkedOn: licenseChecks.checkedOn,
-      reviewerName: licenseChecks.reviewerName,
-      licenseClasses: licenseChecks.licenseClasses,
-      licenseExpiresOn: licenseChecks.licenseExpiresOn,
-    })
-    .from(licenseChecks)
-    .where(
-      and(eq(licenseChecks.status, "approved"), userIds ? inArray(licenseChecks.userId, userIds) : undefined),
-    )
-    .orderBy(licenseChecks.userId, desc(licenseChecks.checkedOn), desc(licenseChecks.updatedAt));
-  return new Map(
-    rows.map((r) => [
-      r.userId,
-      {
-        checkedOn: r.checkedOn ?? "",
-        reviewerName: r.reviewerName ?? "",
-        licenseClasses: r.licenseClasses ?? [],
-        licenseExpiresOn: r.licenseExpiresOn,
-      },
-    ]),
-  );
-}
 
 /** Neue offene Kontrolle anlegen, falls fällig (idempotent über den eindeutigen Index). */
 async function ensureOpenCheck(
@@ -153,7 +105,10 @@ export async function overview(
       tx,
       open.map((c) => c.id),
     );
-    const approved = await latestApprovedByUser(tx);
+    const approved = await latestApprovedByUser(
+      tx,
+      drivers.map((d) => d.userId),
+    );
     const openByUser = new Map(open.map((c) => [c.userId, c]));
     const day = today(now);
 
@@ -183,7 +138,7 @@ export async function overview(
         state,
         openCheckId: check?.id ?? null,
         openSince: check?.createdAt ?? null,
-        latestApproved: latest,
+        latestApproved: approvedFacts(latest),
         expiresSoon: latest ? expiresSoon(latest.licenseExpiresOn, settings.expiryWarningDays, day) : false,
         missingClasses: latest ? missingClasses(d.requiredClasses, latest.licenseClasses) : [],
       };
@@ -237,7 +192,6 @@ export async function myCheck(
       .where(and(eq(licenseChecks.userId, ctx.userId), eq(licenseChecks.status, "open")));
     const latest = (await latestApprovedByUser(tx, [ctx.userId])).get(ctx.userId) ?? null;
     // Die Fristen stehen nur für Büro lesbar in den Einstellungen; für die eigene Ansicht reichen Standardwerte.
-    const settings = DEFAULT_SETTINGS;
     let check: MyCheck["check"] = null;
     if (open) {
       const sides = (await sidesByCheck(tx, [open.id])).get(open.id) ?? new Set<Side>();
@@ -251,7 +205,7 @@ export async function myCheck(
             rejectionReason: open.rejectionReason,
             sides,
           },
-          settings,
+          DEFAULT_SETTINGS,
           now,
         ),
         rejectionReason: open.rejectionReason,
@@ -261,9 +215,9 @@ export async function myCheck(
     return {
       requiredClasses: driver.requiredClasses,
       check,
-      latestApproved: latest,
+      latestApproved: approvedFacts(latest),
       expiresSoon: latest
-        ? expiresSoon(latest.licenseExpiresOn, settings.expiryWarningDays, today(now))
+        ? expiresSoon(latest.licenseExpiresOn, DEFAULT_SETTINGS.expiryWarningDays, today(now))
         : false,
     };
   });
@@ -511,7 +465,12 @@ export async function reviewData(
       });
     }
     const latest = (await latestApprovedByUser(tx, [row.userId])).get(row.userId) ?? null;
-    return { ...row, requiredClasses: driver?.requiredClasses ?? [], photos, latestApproved: latest };
+    return {
+      ...row,
+      requiredClasses: driver?.requiredClasses ?? [],
+      photos,
+      latestApproved: approvedFacts(latest),
+    };
   });
 }
 
@@ -635,28 +594,13 @@ export async function rejectCheck(
  * Verworfene Fotos endgültig löschen: erst die Datei, dann die Zeile. Schlägt das Löschen einer
  * Datei fehl, bleibt die Zeile stehen und der Job versucht es erneut. Gibt die Zahl gelöschter zurück.
  */
-export async function purgeDiscardedPhotos(
+export function purgeDiscardedPhotos(
   db: AppDatabase,
   ctx: TenantContext,
   storage: FileStorage,
   keys: string[],
 ): Promise<number> {
-  const deleted: string[] = [];
-  for (const key of keys) {
-    try {
-      await storage.delete(key);
-      deleted.push(key);
-    } catch {
-      console.warn("Foto konnte nicht gelöscht werden; der Aufräum-Job versucht es erneut.");
-    }
-  }
-  if (deleted.length === 0) return 0;
-  await db.withTenant(ctx, async (tx) => {
-    await tx
-      .delete(licenseCheckPhotos)
-      .where(and(inArray(licenseCheckPhotos.storageKey, deleted), isNotNull(licenseCheckPhotos.discardedAt)));
-  });
-  return deleted.length;
+  return deletePhotoFiles(storage, keys, (fn) => db.withTenant(ctx, fn));
 }
 
 // --- Verwaltungsseite (Admin/Büro) ---

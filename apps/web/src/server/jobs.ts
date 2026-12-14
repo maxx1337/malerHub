@@ -1,14 +1,15 @@
 import "server-only";
+import { errorName } from "@/lib/error-name";
 import { runLicenseCheckTick } from "@/modules/license-check/jobs";
 import { runCleanup } from "./cleanup-job";
 import { jobsDb, newJobQueue, type PgBoss } from "./db";
 import { serverEnv } from "./env";
-import { createLogMailer } from "./mail";
+import { mailer } from "./mail";
 import { webPushSender } from "./push";
 import { fileStorage } from "./storage";
 
 /**
- * Hintergrund-Jobs mit pg-boss (ADR 0018). Läuft im App-Prozess (gestartet aus `instrumentation.ts`),
+ * Hintergrund-Jobs mit pg-boss (ADR 0019). Läuft im App-Prozess (gestartet aus `instrumentation.ts`),
  * pg-boss sorgt dafür, dass jeder geplante Lauf auch bei mehreren Instanzen nur einmal ausgeführt wird.
  * Handler sind reine, idempotente Funktionen (in Vitest direkt getestet).
  */
@@ -19,8 +20,6 @@ export const QUEUES = {
 
 const TZ = "Europe/Berlin";
 const globalForJobs = globalThis as unknown as { __malerhubJobs?: Promise<PgBoss | null> };
-
-const errorName = (error: unknown) => (error instanceof Error ? error.name : "unbekannt");
 
 async function start(): Promise<PgBoss> {
   const env = serverEnv();
@@ -38,7 +37,7 @@ async function start(): Promise<PgBoss> {
     const summary = await runLicenseCheckTick({
       jobs: jobsDb(),
       storage: fileStorage(),
-      mailer: createLogMailer(),
+      mailer: mailer(),
       push: webPushSender(),
       appUrl: env.APP_URL,
     });
@@ -68,7 +67,7 @@ export function startJobsIfEnabled(): Promise<PgBoss | null> {
 
 /** Führerschein-Lauf sofort anstoßen (z. B. nach dem Eintragen eines Fahrers). Ohne Jobs: nichts. */
 export async function triggerLicenseCheckRun(): Promise<void> {
-  const boss = await (globalForJobs.__malerhubJobs ?? Promise.resolve(null));
+  const boss = await globalForJobs.__malerhubJobs;
   if (!boss) return;
   try {
     // Mehrfaches Anstoßen innerhalb einer Minute ergibt einen Lauf.
