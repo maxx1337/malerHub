@@ -1,0 +1,5 @@
+ALTER TABLE "license_checks" DROP CONSTRAINT "license_checks_user_id_users_id_fk";
+--> statement-breakpoint
+ALTER TABLE "license_checks" ADD CONSTRAINT "license_checks_user_id_users_id_fk" FOREIGN KEY ("user_id") REFERENCES "public"."users"("id") ON DELETE no action ON UPDATE no action;--> statement-breakpoint
+CREATE POLICY "import_runs_update_admin" ON "import_runs" AS PERMISSIVE FOR UPDATE TO "app_user" USING ("import_runs"."tenant_id" = app_current_tenant_id() and app_current_role() in ('admin') and "import_runs"."status" = 'held') WITH CHECK ("import_runs"."tenant_id" = app_current_tenant_id() and "import_runs"."status" = 'complete');--> statement-breakpoint
+CREATE POLICY "import_runs_delete_admin" ON "import_runs" AS PERMISSIVE FOR DELETE TO "app_user" USING ("import_runs"."tenant_id" = app_current_tenant_id() and app_current_role() in ('admin') and "import_runs"."status" <> 'receiving');

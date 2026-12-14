@@ -127,6 +127,20 @@
       "when": 1797238339289,
       "tag": "0017_fuehrerschein_aufbewahrung",
       "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1797250762355,
+      "tag": "0018_betriebs_admin",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1797250776898,
+      "tag": "0019_betriebs_admin_rechte",
+      "breakpoints": true
     }
   ]
 }

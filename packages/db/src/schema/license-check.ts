@@ -124,9 +124,11 @@ export const licenseChecks = pgTable(
     tenantId: uuid("tenant_id")
       .notNull()
       .references(() => tenants.id, { onDelete: "cascade" }),
+    // Kein Kaskadenlöschen: Prüfnachweise haben eine Aufbewahrungsfrist (docs/privacy.md). Wer noch
+    // Kontrollen hat, kann nicht gelöscht werden (nur gesperrt); der Aufräum-Job löscht sie nach Fristende.
     userId: uuid("user_id")
       .notNull()
-      .references(() => users.id, { onDelete: "cascade" }),
+      .references(() => users.id),
     status: text("status", { enum: ["open", "approved"] })
       .notNull()
       .default("open"),
