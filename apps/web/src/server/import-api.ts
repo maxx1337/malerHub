@@ -54,8 +54,17 @@ async function readLimited(req: Request, max: number): Promise<string | null> {
  * Antworten enthalten nie Inhalte; Logs nur Fehlerart, keine Personendaten.
  */
 export async function handleWinworkerImport(req: Request): Promise<Response> {
-  // Hinter Caddy: erste Adresse aus X-Forwarded-For (Caddy setzt sie).
-  const ip = req.headers.get("x-forwarded-for")?.split(",")[0]?.trim() || "unbekannt";
+  try {
+    return await handle(req);
+  } catch {
+    console.error("import: Verarbeitung fehlgeschlagen");
+    return json(500, { error: "internal" });
+  }
+}
+
+async function handle(req: Request): Promise<Response> {
+  // Hinter Caddy: letzte Adresse in X-Forwarded-For (vom eigenen Proxy angehängt, nicht vom Client fälschbar).
+  const ip = req.headers.get("x-forwarded-for")?.split(",").at(-1)?.trim() || "unbekannt";
   const ipWait = limits().ip.hit(ip);
   if (ipWait !== null) return tooMany(ipWait);
 
@@ -64,6 +73,9 @@ export async function handleWinworkerImport(req: Request): Promise<Response> {
   const keyHash = hashImportKey(key);
   const keyWait = limits().key.hit(keyHash);
   if (keyWait !== null) return tooMany(keyWait);
+  // Schlüssel prüfen, bevor der Body gelesen und geparst wird (kein Aufwand für Unbekannte).
+  if (!(await importDb().withImportKey(keyHash, async () => true)))
+    return json(401, { error: "unauthorized" });
 
   const body = await readLimited(req, MAX_BODY_BYTES);
   if (body === null) return json(413, { error: "payload_too_large" });
@@ -81,25 +93,20 @@ export async function handleWinworkerImport(req: Request): Promise<Response> {
   }
   const { runId, entity, chunk, rows } = batch.data;
 
-  try {
-    const result = await importDb().withImportKey(keyHash, (tx, tenantId) =>
-      receiveChunk(tx, tenantId, {
-        runId,
-        entity,
-        index: chunk.index,
-        total: chunk.total,
-        rows: rows.map((r) => ({ externalId: r.externalId, data: r })),
-      }),
-    );
-    if (result === null) return json(401, { error: "unauthorized" });
-    if (result.kind === "conflict") return json(409, { error: "chunk_total_mismatch" });
-    return json(200, {
-      status: result.status,
-      receivedChunks: result.receivedChunks,
-      totalChunks: result.totalChunks,
-    });
-  } catch {
-    console.error("import: Verarbeitung fehlgeschlagen");
-    return json(500, { error: "internal" });
-  }
+  const result = await importDb().withImportKey(keyHash, (tx, tenantId) =>
+    receiveChunk(tx, tenantId, {
+      runId,
+      entity,
+      index: chunk.index,
+      total: chunk.total,
+      rows: rows.map((r) => ({ externalId: r.externalId, data: r })),
+    }),
+  );
+  if (result === null) return json(401, { error: "unauthorized" });
+  if (result.kind === "conflict") return json(409, { error: "chunk_total_mismatch" });
+  return json(200, {
+    status: result.status,
+    receivedChunks: result.receivedChunks,
+    totalChunks: result.totalChunks,
+  });
 }

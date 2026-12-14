@@ -1,5 +1,5 @@
 {
-  "id": "0999c741-913e-48a3-bb8e-a5788d329301",
+  "id": "f9e28ce9-a244-4a3e-8463-c232a5c2079c",
   "prevId": "fec9affd-e5f1-4172-9bfb-1d95ac0c5d69",
   "version": "7",
   "dialect": "postgresql",
@@ -415,8 +415,8 @@
           "to": [
             "app_user"
           ],
-          "using": "\"import_api_keys\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin')",
-          "withCheck": "\"import_api_keys\".\"tenant_id\" = app_current_tenant_id()"
+          "using": "\"import_api_keys\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin') and \"import_api_keys\".\"revoked_at\" is null",
+          "withCheck": "\"import_api_keys\".\"tenant_id\" = app_current_tenant_id() and \"import_api_keys\".\"revoked_at\" is not null"
         },
         "import_api_keys_select_import_service": {
           "name": "import_api_keys_select_import_service",
@@ -425,7 +425,7 @@
           "to": [
             "import_service"
           ],
-          "using": "\"import_api_keys\".\"revoked_at\" is null"
+          "using": "\"import_api_keys\".\"revoked_at\" is null and (app_current_tenant_id() is null or \"import_api_keys\".\"tenant_id\" = app_current_tenant_id())"
         }
       },
       "checkConstraints": {},

@@ -45,18 +45,19 @@ export const importApiKeys = pgTable(
       to: appUser,
       using: sql`${ownTenant(t.tenantId)} and ${roleIn("admin")}`,
     }),
-    // Widerrufen durch Admin (GRANT nur auf revoked_at).
+    // Widerrufen durch Admin (GRANT nur auf revoked_at), nur gültige Schlüssel, kein Zurücknehmen.
     pgPolicy("import_api_keys_update_admin", {
       for: "update",
       to: appUser,
-      using: sql`${ownTenant(t.tenantId)} and ${roleIn("admin")}`,
-      withCheck: ownTenant(t.tenantId),
+      using: sql`${ownTenant(t.tenantId)} and ${roleIn("admin")} and ${t.revokedAt} is null`,
+      withCheck: sql`${ownTenant(t.tenantId)} and ${t.revokedAt} is not null`,
     }),
-    // Schlüssel-Suche vor dem Mandanten-Kontext: nur gültige Schlüssel (GRANT nur id, tenant_id, key_hash, revoked_at).
+    // Schlüssel-Suche vor dem Mandanten-Kontext: nur gültige Schlüssel (GRANT nur id, tenant_id, key_hash,
+    // revoked_at); sobald der Mandant gesetzt ist, nur noch dessen Schlüssel.
     pgPolicy("import_api_keys_select_import_service", {
       for: "select",
       to: importService,
-      using: sql`${t.revokedAt} is null`,
+      using: sql`${t.revokedAt} is null and (${currentTenantId} is null or ${ownTenant(t.tenantId)})`,
     }),
   ],
 ).enableRLS();

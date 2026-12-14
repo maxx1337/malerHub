@@ -60,7 +60,13 @@ const HOLD_MIN_PREVIOUS_ROWS = 10;
 export async function receiveChunk(tx: TenantTx, tenantId: string, input: ChunkInput): Promise<ChunkResult> {
   await tx
     .delete(importRuns)
-    .where(and(eq(importRuns.status, "receiving"), lt(importRuns.createdAt, sql`now() - ${STALE_AFTER}`)));
+    .where(
+      and(
+        eq(importRuns.tenantId, tenantId),
+        eq(importRuns.status, "receiving"),
+        lt(importRuns.createdAt, sql`now() - ${STALE_AFTER}`),
+      ),
+    );
 
   await tx
     .insert(importRuns)
@@ -69,7 +75,13 @@ export async function receiveChunk(tx: TenantTx, tenantId: string, input: ChunkI
   const [run] = await tx
     .select()
     .from(importRuns)
-    .where(and(eq(importRuns.runId, input.runId), eq(importRuns.entity, input.entity)))
+    .where(
+      and(
+        eq(importRuns.tenantId, tenantId),
+        eq(importRuns.runId, input.runId),
+        eq(importRuns.entity, input.entity),
+      ),
+    )
     .for("update");
   if (!run) throw new Error("Import-Lauf nicht gefunden");
   if (run.chunksTotal !== input.total) return { kind: "conflict" };
@@ -103,7 +115,13 @@ export async function receiveChunk(tx: TenantTx, tenantId: string, input: ChunkI
   const [previous] = await tx
     .select({ id: importRuns.id, rowCount: importRuns.rowCount })
     .from(importRuns)
-    .where(and(eq(importRuns.entity, run.entity), eq(importRuns.status, "complete")))
+    .where(
+      and(
+        eq(importRuns.tenantId, tenantId),
+        eq(importRuns.entity, run.entity),
+        eq(importRuns.status, "complete"),
+      ),
+    )
     .orderBy(desc(importRuns.completedAt))
     .limit(1);
   const held =
@@ -121,6 +139,7 @@ export async function receiveChunk(tx: TenantTx, tenantId: string, input: ChunkI
     .delete(importRuns)
     .where(
       and(
+        eq(importRuns.tenantId, tenantId),
         eq(importRuns.entity, run.entity),
         ne(importRuns.id, run.id),
         ne(importRuns.status, "receiving"),

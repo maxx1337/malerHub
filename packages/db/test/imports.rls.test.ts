@@ -90,8 +90,8 @@ describe("RLS import_service", () => {
     expect(seen?.runs.every((r) => r.tenantId === SEED.tenants.a.id)).toBe(true);
     expect(seen?.rows.every((r) => r.tenantId === SEED.tenants.a.id)).toBe(true);
     expect(seen?.tenants).toEqual([{ id: SEED.tenants.a.id }]);
-    // Schlüssel-Suche braucht alle gültigen Schlüssel; gesehen werden aber nur id/tenant_id/hash/revoked_at.
-    expect(seen?.keys.length).toBe(2);
+    // Nach dem Setzen des Mandanten nur noch dessen gültige Schlüssel.
+    expect(seen?.keys).toEqual([{ tenantId: SEED.tenants.a.id }]);
   });
 
   it("Einfügen in fremden Mandanten scheitert", async () => {
@@ -151,6 +151,23 @@ describe("RLS app_user", () => {
         .returning({ id: importApiKeys.id }),
     );
     expect(revoked).toEqual([]);
+  });
+
+  it("Admin kann einen widerrufenen Schlüssel nicht wieder aktivieren", async () => {
+    const reactivated = await t.app.withTenant(seedContext("aAdmin"), (tx) =>
+      tx
+        .update(importApiKeys)
+        .set({ revokedAt: null })
+        .where(eq(importApiKeys.name, "Alt"))
+        .returning({ id: importApiKeys.id }),
+    );
+    expect(reactivated).toEqual([]);
+    await expectDbError(
+      t.app.withTenant(seedContext("aAdmin"), (tx) =>
+        tx.update(importApiKeys).set({ revokedAt: null }).where(eq(importApiKeys.name, "Büro A")),
+      ),
+      /row-level security/,
+    );
   });
 
   it("Büro/Worker sehen keine Schlüssel; Worker keine Läufe", async () => {

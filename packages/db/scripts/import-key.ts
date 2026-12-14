@@ -53,17 +53,31 @@ try {
     });
     console.log(key);
   } else if (values.revoke) {
-    const revoked = await db
-      .update(importApiKeys)
-      .set({ revokedAt: new Date() })
-      .where(
-        and(
-          eq(importApiKeys.tenantId, tenant.id),
-          eq(importApiKeys.keyPrefix, values.revoke),
-          isNull(importApiKeys.revokedAt),
-        ),
-      )
-      .returning({ id: importApiKeys.id });
+    const prefix = values.revoke;
+    const revoked = await db.transaction(async (tx) => {
+      const rows = await tx
+        .update(importApiKeys)
+        .set({ revokedAt: new Date() })
+        .where(
+          and(
+            eq(importApiKeys.tenantId, tenant.id),
+            eq(importApiKeys.keyPrefix, prefix),
+            isNull(importApiKeys.revokedAt),
+          ),
+        )
+        .returning({ id: importApiKeys.id });
+      for (const r of rows) {
+        await tx.insert(auditLog).values({
+          tenantId: tenant.id,
+          actorUserId: null,
+          action: "update",
+          entityType: "import_api_key",
+          entityId: r.id,
+          details: { revoked: true, by: "operator" },
+        });
+      }
+      return rows;
+    });
     if (revoked.length === 0) fail("Kein gültiger Schlüssel mit diesem Präfix.");
     console.log(`${revoked.length} Schlüssel widerrufen.`);
   } else if (values.list) {

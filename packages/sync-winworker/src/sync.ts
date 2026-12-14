@@ -65,6 +65,10 @@ export async function runSync({
         logger.warn(
           `${entity}: von der App zurückgehalten (deutlich weniger Zeilen als zuletzt), bitte prüfen.`,
         );
+      } else if (status !== "complete") {
+        logger.warn(
+          `${entity}: App meldet den Schnappschuss nicht als vollständig (${status ?? "ohne Antwort"}).`,
+        );
       }
     } else {
       logger.info(`${entity}: ${counts} (Probelauf, nichts gesendet).`);

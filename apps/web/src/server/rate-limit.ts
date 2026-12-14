@@ -7,6 +7,8 @@ export interface RateLimiter {
   hit(key: string): number | null;
 }
 
+const MAX_KEYS = 10_000;
+
 export function createRateLimiter(opts: { max: number; windowMs: number; now?: () => number }): RateLimiter {
   const now = opts.now ?? Date.now;
   const windows = new Map<string, { start: number; count: number }>();
@@ -15,8 +17,10 @@ export function createRateLimiter(opts: { max: number; windowMs: number; now?: (
     hit(key) {
       const t = now();
       // Abgelaufene Fenster gelegentlich aufräumen, damit die Map nicht wächst.
-      if (windows.size > 10_000) {
+      if (windows.size > MAX_KEYS) {
         for (const [k, w] of windows) if (t - w.start >= opts.windowMs) windows.delete(k);
+        // Immer noch voll (z. B. viele gefälschte Adressen): neu beginnen statt unbegrenzt zu wachsen.
+        if (windows.size > MAX_KEYS) windows.clear();
       }
       const w = windows.get(key);
       if (!w || t - w.start >= opts.windowMs) {
