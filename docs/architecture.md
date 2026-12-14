@@ -50,7 +50,7 @@ pg-boss im Next.js-Prozess (`src/instrumentation.ts` → `src/server/jobs.ts`, a
 | `license-check-tick` | alle 30 min (+ sofort nach Änderungen, gedrosselt) | `modules/license-check/jobs.ts`: Aufgaben, Erinnerungen, Eskalation, Ablaufwarnung, Ablehnung melden, Fotos löschen |
 | `cleanup-daily` | 03:15 | `server/cleanup-job.ts`: abgelaufene Sitzungen und offene Einladungen, Push-Abos gesperrter Personen |
 
-Fotospeicher: `src/server/storage` (`local`/`s3`, signierte URLs). Mail: `src/server/mail.ts` (nur `log`).
+Fotospeicher: `src/server/storage` (`local`/`s3`, signierte URLs). Mail: `src/server/mail.ts` (`log` oder SMTP, ADR 0020).
 
 ## Datenbank-Basisschema
 

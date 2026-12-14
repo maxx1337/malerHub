@@ -13,7 +13,7 @@
 - **Push an andere Personen nur über `job_service`**: Die App selbst (`app_user`) sieht weiterhin nur eigene Abos. Damit beantwortet sich die offene Frage aus ADR 0017.
 - **Idempotenz:** Jede Stufe (Aufgabe, 1./2. Erinnerung, Eskalation, Ablaufwarnung, Ablehnung) hat einen Zeitstempel; gesetzt per bedingtem `UPDATE … WHERE stufe IS NULL RETURNING`, gesendet erst nach dem Commit. Höchstens eine Push-Nachricht pro Person und Lauf.
 - **Fotospeicher hinter Adapter:** `local` (Standard; Dateien 0600, Ordner 0700) oder `s3` (Hetzner Object Storage, SigV4 über `aws4fetch`). Fotos werden nie direkt ausgeliefert: Abruf über eine eigene Route mit **signierter URL** (HMAC-SHA256, Schlüssel per HKDF aus `BETTER_AUTH_SECRET`, 120 s gültig) **und** Sitzung + Recht `license.review`. Löschen: Zeile als `discarded_at` markieren → Datei löschen → Zeile löschen; der Job wiederholt Hängengebliebenes und entfernt verwaiste Dateien (> 1 h).
-- **Mail hinter Adapter**, vorerst nur `log` (protokolliert Betreff und Empfängerzahl, nie Adressen) und `fake` (Tests). Kein Anbieter angebunden, bis die Kostenfrage entschieden ist.
+- **Mail hinter Adapter**, vorerst nur `log` (protokolliert Betreff und Empfängerzahl, nie Adressen) und `fake` (Tests). Kein Anbieter angebunden, bis die Kostenfrage entschieden ist. *Nachtrag: SMTP siehe [ADR 0020](0020-mailversand-smtp.md).*
 - **Modul-Registry** `apps/web/src/modules/registry.ts`, Aktivierung pro Betrieb in `tenants.settings.modules` (Betreiber: `pnpm db:module`).
 
 **Folgen:**
