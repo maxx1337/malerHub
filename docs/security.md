@@ -59,6 +59,7 @@ Regeln:
 - Einladungslink: 256-Bit-Token, nur SHA-256-Hash gespeichert, 24 h, einmalig, Token im URL-Fragment (nie in Server-Logs). Einlösen über signiertes httpOnly-Cookie (`SameSite=Strict`, 15 min).
 - Sitzung: signiertes Cookie (`malerhub.session_token`, in Produktion `Secure`), 30 Tage. Bei jeder Anfrage prüft `tenantContextFromSession` unter RLS, dass Person und Betrieb aktiv sind.
 - Abgeschaltet: Passwort-, Profil-, E-Mail- und Konto-Verknüpfungs-Endpunkte. Telemetrie von Better Auth aus. Logger gibt nur Meldungstexte aus, keine Objekte.
+- Microsoft (Entra) pro Betrieb ([ADR 0015](adr/0015-entra-pro-betrieb.md)): nur das eigene Verzeichnis (`tid`/Aussteller), PKCE, Nonce, State-Cookie; Zuordnung nur zu bestehenden Personen im Betrieb (erst E-Mail, dann `oid`), Gastkonten nicht per E-Mail; keine Microsoft-Tokens gespeichert.
 - `BETTER_AUTH_SECRET` (mind. 32 Zeichen) ist in Produktion Pflicht; `APP_URL` bestimmt Passkey-Domain und Cookie-Herkunft.
 
 ## HTTP
@@ -70,7 +71,7 @@ Regeln:
 ## Secrets
 
 - Nie im Repo. `.env.example` pflegen. Umgebungsvariablen zentral geprüft (`packages/shared/src/env.ts`); Fehlermeldungen nennen nur Namen, nie Werte.
-- Sensible Felder (Tokens) später AES-256-GCM-verschlüsselt, Schlüssel nur aus Env.
+- Sensible Felder AES-256-GCM-verschlüsselt (`packages/auth/src/secret-box.ts`), Schlüssel `DATA_ENCRYPTION_KEY` nur aus Env, Betriebs-ID als AAD. Bisher: Entra-Client-Secrets.
 
 ## Abhängigkeiten
 

@@ -20,3 +20,15 @@ test("Sicherheits-Header sind gesetzt", async ({ request }) => {
   expect(h["x-content-type-options"]).toBe("nosniff");
   expect(h["x-powered-by"]).toBeUndefined();
 });
+
+test("Microsoft-Anmeldung: Kürzel aus dem Link, Hinweis wenn nicht eingerichtet", async ({ page }) => {
+  await page.goto("/anmelden?betrieb=muster-maler");
+  await expect(page.getByLabel("Betrieb (Kürzel)")).toHaveValue("muster-maler");
+  await page.getByRole("button", { name: "Mit Microsoft anmelden" }).click();
+  await expect(page.getByText("keine Microsoft-Anmeldung eingerichtet")).toBeVisible();
+});
+
+test("Fehler aus der Microsoft-Rückleitung wird verständlich angezeigt", async ({ page }) => {
+  await page.goto("/anmelden?fehler=kein-zugang");
+  await expect(page.getByText("keinem Zugang zugeordnet")).toBeVisible();
+});
