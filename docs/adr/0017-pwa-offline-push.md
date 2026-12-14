@@ -13,5 +13,5 @@
 **Folgen:**
 - Benachrichtigungen laufen technisch über die Push-Dienste der Browser-Hersteller (Google FCM, Apple, Mozilla, Microsoft). Inhalt ist Ende-zu-Ende-verschlüsselt (RFC 8291), trotzdem nur neutrale Texte („Neue Aufgabe“) und App-Pfade. Kein AV-Vertrag mit uns nötig, aber im Verzeichnis der Verarbeitungstätigkeiten erwähnen.
 - iPhone: Push erst ab iOS 16.4 und nur als App vom Home-Bildschirm.
-- Benachrichtigungen an andere Personen (Büro → Baustelle) und das Löschen von Abos gesperrter Personen kommen mit den Jobs (Strang 4); dafür braucht es eine eigene Entscheidung, wer fremde Abos lesen darf.
+- Benachrichtigungen an andere Personen und das Löschen von Abos gesperrter Personen laufen über die Rolle `job_service` ([ADR 0019](0019-hintergrund-jobs.md)).
 - Bei Änderungen an `sw.js` die `VERSION` erhöhen.

@@ -23,3 +23,4 @@ Neue Entscheidung = neue Datei; alte nicht umschreiben, sondern als „ersetzt d
 | 0016 | [Import-API: API-Schlüssel, Rolle import_service, Staging](0016-import-api.md) | angenommen |
 | 0017 | [PWA: eigener Service Worker, Upload-Outbox, Web Push](0017-pwa-offline-push.md) | angenommen |
 | 0018 | [Backups mit pgBackRest, pg_dump und Restore-Test](0018-backups-pgbackrest.md) | angenommen |
+| 0019 | [Hintergrund-Jobs, Fotospeicher und Mail-Adapter](0019-hintergrund-jobs.md) | angenommen |

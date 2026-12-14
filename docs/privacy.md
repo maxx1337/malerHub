@@ -20,7 +20,7 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - Keine Handynummern: Das Büro teilt Einladungslinks selbst (QR-Code oder WhatsApp). Die WhatsApp-Nachricht enthält nur den Link, keinen Namen.
 - Sitzungen speichern weder IP-Adresse noch Browserkennung. Login-Zeitpunkte sind für die App nicht lesbar (keine Auswertung, wer wann angemeldet war).
 - Passkeys: nur öffentlicher Schlüssel, Gerätetyp und optionaler Name; die Biometrie bleibt auf dem Handy.
-- Einladungen: nur Hash des Tokens; abgelaufene offene werden beim nächsten Link im Betrieb gelöscht, benutzte bleiben als Nachweis (wer wurde wann eingerichtet). TODO (Strang 4, pg-boss): täglicher Aufräum-Job für Einladungen, abgelaufene Sitzungen und Prüfwerte.
+- Einladungen: nur Hash des Tokens; abgelaufene offene werden beim nächsten Link im Betrieb gelöscht, benutzte bleiben als Nachweis (wer wurde wann eingerichtet). Ein täglicher Job (03:15) löscht abgelaufene offene Einladungen und abgelaufene Sitzungen.
 - E-Mail ist freiwillig (nur für die Microsoft-Anmeldung: Erstverknüpfung). Von Microsoft gespeichert wird nur die Objekt-ID (`oid`) des Kontos, kein Profil, kein Foto, keine Tokens.
 
 ## Handy (PWA)
@@ -28,8 +28,17 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - Service Worker speichert nur App-Dateien (Code, Icons) und die Offline-Seite – keine Seiten mit Daten.
 - Fotos ohne Netz liegen nur bis zum erfolgreichen Upload in IndexedDB auf dem Handy und werden danach sofort gelöscht. Abmelden löscht sie (mit Warnung). Fehlgeschlagene Uploads löscht die Person selbst unter „Dieses Handy“.
 - Kamera: nur Live-Aufnahme, keine Galerie. Fotos werden neu erzeugt, ohne EXIF-Daten (kein Aufnahmeort, kein Gerätemodell).
-- Push: Erlaubnis nur nach Tipp. Gespeichert werden nur Endpunkt und Schlüssel (keine Gerätekennung, kein Browser). Löschen beim Ausschalten, Abmelden, wenn der Push-Dienst das Abo ablehnt, und mit der Person. **Benachrichtigungstexte ohne Namen oder andere Personendaten** (laufen über Google/Apple/Mozilla/Microsoft, verschlüsselt). TODO Strang 4: Abos gesperrter Personen per Job löschen.
+- Push: Erlaubnis nur nach Tipp. Gespeichert werden nur Endpunkt und Schlüssel (keine Gerätekennung, kein Browser). Löschen beim Ausschalten, Abmelden, wenn der Push-Dienst das Abo ablehnt, und mit der Person. **Benachrichtigungstexte ohne Namen oder andere Personendaten** (laufen über Google/Apple/Mozilla/Microsoft, verschlüsselt). Abos gesperrter Personen löscht der tägliche Job.
 - Keine Auswertung, wer Benachrichtigungen erhält oder öffnet.
+
+## Führerscheinkontrolle
+
+- Fotos (Vorder-/Rückseite) nur für `admin`/`office`, nur über signierte URLs (120 s) mit Anmeldung; jedes Ansehen der Prüfseite steht im Audit-Log (nur IDs). Kein Abruf durch Geschäftsführung.
+- **Nach Bestätigung werden die Fotos sofort gelöscht** (Datei und Verweis; Test beweist es). Bei Ablehnung werden sie ebenfalls gelöscht, der Fahrer fotografiert neu. Hängengebliebene Dateien entfernt der Job.
+- Dauerhaft bleiben nur: Prüfdatum, Prüfer, Klassen, Ablaufdatum, Ergebnis (bzw. Ablehnungsgrund bis zur neuen Einreichung).
+- Push-/Mail-Texte ohne Namen. Die Eskalations-Mail nennt nur die Anzahl überfälliger Prüfungen und den Link zur Übersicht.
+- Keine Auswertung, wer wie schnell reagiert; die Übersicht zeigt nur den aktuellen Status je Fahrer.
+- Offen: Aufbewahrungsfrist der Prüfergebnisse festlegen (Nachweispflicht des Halters) und als Job umsetzen.
 
 ## WinWorker-Import
 

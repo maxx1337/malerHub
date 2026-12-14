@@ -13,6 +13,8 @@
 | Login-Rolle der App (z. B. `app_login`) | `LOGIN`, Mitglied von `app_user` (`GRANT app_user TO app_login`), sonst keine Rechte. Steht in `DATABASE_URL`. Anlage mit Passwort durch `infra/postgres/bin/mh-db-roles`, nicht per Migration ([operations.md](operations.md)). |
 | `auth_service` | NOLOGIN-Gruppenrolle der Anmeldeschicht (Better Auth, [ADR 0014](adr/0014-anmeldung.md)). Ohne Mandanten-Kontext, aber nur Anmelde-Tabellen und wenige Spalten von `users`/`tenants`. Angelegt in Migration 0003. Die Login-Rolle der App braucht `GRANT auth_service TO app_login`. |
 | `import_service` | NOLOGIN-Gruppenrolle der Import-API ([ADR 0016](adr/0016-import-api.md)). Findet den API-Schlüssel (Hash) ohne Mandanten-Kontext, arbeitet danach nur im Mandanten des Schlüssels auf `import_runs`/`import_staging_rows`. Angelegt in Migration 0009. Die Login-Rolle der App braucht `GRANT import_service TO app_login`. |
+| `job_service` | NOLOGIN-Gruppenrolle der Hintergrund-Jobs ([ADR 0019](adr/0019-hintergrund-jobs.md)). Arbeitet immer pro Mandant (`app.tenant_id`), nur nötige Spalten. Einzige Rolle, die Push-Abos anderer Personen lesen darf. Angelegt in Migration 0014. |
+| `job_queue` | NOLOGIN-Rolle, besitzt die pg-boss-Tabellen (Schema `pgboss`), kein Zugriff auf Fachdaten. Angelegt in Migration 0014. Die Login-Rolle braucht `job_service` und `job_queue`. |
 | Owner-/Migrationsrolle (`app_owner`) | Besitzt Datenbank und Tabellen, führt Migrationen und `pg_dump` aus (`MIGRATION_DATABASE_URL`). In Produktion `BYPASSRLS`, kein Superuser ([ADR 0018](adr/0018-backups-pgbackrest.md)). |
 
 Der Postgres-CI-Job verbindet die App-Sicht der Tests über eine solche Login-Rolle (`app_login`) – wie in Produktion.
@@ -77,6 +79,12 @@ Regeln:
 - Push-Abos: Server sendet nur an bekannte Push-Dienste (`isAllowedPushEndpoint`, HTTPS, ohne Port/Benutzerinfo) – verhindert, dass ein manipuliertes Abo den Server interne Adressen aufrufen lässt (SSRF). Fehler werden nur mit Statuscode geloggt (Endpunkt = Gerätekennung).
 - VAPID-Schlüssel nur per Env (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`), alle drei oder keiner. Schlüsselwechsel macht alle Abos ungültig (Nutzer müssen neu einschalten).
 - Outbox-Uploads: `Idempotency-Key` (UUID) + `X-Outbox-Owner`; Endpunkte prüfen mit `checkOutboxRequest`, dass das Foto zur angemeldeten Person gehört (409 sonst), und speichern den Key eindeutig.
+
+## Fotos ([ADR 0019](adr/0019-hintergrund-jobs.md))
+
+- Speicher nie öffentlich. Abruf nur über `/api/fuehrerschein/fotos/<id>` mit signierter URL (HMAC-SHA256 über Pfad + Ablauf, 120 s, Schlüssel per HKDF aus `BETTER_AUTH_SECRET`) **und** Sitzung + `license.review`; Antwort `no-store`.
+- Upload nur JPEG (Magic Bytes), max. 10 MB, Speicherschlüssel serverseitig erzeugt (keine Dateinamen vom Client).
+- Lokaler Speicher: Dateien 0600, Ordner 0700. S3: Zugangsdaten nur per Env.
 
 ## Secrets
 

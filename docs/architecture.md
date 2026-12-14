@@ -34,11 +34,23 @@
 
 `admin`, `office` (Büro), `management` (Geschäftsführung), `worker` (Baustelle). Eine Rolle pro Person ([ADR 0011](adr/0011-rollen.md)).
 
-## Module (geplant)
+## Module
 
-Feature-Ordner, pro Mandant aktivierbar über eine Modul-Registry (`tenants.settings.modules`).
-Geplant: Führerscheinkontrolle (MVP), Sicherheitsunterweisung (H5P), Wissensdatenbank (pgvector/RAG), Meldungen, Maschinen und Material.
-Die Registry selbst entsteht mit dem ersten Modul (Strang 4).
+Feature-Ordner `apps/web/src/modules/<modul>`, eingetragen in der Registry `apps/web/src/modules/registry.ts`, pro Mandant aktivierbar über `tenants.settings.modules` (Betreiber: `pnpm db:module --tenant <slug> --enable <id>`). Seiten prüfen das mit `requireModule()` (`src/server/modules.ts`, sonst 404).
+
+- **Führerscheinkontrolle** (`license-check`, Route `/fuehrerschein`): Büro legt Fahrer und Klassen fest; je Prüfzeitraum (Standard 6 Monate) Aufgabe + Push; Fahrer fotografiert Vorder-/Rückseite (Outbox, offline); Büro prüft über signierte URLs und bestätigt (Klassen, Ablaufdatum, Prüfdatum, Prüfer) oder lehnt mit Grund ab. **Nach Bestätigung werden die Fotos gelöscht.** Erinnerung nach 3/7 Tagen, danach Mail an die zuständige Büro-Person; Warnung vor Ablauf; Übersicht mit Status und PDF-Nachweis.
+- Geplant: Sicherheitsunterweisung (H5P), Wissensdatenbank (pgvector/RAG), Meldungen, Maschinen und Material.
+
+## Hintergrund-Jobs ([ADR 0019](adr/0019-hintergrund-jobs.md))
+
+pg-boss im Next.js-Prozess (`src/instrumentation.ts` → `src/server/jobs.ts`, an mit `JOBS_ENABLED`). Handler sind reine Funktionen mit Abhängigkeiten (`jobs`, `storage`, `mailer`, `push`, `now`) und werden in Vitest direkt aufgerufen.
+
+| Queue | Zeitplan | Handler |
+|---|---|---|
+| `license-check-tick` | alle 30 min (+ sofort nach Änderungen, gedrosselt) | `modules/license-check/jobs.ts`: Aufgaben, Erinnerungen, Eskalation, Ablaufwarnung, Ablehnung melden, Fotos löschen |
+| `cleanup-daily` | 03:15 | `server/cleanup-job.ts`: abgelaufene Sitzungen und offene Einladungen, Push-Abos gesperrter Personen |
+
+Fotospeicher: `src/server/storage` (`local`/`s3`, signierte URLs). Mail: `src/server/mail.ts` (nur `log`).
 
 ## Datenbank-Basisschema
 
@@ -57,7 +69,11 @@ Die Registry selbst entsteht mit dem ersten Modul (Strang 4).
 | `import_staging_rows` | empfangene Stammdaten (JSONB, Vertrag v1), nur neuester Schnappschuss | nur `import_service`; App kein Zugriff |
 | `push_subscriptions` | Web-Push-Abos (Endpunkt + Schlüssel, ein Eintrag pro Gerät) | jede Person nur eigene (lesen/anlegen/löschen, kein UPDATE) – auch Admin sieht keine fremden |
 | `entra_configs` | Microsoft-Anmeldung pro Betrieb (Verzeichnis, Client-ID, Secret AES-256-GCM-verschlüsselt) | `auth_service`: lesen; App: `admin` liest ohne Secret; schreiben nur Betreiber-Skript |
-| `invitations` | Einladungslinks (nur Token-Hash, 24 h, einmalig) | Admin/Büro: anlegen/sehen/löschen im Betrieb (Büro nie für Admins); `auth_service`: einlösen (`used_at`) |
+| `invitations` | Einladungslinks (nur Token-Hash, 24 h, einmalig) | Admin/Büro: anlegen/sehen/löschen im Betrieb (Büro nie für Admins); `auth_service`: einlösen (`used_at`); `job_service`: abgelaufene löschen |
+| `license_check_settings` | Führerschein: Prüfzeitraum, Fristen, zuständige Büro-Person (eine Zeile je Betrieb) | lesen alle; ändern `admin/office`; `job_service`: lesen |
+| `license_drivers` | wer fährt, welche Klassen nötig | `admin/office/management`: alle; `worker`: nur sich; pflegen `admin/office`; `job_service`: lesen |
+| `license_checks` | eine Prüfung je Fahrer und Zeitraum: Status, Erinnerungs-Zeitstempel, Ergebnis (Prüfdatum, Prüfer, Klassen, Ablaufdatum) | wie `license_drivers`; prüfen `admin/office`, nie die eigene; `job_service`: lesen, anlegen, Zeitstempel setzen |
+| `license_check_photos` | Verweis auf Fotos (Speicherschlüssel), nur bis zur Bestätigung | Fahrer: eigene hochladen; `admin/office`: sehen, verwerfen; löschen nur verworfene; `job_service`: lesen/löschen |
 
 ## Anmeldung (Strang 2, [ADR 0014](adr/0014-anmeldung.md))
 
@@ -88,6 +104,6 @@ Foto hochladen in einem Modul:
 ```ts
 // Client (nach CameraCapture):
 await enqueueUpload({ ownerId: ctx.userId, url: "/api/<modul>/fotos", file: photo, fileName: "foto.jpg", fields: { … } });
-// Server (Route Handler, POST): requireUser() → checkOutboxRequest(request.headers, ctx.userId)
-// → 400/409 zurückgeben oder idempotencyKey speichern (unique), Wiederholungen mit 2xx beantworten.
+// Server (Route Handler, POST): requireUser() → readPhotoUpload(request, ctx.userId) (src/server/uploads.ts:
+// Outbox-Prüfung, max. 10 MB, nur JPEG) → idempotencyKey speichern (unique), Wiederholungen mit 2xx beantworten.
 ```
