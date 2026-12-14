@@ -3,6 +3,7 @@ import type { AppDatabase } from "@malerhub/db";
 import { type AuthDatabase, createDatabases } from "@malerhub/db/auth";
 import type { ImportDatabase } from "@malerhub/db/import";
 import { createJobQueue, type JobsDatabase, type PgBoss } from "@malerhub/db/jobs";
+import type { OperatorDatabase } from "@malerhub/db/operator";
 import { serverEnv } from "./env";
 
 /**
@@ -11,7 +12,7 @@ import { serverEnv } from "./env";
  * `authDb()` ist ausschließlich für die Anmeldeschicht (server/auth.ts).
  */
 const globalForDb = globalThis as unknown as {
-  __malerhubDb?: { app: AppDatabase; auth: AuthDatabase; import: ImportDatabase; jobs: JobsDatabase };
+  __malerhubDb?: ReturnType<typeof createDatabases>;
 };
 
 function databases() {
@@ -41,7 +42,12 @@ export function jobsDb(): JobsDatabase {
   return databases().jobs;
 }
 
-export type { JobsDatabase, PgBoss };
+/** Nur für server/operator.ts (Betreiber-Oberfläche, Rolle operator_service, ADR 0021). */
+export function operatorDb(): OperatorDatabase {
+  return databases().operator;
+}
+
+export type { JobsDatabase, OperatorDatabase, PgBoss };
 
 /** Neue pg-boss-Instanz (nur `server/jobs.ts`). */
 export function newJobQueue(): PgBoss {

@@ -1,4 +1,5 @@
 "use client";
+import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
 import { OUTBOX_CHANGED } from "@/lib/outbox/protocol";
 
@@ -11,6 +12,11 @@ const RETRY_INTERVAL_MS = 30_000;
  * oder wartenden Fotos. Die Outbox (Dexie) wird erst nachgeladen, damit sie keine Seite bremst.
  */
 export function PwaClient() {
+  // Betreiber-Oberfläche (eigener Host): kein Service Worker, keine Outbox.
+  return usePathname().startsWith("/betreiber") ? null : <AppPwaClient />;
+}
+
+function AppPwaClient() {
   const [online, setOnline] = useState(true);
   const [pending, setPending] = useState(0);
 

@@ -11,6 +11,7 @@ import { sql } from "drizzle-orm";
 import { connectPostgres } from "./client";
 import { type ImportDatabase, toImportDatabase } from "./import-db";
 import { type JobsDatabase, toJobsDatabase } from "./jobs-db";
+import { type OperatorDatabase, toOperatorDatabase } from "./operator-db";
 import { type AppDatabase, toAppDatabase } from "./tenant";
 import type { AnyDatabase, TenantTx } from "./types";
 
@@ -49,16 +50,23 @@ export function toAuthDatabase(db: AnyDatabase): AuthDatabase {
   return { withAuthService: (fn) => runAsAuthService(db, fn) };
 }
 
-/** App-, Anmelde-, Import- und Job-Zugriff über einen gemeinsamen Verbindungspool. */
+/** App-, Anmelde-, Import-, Job- und Betreiber-Zugriff über einen gemeinsamen Verbindungspool. */
 export function createDatabases(
   url: string,
   opts: { max?: number } = {},
-): { app: AppDatabase; auth: AuthDatabase; import: ImportDatabase; jobs: JobsDatabase } {
+): {
+  app: AppDatabase;
+  auth: AuthDatabase;
+  import: ImportDatabase;
+  jobs: JobsDatabase;
+  operator: OperatorDatabase;
+} {
   const { db, close } = connectPostgres(url, opts);
   return {
     app: toAppDatabase(db, close),
     auth: toAuthDatabase(db),
     import: toImportDatabase(db),
     jobs: toJobsDatabase(db),
+    operator: toOperatorDatabase(db),
   };
 }

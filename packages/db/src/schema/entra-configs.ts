@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, pgPolicy, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { appUser, authService, currentTenantId, roleIn } from "./_rls";
+import { appUser, authService, currentTenantId, operatorService, roleIn } from "./_rls";
 import { tenants } from "./tenants";
 
 /**
@@ -31,5 +31,14 @@ export const entraConfigs = pgTable(
       to: appUser,
       using: sql`${t.tenantId} = ${currentTenantId} and ${roleIn("admin")}`,
     }),
+    // Betreiber-Oberfläche: im gewählten Betrieb einrichten/abschalten (Secret nur schreiben, ADR 0021).
+    ...(["select", "insert", "update"] as const).map((op) =>
+      pgPolicy(`entra_configs_${op}_operator`, {
+        for: op,
+        to: operatorService,
+        ...(op === "insert" ? {} : { using: sql`${t.tenantId} = ${currentTenantId}` }),
+        ...(op === "select" ? {} : { withCheck: sql`${t.tenantId} = ${currentTenantId}` }),
+      }),
+    ),
   ],
 ).enableRLS();

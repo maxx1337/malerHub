@@ -33,6 +33,7 @@ FROM install AS tools
 RUN pnpm exec esbuild \
       packages/db/scripts/migrate.ts packages/db/scripts/import-key.ts packages/db/scripts/module.ts \
       packages/auth/scripts/create-invite.ts packages/auth/scripts/configure-entra.ts \
+      packages/auth/scripts/operator.ts \
       --bundle --platform=node --target=node22 --format=esm --log-level=warning \
       --outdir=/tools/scripts --entry-names='[name]' --out-extension:.js=.mjs \
       '--external:@electric-sql/*' '--external:drizzle-orm/pglite*' \

@@ -11,7 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { appUser, currentTenantId, importService, roleIn, sameTenant } from "./_rls";
+import { appUser, currentTenantId, importService, operatorService, roleIn, sameTenant } from "./_rls";
 import { tenants } from "./tenants";
 
 /**
@@ -52,6 +52,23 @@ export const importApiKeys = pgTable(
     }),
     // Schlüssel-Suche vor dem Mandanten-Kontext: nur gültige Schlüssel (GRANT nur id, tenant_id, key_hash,
     // revoked_at); sobald der Mandant gesetzt ist, nur noch dessen Schlüssel.
+    // Betreiber-Oberfläche: im gewählten Betrieb sehen (ohne Hash), anlegen, widerrufen (ADR 0021).
+    pgPolicy("import_api_keys_select_operator", {
+      for: "select",
+      to: operatorService,
+      using: sameTenant(t.tenantId),
+    }),
+    pgPolicy("import_api_keys_insert_operator", {
+      for: "insert",
+      to: operatorService,
+      withCheck: sql`${sameTenant(t.tenantId)} and ${t.revokedAt} is null`,
+    }),
+    pgPolicy("import_api_keys_update_operator", {
+      for: "update",
+      to: operatorService,
+      using: sql`${sameTenant(t.tenantId)} and ${t.revokedAt} is null`,
+      withCheck: sql`${sameTenant(t.tenantId)} and ${t.revokedAt} is not null`,
+    }),
     pgPolicy("import_api_keys_select_import_service", {
       for: "select",
       to: importService,

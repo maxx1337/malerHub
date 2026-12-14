@@ -6,7 +6,8 @@
   "exports": {
     "./env": "./src/env.ts",
     "./winworker-import": "./src/winworker-import.ts",
-    "./import-key": "./src/import-key.ts"
+    "./import-key": "./src/import-key.ts",
+    "./tenant-slug": "./src/tenant-slug.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

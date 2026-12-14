@@ -1,0 +1,2800 @@
+{
+  "id": "69903c48-114c-480f-bbc9-eb56b6c15fc9",
+  "prevId": "8e421850-376c-4e0c-9bde-98fee8179006",
+  "version": "7",
+  "dialect": "postgresql",
+  "tables": {
+    "public.accounts": {
+      "name": "accounts",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "account_id": {
+          "name": "account_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "provider_id": {
+          "name": "provider_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "access_token": {
+          "name": "access_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refresh_token": {
+          "name": "refresh_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "id_token": {
+          "name": "id_token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "access_token_expires_at": {
+          "name": "access_token_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "refresh_token_expires_at": {
+          "name": "refresh_token_expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "scope": {
+          "name": "scope",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "password": {
+          "name": "password",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "accounts_user_idx": {
+          "name": "accounts_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "accounts_provider_account_uq": {
+          "name": "accounts_provider_account_uq",
+          "columns": [
+            {
+              "expression": "provider_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "account_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "accounts_tenant_id_tenants_id_fk": {
+          "name": "accounts_tenant_id_tenants_id_fk",
+          "tableFrom": "accounts",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "accounts_user_id_users_id_fk": {
+          "name": "accounts_user_id_users_id_fk",
+          "tableFrom": "accounts",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "accounts_auth_service": {
+          "name": "accounts_auth_service",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "auth_service"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        },
+        "accounts_select_own": {
+          "name": "accounts_select_own",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"accounts\".\"tenant_id\" = app_current_tenant_id() and \"accounts\".\"user_id\" = app_current_user_id()"
+        },
+        "accounts_select_managed": {
+          "name": "accounts_select_managed",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"accounts\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin', 'office')"
+        },
+        "accounts_delete": {
+          "name": "accounts_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"accounts\".\"tenant_id\" = app_current_tenant_id() and (\"accounts\".\"user_id\" = app_current_user_id() or app_current_role() in ('admin') or (app_current_role() in ('office') and exists (\n      select 1 from users u where u.id = \"accounts\".\"user_id\" and u.tenant_id = app_current_tenant_id() and u.role_key <> 'admin')))"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.audit_log": {
+      "name": "audit_log",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "actor_user_id": {
+          "name": "actor_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "action": {
+          "name": "action",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entity_type": {
+          "name": "entity_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entity_id": {
+          "name": "entity_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "details": {
+          "name": "details",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "occurred_at": {
+          "name": "occurred_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "audit_log_tenant_time_idx": {
+          "name": "audit_log_tenant_time_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "occurred_at",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "audit_log_tenant_id_tenants_id_fk": {
+          "name": "audit_log_tenant_id_tenants_id_fk",
+          "tableFrom": "audit_log",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "audit_log_insert_own": {
+          "name": "audit_log_insert_own",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "app_user"
+          ],
+          "withCheck": "\"audit_log\".\"tenant_id\" = app_current_tenant_id() and \"audit_log\".\"actor_user_id\" = app_current_user_id()"
+        },
+        "audit_log_select_admin": {
+          "name": "audit_log_select_admin",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"audit_log\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin')"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.entra_configs": {
+      "name": "entra_configs",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "directory_id": {
+          "name": "directory_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "client_id": {
+          "name": "client_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "client_secret_enc": {
+          "name": "client_secret_enc",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "enabled": {
+          "name": "enabled",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "entra_configs_tenant_id_tenants_id_fk": {
+          "name": "entra_configs_tenant_id_tenants_id_fk",
+          "tableFrom": "entra_configs",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "entra_configs_select_auth_service": {
+          "name": "entra_configs_select_auth_service",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "auth_service"
+          ],
+          "using": "true"
+        },
+        "entra_configs_select_admin": {
+          "name": "entra_configs_select_admin",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"entra_configs\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin')"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.import_api_keys": {
+      "name": "import_api_keys",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key_prefix": {
+          "name": "key_prefix",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "key_hash": {
+          "name": "key_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "revoked_at": {
+          "name": "revoked_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "import_api_keys_tenant_idx": {
+          "name": "import_api_keys_tenant_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "import_api_keys_tenant_id_tenants_id_fk": {
+          "name": "import_api_keys_tenant_id_tenants_id_fk",
+          "tableFrom": "import_api_keys",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "import_api_keys_key_hash_unique": {
+          "name": "import_api_keys_key_hash_unique",
+          "columns": [
+            "key_hash"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "import_api_keys_select_admin": {
+          "name": "import_api_keys_select_admin",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"import_api_keys\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin')"
+        },
+        "import_api_keys_update_admin": {
+          "name": "import_api_keys_update_admin",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"import_api_keys\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin') and \"import_api_keys\".\"revoked_at\" is null",
+          "withCheck": "\"import_api_keys\".\"tenant_id\" = app_current_tenant_id() and \"import_api_keys\".\"revoked_at\" is not null"
+        },
+        "import_api_keys_select_import_service": {
+          "name": "import_api_keys_select_import_service",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "import_service"
+          ],
+          "using": "\"import_api_keys\".\"revoked_at\" is null and (app_current_tenant_id() is null or \"import_api_keys\".\"tenant_id\" = app_current_tenant_id())"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.import_runs": {
+      "name": "import_runs",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "run_id": {
+          "name": "run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "entity": {
+          "name": "entity",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "chunks_total": {
+          "name": "chunks_total",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "received_chunks": {
+          "name": "received_chunks",
+          "type": "integer[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::integer[]"
+        },
+        "row_count": {
+          "name": "row_count",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'receiving'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "completed_at": {
+          "name": "completed_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "import_runs_tenant_run_entity_idx": {
+          "name": "import_runs_tenant_run_entity_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "run_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entity",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "import_runs_tenant_entity_status_idx": {
+          "name": "import_runs_tenant_entity_status_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "entity",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "status",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "import_runs_tenant_id_tenants_id_fk": {
+          "name": "import_runs_tenant_id_tenants_id_fk",
+          "tableFrom": "import_runs",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "import_runs_select_office": {
+          "name": "import_runs_select_office",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"import_runs\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin', 'office')"
+        },
+        "import_runs_update_admin": {
+          "name": "import_runs_update_admin",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"import_runs\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin') and \"import_runs\".\"status\" = 'held'",
+          "withCheck": "\"import_runs\".\"tenant_id\" = app_current_tenant_id() and \"import_runs\".\"status\" = 'complete'"
+        },
+        "import_runs_delete_admin": {
+          "name": "import_runs_delete_admin",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"import_runs\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin') and \"import_runs\".\"status\" <> 'receiving'"
+        },
+        "import_runs_all_import_service": {
+          "name": "import_runs_all_import_service",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "import_service"
+          ],
+          "using": "\"import_runs\".\"tenant_id\" = app_current_tenant_id()",
+          "withCheck": "\"import_runs\".\"tenant_id\" = app_current_tenant_id()"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.import_staging_rows": {
+      "name": "import_staging_rows",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "import_run_id": {
+          "name": "import_run_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "external_id": {
+          "name": "external_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "data": {
+          "name": "data",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true
+        }
+      },
+      "indexes": {
+        "import_staging_rows_tenant_idx": {
+          "name": "import_staging_rows_tenant_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "import_staging_rows_tenant_id_tenants_id_fk": {
+          "name": "import_staging_rows_tenant_id_tenants_id_fk",
+          "tableFrom": "import_staging_rows",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "import_staging_rows_import_run_id_import_runs_id_fk": {
+          "name": "import_staging_rows_import_run_id_import_runs_id_fk",
+          "tableFrom": "import_staging_rows",
+          "columnsFrom": [
+            "import_run_id"
+          ],
+          "tableTo": "import_runs",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {
+        "import_staging_rows_import_run_id_external_id_pk": {
+          "name": "import_staging_rows_import_run_id_external_id_pk",
+          "columns": [
+            "import_run_id",
+            "external_id"
+          ]
+        }
+      },
+      "uniqueConstraints": {},
+      "policies": {
+        "import_staging_rows_all_import_service": {
+          "name": "import_staging_rows_all_import_service",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "import_service"
+          ],
+          "using": "\"import_staging_rows\".\"tenant_id\" = app_current_tenant_id()",
+          "withCheck": "\"import_staging_rows\".\"tenant_id\" = app_current_tenant_id()"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.invitations": {
+      "name": "invitations",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "used_at": {
+          "name": "used_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_by": {
+          "name": "created_by",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "invitations_tenant_user_idx": {
+          "name": "invitations_tenant_user_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "invitations_tenant_id_tenants_id_fk": {
+          "name": "invitations_tenant_id_tenants_id_fk",
+          "tableFrom": "invitations",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "invitations_user_id_users_id_fk": {
+          "name": "invitations_user_id_users_id_fk",
+          "tableFrom": "invitations",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "invitations_created_by_users_id_fk": {
+          "name": "invitations_created_by_users_id_fk",
+          "tableFrom": "invitations",
+          "columnsFrom": [
+            "created_by"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "invitations_token_hash_unique": {
+          "name": "invitations_token_hash_unique",
+          "columns": [
+            "token_hash"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "invitations_select": {
+          "name": "invitations_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"invitations\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin', 'office')"
+        },
+        "invitations_insert": {
+          "name": "invitations_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "app_user"
+          ],
+          "withCheck": "\"invitations\".\"tenant_id\" = app_current_tenant_id() and (app_current_role() in ('admin') or (app_current_role() in ('office') and exists (\n      select 1 from users u where u.id = \"invitations\".\"user_id\" and u.tenant_id = app_current_tenant_id() and u.role_key <> 'admin'))) and \"invitations\".\"created_by\" = app_current_user_id() and \"invitations\".\"used_at\" is null"
+        },
+        "invitations_delete": {
+          "name": "invitations_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"invitations\".\"tenant_id\" = app_current_tenant_id() and (app_current_role() in ('admin') or (app_current_role() in ('office') and exists (\n      select 1 from users u where u.id = \"invitations\".\"user_id\" and u.tenant_id = app_current_tenant_id() and u.role_key <> 'admin')))"
+        },
+        "invitations_select_auth_service": {
+          "name": "invitations_select_auth_service",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "auth_service"
+          ],
+          "using": "true"
+        },
+        "invitations_update_auth_service": {
+          "name": "invitations_update_auth_service",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "auth_service"
+          ],
+          "using": "\"invitations\".\"used_at\" is null",
+          "withCheck": "true"
+        },
+        "invitations_select_expired_job": {
+          "name": "invitations_select_expired_job",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "job_service"
+          ],
+          "using": "\"invitations\".\"tenant_id\" = app_current_tenant_id() and \"invitations\".\"used_at\" is null and \"invitations\".\"expires_at\" < now()"
+        },
+        "invitations_delete_expired_job": {
+          "name": "invitations_delete_expired_job",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "job_service"
+          ],
+          "using": "\"invitations\".\"tenant_id\" = app_current_tenant_id() and \"invitations\".\"used_at\" is null and \"invitations\".\"expires_at\" < now()"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.license_check_photos": {
+      "name": "license_check_photos",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "check_id": {
+          "name": "check_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "side": {
+          "name": "side",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "storage_key": {
+          "name": "storage_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "byte_size": {
+          "name": "byte_size",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "idempotency_key": {
+          "name": "idempotency_key",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "discarded_at": {
+          "name": "discarded_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        }
+      },
+      "indexes": {
+        "license_check_photos_check_idx": {
+          "name": "license_check_photos_check_idx",
+          "columns": [
+            {
+              "expression": "check_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "license_check_photos_discarded_idx": {
+          "name": "license_check_photos_discarded_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "where": "\"license_check_photos\".\"discarded_at\" is not null",
+          "concurrently": false
+        },
+        "license_check_photos_side_uq": {
+          "name": "license_check_photos_side_uq",
+          "columns": [
+            {
+              "expression": "check_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "side",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"license_check_photos\".\"discarded_at\" is null",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "license_check_photos_tenant_id_tenants_id_fk": {
+          "name": "license_check_photos_tenant_id_tenants_id_fk",
+          "tableFrom": "license_check_photos",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "license_check_photos_check_id_license_checks_id_fk": {
+          "name": "license_check_photos_check_id_license_checks_id_fk",
+          "tableFrom": "license_check_photos",
+          "columnsFrom": [
+            "check_id"
+          ],
+          "tableTo": "license_checks",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "license_check_photos_user_id_users_id_fk": {
+          "name": "license_check_photos_user_id_users_id_fk",
+          "tableFrom": "license_check_photos",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "license_check_photos_storage_key_unique": {
+          "name": "license_check_photos_storage_key_unique",
+          "columns": [
+            "storage_key"
+          ],
+          "nullsNotDistinct": false
+        },
+        "license_check_photos_idempotency_key_unique": {
+          "name": "license_check_photos_idempotency_key_unique",
+          "columns": [
+            "idempotency_key"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "license_check_photos_select": {
+          "name": "license_check_photos_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"license_check_photos\".\"tenant_id\" = app_current_tenant_id() and (app_current_role() in ('admin', 'office') or \"license_check_photos\".\"user_id\" = app_current_user_id())"
+        },
+        "license_check_photos_insert_own": {
+          "name": "license_check_photos_insert_own",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "app_user"
+          ],
+          "withCheck": "\"license_check_photos\".\"tenant_id\" = app_current_tenant_id() and \"license_check_photos\".\"user_id\" = app_current_user_id() and \"license_check_photos\".\"discarded_at\" is null and exists (\n        select 1 from license_checks c\n        where c.id = \"license_check_photos\".\"check_id\" and c.user_id = app_current_user_id() and c.status = 'open'\n      )"
+        },
+        "license_check_photos_update": {
+          "name": "license_check_photos_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"license_check_photos\".\"tenant_id\" = app_current_tenant_id() and \"license_check_photos\".\"discarded_at\" is null and (app_current_role() in ('admin', 'office') or \"license_check_photos\".\"user_id\" = app_current_user_id())",
+          "withCheck": "\"license_check_photos\".\"tenant_id\" = app_current_tenant_id() and \"license_check_photos\".\"discarded_at\" is not null"
+        },
+        "license_check_photos_delete": {
+          "name": "license_check_photos_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"license_check_photos\".\"tenant_id\" = app_current_tenant_id() and \"license_check_photos\".\"discarded_at\" is not null and (app_current_role() in ('admin', 'office') or \"license_check_photos\".\"user_id\" = app_current_user_id())"
+        },
+        "license_check_photos_select_job": {
+          "name": "license_check_photos_select_job",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "job_service"
+          ],
+          "using": "\"license_check_photos\".\"tenant_id\" = app_current_tenant_id()"
+        },
+        "license_check_photos_delete_job": {
+          "name": "license_check_photos_delete_job",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "job_service"
+          ],
+          "using": "\"license_check_photos\".\"tenant_id\" = app_current_tenant_id() and \"license_check_photos\".\"discarded_at\" is not null"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.license_check_settings": {
+      "name": "license_check_settings",
+      "schema": "",
+      "columns": {
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "responsible_user_id": {
+          "name": "responsible_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "interval_months": {
+          "name": "interval_months",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 6
+        },
+        "first_reminder_days": {
+          "name": "first_reminder_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 3
+        },
+        "second_reminder_days": {
+          "name": "second_reminder_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 7
+        },
+        "escalation_days": {
+          "name": "escalation_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 10
+        },
+        "expiry_warning_days": {
+          "name": "expiry_warning_days",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 30
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "license_check_settings_tenant_id_tenants_id_fk": {
+          "name": "license_check_settings_tenant_id_tenants_id_fk",
+          "tableFrom": "license_check_settings",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "license_check_settings_responsible_user_id_users_id_fk": {
+          "name": "license_check_settings_responsible_user_id_users_id_fk",
+          "tableFrom": "license_check_settings",
+          "columnsFrom": [
+            "responsible_user_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "license_check_settings_select": {
+          "name": "license_check_settings_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"license_check_settings\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin', 'office', 'management')"
+        },
+        "license_check_settings_insert": {
+          "name": "license_check_settings_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "app_user"
+          ],
+          "withCheck": "\"license_check_settings\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin', 'office')"
+        },
+        "license_check_settings_update": {
+          "name": "license_check_settings_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"license_check_settings\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin', 'office')",
+          "withCheck": "\"license_check_settings\".\"tenant_id\" = app_current_tenant_id()"
+        },
+        "license_check_settings_select_job": {
+          "name": "license_check_settings_select_job",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "job_service"
+          ],
+          "using": "\"license_check_settings\".\"tenant_id\" = app_current_tenant_id()"
+        }
+      },
+      "checkConstraints": {
+        "license_check_settings_interval_ck": {
+          "name": "license_check_settings_interval_ck",
+          "value": "\"license_check_settings\".\"interval_months\" between 1 and 24"
+        },
+        "license_check_settings_days_ck": {
+          "name": "license_check_settings_days_ck",
+          "value": "\"license_check_settings\".\"first_reminder_days\" > 0 and \"license_check_settings\".\"second_reminder_days\" > \"license_check_settings\".\"first_reminder_days\" and \"license_check_settings\".\"escalation_days\" > \"license_check_settings\".\"second_reminder_days\" and \"license_check_settings\".\"expiry_warning_days\" between 1 and 365"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.license_checks": {
+      "name": "license_checks",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'open'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "notified_at": {
+          "name": "notified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "first_reminder_at": {
+          "name": "first_reminder_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "second_reminder_at": {
+          "name": "second_reminder_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "escalated_at": {
+          "name": "escalated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "expiry_warned_at": {
+          "name": "expiry_warned_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rejection_reason": {
+          "name": "rejection_reason",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rejected_at": {
+          "name": "rejected_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "rejection_notified_at": {
+          "name": "rejection_notified_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "checked_on": {
+          "name": "checked_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reviewer_user_id": {
+          "name": "reviewer_user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "reviewer_name": {
+          "name": "reviewer_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "license_classes": {
+          "name": "license_classes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "license_expires_on": {
+          "name": "license_expires_on",
+          "type": "date",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "license_checks_tenant_user_idx": {
+          "name": "license_checks_tenant_user_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "license_checks_one_open_uq": {
+          "name": "license_checks_one_open_uq",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "where": "\"license_checks\".\"status\" = 'open'",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "license_checks_tenant_id_tenants_id_fk": {
+          "name": "license_checks_tenant_id_tenants_id_fk",
+          "tableFrom": "license_checks",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "license_checks_user_id_users_id_fk": {
+          "name": "license_checks_user_id_users_id_fk",
+          "tableFrom": "license_checks",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        },
+        "license_checks_reviewer_user_id_users_id_fk": {
+          "name": "license_checks_reviewer_user_id_users_id_fk",
+          "tableFrom": "license_checks",
+          "columnsFrom": [
+            "reviewer_user_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "set null"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "license_checks_select": {
+          "name": "license_checks_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"license_checks\".\"tenant_id\" = app_current_tenant_id() and (app_current_role() in ('admin', 'office', 'management') or \"license_checks\".\"user_id\" = app_current_user_id())"
+        },
+        "license_checks_insert": {
+          "name": "license_checks_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "app_user"
+          ],
+          "withCheck": "\"license_checks\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin', 'office') and \"license_checks\".\"status\" = 'open'"
+        },
+        "license_checks_update": {
+          "name": "license_checks_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"license_checks\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin', 'office') and \"license_checks\".\"user_id\" <> app_current_user_id()",
+          "withCheck": "\"license_checks\".\"tenant_id\" = app_current_tenant_id() and \"license_checks\".\"user_id\" <> app_current_user_id()"
+        },
+        "license_checks_delete": {
+          "name": "license_checks_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"license_checks\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin', 'office') and \"license_checks\".\"status\" = 'open'"
+        },
+        "license_checks_select_job": {
+          "name": "license_checks_select_job",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "job_service"
+          ],
+          "using": "\"license_checks\".\"tenant_id\" = app_current_tenant_id()"
+        },
+        "license_checks_insert_job": {
+          "name": "license_checks_insert_job",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "job_service"
+          ],
+          "withCheck": "\"license_checks\".\"tenant_id\" = app_current_tenant_id() and \"license_checks\".\"status\" = 'open'"
+        },
+        "license_checks_update_job": {
+          "name": "license_checks_update_job",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "job_service"
+          ],
+          "using": "\"license_checks\".\"tenant_id\" = app_current_tenant_id()",
+          "withCheck": "\"license_checks\".\"tenant_id\" = app_current_tenant_id()"
+        },
+        "license_checks_delete_job": {
+          "name": "license_checks_delete_job",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "job_service"
+          ],
+          "using": "\"license_checks\".\"tenant_id\" = app_current_tenant_id() and \"license_checks\".\"status\" = 'approved'"
+        }
+      },
+      "checkConstraints": {
+        "license_checks_approved_ck": {
+          "name": "license_checks_approved_ck",
+          "value": "\"license_checks\".\"status\" <> 'approved' or (\"license_checks\".\"checked_on\" is not null and \"license_checks\".\"reviewer_name\" is not null and \"license_checks\".\"license_classes\" is not null)"
+        }
+      },
+      "isRLSEnabled": true
+    },
+    "public.license_drivers": {
+      "name": "license_drivers",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "required_classes": {
+          "name": "required_classes",
+          "type": "text[]",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::text[]"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "license_drivers_tenant_idx": {
+          "name": "license_drivers_tenant_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "license_drivers_tenant_id_tenants_id_fk": {
+          "name": "license_drivers_tenant_id_tenants_id_fk",
+          "tableFrom": "license_drivers",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "license_drivers_user_id_users_id_fk": {
+          "name": "license_drivers_user_id_users_id_fk",
+          "tableFrom": "license_drivers",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "license_drivers_user_id_unique": {
+          "name": "license_drivers_user_id_unique",
+          "columns": [
+            "user_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "license_drivers_select": {
+          "name": "license_drivers_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"license_drivers\".\"tenant_id\" = app_current_tenant_id() and (app_current_role() in ('admin', 'office', 'management') or \"license_drivers\".\"user_id\" = app_current_user_id())"
+        },
+        "license_drivers_insert": {
+          "name": "license_drivers_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "app_user"
+          ],
+          "withCheck": "\"license_drivers\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin', 'office')"
+        },
+        "license_drivers_update": {
+          "name": "license_drivers_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"license_drivers\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin', 'office')",
+          "withCheck": "\"license_drivers\".\"tenant_id\" = app_current_tenant_id()"
+        },
+        "license_drivers_delete": {
+          "name": "license_drivers_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"license_drivers\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin', 'office')"
+        },
+        "license_drivers_select_job": {
+          "name": "license_drivers_select_job",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "job_service"
+          ],
+          "using": "\"license_drivers\".\"tenant_id\" = app_current_tenant_id()"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.passkeys": {
+      "name": "passkeys",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "public_key": {
+          "name": "public_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "credential_id": {
+          "name": "credential_id",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "counter": {
+          "name": "counter",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "device_type": {
+          "name": "device_type",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "backed_up": {
+          "name": "backed_up",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "transports": {
+          "name": "transports",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "aaguid": {
+          "name": "aaguid",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "passkeys_user_idx": {
+          "name": "passkeys_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "passkeys_tenant_id_tenants_id_fk": {
+          "name": "passkeys_tenant_id_tenants_id_fk",
+          "tableFrom": "passkeys",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "passkeys_user_id_users_id_fk": {
+          "name": "passkeys_user_id_users_id_fk",
+          "tableFrom": "passkeys",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "passkeys_credential_id_unique": {
+          "name": "passkeys_credential_id_unique",
+          "columns": [
+            "credential_id"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "passkeys_auth_service": {
+          "name": "passkeys_auth_service",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "auth_service"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        },
+        "passkeys_select": {
+          "name": "passkeys_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"passkeys\".\"tenant_id\" = app_current_tenant_id() and (\"passkeys\".\"user_id\" = app_current_user_id() or app_current_role() in ('admin', 'office'))"
+        },
+        "passkeys_delete": {
+          "name": "passkeys_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"passkeys\".\"tenant_id\" = app_current_tenant_id() and (\"passkeys\".\"user_id\" = app_current_user_id() or app_current_role() in ('admin') or (app_current_role() in ('office') and exists (\n      select 1 from users u where u.id = \"passkeys\".\"user_id\" and u.tenant_id = app_current_tenant_id() and u.role_key <> 'admin')))"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.push_subscriptions": {
+      "name": "push_subscriptions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "endpoint": {
+          "name": "endpoint",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "p256dh": {
+          "name": "p256dh",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "auth": {
+          "name": "auth",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "push_subscriptions_tenant_user_idx": {
+          "name": "push_subscriptions_tenant_user_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "push_subscriptions_tenant_id_tenants_id_fk": {
+          "name": "push_subscriptions_tenant_id_tenants_id_fk",
+          "tableFrom": "push_subscriptions",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "push_subscriptions_user_id_users_id_fk": {
+          "name": "push_subscriptions_user_id_users_id_fk",
+          "tableFrom": "push_subscriptions",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "push_subscriptions_endpoint_unique": {
+          "name": "push_subscriptions_endpoint_unique",
+          "columns": [
+            "endpoint"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "push_subscriptions_select_own": {
+          "name": "push_subscriptions_select_own",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"push_subscriptions\".\"tenant_id\" = app_current_tenant_id() and \"push_subscriptions\".\"user_id\" = app_current_user_id()"
+        },
+        "push_subscriptions_insert_own": {
+          "name": "push_subscriptions_insert_own",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "app_user"
+          ],
+          "withCheck": "\"push_subscriptions\".\"tenant_id\" = app_current_tenant_id() and \"push_subscriptions\".\"user_id\" = app_current_user_id()"
+        },
+        "push_subscriptions_delete_own": {
+          "name": "push_subscriptions_delete_own",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"push_subscriptions\".\"tenant_id\" = app_current_tenant_id() and \"push_subscriptions\".\"user_id\" = app_current_user_id()"
+        },
+        "push_subscriptions_select_job": {
+          "name": "push_subscriptions_select_job",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "job_service"
+          ],
+          "using": "\"push_subscriptions\".\"tenant_id\" = app_current_tenant_id()"
+        },
+        "push_subscriptions_delete_job": {
+          "name": "push_subscriptions_delete_job",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "job_service"
+          ],
+          "using": "\"push_subscriptions\".\"tenant_id\" = app_current_tenant_id()"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.roles": {
+      "name": "roles",
+      "schema": "",
+      "columns": {
+        "key": {
+          "name": "key",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true
+        },
+        "label": {
+          "name": "label",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "sort_order": {
+          "name": "sort_order",
+          "type": "smallint",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "roles_select": {
+          "name": "roles_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_user"
+          ],
+          "using": "true"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.sessions": {
+      "name": "sessions",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "user_id": {
+          "name": "user_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "token": {
+          "name": "token",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "ip_address": {
+          "name": "ip_address",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "user_agent": {
+          "name": "user_agent",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "sessions_user_idx": {
+          "name": "sessions_user_idx",
+          "columns": [
+            {
+              "expression": "user_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "sessions_tenant_idx": {
+          "name": "sessions_tenant_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "sessions_tenant_id_tenants_id_fk": {
+          "name": "sessions_tenant_id_tenants_id_fk",
+          "tableFrom": "sessions",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "sessions_user_id_users_id_fk": {
+          "name": "sessions_user_id_users_id_fk",
+          "tableFrom": "sessions",
+          "columnsFrom": [
+            "user_id"
+          ],
+          "tableTo": "users",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "sessions_token_unique": {
+          "name": "sessions_token_unique",
+          "columns": [
+            "token"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "sessions_auth_service": {
+          "name": "sessions_auth_service",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "auth_service"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        },
+        "sessions_select": {
+          "name": "sessions_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"sessions\".\"tenant_id\" = app_current_tenant_id() and (\"sessions\".\"user_id\" = app_current_user_id() or app_current_role() in ('admin') or (app_current_role() in ('office') and exists (\n      select 1 from users u where u.id = \"sessions\".\"user_id\" and u.tenant_id = app_current_tenant_id() and u.role_key <> 'admin')))"
+        },
+        "sessions_delete": {
+          "name": "sessions_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"sessions\".\"tenant_id\" = app_current_tenant_id() and (\"sessions\".\"user_id\" = app_current_user_id() or app_current_role() in ('admin') or (app_current_role() in ('office') and exists (\n      select 1 from users u where u.id = \"sessions\".\"user_id\" and u.tenant_id = app_current_tenant_id() and u.role_key <> 'admin')))"
+        },
+        "sessions_select_expired_job": {
+          "name": "sessions_select_expired_job",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "job_service"
+          ],
+          "using": "\"sessions\".\"tenant_id\" = app_current_tenant_id() and \"sessions\".\"expires_at\" < now()"
+        },
+        "sessions_delete_expired_job": {
+          "name": "sessions_delete_expired_job",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "job_service"
+          ],
+          "using": "\"sessions\".\"tenant_id\" = app_current_tenant_id() and \"sessions\".\"expires_at\" < now()"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.tenants": {
+      "name": "tenants",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "slug": {
+          "name": "slug",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "settings": {
+          "name": "settings",
+          "type": "jsonb",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'{}'::jsonb"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {
+        "tenants_slug_unique": {
+          "name": "tenants_slug_unique",
+          "columns": [
+            "slug"
+          ],
+          "nullsNotDistinct": false
+        }
+      },
+      "policies": {
+        "tenants_select_own": {
+          "name": "tenants_select_own",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"tenants\".\"id\" = app_current_tenant_id()"
+        },
+        "tenants_update_admin": {
+          "name": "tenants_update_admin",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"tenants\".\"id\" = app_current_tenant_id() and app_current_role() in ('admin')",
+          "withCheck": "\"tenants\".\"id\" = app_current_tenant_id()"
+        },
+        "tenants_select_auth_service": {
+          "name": "tenants_select_auth_service",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "auth_service"
+          ],
+          "using": "true"
+        },
+        "tenants_select_import_service": {
+          "name": "tenants_select_import_service",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "import_service"
+          ],
+          "using": "\"tenants\".\"id\" = app_current_tenant_id()"
+        },
+        "tenants_select_job": {
+          "name": "tenants_select_job",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "job_service"
+          ],
+          "using": "true"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.users": {
+      "name": "users",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "tenant_id": {
+          "name": "tenant_id",
+          "type": "uuid",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "role_key": {
+          "name": "role_key",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "display_name": {
+          "name": "display_name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "email": {
+          "name": "email",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "email_verified": {
+          "name": "email_verified",
+          "type": "boolean",
+          "primaryKey": false,
+          "notNull": true,
+          "default": false
+        },
+        "status": {
+          "name": "status",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "'active'"
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "users_tenant_idx": {
+          "name": "users_tenant_idx",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        },
+        "users_tenant_email_lower_uq": {
+          "name": "users_tenant_email_lower_uq",
+          "columns": [
+            {
+              "expression": "tenant_id",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            },
+            {
+              "expression": "lower(\"email\")",
+              "isExpression": true,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": true,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {
+        "users_tenant_id_tenants_id_fk": {
+          "name": "users_tenant_id_tenants_id_fk",
+          "tableFrom": "users",
+          "columnsFrom": [
+            "tenant_id"
+          ],
+          "tableTo": "tenants",
+          "columnsTo": [
+            "id"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "cascade"
+        },
+        "users_role_key_roles_key_fk": {
+          "name": "users_role_key_roles_key_fk",
+          "tableFrom": "users",
+          "columnsFrom": [
+            "role_key"
+          ],
+          "tableTo": "roles",
+          "columnsTo": [
+            "key"
+          ],
+          "onUpdate": "no action",
+          "onDelete": "no action"
+        }
+      },
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "users_select": {
+          "name": "users_select",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"users\".\"tenant_id\" = app_current_tenant_id() and (app_current_role() in ('admin', 'office', 'management') or \"users\".\"id\" = app_current_user_id())"
+        },
+        "users_insert": {
+          "name": "users_insert",
+          "as": "PERMISSIVE",
+          "for": "INSERT",
+          "to": [
+            "app_user"
+          ],
+          "withCheck": "\"users\".\"tenant_id\" = app_current_tenant_id() and (app_current_role() in ('admin') or (app_current_role() in ('office') and \"users\".\"role_key\" <> 'admin'))"
+        },
+        "users_update": {
+          "name": "users_update",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"users\".\"tenant_id\" = app_current_tenant_id() and (app_current_role() in ('admin') or (app_current_role() in ('office') and \"users\".\"role_key\" <> 'admin'))",
+          "withCheck": "\"users\".\"tenant_id\" = app_current_tenant_id() and (app_current_role() in ('admin') or \"users\".\"role_key\" <> 'admin')"
+        },
+        "users_delete": {
+          "name": "users_delete",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "app_user"
+          ],
+          "using": "\"users\".\"tenant_id\" = app_current_tenant_id() and app_current_role() in ('admin')"
+        },
+        "users_select_auth_service": {
+          "name": "users_select_auth_service",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "auth_service"
+          ],
+          "using": "true"
+        },
+        "users_update_auth_service": {
+          "name": "users_update_auth_service",
+          "as": "PERMISSIVE",
+          "for": "UPDATE",
+          "to": [
+            "auth_service"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        },
+        "users_select_job": {
+          "name": "users_select_job",
+          "as": "PERMISSIVE",
+          "for": "SELECT",
+          "to": [
+            "job_service"
+          ],
+          "using": "\"users\".\"tenant_id\" = app_current_tenant_id()"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    },
+    "public.verifications": {
+      "name": "verifications",
+      "schema": "",
+      "columns": {
+        "id": {
+          "name": "id",
+          "type": "uuid",
+          "primaryKey": true,
+          "notNull": true,
+          "default": "gen_random_uuid()"
+        },
+        "identifier": {
+          "name": "identifier",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "value": {
+          "name": "value",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "expires_at": {
+          "name": "expires_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true
+        },
+        "created_at": {
+          "name": "created_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        },
+        "updated_at": {
+          "name": "updated_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": true,
+          "default": "now()"
+        }
+      },
+      "indexes": {
+        "verifications_identifier_idx": {
+          "name": "verifications_identifier_idx",
+          "columns": [
+            {
+              "expression": "identifier",
+              "isExpression": false,
+              "asc": true,
+              "nulls": "last"
+            }
+          ],
+          "isUnique": false,
+          "with": {},
+          "method": "btree",
+          "concurrently": false
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "policies": {
+        "verifications_auth_service": {
+          "name": "verifications_auth_service",
+          "as": "PERMISSIVE",
+          "for": "ALL",
+          "to": [
+            "auth_service"
+          ],
+          "using": "true",
+          "withCheck": "true"
+        }
+      },
+      "checkConstraints": {},
+      "isRLSEnabled": true
+    }
+  },
+  "enums": {},
+  "schemas": {},
+  "views": {},
+  "sequences": {},
+  "roles": {},
+  "policies": {},
+  "_meta": {
+    "columns": {},
+    "schemas": {},
+    "tables": {}
+  }
+}

@@ -23,6 +23,7 @@
     "auth:invite": "pnpm --filter @malerhub/auth invite",
     "db:import-key": "pnpm --filter @malerhub/db import-key",
     "auth:entra": "pnpm --filter @malerhub/auth entra",
+    "auth:operator": "pnpm --filter @malerhub/auth operator",
     "db:module": "pnpm --filter @malerhub/db module"
   },
   "devDependencies": {

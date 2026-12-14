@@ -64,12 +64,13 @@ Fotospeicher: `src/server/storage` (`local`/`s3`, signierte URLs). Mail: `src/se
 | `passkeys` | öffentliche Passkey-Schlüssel | `auth_service`: alles; App: eigene, Admin/Büro sehen „eingerichtet“ und dürfen löschen (Büro nie bei Admins) |
 | `accounts` | verknüpfte Anmeldedienste (Microsoft: `<Verzeichnis-ID>:<oid>`, keine Tokens) | `auth_service`: alles; App: eigene, Admin/Büro im Betrieb (ohne Tokens); lösen wie Passkeys (Büro nie bei Admins) |
 | `verifications` | kurzlebige Prüfwerte (WebAuthn-Challenges), ohne `tenant_id` | nur `auth_service` |
-| `import_api_keys` | API-Schlüssel der Import-API (nur Hash + Präfix) | Admin: sehen (ohne Hash), widerrufen; `import_service`: gültige Schlüssel per Hash finden; Anlage nur Betreiber |
+| `import_api_keys` | API-Schlüssel der Import-API (nur Hash + Präfix) | Admin: sehen (ohne Hash), widerrufen; `import_service`: gültige Schlüssel per Hash finden; Anlage nur Betreiber (Skript oder `operator_service`) |
 | `import_runs` | Sync-Läufe je Entität (Blöcke, Zeilenzahl, Status `receiving`/`complete`/`held`) | Admin/Büro: sehen; Admin: `held` freigeben (nur `status` → `complete`) oder verwerfen; `import_service`: alles im Mandanten des Schlüssels |
 | `import_staging_rows` | empfangene Stammdaten (JSONB, Vertrag v1), nur neuester Schnappschuss | nur `import_service`; App kein Zugriff |
 | `push_subscriptions` | Web-Push-Abos (Endpunkt + Schlüssel, ein Eintrag pro Gerät) | jede Person nur eigene (lesen/anlegen/löschen, kein UPDATE) – auch Admin sieht keine fremden |
-| `entra_configs` | Microsoft-Anmeldung pro Betrieb (Verzeichnis, Client-ID, Secret AES-256-GCM-verschlüsselt) | `auth_service`: lesen; App: `admin` liest ohne Secret; schreiben nur Betreiber-Skript |
+| `entra_configs` | Microsoft-Anmeldung pro Betrieb (Verzeichnis, Client-ID, Secret AES-256-GCM-verschlüsselt) | `auth_service`: lesen; App: `admin` liest ohne Secret; schreiben nur Betreiber (Skript oder `operator_service`) |
 | `invitations` | Einladungslinks (nur Token-Hash, 24 h, einmalig) | Admin/Büro: anlegen/sehen/löschen im Betrieb (Büro nie für Admins); `auth_service`: einlösen (`used_at`); `job_service`: abgelaufene löschen |
+| `operators`, `operator_sessions`, `operator_passkeys` | Betreiber-Konten und deren Anmeldung, global ohne `tenant_id` ([ADR 0021](adr/0021-betreiber-oberflaeche.md)) | App kein Zugriff; `auth_service`: Anmeldung; `operator_service`: nur eigene Zeile; Anlage per `pnpm auth:operator` |
 | `license_check_settings` | Führerschein: Prüfzeitraum, Fristen, zuständige Büro-Person (eine Zeile je Betrieb) | lesen alle; ändern `admin/office`; `job_service`: lesen |
 | `license_drivers` | wer fährt, welche Klassen nötig | `admin/office/management`: alle; `worker`: nur sich; pflegen `admin/office`; `job_service`: lesen |
 | `license_checks` | eine Prüfung je Fahrer und Zeitraum: Status, Erinnerungs-Zeitstempel, Ergebnis (Prüfdatum, Prüfer, Klassen, Ablaufdatum) | wie `license_drivers`; prüfen `admin/office`, nie die eigene; `job_service`: lesen, anlegen, Zeitstempel setzen, geprüfte nach Ablauf der Aufbewahrung löschen |

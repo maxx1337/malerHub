@@ -25,6 +25,7 @@ const ENTITIES: Record<string, string> = {
   user: "Person",
   login: "Zugang (Passkeys, Sitzungen)",
   invitation: "Einladungslink",
+  tenant: "Betrieb (Name, Status, Module)",
   entra_config: "Microsoft-Anmeldung",
   import_api_key: "Import-Schlüssel",
   import_run: "WinWorker-Import",
@@ -61,6 +62,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         entityType: auditLog.entityType,
         occurredAt: auditLog.occurredAt,
         actorName: actor.displayName,
+        byOperator: sql<boolean>`${auditLog.details}->>'by' = 'operator'`,
         subjectName: subject.displayName,
       })
       .from(auditLog)
@@ -96,7 +98,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
               Uhr
             </p>
             <p className="text-lg">
-              <strong>{r.actorName ?? "Gelöschte Person oder System"}</strong>:{" "}
+              <strong>{r.actorName ?? (r.byOperator ? "Betreiber" : "Gelöschte Person oder System")}</strong>:{" "}
               {ENTITIES[r.entityType] ?? r.entityType}
               {PERSON_ENTITIES.includes(r.entityType) && ` (${r.subjectName ?? "gelöschte Person"})`}{" "}
               {ACTIONS[r.action]}

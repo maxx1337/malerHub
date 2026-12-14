@@ -10,6 +10,7 @@
 #   import_service NOLOGIN – Import-API des Sync-Dienstes (Migration 0009, ADR 0016).
 #   job_service   NOLOGIN – Hintergrund-Jobs, Fachlogik pro Mandant (Migration 0014, ADR 0019).
 #   job_queue     NOLOGIN – besitzt die pg-boss-Tabellen im Schema pgboss (Migration 0014, ADR 0019).
+#   operator_service NOLOGIN – Betreiber-Oberfläche, nur Stammdaten aller Betriebe (Migration 0020, ADR 0021).
 #   app_login     LOGIN – Verbindung der App (DATABASE_URL), wird nur per SET ROLE zu einer dieser Rollen.
 # Die NOLOGIN-Rollen (APP_ROLES in mh-roles.sh) legt dieses Skript vorab an, weil app_owner kein CREATEROLE hat; die
 # Migrationen prüfen IF NOT EXISTS und vergeben nur noch Rechte.

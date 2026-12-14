@@ -141,6 +141,27 @@
       "when": 1797250776898,
       "tag": "0019_betriebs_admin_rechte",
       "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1797252700849,
+      "tag": "0020_betreiber_rolle",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1797252701592,
+      "tag": "0021_betreiber",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1797252702321,
+      "tag": "0022_betreiber_rechte",
+      "breakpoints": true
     }
   ]
 }

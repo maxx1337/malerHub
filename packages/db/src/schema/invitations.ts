@@ -1,6 +1,14 @@
 import { sql } from "drizzle-orm";
 import { index, pgPolicy, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { appUser, authService, currentTenantId, currentUserId, jobService, roleIn } from "./_rls";
+import {
+  appUser,
+  authService,
+  currentTenantId,
+  currentUserId,
+  jobService,
+  operatorService,
+  roleIn,
+} from "./_rls";
 import { tenants } from "./tenants";
 import { users } from "./users";
 
@@ -28,8 +36,22 @@ export const invitations = pgTable(
   (t) => {
     const mayInvite = sql`${t.tenantId} = ${currentTenantId} and (${roleIn("admin")} or (${roleIn("office")} and exists (
       select 1 from users u where u.id = ${t.userId} and u.tenant_id = ${currentTenantId} and u.role_key <> 'admin')))`;
+    // Betreiber: nur Einladungen für Admins (users-Policy des Betreibers zeigt nur Admins).
+    const forAdmin = sql`${t.tenantId} = ${currentTenantId} and exists (
+      select 1 from users u where u.id = ${t.userId} and u.tenant_id = ${currentTenantId} and u.role_key = 'admin')`;
     return [
       index("invitations_tenant_user_idx").on(t.tenantId, t.userId),
+      pgPolicy("invitations_select_operator", { for: "select", to: operatorService, using: forAdmin }),
+      pgPolicy("invitations_insert_operator", {
+        for: "insert",
+        to: operatorService,
+        withCheck: sql`${forAdmin} and ${t.createdBy} is null and ${t.usedAt} is null`,
+      }),
+      pgPolicy("invitations_delete_operator", {
+        for: "delete",
+        to: operatorService,
+        using: sql`${forAdmin} and ${t.usedAt} is null`,
+      }),
       pgPolicy("invitations_select", {
         for: "select",
         to: appUser,

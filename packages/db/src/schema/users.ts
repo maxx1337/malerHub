@@ -1,6 +1,14 @@
 import { sql } from "drizzle-orm";
 import { boolean, index, pgPolicy, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { appUser, authService, currentTenantId, currentUserId, jobService, roleIn } from "./_rls";
+import {
+  appUser,
+  authService,
+  currentTenantId,
+  currentUserId,
+  jobService,
+  operatorService,
+  roleIn,
+} from "./_rls";
 import { roles } from "./roles";
 import { tenants } from "./tenants";
 
@@ -70,6 +78,17 @@ export const users = pgTable(
       for: "select",
       to: jobService,
       using: sql`${t.tenantId} = ${currentTenantId}`,
+    }),
+    // Betreiber-Oberfläche: im gewählten Betrieb NUR Admins sehen und anlegen (ADR 0021).
+    pgPolicy("users_select_operator", {
+      for: "select",
+      to: operatorService,
+      using: sql`${t.tenantId} = ${currentTenantId} and ${t.roleKey} = 'admin'`,
+    }),
+    pgPolicy("users_insert_operator", {
+      for: "insert",
+      to: operatorService,
+      withCheck: sql`${t.tenantId} = ${currentTenantId} and ${t.roleKey} = 'admin'`,
     }),
   ],
 ).enableRLS();

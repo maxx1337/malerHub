@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- Betreiber-Oberfläche (ADR 0021) unter eigener Adresse: Betriebe anlegen/sperren, Module schalten, Import-Schlüssel erstellen/widerrufen, Microsoft-Anmeldung einrichten, Admins anlegen und einladen. Eigene Betreiber-Konten mit Passkey (`pnpm auth:operator`), Sitzung 8 h, Rolle `operator_service` ohne Zugriff auf Fachdaten, jede Änderung im Audit-Log des Betriebs. Neue Env (optional): `OPERATOR_URL` bzw. `MALERHUB_OPERATOR_DOMAIN` im Betrieb.
 - Betriebs-Admin in der App: auf „Team“ Rolle ändern, sperren/entsperren (meldet überall ab) und gesperrte Personen endgültig löschen (nur Admin; nicht sich selbst, mindestens ein Admin bleibt, nicht bei vorhandenen Führerscheinkontrollen). Neue Seiten „WinWorker-Importe“ (zurückgehaltene Stände übernehmen oder verwerfen) und „Protokoll“ (Audit-Log, nur Admin). Migrationen 0018/0019: `license_checks.user_id` ohne Kaskade, Admin-Policies und Rechte auf `import_runs`.
 - Betrieb: kleinere Images und schnellerer CI-Build. App-Image mit Next.js `output: "standalone"` (ca. 95 statt 397 MB), `migrate`-Image mit gebündelten Skripten ohne `node_modules` (ca. 80 statt 491 MB) und unabhängig vom App-Build, Docker-Build-Cache im Workflow „Infra“. Neu: `tool.sh module`. Für Büro/Baustelle ändert sich nichts.
 - Aufräum-Job meldet im Log, wie viele Sitzungen, Einladungen und Push-Abos er gelöscht hat (nur Anzahlen).

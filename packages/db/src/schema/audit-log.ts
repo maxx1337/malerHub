@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { index, jsonb, pgPolicy, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { appUser, currentTenantId, currentUserId, roleIn } from "./_rls";
+import { appUser, currentTenantId, currentUserId, operatorService, roleIn } from "./_rls";
 import { tenants } from "./tenants";
 
 /**
@@ -28,6 +28,12 @@ export const auditLog = pgTable(
       for: "insert",
       to: appUser,
       withCheck: sql`${t.tenantId} = ${currentTenantId} and ${t.actorUserId} = ${currentUserId}`,
+    }),
+    // Betreiber: nur anhängen, ohne Personen-Bezug, mit eigener Betreiber-ID (ADR 0021). Kein Lesen.
+    pgPolicy("audit_log_insert_operator", {
+      for: "insert",
+      to: operatorService,
+      withCheck: sql`${t.tenantId} = ${currentTenantId} and ${t.actorUserId} is null and ${t.details}->>'operatorId' = ${currentUserId}::text`,
     }),
     pgPolicy("audit_log_select_admin", {
       for: "select",

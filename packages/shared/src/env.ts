@@ -19,6 +19,11 @@ const baseSchema = z.object({
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
   /** Öffentliche Adresse der App (Basis für Einladungslinks, Passkey-Domain, Cookies). */
   APP_URL: z.url().optional(),
+  /**
+   * Adresse der Betreiber-Oberfläche (ADR 0021), z. B. `https://betreiber.example.de`. Eigener Host,
+   * nicht der von APP_URL. Ohne Wert ist die Betreiber-Oberfläche abgeschaltet.
+   */
+  OPERATOR_URL: z.url().optional(),
   /** Signiert Sitzungs-Cookies. Mindestens 32 Zeichen, z. B. `openssl rand -base64 32`. */
   BETTER_AUTH_SECRET: z.string().min(32).optional(),
   /**
@@ -114,6 +119,20 @@ export const serverEnvSchema = baseSchema
         ctx.addIssue({ code: "custom", path: ["APP_URL"], message: "in Produktion nur https" });
       }
     }
+    if (env.OPERATOR_URL) {
+      const operator = URL.parse(env.OPERATOR_URL);
+      const app = URL.parse(env.APP_URL ?? "http://localhost:3000");
+      if (operator?.host === app?.host) {
+        ctx.addIssue({
+          code: "custom",
+          path: ["OPERATOR_URL"],
+          message: "eigener Host, nicht der von APP_URL",
+        });
+      }
+      if (env.NODE_ENV === "production" && !isLocalUrl(env.OPERATOR_URL) && operator?.protocol !== "https:") {
+        ctx.addIssue({ code: "custom", path: ["OPERATOR_URL"], message: "in Produktion nur https" });
+      }
+    }
   })
   .transform((env) => ({
     ...env,
@@ -124,9 +143,11 @@ export const serverEnvSchema = baseSchema
 
 export type ServerEnv = z.infer<typeof serverEnvSchema>;
 
-/** HTTPS Pflicht; HTTP nur für lokale Tests (localhost/127.0.0.1). */
-const isLocalUrl = (value: string) =>
-  ["localhost", "127.0.0.1", "[::1]"].includes(URL.parse(value)?.hostname ?? "");
+/** HTTPS Pflicht; HTTP nur für lokale Tests (localhost, *.localhost, 127.0.0.1). */
+const isLocalUrl = (value: string) => {
+  const host = URL.parse(value)?.hostname ?? "";
+  return ["localhost", "127.0.0.1", "[::1]"].includes(host) || host.endsWith(".localhost");
+};
 // Zod 4 führt refine auch nach gescheitertem z.url() aus – daher URL.parse (wirft nicht).
 const importUrl = z
   .url()
