@@ -6,10 +6,15 @@
 	# Fehler von Caddy selbst landen im Container-Log.
 	# Kein Proxy vor Caddy: X-Forwarded-For wird mit der echten Client-IP überschrieben
 	# (die App nutzt sie für Rate Limiting).
+
+	# Eigene Adressen der Betriebe (ADR 0022): Zertifikat erst beim ersten Aufruf und nur,
+	# wenn die App die Domain als bestätigt meldet (sonst könnte jeder Name ein Zertifikat auslösen).
+	on_demand_tls {
+		ask http://web:3000/api/tls/ask
+	}
 }
 
-# Zweite Adresse optional: Betreiber-Oberfläche (ADR 0021). Die App trennt beide nach Host (proxy.ts).
-{$MALERHUB_DOMAIN} {$MALERHUB_OPERATOR_DOMAIN} {
+(app) {
 	encode zstd gzip
 
 	header {
@@ -25,8 +30,24 @@
 		max_size 10MB
 	}
 
+	# TLS-Freigabe fragt nur Caddy selbst (intern), nie von außen.
+	respond /api/tls/* 404
+
 	reverse_proxy web:3000 {
 		health_uri /api/health
 		health_interval 30s
 	}
+}
+
+# Zweite Adresse optional: Betreiber-Oberfläche (ADR 0021). Die App trennt beide nach Host (proxy.ts).
+{$MALERHUB_DOMAIN} {$MALERHUB_OPERATOR_DOMAIN} {
+	import app
+}
+
+# Alle übrigen Namen: nur bestätigte eigene Adressen (siehe on_demand_tls oben).
+https:// {
+	tls {
+		on_demand
+	}
+	import app
 }

@@ -1,11 +1,10 @@
-import { auth } from "@/server/auth";
+import { authForHost } from "@/server/auth";
 
 export const dynamic = "force-dynamic";
 
-export function GET(request: Request) {
-  return auth().handler(request);
+async function handle(request: Request): Promise<Response> {
+  const hostAuth = await authForHost(request.headers.get("host"));
+  return hostAuth ? hostAuth.auth.handler(request) : new Response(null, { status: 404 });
 }
 
-export function POST(request: Request) {
-  return auth().handler(request);
-}
+export { handle as GET, handle as POST };

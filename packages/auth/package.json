@@ -17,6 +17,7 @@
   "dependencies": {
     "@better-auth/passkey": "^1.7.30",
     "@malerhub/db": "workspace:*",
+    "@malerhub/shared": "workspace:*",
     "better-auth": "^1.7.30",
     "drizzle-orm": "^0.45.4",
     "jose": "^6.3.1",

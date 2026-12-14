@@ -2,6 +2,7 @@ import { createTestDatabase, queryRows, SEED, seedContext, type TestDatabase } f
 import { serializeSignedCookie } from "better-call";
 import { sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { findVerifiedDomain } from "../src/domains";
 import { consumeInvitation, createInvitation, findOpenInvitation } from "../src/invitations";
 import { createAuth } from "../src/server";
 import { tenantContextFromSession } from "../src/session";
@@ -182,6 +183,54 @@ describe("Better Auth über auth_service", () => {
       expect(await tenantContextFromSession(t.app, session)).toBeNull();
     } finally {
       await t.owner.execute(sql`update users set status = 'active' where id = ${SEED.users.bWorker1.id}`);
+    }
+  });
+
+  it("eigene Adresse: nur bestätigte Domain zählt, Sitzung nur für den eigenen Betrieb", async () => {
+    const A = SEED.tenants.a.id;
+    await t.owner.execute(
+      sql`insert into tenant_domains (tenant_id, hostname, verification_token) values (${A}, 'app.betrieb-a.test', 'x')`,
+    );
+    try {
+      expect(await findVerifiedDomain(t.auth, "app.betrieb-a.test")).toBeNull();
+      await t.owner.execute(sql`update tenant_domains set verified_at = now() where tenant_id = ${A}`);
+      expect(await findVerifiedDomain(t.auth, "APP.Betrieb-A.test.")).toEqual({
+        tenantId: A,
+        hostname: "app.betrieb-a.test",
+      });
+      expect(await findVerifiedDomain(t.auth, "localhost:3000")).toBeNull();
+
+      const onDomain = createAuth({
+        authDb: t.auth,
+        baseUrl: "https://app.betrieb-a.test",
+        tenantId: A,
+        secret: SECRET,
+        production: false,
+      });
+      const ctx = await onDomain.$context;
+      expect(await ctx.internalAdapter.createSession(SEED.users.aWorker1.id)).toBeTruthy();
+      expect(await ctx.internalAdapter.createSession(SEED.users.bWorker1.id)).toBeNull();
+
+      // Einladung eines anderen Betriebs gilt auf dieser Adresse nicht (Link bleibt unverbraucht).
+      const inviteB = await t.app.withTenant(seedContext("bAdmin"), (tx) =>
+        createInvitation(tx, {
+          tenantId: SEED.tenants.b.id,
+          userId: SEED.users.bWorker1.id,
+          createdBy: SEED.users.bAdmin.id,
+        }),
+      );
+      const start = (instance: typeof auth, origin: string) =>
+        instance.handler(
+          new Request(`${origin}/api/auth/invite/start`, {
+            method: "POST",
+            headers: { "content-type": "application/json", origin },
+            body: JSON.stringify({ token: inviteB.token }),
+          }),
+        );
+      expect((await start(onDomain, "https://app.betrieb-a.test")).status).toBe(400);
+      expect((await start(auth, BASE)).status).toBe(200);
+    } finally {
+      await t.owner.execute(sql`delete from tenant_domains where tenant_id = ${A}`);
     }
   });
 });

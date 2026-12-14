@@ -18,6 +18,11 @@ export interface AuthConfig {
   production: boolean;
   /** Rate Limiting (Standard: nur in Produktion). */
   rateLimit?: boolean;
+  /**
+   * Eigene Adresse eines Betriebs (ADR 0022): nur Personen dieses Betriebs bekommen eine Sitzung.
+   * `baseUrl` ist dann die eigene Adresse (Passkeys und Cookies gelten nur dort).
+   */
+  tenantId?: string;
   /** Microsoft Entra pro Betrieb (ADR 0015). Ohne Schlüssel abgeschaltet. */
   entra?: { encryptionKey?: string; authority?: string };
 }
@@ -25,14 +30,21 @@ export interface AuthConfig {
 /** Sitzung 30 Tage, verlängert sich bei Nutzung (Baustelle: nicht ständig neu anmelden). */
 const SESSION_DAYS = 30;
 
-/** Ist Person und Betrieb aktiv? (Rolle auth_service, vor der Anmeldung) */
-async function isActiveUser(authDb: AuthDatabase, userId: string): Promise<boolean> {
+/** Ist Person und Betrieb aktiv (und ggf. der verlangte Betrieb)? (Rolle auth_service, vor der Anmeldung) */
+async function isActiveUser(authDb: AuthDatabase, userId: string, tenantId?: string): Promise<boolean> {
   const rows = await authDb.withAuthService((tx) =>
     tx
       .select({ id: users.id })
       .from(users)
       .innerJoin(tenants, eq(tenants.id, users.tenantId))
-      .where(and(eq(users.id, userId), eq(users.status, "active"), eq(tenants.status, "active")))
+      .where(
+        and(
+          eq(users.id, userId),
+          eq(users.status, "active"),
+          eq(tenants.status, "active"),
+          tenantId === undefined ? undefined : eq(users.tenantId, tenantId),
+        ),
+      )
       .limit(1),
   );
   return rows.length === 1;
@@ -86,8 +98,8 @@ export function createAuth(config: AuthConfig) {
       session: {
         create: {
           before: async (session) => {
-            // Gesperrte Personen/Betriebe bekommen keine Sitzung.
-            if (!(await isActiveUser(authDb, session.userId))) return false;
+            // Gesperrte Personen/Betriebe bekommen keine Sitzung, auf einer eigenen Adresse nur der eigene Betrieb.
+            if (!(await isActiveUser(authDb, session.userId, config.tenantId))) return false;
             // Datensparsamkeit: keine IP-Adresse, keine Browserkennung speichern.
             return { data: { ...session, ipAddress: null, userAgent: null } };
           },
@@ -100,7 +112,13 @@ export function createAuth(config: AuthConfig) {
         rpName: "MalerHub",
         passkeySchema: { modelName: "passkeys" },
         invites: {
-          find: (token) => findOpenInvitation(authDb, token),
+          // Auf einer eigenen Adresse nur Einladungen dieses Betriebs (sonst verbrauchter Link, nutzloser Passkey).
+          find: async (token) => {
+            const invite = await findOpenInvitation(authDb, token);
+            return invite && (config.tenantId === undefined || invite.tenantId === config.tenantId)
+              ? invite
+              : null;
+          },
           consume: async (token, userId) => (await consumeInvitation(authDb, token, userId)) !== null,
         },
       }),

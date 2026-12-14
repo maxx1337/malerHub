@@ -9,7 +9,16 @@
  */
 import { isValidTenantSlug } from "@malerhub/shared/tenant-slug";
 import { and, asc, desc, eq, isNull, sql } from "drizzle-orm";
-import { auditLog, entraConfigs, importApiKeys, invitations, operators, tenants, users } from "./schema";
+import {
+  auditLog,
+  entraConfigs,
+  importApiKeys,
+  invitations,
+  operators,
+  tenantDomains,
+  tenants,
+  users,
+} from "./schema";
 import type { AnyDatabase, TenantTx } from "./types";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
@@ -34,6 +43,8 @@ export interface OperatorTenant {
 export interface OperatorTenantDetails {
   importKeys: { id: string; name: string; keyPrefix: string; createdAt: Date; revokedAt: Date | null }[];
   entra: { directoryId: string; clientId: string; enabled: boolean; updatedAt: Date } | null;
+  /** Eigene Adresse (ADR 0022); `verifiedAt` erst nach bestätigtem TXT-Eintrag. */
+  domain: { hostname: string; verificationToken: string; verifiedAt: Date | null } | null;
   admins: {
     id: string;
     displayName: string;
@@ -71,6 +82,9 @@ async function run<T>(
     return fn(tx as TenantTx, self);
   });
 }
+
+/** Hostname gehört schon einem anderen Betrieb (bricht die Transaktion ab). */
+class DomainTakenError extends Error {}
 
 /** Audit-Eintrag im aktuellen Betrieb, ohne Personenbezug (Policy prüft die Betreiber-ID). */
 async function audit(
@@ -118,6 +132,18 @@ export interface OperatorDatabase {
     input: { directoryId: string; clientId: string; clientSecretEnc: string },
   ): Promise<void>;
   disableEntra(operatorId: string, tenantId: string): Promise<boolean>;
+  /**
+   * Setzt die eigene Adresse (eine andere ersetzt die bisherige, unbestätigt; dieselbe bleibt). Hostname vorher mit
+   * `normalizeCustomDomain` prüfen. `false`, wenn ihn schon ein anderer Betrieb nutzt.
+   */
+  setDomain(
+    operatorId: string,
+    tenantId: string,
+    input: { hostname: string; verificationToken: string },
+  ): Promise<boolean>;
+  /** Markiert die Adresse als bestätigt (TXT-Eintrag geprüft); `false`, wenn sie nicht (mehr) passt. */
+  markDomainVerified(operatorId: string, tenantId: string, hostname: string): Promise<boolean>;
+  removeDomain(operatorId: string, tenantId: string): Promise<boolean>;
   /** `null`, wenn die E-Mail im Betrieb schon vergeben ist. */
   createAdmin(
     operatorId: string,
@@ -241,7 +267,15 @@ export function toOperatorDatabase(db: AnyDatabase): OperatorDatabase {
           .from(users)
           .where(and(eq(users.tenantId, tenantId), eq(users.roleKey, "admin")))
           .orderBy(asc(users.displayName));
-        return { importKeys, entra: entra ?? null, admins };
+        const [domain] = await tx
+          .select({
+            hostname: tenantDomains.hostname,
+            verificationToken: tenantDomains.verificationToken,
+            verifiedAt: tenantDomains.verifiedAt,
+          })
+          .from(tenantDomains)
+          .where(eq(tenantDomains.tenantId, tenantId));
+        return { importKeys, entra: entra ?? null, domain: domain ?? null, admins };
       });
     },
 
@@ -296,6 +330,56 @@ export function toOperatorDatabase(db: AnyDatabase): OperatorDatabase {
           .returning({ tenantId: entraConfigs.tenantId });
         if (rows.length === 0) return false;
         await audit(tx, operatorId, tenantId, "update", "entra_config", tenantId, { enabled: false });
+        return true;
+      });
+    },
+
+    async setDomain(operatorId, tenantId, input) {
+      try {
+        await run(db, operatorId, tenantId, async (tx) => {
+          const [current] = await tx
+            .select({ hostname: tenantDomains.hostname })
+            .from(tenantDomains)
+            .where(eq(tenantDomains.tenantId, tenantId));
+          // Gleiche Adresse noch einmal gespeichert: Bestätigung und TXT-Wert bleiben.
+          if (current?.hostname === input.hostname) return;
+          await tx.delete(tenantDomains).where(eq(tenantDomains.tenantId, tenantId));
+          const [row] = await tx
+            .insert(tenantDomains)
+            .values({ tenantId, ...input })
+            .onConflictDoNothing()
+            .returning({ tenantId: tenantDomains.tenantId });
+          if (!row) throw new DomainTakenError();
+          await audit(tx, operatorId, tenantId, "update", "tenant_domain", tenantId, { verified: false });
+        });
+        return true;
+      } catch (error) {
+        if (error instanceof DomainTakenError) return false;
+        throw error;
+      }
+    },
+
+    markDomainVerified(operatorId, tenantId, hostname) {
+      return run(db, operatorId, tenantId, async (tx) => {
+        const rows = await tx
+          .update(tenantDomains)
+          .set({ verifiedAt: sql`now()` })
+          .where(and(eq(tenantDomains.tenantId, tenantId), eq(tenantDomains.hostname, hostname)))
+          .returning({ tenantId: tenantDomains.tenantId });
+        if (rows.length === 0) return false;
+        await audit(tx, operatorId, tenantId, "update", "tenant_domain", tenantId, { verified: true });
+        return true;
+      });
+    },
+
+    removeDomain(operatorId, tenantId) {
+      return run(db, operatorId, tenantId, async (tx) => {
+        const rows = await tx
+          .delete(tenantDomains)
+          .where(eq(tenantDomains.tenantId, tenantId))
+          .returning({ tenantId: tenantDomains.tenantId });
+        if (rows.length === 0) return false;
+        await audit(tx, operatorId, tenantId, "delete", "tenant_domain", tenantId);
         return true;
       });
     },

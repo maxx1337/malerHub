@@ -70,6 +70,7 @@ Fotospeicher: `src/server/storage` (`local`/`s3`, signierte URLs). Mail: `src/se
 | `push_subscriptions` | Web-Push-Abos (Endpunkt + Schlüssel, ein Eintrag pro Gerät) | jede Person nur eigene (lesen/anlegen/löschen, kein UPDATE) – auch Admin sieht keine fremden |
 | `entra_configs` | Microsoft-Anmeldung pro Betrieb (Verzeichnis, Client-ID, Secret AES-256-GCM-verschlüsselt) | `auth_service`: lesen; App: `admin` liest ohne Secret; schreiben nur Betreiber (Skript oder `operator_service`) |
 | `invitations` | Einladungslinks (nur Token-Hash, 24 h, einmalig) | Admin/Büro: anlegen/sehen/löschen im Betrieb (Büro nie für Admins); `auth_service`: einlösen (`used_at`); `job_service`: abgelaufene löschen |
+| `tenant_domains` | Eigene Adresse eines Betriebs mit TXT-Prüfwert und Bestätigung ([ADR 0022](adr/0022-eigene-domains.md)) | `auth_service`: lesen (Host → Betrieb); App/Jobs: eigene ohne Prüfwert; schreiben nur `operator_service` |
 | `operators`, `operator_sessions`, `operator_passkeys` | Betreiber-Konten und deren Anmeldung, global ohne `tenant_id` ([ADR 0021](adr/0021-betreiber-oberflaeche.md)) | App kein Zugriff; `auth_service`: Anmeldung; `operator_service`: nur eigene Zeile; Anlage per `pnpm auth:operator` |
 | `license_check_settings` | Führerschein: Prüfzeitraum, Fristen, zuständige Büro-Person (eine Zeile je Betrieb) | lesen alle; ändern `admin/office`; `job_service`: lesen |
 | `license_drivers` | wer fährt, welche Klassen nötig | `admin/office/management`: alle; `worker`: nur sich; pflegen `admin/office`; `job_service`: lesen |

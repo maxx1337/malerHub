@@ -1,7 +1,7 @@
 import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { addVirtualAuthenticator } from "./helpers";
+import { addVirtualAuthenticator, ownerSql } from "./helpers";
 
 const dbPort = Number(process.env.E2E_DB_PORT ?? 54330);
 
@@ -83,4 +83,56 @@ test("Betreiber: Einladung → Passkey → Betrieb anlegen → Modul, Schlüssel
   await page.getByRole("button", { name: "Mit Passkey anmelden" }).click();
   await expect(page.getByRole("heading", { name: "Betriebe" })).toBeVisible();
   await expect(page.getByRole("link", { name: /E2E Testbetrieb/ })).toBeVisible();
+});
+
+test("Eigene Adresse: eintragen, bestätigen, Einladung und Passkey auf der Domain des Betriebs", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const operatorUrl = (baseURL ?? "").replace("//localhost", "//betreiber.localhost");
+  const port = new URL(baseURL ?? "").port;
+  // *.localhost löst der Browser auf; frühere Läufe (bleibende E2E-DB) aufräumen.
+  ownerSql("delete from tenant_domains where hostname = 'kunde.localhost'");
+  await addVirtualAuthenticator(context, page);
+  await page.goto(newOperator(operatorUrl));
+  await page.getByRole("button", { name: "Passkey einrichten" }).click();
+  await page.getByRole("link", { name: "Zu den Betrieben" }).click();
+  const slug = `e2e-${randomBytes(3).toString("hex")}`;
+  await page.getByLabel("Name").fill("E2E Domainbetrieb");
+  await page.getByLabel("Kürzel").fill(slug);
+  await page.getByRole("button", { name: "Betrieb anlegen" }).click();
+  await expect(page.getByRole("heading", { name: "E2E Domainbetrieb" })).toBeVisible();
+  await page.getByLabel("Name", { exact: true }).last().fill("Dora Admin");
+  await page.getByRole("button", { name: "Admin anlegen und einladen" }).click();
+  await expect(page.locator("[data-secret]")).toBeVisible();
+
+  await page.getByPlaceholder("app.betrieb.de").fill("https://Kunde.localhost");
+  await page.getByRole("button", { name: "Adresse eintragen" }).click();
+  await expect(page.getByText("Bitte nur den Namen eintragen")).toBeVisible();
+  await page.getByPlaceholder("app.betrieb.de").fill("Kunde.localhost");
+  await page.getByRole("button", { name: "Adresse eintragen" }).click();
+  await expect(page.getByText("_malerhub-verify.kunde.localhost")).toBeVisible();
+  expect((await page.request.get("/api/tls/ask?domain=kunde.localhost")).status()).toBe(404);
+
+  // DNS-Prüfung gibt es im Test nicht: Bestätigung direkt setzen.
+  ownerSql("update tenant_domains set verified_at = now() where hostname = 'kunde.localhost'");
+  expect((await page.request.get("/api/tls/ask?domain=kunde.localhost")).status()).toBe(200);
+  expect((await page.request.get("/api/tls/ask?domain=fremd.localhost")).status()).toBe(404);
+  await page.reload();
+  await expect(page.getByText(/kunde\.localhost · bestätigt/)).toBeVisible();
+
+  await page.getByRole("button", { name: "Neuen Einladungslink erzeugen" }).click();
+  const link = (await page.locator("[data-secret]").textContent()) ?? "";
+  expect(link).toMatch(/^http:\/\/kunde\.localhost\/einladung#[A-Za-z0-9_-]{43}$/);
+
+  // Lokal mit Port (in Produktion ohne): Passkey entsteht für kunde.localhost.
+  await page.goto(link.replace("//kunde.localhost/", `//kunde.localhost:${port}/`));
+  await page.getByRole("button", { name: "Zugang einrichten" }).click();
+  await page.getByRole("link", { name: "Zur App" }).click();
+  await expect(page.getByText("Hallo")).toContainText("Dora Admin");
+
+  // Sitzung gilt nur auf der eigenen Adresse.
+  await page.goto(`${baseURL}/`);
+  await expect(page).toHaveURL(/\/anmelden$/);
 });
