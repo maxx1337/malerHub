@@ -89,3 +89,12 @@ export const importBatchSchema = z.discriminatedUnion("entity", [
 ]);
 
 export type ImportBatch = z.infer<typeof importBatchSchema>;
+
+/** Antwort der Import-API auf einen angenommenen Block (HTTP 200). */
+export const importResponseSchema = z.object({
+  /** `held` = deutlich kleiner als der letzte Schnappschuss, von der App zurückgehalten. */
+  status: z.enum(["receiving", "complete", "held"]),
+  receivedChunks: z.number().int().min(0),
+  totalChunks: z.number().int().min(1),
+});
+export type ImportResponse = z.infer<typeof importResponseSchema>;

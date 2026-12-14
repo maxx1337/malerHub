@@ -7,18 +7,21 @@
     ".": "./src/index.ts",
     "./admin": "./src/admin.ts",
     "./testing": "./src/testing/index.ts",
-    "./auth": "./src/auth-db.ts"
+    "./auth": "./src/auth-db.ts",
+    "./import": "./src/import-db.ts"
   },
   "scripts": {
     "generate": "drizzle-kit generate",
     "migrate": "tsx scripts/migrate.ts",
     "seed": "tsx scripts/seed.ts",
     "dev-server": "tsx scripts/dev-server.ts",
-    "typecheck": "tsc -p tsconfig.json"
+    "typecheck": "tsc -p tsconfig.json",
+    "import-key": "tsx scripts/import-key.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",
     "@electric-sql/pglite-socket": "^0.3.3",
+    "@malerhub/shared": "workspace:*",
     "drizzle-orm": "^0.45.4",
     "postgres": "^3.4.11"
   },

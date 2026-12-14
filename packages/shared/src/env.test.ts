@@ -47,7 +47,7 @@ describe("parseSyncWinworkerEnv", () => {
     expect(() =>
       parseSyncWinworkerEnv({
         MALERHUB_IMPORT_URL: "https://app.example.test",
-        MALERHUB_IMPORT_API_KEY: "k".repeat(40),
+        MALERHUB_IMPORT_API_KEY: `mh_imp_${"k".repeat(43)}`,
       }),
     ).toThrowError(/WINWORKER_SOURCE/);
   });
