@@ -1,0 +1,47 @@
+name: Infra
+
+# Produktions-Images bauen und Backup/Restore end-to-end prüfen (infra/test/smoke.sh).
+on:
+  pull_request:
+    paths:
+      - "infra/**"
+      - ".dockerignore"
+      - ".github/workflows/infra.yml"
+      - "pnpm-lock.yaml"
+      # Der Smoke-Test baut und startet die App: auch App-Änderungen können das Image brechen.
+      - "apps/**"
+      - "packages/**"
+  push:
+    branches: [main]
+  schedule:
+    # Wöchentlich: neue Basis-Images (Postgres, Caddy, Node) gegen den Stack prüfen.
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: infra-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  shellcheck:
+    name: ShellCheck
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: shellcheck -x infra/scripts/*.sh infra/test/*.sh infra/postgres/bin/* infra/postgres/initdb/*.sh
+
+  smoke:
+    name: Stack, Backup und Restore-Test (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose-Datei mit .env.example gültig
+        # Leere Pflichtwerte der Vorlage durch Platzhalter ersetzen.
+        run: |
+          sed 's/=$/=x/' infra/.env.example >"$RUNNER_TEMP/env"
+          docker compose -f infra/compose.yaml --env-file "$RUNNER_TEMP/env" --profile tools config --quiet
+      - run: infra/test/smoke.sh

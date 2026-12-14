@@ -14,3 +14,4 @@ test-results/
 .pgdata-e2e/
 next-env.d.ts
 .storage/
+infra/app.env

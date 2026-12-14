@@ -1,0 +1,31 @@
+#!/usr/bin/env bash
+# Point-in-Time-Recovery in das Produktions-Datenverzeichnis (Notfall, siehe docs/backup.md).
+# Postgres muss gestoppt sein:
+#   docker compose stop web caddy postgres
+#   docker compose run --rm --no-deps postgres mh-restore latest
+#   docker compose run --rm --no-deps postgres mh-restore time "2026-12-24 10:00:00+01"
+#   docker compose run --rm --no-deps postgres mh-restore name deploy-<commit> <backup-label>
+# Bei "name" wählt pgBackRest das Backup nicht selbst: das Label des letzten Backups VOR dem
+# Restore-Punkt angeben (mh-backup info). Bei "time" wählt pgBackRest passend.
+# --delta: nur abweichende Dateien werden ersetzt. Danach Postgres starten; es spielt WAL bis zum
+# Ziel ein und wird dann wieder schreibbar (neuer Timeline-Zweig, wird weiter archiviert).
+set -euo pipefail
+
+if [ "$(id -u)" = "0" ]; then exec gosu postgres "$0" "$@"; fi
+
+case "${1:-}" in
+  latest) pgbackrest restore --delta --type=default ;;
+  time)
+    [ -n "${2:-}" ] || { echo "Zeitpunkt fehlt." >&2; exit 2; }
+    pgbackrest restore --delta --type=time --target="$2" --target-action=promote
+    ;;
+  name)
+    [ -n "${2:-}" ] && [ -n "${3:-}" ] || { echo "Restore-Punkt und Backup-Label nötig (mh-backup info)." >&2; exit 2; }
+    pgbackrest restore --delta --type=name --target="$2" --set="$3" --target-action=promote
+    ;;
+  *)
+    echo "Aufruf: mh-restore latest | time <zeitpunkt> | name <restore-punkt> <backup-label>" >&2
+    exit 2
+    ;;
+esac
+echo "mh-restore: fertig. Jetzt: docker compose up -d --wait postgres && docker compose exec postgres mh-backup full"

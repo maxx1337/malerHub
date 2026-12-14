@@ -1,0 +1,17 @@
+# Backup-Job von MalerHub (Instanz: full, diff, dump, restore-test).
+# Installation: docs/operations.md
+[Unit]
+Description=MalerHub Backup-Job %i
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+OnFailure=malerhub-alert@%n.service
+
+[Service]
+Type=oneshot
+User=malerhub
+ExecStart=/opt/malerhub/infra/scripts/backup-job.sh %i
+TimeoutStartSec=6h
+Nice=10
+IOSchedulingClass=best-effort
+IOSchedulingPriority=7
