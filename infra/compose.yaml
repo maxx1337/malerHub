@@ -85,6 +85,8 @@ services:
       DATABASE_POOL_MAX: ${DATABASE_POOL_MAX:-10}
       # Fotos (Führerscheinkontrolle) liegen nur bis zur Prüfung hier; alternativ STORAGE_DRIVER=s3 in app.env.
       STORAGE_LOCAL_DIR: /var/lib/malerhub/fotos
+      # Alarm bei fehlgeschlagenen Jobs, wie beim Backup (leer = aus). Job-Pings: JOB_PING_URLS in app.env.
+      ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
     # Optionale Funktionen (Entra-Verschlüsselung, Web Push): infra/app.env.example
     env_file:
       - path: ./app.env
