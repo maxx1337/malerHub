@@ -4,10 +4,12 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Notice } from "@/components/ui";
 import { unsubscribeThisDevice } from "@/lib/pwa";
+import { clearOfflineSnapshot } from "@/modules/reports/offline-store";
 
 /**
- * Abmelden räumt das Handy auf: Push-Abo dieses Geräts und bewusst alle wartenden Fotos und
- * Meldungen werden gelöscht, auch die anderer Anmeldungen (Datensparsamkeit auf geteilten Handys).
+ * Abmelden räumt das Handy auf: Push-Abo dieses Geräts, die Daten für Meldungen ohne Netz
+ * (ADR 0026) und bewusst alle wartenden Fotos und Meldungen werden gelöscht, auch die anderer
+ * Anmeldungen (Datensparsamkeit auf geteilten Handys).
  * Liegt noch etwas, wird vorher gewarnt.
  */
 export function SignOutButton() {
@@ -25,7 +27,11 @@ export function SignOutButton() {
         return;
       }
     }
-    await Promise.all([unsubscribeThisDevice().catch(() => {}), outbox?.clearOutbox().catch(() => {})]);
+    await Promise.all([
+      unsubscribeThisDevice().catch(() => {}),
+      outbox?.clearOutbox().catch(() => {}),
+      clearOfflineSnapshot().catch(() => {}),
+    ]);
     await authClient.signOut();
     router.replace("/anmelden");
     router.refresh();

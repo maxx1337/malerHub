@@ -2,6 +2,7 @@
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
 import { OUTBOX_CHANGED } from "@/lib/outbox/protocol";
+import { dropOfflineSnapshotOfOthers } from "@/modules/reports/offline-store";
 
 /** Wie oft liegengebliebene Uploads erneut versucht werden, solange die App offen ist. */
 const RETRY_INTERVAL_MS = 30_000;
@@ -52,6 +53,8 @@ function AppPwaClient() {
           if (current !== undefined) {
             owner = current;
             ownerStale.current = false;
+            // Andere Person angemeldet: Vorname und Baustellen der vorigen nicht mehr ohne Netz zeigen.
+            if (current) await dropOfflineSnapshotOfOthers(current).catch(() => false);
           }
           const ownerId = owner;
           if (waiting > 0 && ownerId) {

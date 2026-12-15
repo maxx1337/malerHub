@@ -4,6 +4,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CameraCapture } from "@/components/camera-capture";
 import { Button, Notice } from "@/components/ui";
+import { enqueueUpload, outboxDb } from "@/lib/outbox/outbox";
 import { OUTBOX_CHANGED } from "@/lib/outbox/protocol";
 import { KIND_HINT, KIND_LABEL, MAX_TEXT_LENGTH, REPORT_KINDS, REPORT_UPLOAD_URL } from "../domain";
 
@@ -11,7 +12,6 @@ const field = "min-h-14 w-full rounded-xl border-2 border-neutral-300 px-4 text-
 
 /** Meldungen, die noch auf dem Handy liegen: wartend (ohne Netz) bzw. endgültig fehlgeschlagen. */
 async function outboxState(ownerId: string): Promise<{ pending: number; failed: number }> {
-  const { outboxDb } = await import("@/lib/outbox/outbox");
   const entries = await outboxDb()
     .entries.filter((e) => e.url === REPORT_UPLOAD_URL && e.ownerId === ownerId)
     .toArray();
@@ -22,8 +22,19 @@ async function outboxState(ownerId: string): Promise<{ pending: number; failed: 
 /**
  * Neue Meldung: Art, Baustelle (optional), kurzer Text und optional ein Foto (nur Kamera).
  * Abgeschickt wird über die Outbox – ohne Netz wird die Meldung später automatisch gesendet.
+ * Outbox statisch importiert: Die Offline-Erfassungsseite (ADR 0026) braucht den Code ohne Netz,
+ * nachgeladene Teile lägen nicht sicher im Cache des Service Workers.
+ * `refreshOnArrival`: nach dem Senden die Seite vom Server neu laden (Liste „Meine Meldungen“).
  */
-export function ReportForm({ ownerId, sites }: { ownerId: string; sites: { id: string; label: string }[] }) {
+export function ReportForm({
+  ownerId,
+  sites,
+  refreshOnArrival = true,
+}: {
+  ownerId: string;
+  sites: { id: string; label: string }[];
+  refreshOnArrival?: boolean;
+}) {
   const router = useRouter();
   const [kind, setKind] = useState<ReportKind | null>(null);
   const [siteId, setSiteId] = useState("");
@@ -40,10 +51,10 @@ export function ReportForm({ ownerId, sites }: { ownerId: string; sites: { id: s
   const refreshPending = useCallback(async () => {
     const next = await outboxState(ownerId);
     // Eine Meldung ist angekommen: Liste vom Server holen.
-    if (next.pending < lastPending.current) router.refresh();
+    if (refreshOnArrival && next.pending < lastPending.current) router.refresh();
     lastPending.current = next.pending;
     setOutbox(next);
-  }, [ownerId, router]);
+  }, [ownerId, router, refreshOnArrival]);
 
   useEffect(() => {
     void refreshPending();
@@ -59,7 +70,6 @@ export function ReportForm({ ownerId, sites }: { ownerId: string; sites: { id: s
     }
     setSending(true);
     try {
-      const { enqueueUpload } = await import("@/lib/outbox/outbox");
       await enqueueUpload({
         ownerId,
         url: REPORT_UPLOAD_URL,
@@ -75,7 +85,7 @@ export function ReportForm({ ownerId, sites }: { ownerId: string; sites: { id: s
         tone: "success",
         text: navigator.onLine
           ? "Danke! Die Meldung wird gesendet."
-          : "Danke! Kein Netz – die Meldung wird automatisch gesendet, sobald Netz da ist.",
+          : "Danke! Kein Netz. Die Meldung wird gesendet, sobald Netz da ist und die App offen ist.",
       });
       await refreshPending();
     } catch {
@@ -169,7 +179,7 @@ export function ReportForm({ ownerId, sites }: { ownerId: string; sites: { id: s
       {outbox.pending > 0 && (
         <Notice>
           {outbox.pending === 1 ? "1 Meldung wartet" : `${outbox.pending} Meldungen warten`} auf Netz und wird
-          automatisch gesendet.
+          gesendet, sobald die App mit Netz offen ist.
         </Notice>
       )}
       {outbox.failed > 0 && (
