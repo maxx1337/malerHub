@@ -95,6 +95,8 @@ async function start(): Promise<PgBoss> {
         `Jobs: WinWorker-Übernahme – ${summary.failed.length} fehlgeschlagen (${summary.failed.join(", ")})`,
       );
     }
+    // Teilfehler: Der Job wiederholt nicht (andere Betriebe sind übernommen), deshalb eigener Alarm.
+    return { failedTenants: summary.failedTenants };
   });
   await work(QUEUES.reports, async () => {
     const summary = await runReportsTick({ jobs: jobsDb(), storage: fileStorage(), push: webPushSender() });
