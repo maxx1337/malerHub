@@ -9,12 +9,14 @@ import { KIND_HINT, KIND_LABEL, MAX_TEXT_LENGTH, REPORT_KINDS, REPORT_UPLOAD_URL
 
 const field = "min-h-14 w-full rounded-xl border-2 border-neutral-300 px-4 text-lg";
 
-/** Meldungen, die noch auf dem Handy liegen (ohne Netz abgeschickt). */
-async function pendingCount(ownerId: string): Promise<number> {
+/** Meldungen, die noch auf dem Handy liegen: wartend (ohne Netz) bzw. endgültig fehlgeschlagen. */
+async function outboxState(ownerId: string): Promise<{ pending: number; failed: number }> {
   const { outboxDb } = await import("@/lib/outbox/outbox");
-  return outboxDb()
+  const entries = await outboxDb()
     .entries.filter((e) => e.url === REPORT_UPLOAD_URL && e.ownerId === ownerId)
-    .count();
+    .toArray();
+  const failed = entries.filter((e) => e.status === "failed").length;
+  return { pending: entries.length - failed, failed };
 }
 
 /**
@@ -30,17 +32,17 @@ export function ReportForm({ ownerId, sites }: { ownerId: string; sites: { id: s
   const [camera, setCamera] = useState(false);
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
-  const [pending, setPending] = useState(0);
+  const [outbox, setOutbox] = useState({ pending: 0, failed: 0 });
   const lastPending = useRef(0);
 
   const photoUrl = usePreviewUrl(photo);
 
   const refreshPending = useCallback(async () => {
-    const next = await pendingCount(ownerId);
+    const next = await outboxState(ownerId);
     // Eine Meldung ist angekommen: Liste vom Server holen.
-    if (next < lastPending.current) router.refresh();
-    lastPending.current = next;
-    setPending(next);
+    if (next.pending < lastPending.current) router.refresh();
+    lastPending.current = next.pending;
+    setOutbox(next);
   }, [ownerId, router]);
 
   useEffect(() => {
@@ -164,10 +166,16 @@ export function ReportForm({ ownerId, sites }: { ownerId: string; sites: { id: s
       <Button type="submit" disabled={sending}>
         {sending ? "Wird gespeichert …" : "Meldung abschicken"}
       </Button>
-      {pending > 0 && (
+      {outbox.pending > 0 && (
         <Notice>
-          {pending === 1 ? "1 Meldung wartet" : `${pending} Meldungen warten`} auf Netz und wird automatisch
-          gesendet.
+          {outbox.pending === 1 ? "1 Meldung wartet" : `${outbox.pending} Meldungen warten`} auf Netz und wird
+          automatisch gesendet.
+        </Notice>
+      )}
+      {outbox.failed > 0 && (
+        <Notice tone="error">
+          {outbox.failed === 1 ? "1 Meldung konnte" : `${outbox.failed} Meldungen konnten`} nicht gesendet
+          werden. Bitte noch einmal melden oder im Büro anrufen. Verwerfen unter „Dieses Handy“.
         </Notice>
       )}
     </form>

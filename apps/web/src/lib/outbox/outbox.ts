@@ -91,6 +91,7 @@ export async function processOutbox({
     .between(["pending", Dexie.minKey], ["pending", now()], true, true)
     .primaryKeys();
   let uploaded = 0;
+  let failed = 0;
   for (const id of dueIds) {
     const entry = await db.entries.get(id);
     if (!entry) continue;
@@ -108,9 +109,11 @@ export async function processOutbox({
     } else {
       // Dauerhafter Fehler (z. B. 400, 403, 413): nicht endlos wiederholen, in der Geräte-Ansicht zeigen.
       await db.entries.update(id, { status: "failed" });
+      failed++;
     }
   }
-  if (uploaded > 0) notify();
+  // Anzeigen aktualisieren (angekommen bzw. endgültig fehlgeschlagen).
+  if (uploaded > 0 || failed > 0) notify();
   return uploaded;
 }
 
