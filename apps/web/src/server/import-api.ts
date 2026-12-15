@@ -2,6 +2,7 @@ import "server-only";
 import { hashImportKey, isImportKeyFormat } from "@malerhub/shared/import-key";
 import { type ImportResponse, importBatchSchema } from "@malerhub/shared/winworker-import";
 import { importDb } from "./db";
+import { triggerWinworkerApply } from "./jobs";
 import { clientIp, createRateLimiter, type RateLimiter } from "./rate-limit";
 
 /** Größter erlaubter Body (500 Zeilen ≈ 250 KB, mit Reserve). */
@@ -96,6 +97,7 @@ async function handle(req: Request): Promise<Response> {
   });
   if (result === null) return json(401, { error: "unauthorized" });
   if (result.kind === "conflict") return json(409, { error: "chunk_total_mismatch" });
+  if (result.status === "complete") await triggerWinworkerApply();
   const answer: ImportResponse = {
     status: result.status,
     receivedChunks: result.receivedChunks,

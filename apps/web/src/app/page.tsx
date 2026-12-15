@@ -16,6 +16,7 @@ export default async function Home() {
         Hallo <strong>{displayName}</strong>!
       </p>
       <nav className="flex flex-col gap-3" aria-label="Bereiche">
+        {can(ctx, "sites.view") && <NavLink href="/baustellen">Baustellen</NavLink>}
         {modules.map((m) => (
           <NavLink key={m.id} href={m.href}>
             {m.name}

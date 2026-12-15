@@ -3,6 +3,7 @@ import { discardHeldRun, releaseHeldRun } from "@malerhub/db";
 import { revalidatePath } from "next/cache";
 import * as z from "zod";
 import { db } from "@/server/db";
+import { triggerWinworkerApply } from "@/server/jobs";
 import { permittedContext } from "@/server/session";
 
 export type ImportActionResult = { ok: true } | { ok: false; message: string };
@@ -20,6 +21,7 @@ export async function reviewHeldRunAction(
   const apply = decision === "release" ? releaseHeldRun : discardHeldRun;
   const done = await db().withTenant(ctx, (tx) => apply(tx, runId));
   if (!done) return { ok: false, message: "Dieser Import wurde schon bearbeitet." };
+  if (decision === "release") await triggerWinworkerApply();
   revalidatePath("/verwaltung/importe");
   return { ok: true };
 }

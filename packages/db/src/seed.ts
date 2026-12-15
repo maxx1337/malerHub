@@ -3,7 +3,7 @@
  * Ausschließlich erfundene Namen/Adressen (example.test). Niemals echte Daten.
  * Feste UUIDs, damit Tests und E2E stabil darauf verweisen können.
  */
-import { auditLog, licenseCheckSettings, type RoleKey, tenants, users } from "./schema";
+import { auditLog, customers, licenseCheckSettings, type RoleKey, sites, tenants, users } from "./schema";
 import type { AnyDatabase } from "./types";
 
 const u = (n: number) => `00000000-0000-4000-8000-${n.toString().padStart(12, "0")}`;
@@ -63,6 +63,63 @@ export async function seed(db: AnyDatabase): Promise<void> {
     .values([
       { tenantId: SEED.tenants.a.id, responsibleUserId: SEED.users.aOffice.id },
       { tenantId: SEED.tenants.b.id, responsibleUserId: SEED.users.bOffice.id },
+    ])
+    .onConflictDoNothing();
+
+  // Stammdaten wie aus WinWorker (erfunden; in Wirklichkeit legt sie der Übernahme-Job an).
+  const a = SEED.tenants.a.id;
+  const b = SEED.tenants.b.id;
+  await db
+    .insert(customers)
+    .values([
+      { tenantId: a, externalId: "seed-K1", name: "Wohnbau Beispiel GmbH" },
+      { tenantId: a, externalId: "seed-K2", name: "Erika Mustermann" },
+      { tenantId: b, externalId: "seed-K1", name: "Hausverwaltung Probe" },
+    ])
+    .onConflictDoNothing();
+  await db
+    .insert(sites)
+    .values([
+      {
+        tenantId: a,
+        externalId: "seed-S1",
+        number: "2026-041",
+        name: "Treppenhaus streichen",
+        street: "Musterweg 12",
+        postalCode: "12345",
+        city: "Musterstadt",
+        customerExternalId: "seed-K1",
+        startDate: "2026-12-01",
+      },
+      {
+        tenantId: a,
+        externalId: "seed-S2",
+        number: "2026-042",
+        name: "Fassade Einfamilienhaus",
+        street: "Beispielstraße 3",
+        postalCode: "12346",
+        city: "Beispielhausen",
+        customerExternalId: "seed-K2",
+        startDate: "2027-01-11",
+        endDate: "2027-01-22",
+      },
+      {
+        tenantId: a,
+        externalId: "seed-S3",
+        number: "2026-017",
+        name: "Büroräume tapezieren",
+        city: "Musterstadt",
+        customerExternalId: "seed-K1",
+        active: false,
+      },
+      {
+        tenantId: b,
+        externalId: "seed-S1",
+        number: "B-100",
+        name: "Wohnung renovieren",
+        city: "Probedorf",
+        customerExternalId: "seed-K1",
+      },
     ])
     .onConflictDoNothing();
 

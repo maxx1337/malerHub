@@ -8,6 +8,7 @@ export { licenseCheckPhotos, licenseCheckSettings, licenseChecks, licenseDrivers
 export { operatorPasskeys, operatorSessions, operators } from "./operators";
 export { pushSubscriptions } from "./push-subscriptions";
 export { ROLE_KEYS, type RoleKey, roles } from "./roles";
+export { customers, sites } from "./sites";
 export { tenantDomains } from "./tenant-domains";
 export { tenants } from "./tenants";
 export { users } from "./users";

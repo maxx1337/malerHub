@@ -18,6 +18,8 @@ export const PERMISSIONS = {
   "invitations.create": ["admin", "office"],
   /** Audit-Log lesen (keine Auswertung durch Vorgesetzte). */
   "audit.view": ["admin"],
+  /** Baustellen ansehen (Baustelle: nur aktive, ohne Kunden – RLS). */
+  "sites.view": ["admin", "office", "management", "worker"],
   /** WinWorker-Importe: zurückgehaltene Läufe freigeben oder verwerfen. */
   "imports.manage": ["admin"],
   /** Führerscheinkontrolle: Übersicht und PDF-Nachweis (Halterhaftung, ohne Fotos). */

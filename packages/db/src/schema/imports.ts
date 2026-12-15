@@ -11,13 +11,21 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { appUser, currentTenantId, importService, operatorService, roleIn, sameTenant } from "./_rls";
+import {
+  appUser,
+  currentTenantId,
+  importService,
+  jobService,
+  operatorService,
+  roleIn,
+  sameTenant,
+} from "./_rls";
 import { tenants } from "./tenants";
 
 /**
  * Import-Schnittstelle für den WinWorker-Sync-Dienst (ADR 0013, 0016).
- * Die Import-API schreibt ausschließlich in diese Tabellen (Staging). Die Übernahme
- * in Fachtabellen ist ein eigener, späterer Schritt.
+ * Die Import-API schreibt ausschließlich in diese Tabellen (Staging). Die Übernahme in
+ * Fachtabellen (`customers`, `sites`) macht der Job `winworker-apply` (ADR 0024).
  */
 
 /** API-Schlüssel pro Betrieb. Gespeichert wird nur der SHA-256-Hash; Anlage durch den Betreiber. */
@@ -97,6 +105,8 @@ export const importRuns = pgTable(
       .default("receiving"),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     completedAt: timestamp("completed_at", { withTimezone: true }),
+    /** Vom Übernahme-Job in die Fachtabellen übernommen (nur `complete`). */
+    appliedAt: timestamp("applied_at", { withTimezone: true }),
   },
   (t) => [
     uniqueIndex("import_runs_tenant_run_entity_idx").on(t.tenantId, t.runId, t.entity),
@@ -118,6 +128,18 @@ export const importRuns = pgTable(
       for: "delete",
       to: appUser,
       using: sql`${sameTenant(t.tenantId)} and ${roleIn("admin")} and ${t.status} <> 'receiving'`,
+    }),
+    // Übernahme-Job: vollständige Läufe lesen und als übernommen vermerken (GRANT nur auf applied_at).
+    pgPolicy("import_runs_select_job", {
+      for: "select",
+      to: jobService,
+      using: sql`${sameTenant(t.tenantId)} and ${t.status} = 'complete'`,
+    }),
+    pgPolicy("import_runs_update_job", {
+      for: "update",
+      to: jobService,
+      using: sql`${sameTenant(t.tenantId)} and ${t.status} = 'complete'`,
+      withCheck: sql`${sameTenant(t.tenantId)} and ${t.status} = 'complete'`,
     }),
     pgPolicy("import_runs_all_import_service", {
       for: "all",
@@ -144,7 +166,13 @@ export const importStagingRows = pgTable(
   (t) => [
     primaryKey({ columns: [t.importRunId, t.externalId] }),
     index("import_staging_rows_tenant_idx").on(t.tenantId),
-    // Kein Zugriff für app_user: enthält Namen von Mitarbeitenden/Kunden; Übernahme folgt per Job.
+    // Kein Zugriff für app_user: enthält Namen von Mitarbeitenden/Kunden. Übernahme-Job liest nur
+    // Zeilen vollständiger Läufe.
+    pgPolicy("import_staging_rows_select_job", {
+      for: "select",
+      to: jobService,
+      using: sql`${sameTenant(t.tenantId)} and exists (select 1 from import_runs r where r.id = ${t.importRunId} and r.status = 'complete')`,
+    }),
     pgPolicy("import_staging_rows_all_import_service", {
       for: "all",
       to: importService,

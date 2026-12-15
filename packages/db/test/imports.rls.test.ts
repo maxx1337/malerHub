@@ -243,6 +243,15 @@ describe("receiveChunk", () => {
     expect(staged[0]?.n).toBeGreaterThan(0);
   });
 
+  it("neuer vollständiger Stand verwirft einen zurückgehaltenen (keine veraltete Freigabe möglich)", async () => {
+    // Stand aus dem vorigen Test: complete 18 + held 5.
+    expect(await send(keyA.keyHash, chunk({ entity: "customers", rows: rows(17, "K") }))).toMatchObject({
+      status: "complete",
+    });
+    const customers = (await runsOf(SEED.tenants.a.id)).filter((r) => r.entity === "customers");
+    expect(customers.map((r) => [r.status, r.row_count])).toEqual([["complete", 17]]);
+  });
+
   it("verwirft unvollständige Läufe nach 24 Stunden", async () => {
     const runId = randomUUID();
     await send(keyA.keyHash, chunk({ runId, entity: "materials", total: 2 }));

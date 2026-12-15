@@ -38,6 +38,7 @@ export default async function ImportsPage() {
         status: importRuns.status,
         rowCount: importRuns.rowCount,
         completedAt: importRuns.completedAt,
+        appliedAt: importRuns.appliedAt,
       })
       .from(importRuns)
       .where(ne(importRuns.status, "receiving"))
@@ -66,6 +67,13 @@ export default async function ImportsPage() {
                   ? `Aktueller Stand: ${current.rowCount} Einträge vom ${formatTime(current.completedAt)} Uhr`
                   : "Noch kein Stand übernommen."}
               </p>
+              {current && (entity === "customers" || entity === "sites") && (
+                <p className="text-base text-neutral-700">
+                  {current.appliedAt
+                    ? `In die App übernommen am ${formatTime(current.appliedAt)} Uhr.`
+                    : "Wird in Kürze in die App übernommen."}
+                </p>
+              )}
               {held && (
                 <div className="mt-3">
                   <Notice>
