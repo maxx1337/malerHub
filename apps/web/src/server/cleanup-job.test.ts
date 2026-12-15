@@ -1,8 +1,9 @@
-import { auditLog, invitations, pushSubscriptions, sessions, users } from "@malerhub/db";
+import { auditLog, invitations, pushSubscriptions, sessions, tenants, users } from "@malerhub/db";
 import { createTestDatabase, SEED, type TestDatabase } from "@malerhub/db/testing";
 import { eq } from "drizzle-orm";
-import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { runCleanup } from "./cleanup-job";
+import type { JobsDatabase } from "./db";
 
 let t: TestDatabase;
 beforeAll(async () => {
@@ -81,5 +82,63 @@ describe("Aufräum-Job", () => {
     // zweiter Lauf ändert nichts (idempotent)
     expect((await runCleanup(t.jobs)).auditEntries).toBe(0);
     expect(await remaining()).toEqual(["a-11-monate", "b-neu"]);
+  });
+
+  it("Löschfristen gelten auch in gesperrten Betrieben", async () => {
+    const a = SEED.tenants.a.id;
+    const w1 = SEED.users.aWorker1.id;
+    await t.owner.insert(auditLog).values({
+      tenantId: a,
+      action: "view",
+      entityType: "cleanup-gesperrt",
+      entityId: "a-alt",
+      occurredAt: new Date(Date.now() - 400 * 24 * 60 * 60 * 1000),
+    });
+    await t.owner
+      .insert(sessions)
+      .values({ tenantId: a, userId: w1, token: "gesperrt-alt", expiresAt: new Date(Date.now() - 60_000) });
+    const [tenant] = await t.owner.select().from(tenants).where(eq(tenants.id, a));
+    await t.owner.update(tenants).set({ status: "suspended" }).where(eq(tenants.id, a));
+    try {
+      const summary = await runCleanup(t.jobs);
+      expect(summary.tenants).toBe(2);
+      expect(summary.auditEntries).toBe(1);
+      expect(summary.sessions).toBe(1);
+      expect(await t.owner.select().from(auditLog).where(eq(auditLog.entityType, "cleanup-gesperrt"))).toEqual(
+        [],
+      );
+    } finally {
+      await t.owner
+        .update(tenants)
+        .set({ status: tenant?.status ?? "active" })
+        .where(eq(tenants.id, a));
+    }
+  });
+
+  it("Fehler in einem Betrieb bricht die übrigen nicht ab, der Lauf gilt als fehlgeschlagen", async () => {
+    const a = SEED.tenants.a.id;
+    const b = SEED.tenants.b.id;
+    await t.owner.insert(auditLog).values({
+      tenantId: b,
+      action: "view",
+      entityType: "cleanup-fehler",
+      entityId: "b-alt",
+      occurredAt: new Date(Date.now() - 400 * 24 * 60 * 60 * 1000),
+    });
+    const failingA: JobsDatabase = {
+      activeTenants: (moduleId) => t.jobs.activeTenants(moduleId),
+      allTenants: async () => [a, b],
+      withTenant: (tenantId, fn) =>
+        tenantId === a ? Promise.reject(new Error("geheimer Inhalt")) : t.jobs.withTenant(tenantId, fn),
+    };
+    const errors = vi.spyOn(console, "error").mockImplementation(() => {});
+    try {
+      await expect(runCleanup(failingA)).rejects.toThrow("Aufräumen: 1 Betrieb(e) fehlgeschlagen");
+      expect(errors).toHaveBeenCalledTimes(1);
+      expect(String(errors.mock.calls[0]?.[0])).not.toContain("geheimer Inhalt");
+    } finally {
+      errors.mockRestore();
+    }
+    expect(await t.owner.select().from(auditLog).where(eq(auditLog.entityType, "cleanup-fehler"))).toEqual([]);
   });
 });
