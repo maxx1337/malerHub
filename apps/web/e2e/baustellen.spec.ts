@@ -12,7 +12,9 @@ test("Baustelle sieht aktive Baustellen ohne Kunden, Büro sucht mit Kunden und 
   const workerList = workerPage.getByRole("list", { name: "Baustellen" });
   await expect(workerList.getByRole("listitem")).toHaveCount(2);
   await expect(workerList).toContainText("Treppenhaus streichen");
-  await expect(workerList).toContainText("Musterweg 12, 12345 Musterstadt");
+  // Ohne Straße/PLZ (mögliche Wohnadresse), nur der Ort.
+  await expect(workerList).toContainText("Musterstadt");
+  await expect(workerList).not.toContainText("Musterweg");
   await expect(workerList).not.toContainText("Kunde:");
   await expect(workerPage.getByLabel("Auch abgeschlossene zeigen")).toHaveCount(0);
   await worker.close();

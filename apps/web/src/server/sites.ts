@@ -1,5 +1,5 @@
 import { authorize } from "@malerhub/auth";
-import { type AppDatabase, customers, sites, type TenantContext } from "@malerhub/db";
+import { type AppDatabase, customers, sites, type TenantContext, writeAudit } from "@malerhub/db";
 import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
 
 export type SiteListItem = {
@@ -24,6 +24,10 @@ const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 /**
  * Baustellen des eigenen Betriebs (aus WinWorker). Suche über Nummer, Bezeichnung, Ort und Straße.
  * Was die Rolle sieht, begrenzt RLS: Baustelle nur aktive und ohne Kunden.
+ *
+ * Baustelle zusätzlich ohne Straße und PLZ (auch nicht als Suchfeld): Bei Privatkunden ist das die
+ * Wohnadresse. Gilt, bis es eine Zuordnung „meine Baustellen“ gibt (ADR 0024).
+ * Werden Kundennamen angezeigt, wird das protokolliert (nur Anzahl, keine Namen oder IDs).
  */
 export async function listSites(
   db: AppDatabase,
@@ -32,14 +36,15 @@ export async function listSites(
 ): Promise<SiteListItem[]> {
   authorize(ctx, "sites.view");
   const q = opts.query?.trim().slice(0, 100) ?? "";
-  return db.withTenant(ctx, (tx) =>
-    tx
+  const withAddress = ctx.role !== "worker";
+  return db.withTenant(ctx, async (tx) => {
+    const rows = await tx
       .select({
         id: sites.id,
         number: sites.number,
         name: sites.name,
-        street: sites.street,
-        postalCode: sites.postalCode,
+        street: withAddress ? sites.street : sql<string | null>`null`,
+        postalCode: withAddress ? sites.postalCode : sql<string | null>`null`,
         city: sites.city,
         active: sites.active,
         startDate: sites.startDate,
@@ -60,12 +65,17 @@ export async function listSites(
                 ilike(sites.number, likePattern(q)),
                 ilike(sites.name, likePattern(q)),
                 ilike(sites.city, likePattern(q)),
-                ilike(sites.street, likePattern(q)),
+                withAddress ? ilike(sites.street, likePattern(q)) : undefined,
               ),
         ),
       )
       // Aktive zuerst, neueste Nummern oben (Nummern sind meist fortlaufend).
       .orderBy(desc(sites.active), desc(sql`length(${sites.number})`), desc(sites.number), asc(sites.name))
-      .limit(SITE_LIST_LIMIT),
-  );
+      .limit(SITE_LIST_LIMIT);
+    const customerNames = rows.filter((r) => r.customerName !== null).length;
+    if (customerNames > 0) {
+      await writeAudit(tx, { action: "view", entityType: "customer", details: { count: customerNames } });
+    }
+    return rows;
+  });
 }

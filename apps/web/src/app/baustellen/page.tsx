@@ -34,7 +34,7 @@ export default async function SitesPage({
   }
   const params = await searchParams;
   const query = typeof params.q === "string" ? params.q : "";
-  // Inaktive (in WinWorker abgeschlossen/gelöscht) nur fürs Büro; RLS lässt der Baustelle ohnehin nur aktive.
+  // Büro: auch abgeschlossene und Straße; Baustelle nur aktive, ohne Straße/PLZ (Wohnadressen von Privatkunden).
   const mayShowInactive = ctx.role !== "worker";
   const includeInactive = mayShowInactive && params.alle === "1";
   const list = await listSites(db(), ctx, { query, includeInactive });
@@ -47,7 +47,7 @@ export default async function SitesPage({
       <search>
         <form method="get" className="flex flex-col gap-3">
           <label htmlFor="q" className="text-lg font-semibold">
-            Suchen (Nummer, Name, Ort, Straße)
+            {mayShowInactive ? "Suchen (Nummer, Name, Ort, Straße)" : "Suchen (Nummer, Name, Ort)"}
           </label>
           <input
             id="q"

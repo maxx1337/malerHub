@@ -1,5 +1,6 @@
-import { customers, sites } from "@malerhub/db";
+import { auditLog, customers, sites } from "@malerhub/db";
 import { createTestDatabase, SEED, seedContext, type TestDatabase } from "@malerhub/db/testing";
+import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { listSites } from "./sites";
 
@@ -22,6 +23,8 @@ beforeAll(async () => {
       externalId: "S9",
       number: "9",
       name: "Treppenhaus",
+      street: "Musterweg 12",
+      postalCode: "12345",
       city: "Musterstadt",
       customerExternalId: "K1",
     },
@@ -62,5 +65,34 @@ describe("Baustellen-Liste", () => {
     expect((await listSites(t.app, ctx, { query: "beispiel" })).map((s) => s.number)).toEqual(["10"]);
     expect((await listSites(t.app, ctx, { query: "100%" })).map((s) => s.number)).toEqual(["10"]);
     expect(await listSites(t.app, ctx, { query: "%" })).toHaveLength(1);
+  });
+
+  it("Baustelle: ohne Straße und PLZ, Straße ist auch kein Suchfeld", async () => {
+    const ctx = seedContext("aWorker1");
+    const [site] = await listSites(t.app, ctx, { query: "treppen" });
+    expect(site).toMatchObject({ street: null, postalCode: null, city: "Musterstadt" });
+    expect(await listSites(t.app, ctx, { query: "musterweg" })).toEqual([]);
+    const office = await listSites(t.app, seedContext("aOffice"), { query: "musterweg" });
+    expect(office.map((s) => [s.street, s.postalCode])).toEqual([["Musterweg 12", "12345"]]);
+  });
+
+  it("Ansehen von Kundennamen wird protokolliert (nur Anzahl), ohne Kundennamen nicht", async () => {
+    const viewsOf = (key: "aOffice" | "aWorker1") =>
+      t.owner
+        .select({ details: auditLog.details })
+        .from(auditLog)
+        .where(
+          and(
+            eq(auditLog.actorUserId, SEED.users[key].id),
+            eq(auditLog.action, "view"),
+            eq(auditLog.entityType, "customer"),
+          ),
+        );
+    await t.owner.delete(auditLog).where(eq(auditLog.entityType, "customer"));
+    await listSites(t.app, seedContext("aOffice"));
+    await listSites(t.app, seedContext("aOffice"), { query: "fassade" });
+    await listSites(t.app, seedContext("aWorker1"));
+    expect(await viewsOf("aOffice")).toEqual([{ details: { count: 1 } }]);
+    expect(await viewsOf("aWorker1")).toEqual([]);
   });
 });
