@@ -49,9 +49,9 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - Push an Admin/Büro nur mit Anzahl, ohne Inhalt und ohne Namen.
 - **Löschfrist:** erledigte Meldungen 90 Tage nach dem Erledigen samt Foto (Job, auch bei gesperrtem Betrieb oder ausgeschaltetem Modul). Wird die meldende Person gelöscht, bleibt die Meldung ohne Personenbezug.
 
-### Offline-Erfassung (vorgeschlagen, noch nicht freigegeben)
+### Offline-Erfassung
 
-Nach [ADR 0026](adr/0026-offline-erfassung.md), Status „vorgeschlagen“. Gilt erst nach Freigabe und Umsetzung (Aufgabe A2):
+Nach [ADR 0026](adr/0026-offline-erfassung.md) (Umsetzung Aufgabe A2):
 
 - Eine Erfassungsseite ohne Daten liegt im Cache des Service Workers, damit die Baustelle auch ohne Netz melden kann.
 - Zusätzlich auf dem Handy (IndexedDB): ID und Vorname der angemeldeten Person (Anzeige „Wird gesendet als …“ für geteilte Handys), aktive Baustellen, die die Person sehen darf, **nur ID, Nummer und Name** (der Name vollständig, er kann einen Kundennamen enthalten; keine Adressen, keine Kundendatensätze), Zeitpunkt der letzten Aktualisierung. Büro und Admin bekommen die volle Liste.
