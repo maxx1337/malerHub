@@ -2,8 +2,9 @@
  * `pnpm dev`: startet PGlite (Postgres-Protokoll, Daten in ./.pgdata) und den
  * Next.js-Dev-Server. Kein Docker nötig. Strg+C beendet beides.
  */
-import { type ChildProcess, spawn } from "node:child_process";
+import { type ChildProcess, spawn, spawnSync } from "node:child_process";
 import { createConnection } from "node:net";
+import { killTreeCommand } from "./kill-tree";
 import { pnpmCommand } from "./pnpm-command";
 
 const dbPort = Number(process.env.PGLITE_PORT ?? 54329);
@@ -51,7 +52,11 @@ let stopping = false;
 function shutdown(code: number) {
   if (stopping) return;
   stopping = true;
-  for (const c of children) c.kill("SIGTERM");
+  for (const c of children) {
+    const tree = c.pid !== undefined && c.exitCode === null ? killTreeCommand(c.pid) : null;
+    if (tree) spawnSync(tree.command, tree.args, { stdio: "ignore" });
+    else c.kill("SIGTERM");
+  }
   setTimeout(() => process.exit(code), 500);
 }
 process.on("SIGINT", () => shutdown(0));
