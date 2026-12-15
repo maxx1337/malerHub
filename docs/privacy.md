@@ -57,6 +57,15 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - Übernahme in `customers`/`sites` ([ADR 0024](adr/0024-stammdaten-uebernahme.md)): Kundennamen sehen nur Admin, Büro und Geschäftsführung, nie die Baustelle; das Ansehen wird protokolliert (nur Anzahl). **Kunden ohne aktive Baustelle (fehlen im neuen Stand) werden gelöscht.** Baustellen werden nur inaktiv gesetzt. Die Baustelle sieht bis zur Zuordnung „meine Baustellen“ keine Straße/PLZ (mögliche Wohnadresse).
 - Sync-Logs und Logs des Übernahme-Jobs enthalten nur Entitäten und Anzahlen.
 
+## Audit-Log
+
+- **Zweck:** nur Datenschutzkontrolle, also nachvollziehen, wer sensible Daten angesehen oder geändert hat (Art. 5 Abs. 2, Art. 32 DSGVO). **Keine Leistungs- oder Verhaltenskontrolle:** keine Auswertung, Zählung oder Filter je Person; lesen darf nur `admin`.
+- Gespeichert werden Zeitpunkt, handelnde Person (ID), Aktion, Bereich und IDs; keine Inhalte.
+- **Löschfrist: 12 Monate.** Ein täglicher Job (03:15) löscht ältere Einträge in jedem Betrieb; ins Log schreibt er nur die Anzahl. Die App selbst darf Einträge nicht löschen oder ändern; der Job sieht nur abgelaufene Einträge des jeweiligen Betriebs und nur die Spalten, die er zum Löschen braucht (RLS, Test).
+- Begründung: Die DSGVO nennt keine feste Frist, verlangt aber eine festgelegte und begründete (Speicherbegrenzung, Art. 5 Abs. 1 lit. e; Rechenschaftspflicht, Art. 5 Abs. 2). Zwölf Monate decken den üblichen Zeitraum ab, in dem ein unberechtigter Zugriff auffällt und geklärt wird (z. B. Auskunftsersuchen, Beschwerde, interne Prüfung), und folgen der Empfehlung der Aufsichtsbehörden, Protokolldaten höchstens ein Jahr aufzubewahren. § 76 Abs. 4 BDSG (Ende des Folgejahres) gilt nur für Behörden im Strafverfolgungsbereich und ist hier nicht anwendbar.
+- **Mitbestimmung:** Das Audit-Log ist eine technische Einrichtung, die Verhalten erfassen kann. In Betrieben mit Betriebsrat ist die Einführung mitbestimmungspflichtig (§ 87 Abs. 1 Nr. 6 BetrVG); Zweck, Zugriff und Frist gehören in die Betriebsvereinbarung.
+- **Offen:** Bestätigung der Frist durch den Datenschutzbeauftragten steht aus.
+
 ## Logs
 
 - Keine personenbezogenen Daten in Logs (keine Namen, E-Mails, Telefonnummern, Fotos, Tokens). IDs sind erlaubt.

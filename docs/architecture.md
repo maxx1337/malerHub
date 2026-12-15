@@ -52,7 +52,7 @@ pg-boss im Next.js-Prozess (`src/instrumentation.ts` → `src/server/jobs.ts`, a
 | `license-check-tick` | alle 30 min (+ sofort nach Änderungen, gedrosselt) | `modules/license-check/jobs.ts`: Aufgaben, Erinnerungen, Eskalation, Ablaufwarnung, Ablehnung melden, Fotos löschen |
 | `winworker-apply` | sofort nach vollständigem Import oder Freigabe (Queue `stately`), sonst alle 15 min | `server/winworker-apply.ts`: neuesten WinWorker-Stand von Kunden und Baustellen übernehmen, fehlende Baustellen inaktiv setzen, fehlende Kunden löschen ([ADR 0024](adr/0024-stammdaten-uebernahme.md)) |
 | `reports-tick` | sofort nach neuer Meldung (Queue `stately`), sonst alle 15 min | `modules/reports/jobs.ts`: Admin/Büro per Push über neue Meldungen informieren (ohne Inhalt, höchstens einmal); in allen Betrieben erledigte nach 90 Tagen samt Foto löschen, verwaiste Fotos entfernen |
-| `cleanup-daily` | 03:15 | `server/cleanup-job.ts`: abgelaufene Sitzungen und offene Einladungen, Push-Abos gesperrter Personen |
+| `cleanup-daily` | 03:15 | `server/cleanup-job.ts`: abgelaufene Sitzungen und offene Einladungen, Push-Abos gesperrter Personen, Audit-Einträge älter als 12 Monate |
 
 Fotospeicher: `src/server/storage` (`local`/`s3`, signierte URLs). Mail: `src/server/mail.ts` (`log` oder SMTP, ADR 0020).
 
@@ -63,7 +63,7 @@ Fotospeicher: `src/server/storage` (`local`/`s3`, signierte URLs). Mail: `src/se
 | `roles` | feste Rollen (global) | nur lesen |
 | `tenants` | Betriebe | eigener Mandant lesen; `admin` darf nur `name` ändern (Status, Slug, Einstellungen/Module pflegt der Betreiber) |
 | `users` | Mitarbeitende (minimal: Name, E-Mail, Rolle, Status; E-Mail eindeutig pro Mandant ohne Groß-/Kleinschreibung) | `admin/office/management`: alle im Mandanten; `worker`: nur sich; anlegen/ändern `admin/office` (Büro nie → Admin); löschen `admin` (App: nur gesperrte Personen ohne Führerscheinkontrollen; `license_checks.user_id` ohne Kaskade) |
-| `audit_log` | wer hat was wann angesehen/geändert | lesen nur `admin` (keine Auswertung durch Vorgesetzte); anhängen nur im eigenen Namen; kein UPDATE/DELETE |
+| `audit_log` | wer hat was wann angesehen/geändert | lesen nur `admin` (keine Auswertung durch Vorgesetzte); anhängen nur im eigenen Namen; kein UPDATE/DELETE; `job_service`: Einträge älter als 12 Monate löschen (liest nur `id`, `tenant_id`, `occurred_at`) |
 | `sessions` | Sitzungen (Better Auth). Ohne IP/Browserkennung | `auth_service`: alles; App: eigene, Admin/Büro auch die von Mitarbeitenden (nur IDs, keine Zeitstempel/Tokens), beenden |
 | `passkeys` | öffentliche Passkey-Schlüssel | `auth_service`: alles; App: eigene, Admin/Büro sehen „eingerichtet“ und dürfen löschen (Büro nie bei Admins) |
 | `accounts` | verknüpfte Anmeldedienste (Microsoft: `<Verzeichnis-ID>:<oid>`, keine Tokens) | `auth_service`: alles; App: eigene, Admin/Büro im Betrieb (ohne Tokens); lösen wie Passkeys (Büro nie bei Admins) |
