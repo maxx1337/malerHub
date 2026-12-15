@@ -54,8 +54,9 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 Nach [ADR 0026](adr/0026-offline-erfassung.md), Status „vorgeschlagen“. Gilt erst nach Freigabe und Umsetzung (Aufgabe A2):
 
 - Eine Erfassungsseite ohne Daten liegt im Cache des Service Workers, damit die Baustelle auch ohne Netz melden kann.
-- Zusätzlich auf dem Handy (IndexedDB): ID der angemeldeten Person (kein Name), aktive Baustellen **nur ID, Nummer und Name** (keine Adressen, keine Kundennamen), Zeitpunkt der letzten Aktualisierung.
-- Wird bei jedem Online-Aufruf der Meldungen vollständig ersetzt und beim Abmelden zusammen mit der Outbox gelöscht. Zu alte Listen werden nicht mehr angezeigt (Höchstdauer offen).
+- Zusätzlich auf dem Handy (IndexedDB): ID und Vorname der angemeldeten Person (Anzeige „Wird gesendet als …“ für geteilte Handys), aktive Baustellen, die die Person sehen darf, **nur ID, Nummer und Name** (der Name vollständig, er kann einen Kundennamen enthalten; keine Adressen, keine Kundendatensätze), Zeitpunkt der letzten Aktualisierung. Büro und Admin bekommen die volle Liste.
+- Wird bei jedem Online-Aufruf der Meldungen vollständig ersetzt und beim Abmelden zusammen mit der Outbox gelöscht. Listen älter als 14 Tage werden nicht mehr angezeigt.
+- Nicht zusätzlich verschlüsselt. Schutz: Geräteverschlüsselung und Bildschirmsperre (Betriebsregel für Diensthandys), kurze Höchstdauer, Löschen beim Abmelden.
 - Gesendet wird nur unter der Person, die erfasst hat, und erst, wenn sie angemeldet ist.
 
 ## WinWorker-Import
