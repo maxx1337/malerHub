@@ -1,20 +1,24 @@
 import { execFileSync } from "node:child_process";
 import { IMPORT_KEY_RE } from "@malerhub/shared/import-key";
 import { type BrowserContext, expect, type Page } from "@playwright/test";
+import { pnpmCommand } from "../../../scripts/pnpm-command";
 
 const dbPort = Number(process.env.E2E_DB_PORT ?? 54330);
 
+/** pnpm starten, auch unter Windows (dort ist `pnpm` eine `.cmd`-Datei). */
+function pnpm(args: string[], env: NodeJS.ProcessEnv): Buffer {
+  const cmd = pnpmCommand(args);
+  return execFileSync(cmd.command, cmd.args, { env, shell: cmd.shell });
+}
+
 /** Einladungslink über das Betreiber-Skript erzeugen (wie beim ersten Admin eines Betriebs). */
 export function operatorInvite(email: string, baseURL: string): string {
-  const out = execFileSync(
-    "pnpm",
+  const out = pnpm(
     ["--silent", "--filter", "@malerhub/auth", "invite", "--tenant", "muster-maler", "--email", email],
     {
-      env: {
-        ...process.env,
-        MIGRATION_DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`,
-        APP_URL: baseURL,
-      },
+      ...process.env,
+      MIGRATION_DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`,
+      APP_URL: baseURL,
     },
   );
   const link = out.toString().trim().split("\n").pop() ?? "";
@@ -49,15 +53,9 @@ export async function signInWithInvite(context: BrowserContext, page: Page, emai
 
 /** API-Schlüssel über das Betreiber-Skript erzeugen (wie bei der Einrichtung eines Betriebs). */
 export function operatorImportKey(): string {
-  const out = execFileSync(
-    "pnpm",
+  const out = pnpm(
     ["--silent", "--filter", "@malerhub/db", "import-key", "--tenant", "muster-maler", "--create", "E2E"],
-    {
-      env: {
-        ...process.env,
-        MIGRATION_DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`,
-      },
-    },
+    { ...process.env, MIGRATION_DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres` },
   );
   const key = out.toString().trim().split("\n").pop() ?? "";
   expect(key).toMatch(IMPORT_KEY_RE);
@@ -69,10 +67,8 @@ export function ownerSql(statement: string): void {
   const script =
     "const sql = require('postgres')(process.env.MIGRATION_DATABASE_URL, { max: 1, onnotice: () => {} });" +
     "sql.unsafe(process.argv[1]).then(() => sql.end(), (e) => { console.error(e.message); process.exit(1); });";
-  execFileSync("pnpm", ["--silent", "--filter", "@malerhub/db", "exec", "node", "-e", script, statement], {
-    env: {
-      ...process.env,
-      MIGRATION_DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`,
-    },
+  pnpm(["--silent", "--filter", "@malerhub/db", "exec", "node", "-e", script, statement], {
+    ...process.env,
+    MIGRATION_DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`,
   });
 }
