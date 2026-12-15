@@ -16,6 +16,8 @@ const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/
 export interface JobsDatabase {
   /** Aktive Betriebe; mit `moduleId` nur die, in denen das Modul eingeschaltet ist (`tenants.settings.modules`). */
   activeTenants(moduleId?: string): Promise<string[]>;
+  /** Alle Betriebe, auch gesperrte: für Löschfristen, die unabhängig von Status und Modulen gelten. */
+  allTenants(): Promise<string[]>;
   /** Führt `fn` als `job_service` im Betrieb `tenantId` aus. */
   withTenant<T>(tenantId: string, fn: (tx: TenantTx) => Promise<T>): Promise<T>;
 }
@@ -49,6 +51,10 @@ export function toJobsDatabase(db: AnyDatabase): JobsDatabase {
             ),
           ),
       );
+      return rows.map((r) => r.id);
+    },
+    async allTenants() {
+      const rows = await run(db, "", (tx) => tx.select({ id: tenants.id }).from(tenants));
       return rows.map((r) => r.id);
     },
     async withTenant(tenantId, fn) {

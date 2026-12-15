@@ -138,6 +138,7 @@ export async function myReports(db: AppDatabase, ctx: TenantContext): Promise<Re
 /**
  * Alle Meldungen des Betriebs (Büro, Geschäftsführung, Admin), offene oder erledigte.
  * Bewusst ohne Auswertung je Person (keine Zählung, kein Filter nach Person).
+ * Das Ansehen fremder Meldungen (Text, Namen) wird protokolliert, nur mit Anzahl.
  */
 export async function listReports(
   db: AppDatabase,
@@ -145,17 +146,21 @@ export async function listReports(
   opts: { status: "open" | "done" },
 ): Promise<ReportListItem[]> {
   authorize(ctx, "reports.view");
-  const rows = await db.withTenant(ctx, (tx) =>
-    tx
-      .select({ ...itemColumns, reporterName: users.displayName })
+  const rows = await db.withTenant(ctx, async (tx) => {
+    const rows = await tx
+      .select({ ...itemColumns, createdBy: reports.createdBy, reporterName: users.displayName })
       .from(reports)
       .leftJoin(sites, eq(sites.id, reports.siteId))
       .leftJoin(users, eq(users.id, reports.createdBy))
       .where(eq(reports.status, opts.status))
       .orderBy(opts.status === "open" ? desc(reports.createdAt) : desc(reports.doneAt))
-      .limit(REPORT_LIST_LIMIT),
-  );
-  return rows.map(toItem);
+      .limit(REPORT_LIST_LIMIT);
+    const others = rows.filter((r) => r.createdBy !== ctx.userId).length;
+    if (others > 0)
+      await writeAudit(tx, { action: "view", entityType: "report", details: { count: others } });
+    return rows;
+  });
+  return rows.map(({ createdBy: _, ...row }) => toItem(row));
 }
 
 /** Als erledigt markieren oder wieder öffnen (Admin, Büro). Protokolliert. */

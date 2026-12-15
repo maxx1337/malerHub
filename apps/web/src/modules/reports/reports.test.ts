@@ -1,6 +1,13 @@
 import { randomUUID } from "node:crypto";
 import { ForbiddenError } from "@malerhub/auth";
-import { auditLog, REPORT_KINDS as DB_REPORT_KINDS, pushSubscriptions, reports, sites } from "@malerhub/db";
+import {
+  auditLog,
+  REPORT_KINDS as DB_REPORT_KINDS,
+  pushSubscriptions,
+  reports,
+  sites,
+  tenants,
+} from "@malerhub/db";
 import {
   createTestDatabase,
   SEED,
@@ -132,6 +139,12 @@ describe("Ansehen und erledigen", () => {
       ["von aWorker2", "Wanda Werkerin"],
     ]);
     expect(await listReports(t.app, ctx("bOffice"), { status: "open" })).toEqual([]);
+    // Ansehen fremder Meldungen wird protokolliert, nur mit Anzahl (keine Namen, keine Texte).
+    const views = await t.owner
+      .select({ actor: auditLog.actorUserId, details: auditLog.details })
+      .from(auditLog)
+      .where(and(eq(auditLog.entityType, "report"), eq(auditLog.action, "view")));
+    expect(views).toEqual([{ actor: SEED.users.aManagement.id, details: { count: 2 } }]);
   });
 
   it("Büro erledigt und öffnet wieder (protokolliert); Geschäftsführung darf das nicht", async () => {
@@ -240,6 +253,52 @@ describe("Job", () => {
     const left = await t.owner.select({ text: reports.text }).from(reports);
     expect(left.map((r) => r.text).sort()).toEqual(["frisch", "offen"]);
     expect([...storage.files.keys()]).toEqual([freshKey]);
+  });
+
+  it("Löschfrist gilt auch bei ausgeschaltetem Modul und gesperrtem Betrieb (ohne Push)", async () => {
+    await create("aWorker1", { text: "alt" });
+    await t.owner
+      .update(reports)
+      .set({ status: "done", doneAt: new Date(Date.now() - (DONE_RETENTION_DAYS + 1) * DAY) })
+      .where(eq(reports.text, "alt"));
+    await create("aWorker1", { text: "neu" });
+    await subscribe("aOffice");
+    const [tenant] = await t.owner.select().from(tenants).where(eq(tenants.id, A));
+    await t.owner
+      .update(tenants)
+      .set({ status: "suspended", settings: { modules: [] } })
+      .where(eq(tenants.id, A));
+    try {
+      const { sent, push } = pushFake();
+      const summary = await runReportsTick({ jobs: t.jobs, storage: createMemoryStorage(), push });
+      expect(summary.deleted).toBe(1);
+      expect(summary.notified).toBe(0);
+      expect(sent).toEqual([]);
+    } finally {
+      await t.owner
+        .update(tenants)
+        .set({ status: tenant?.status ?? "active", settings: tenant?.settings ?? {} })
+        .where(eq(tenants.id, A));
+    }
+  });
+
+  it("Push-Fehler: kein Abbruch, Löschfrist läuft, kein zweiter Versuch", async () => {
+    await subscribe("aOffice");
+    await create("aWorker1", { text: "neu" });
+    await create("aWorker1", { text: "alt" });
+    await t.owner
+      .update(reports)
+      .set({ status: "done", doneAt: new Date(Date.now() - (DONE_RETENTION_DAYS + 1) * DAY) })
+      .where(eq(reports.text, "alt"));
+    let calls = 0;
+    const failing: PushSender = async () => {
+      calls++;
+      throw new Error("Push-Dienst nicht erreichbar");
+    };
+    const summary = await runReportsTick({ jobs: t.jobs, storage: createMemoryStorage(), push: failing });
+    expect(summary).toMatchObject({ notified: 2, pushed: 0, deleted: 1 });
+    await runReportsTick({ jobs: t.jobs, storage: createMemoryStorage(), push: failing });
+    expect(calls).toBe(1);
   });
 
   it("löscht verwaiste Fotos erst nach einer Stunde", async () => {

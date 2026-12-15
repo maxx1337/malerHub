@@ -44,10 +44,10 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 ## Meldungen
 
 - Gespeichert werden Art, Text, optional Baustelle und ein Foto (nur Kamera, ohne EXIF) sowie die meldende Person. Das Formular bittet, keine Namen von Kunden oder Kollegen einzutragen.
-- Baustelle sieht nur eigene Meldungen; Admin, Büro und Geschäftsführung sehen alle mit Namen der meldenden Person (für Rückfragen). **Keine Auswertung je Person** (keine Zählung, kein Filter nach Person). Wer erledigt hat, steht nur im Audit-Log.
+- Baustelle sieht nur eigene Meldungen; Admin, Büro und Geschäftsführung sehen alle mit Namen der meldenden Person (für Rückfragen). **Keine Auswertung je Person** (keine Zählung, kein Filter nach Person). Wer erledigt hat, steht nur im Audit-Log. Das Ansehen der Liste fremder Meldungen wird protokolliert (nur Anzahl).
 - Fotos nur über signierte URLs (120 s) mit Anmeldung; Ansehen fremder Meldungsfotos wird protokolliert (nur ID).
 - Push an Admin/Büro nur mit Anzahl, ohne Inhalt und ohne Namen.
-- **Löschfrist:** erledigte Meldungen 90 Tage nach dem Erledigen samt Foto (Job). Wird die meldende Person gelöscht, bleibt die Meldung ohne Personenbezug.
+- **Löschfrist:** erledigte Meldungen 90 Tage nach dem Erledigen samt Foto (Job, auch bei gesperrtem Betrieb oder ausgeschaltetem Modul). Wird die meldende Person gelöscht, bleibt die Meldung ohne Personenbezug.
 
 ## WinWorker-Import
 

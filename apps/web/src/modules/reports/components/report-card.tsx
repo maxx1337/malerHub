@@ -32,11 +32,11 @@ export function ReportCard({
         <p className="text-base text-neutral-700">Gemeldet von: {reporterName ?? "(gelöscht)"}</p>
       )}
       {photoUrl && (
+        // Bewusst nicht „lazy“: Die URL gilt nur 120 s, später nachgeladene Bilder wären abgelaufen.
         // biome-ignore lint/performance/noImgElement: kurzlebige signierte URL, darf nicht optimiert/gecacht werden
         <img
           src={photoUrl}
           alt={`Foto zur Meldung: ${KIND_LABEL[report.kind]}`}
-          loading="lazy"
           className="w-full rounded-xl border-2 border-neutral-200"
         />
       )}
