@@ -100,10 +100,11 @@ describe("Outbox", () => {
     expect(await processOutbox({ db, fetchImpl: respond(201), now, ownerId: owner })).toBe(1);
   });
 
-  it.each([500, 503, 409, 429])("Status %i: später erneut versuchen", async (status) => {
-    await enqueue();
+  it.each([500, 503, 429])("Status %i: später erneut versuchen", async (status) => {
+    const id = await enqueue();
     await processOutbox({ db, fetchImpl: respond(status), now, ownerId: owner });
     expect(await outboxCounts(db)).toEqual({ pending: 1, failed: 0 });
+    expect(await db.entries.get(id)).toMatchObject({ attempts: 1 });
   });
 
   it("401 pausiert das Senden, ohne den Eintrag zu verändern", async () => {
@@ -157,6 +158,54 @@ describe("Outbox", () => {
     expect(await processOutbox({ db, fetchImpl: asOwner, now, ownerId: owner })).toBe(1);
     expect(asOwner.mock.calls[0]?.[0]).toBe("/api/test/fotos");
     expect(await outboxCounts(db)).toEqual({ pending: 0, failed: 0 });
+  });
+
+  it("fremde Einträge älter als 30 Tage werden als fehlgeschlagen markiert (nicht gesendet, nicht gelöscht)", async () => {
+    const other = "00000000-0000-4000-8000-000000000105";
+    const oldId = await enqueue();
+    await db.entries.update(oldId, { createdAt: clock });
+    clock += 30 * 24 * 60 * 60_000; // genau 30 Tage: noch nicht verwaist
+    const youngId = await enqueue();
+    await db.entries.update(youngId, { createdAt: clock });
+    const asOther = respond();
+    await processOutbox({ db, fetchImpl: asOther, now, ownerId: other });
+    expect(await db.entries.get(oldId)).toMatchObject({ status: "pending" });
+
+    clock += 1;
+    await processOutbox({ db, fetchImpl: asOther, now, ownerId: other });
+    expect(asOther).not.toHaveBeenCalled();
+    expect(await db.entries.get(oldId)).toMatchObject({ status: "failed", attempts: 0 });
+    expect(await db.entries.get(youngId)).toMatchObject({ status: "pending", attempts: 0 });
+    expect(await outboxCounts(db)).toEqual({ pending: 1, failed: 1 });
+  });
+
+  it("fremde Einträge werden bei wiederholten Durchläufen und Zählungen nur einmal gelesen", async () => {
+    const other = "00000000-0000-4000-8000-000000000105";
+    const foreignId = await enqueue();
+    const get = vi.spyOn(db.entries, "get");
+    const readsOfForeign = () => get.mock.calls.filter(([key]) => key === foreignId).length;
+
+    for (let i = 0; i < 3; i++) {
+      await processOutbox({ db, fetchImpl: respond(), now, ownerId: other });
+      expect(await ownPendingCount(other, db)).toBe(0);
+    }
+    expect(readsOfForeign()).toBe(1);
+    expect(await ownPendingCount(owner, db)).toBe(1);
+    expect(readsOfForeign()).toBe(1);
+
+    // Gesendeter Eintrag zählt nicht mehr.
+    await processOutbox({ db, fetchImpl: respond(201), now, ownerId: owner });
+    expect(await ownPendingCount(owner, db)).toBe(0);
+  });
+
+  it("ownPendingCount: nach clearOutbox und Neuanlage stimmt die Zählung", async () => {
+    await enqueue();
+    expect(await ownPendingCount(owner, db)).toBe(1);
+    await clearOutbox(db);
+    expect(await ownPendingCount(owner, db)).toBe(0);
+    await enqueue();
+    await enqueue();
+    expect(await ownPendingCount(owner, db)).toBe(2);
   });
 
   it("409 (Anmeldung hat gewechselt) pausiert das Senden, ohne Wartezeit", async () => {
