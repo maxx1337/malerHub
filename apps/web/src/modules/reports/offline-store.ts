@@ -114,8 +114,19 @@ export async function dropOfflineSnapshotOfOthers(
   ownerId: string,
   { name = OFFLINE_DB_NAME }: { name?: string } = {},
 ): Promise<boolean> {
-  const stored = await run<StoredSnapshot>(name, "readonly", (store) => store.get(KEY));
-  if (!stored || stored.ownerId === ownerId) return false;
-  await clearOfflineSnapshot({ name });
-  return true;
+  // Lesen und Löschen in einer Transaktion: Speichert die neue Person gleichzeitig ihre Daten,
+  // werden diese nicht versehentlich mitgelöscht.
+  let dropped = false;
+  await run(name, "readwrite", (store) => {
+    const get = store.get(KEY);
+    get.onsuccess = () => {
+      const stored = get.result as StoredSnapshot | undefined;
+      if (stored && stored.ownerId !== ownerId) {
+        store.delete(KEY);
+        dropped = true;
+      }
+    };
+    return undefined;
+  });
+  return dropped;
 }

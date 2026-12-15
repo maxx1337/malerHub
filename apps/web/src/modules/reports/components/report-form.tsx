@@ -178,8 +178,8 @@ export function ReportForm({
       </Button>
       {outbox.pending > 0 && (
         <Notice>
-          {outbox.pending === 1 ? "1 Meldung wartet" : `${outbox.pending} Meldungen warten`} auf Netz und wird
-          gesendet, sobald die App mit Netz offen ist.
+          {outbox.pending === 1 ? "1 Meldung wartet" : `${outbox.pending} Meldungen warten`} und wird
+          gesendet, sobald die App mit Netz offen ist und Sie angemeldet sind.
         </Notice>
       )}
       {outbox.failed > 0 && (

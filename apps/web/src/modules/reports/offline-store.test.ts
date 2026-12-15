@@ -86,6 +86,15 @@ describe("Offline-Daten für Meldungen", () => {
     expect(await readOfflineSnapshot({ name, now })).toBeNull();
   });
 
+  it("löscht beim Personenwechsel nie die gleichzeitig gespeicherten Daten der neuen Person", async () => {
+    await saveOfflineSnapshot({ ownerId: owner, firstName: "Wanda", sites }, { name, now });
+    await Promise.all([
+      dropOfflineSnapshotOfOthers(other, { name }),
+      saveOfflineSnapshot({ ownerId: other, firstName: "Otto", sites }, { name, now }),
+    ]);
+    expect(await readOfflineSnapshot({ name, now })).toMatchObject({ ownerId: other, firstName: "Otto" });
+  });
+
   it("Vorname ist das erste Wort des Anzeigenamens", () => {
     expect(firstNameOf("Wanda Werkerin")).toBe("Wanda");
     expect(firstNameOf("  Anna  Maria Muster ")).toBe("Anna");

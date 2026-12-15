@@ -1,6 +1,7 @@
 "use client";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { bannerPendingCount, fetchOutboxOwner, outboxCounts, processOutbox } from "@/lib/outbox/outbox";
 import { OUTBOX_CHANGED } from "@/lib/outbox/protocol";
 import { dropOfflineSnapshotOfOthers } from "@/modules/reports/offline-store";
 
@@ -10,7 +11,9 @@ const RETRY_INTERVAL_MS = 30_000;
 /**
  * Läuft auf jeder Seite: registriert den Service Worker (nur Produktions-Build), sendet die
  * Upload-Outbox, sobald Netz da ist, und zeigt einen schmalen Hinweis bei fehlender Verbindung
- * oder wartenden eigenen Fotos. Die Outbox (Dexie) wird erst nachgeladen, damit sie keine Seite bremst.
+ * oder wartenden eigenen Fotos. Ist niemand angemeldet, bittet er darum, damit Wartendes gesendet wird.
+ * Die Outbox wird statisch geladen: Auch die Offline-Erfassungsseite (ADR 0026) muss ohne Netz und
+ * nach einem neuen Build senden können; nachgeladene Teile lägen nicht sicher im Cache.
  */
 export function PwaClient() {
   // Betreiber-Oberfläche (eigener Host): kein Service Worker, keine Outbox.
@@ -20,6 +23,8 @@ export function PwaClient() {
 function AppPwaClient() {
   const [online, setOnline] = useState(true);
   const [pending, setPending] = useState(0);
+  // Wartende Einträge, aber niemand angemeldet (z. B. Sitzung abgelaufen): Hinweis „Bitte anmelden“.
+  const [signedOut, setSignedOut] = useState(false);
   const pathname = usePathname();
   // Nach Seitenwechsel (z. B. An- oder Abmelden) die angemeldete Person neu abfragen.
   const ownerStale = useRef(true);
@@ -46,10 +51,9 @@ function AppPwaClient() {
       running = true;
       again = false;
       try {
-        const outbox = await import("@/lib/outbox/outbox");
-        const waiting = (await outbox.outboxCounts()).pending;
+        const waiting = (await outboxCounts()).pending;
         if (navigator.onLine && (waiting > 0 || ownerStale.current)) {
-          const current = await outbox.fetchOutboxOwner();
+          const current = await fetchOutboxOwner();
           if (current !== undefined) {
             owner = current;
             ownerStale.current = false;
@@ -61,13 +65,16 @@ function AppPwaClient() {
             // Nur ein Tab sendet gleichzeitig: ohne Lock (`null`) übernimmt ein anderer Tab.
             await (navigator.locks
               ? navigator.locks.request("malerhub-outbox", { ifAvailable: true }, (lock) =>
-                  lock ? outbox.processOutbox({ ownerId }) : undefined,
+                  lock ? processOutbox({ ownerId }) : undefined,
                 )
-              : outbox.processOutbox({ ownerId }));
+              : processOutbox({ ownerId }));
           }
         }
-        const shown = waiting > 0 ? await outbox.bannerPendingCount(owner) : 0;
-        if (!stopped) setPending(shown);
+        const shown = waiting > 0 ? await bannerPendingCount(owner) : 0;
+        if (!stopped) {
+          setPending(shown);
+          setSignedOut(waiting > 0 && owner === null && navigator.onLine);
+        }
       } finally {
         running = false;
       }
@@ -107,13 +114,23 @@ function AppPwaClient() {
     return () => clearInterval(timer);
   }, [pending]);
 
-  if (online && pending === 0) return null;
+  if (online && pending === 0 && !signedOut) return null;
   return (
     <div
       role="status"
       className="sticky top-0 z-10 bg-amber-100 px-5 py-2 text-center text-base text-amber-950"
     >
       {!online && "Keine Verbindung. "}
+      {signedOut && (
+        <>
+          Bitte anmelden, damit wartende Fotos und Meldungen gesendet werden.{" "}
+          {pathname !== "/anmelden" && (
+            <a href="/anmelden" className="font-semibold underline">
+              Anmelden
+            </a>
+          )}
+        </>
+      )}
       {pending > 0 &&
         `${pending === 1 ? "1 Foto wird" : `${pending} Fotos werden`} ${online ? "hochgeladen …" : "später hochgeladen."}`}
     </div>

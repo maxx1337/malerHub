@@ -67,12 +67,22 @@ test("Meldung nach Kaltstart ohne Netz erfassen, kommt online genau einmal an", 
   await expect(phone.getByText("1 Meldung wartet")).toBeVisible();
 
   // Auch andere Seiten unter /meldungen zeigen ohne Netz die Erfassung.
-  await phone.reload();
+  await phone.goto("/meldungen");
   await expect(phone.getByRole("heading", { name: "Meldung erfassen" })).toBeVisible();
   await expect(phone.getByText("1 Meldung wartet")).toBeVisible();
 
-  // 3. Wieder online: genau einmal gesendet.
+  // 3. Wieder online, aber Sitzung abgelaufen: nichts senden, um Anmeldung bitten.
+  const cookies = await context.cookies();
+  await context.clearCookies();
   await context.setOffline(false);
+  await phone.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(
+    phone.getByText("Bitte anmelden, damit wartende Fotos und Meldungen gesendet werden"),
+  ).toBeVisible();
+  await expect(phone.getByText("1 Meldung wartet")).toBeVisible();
+
+  // Wieder angemeldet: genau einmal gesendet.
+  await context.addCookies(cookies);
   await phone.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(phone.getByText("1 Meldung wartet")).toHaveCount(0, { timeout: 30_000 });
   await phone.goto("/meldungen");
