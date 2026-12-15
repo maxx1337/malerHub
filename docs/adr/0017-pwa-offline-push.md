@@ -15,4 +15,4 @@
 - iPhone: Push erst ab iOS 16.4 und nur als App vom Home-Bildschirm.
 - Benachrichtigungen an andere Personen und das Löschen von Abos gesperrter Personen laufen über die Rolle `job_service` ([ADR 0019](0019-hintergrund-jobs.md)).
 - Bei Änderungen an `sw.js` die `VERSION` erhöhen.
-- Ausnahme vorgeschlagen in [ADR 0026](0026-offline-erfassung.md) (noch nicht freigegeben): eine statische Erfassungsseite für Meldungen ohne Serverdaten im Cache, damit die Baustelle auch nach einem Kaltstart ohne Netz melden kann.
+- Ausnahme nach [ADR 0026](0026-offline-erfassung.md): eine statische Erfassungsseite für Meldungen ohne Serverdaten im Cache, damit die Baustelle auch nach einem Kaltstart ohne Netz melden kann.

@@ -1,6 +1,6 @@
 # 0026 Offline-Erfassung von Meldungen
 
-**Status:** vorgeschlagen (2026-12-15), offene Fragen am 2026-12-16 entschieden (siehe unten), Freigabe zur Umsetzung offen. Weicht in einem Punkt von [0017](0017-pwa-offline-push.md) ab (eine Seite im Cache), ergänzt [0025](0025-meldungen.md). Umsetzung: Aufgabe A2 in [aufgaben.md](../aufgaben.md).
+**Status:** angenommen (2026-12-16). Weicht in einem Punkt von [0017](0017-pwa-offline-push.md) ab (eine Seite im Cache), ergänzt [0025](0025-meldungen.md). Umsetzung: Aufgabe A2 in [aufgaben.md](../aufgaben.md).
 
 **Kontext:** Die Baustelle öffnet die App oft ohne Netz neu (Keller, Rohbau, Land). Der Service Worker liefert dann für jede Seite nur `offline.html` ([sw.js](../../apps/web/public/sw.js)), weil ADR 0017 keine Seiten und Daten auf dem Handy speichert. Die Outbox kann Meldungen ohne Netz schon senden, aber nur, wenn `/meldungen` vorher online geladen wurde und die App seitdem offen ist. Wer die App kalt startet, kann nichts erfassen und ruft wieder an oder schreibt per WhatsApp.
 
