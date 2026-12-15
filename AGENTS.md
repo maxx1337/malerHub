@@ -125,9 +125,14 @@ Schritt-für-Schritt-Anleitungen; andere Agents als Claude Code lesen die Datei 
 | `neues-modul` | neues Fachmodul / Feature-Bereich anlegen |
 | `db-migration` | jede Schema-/Migrations-/Policy-Änderung |
 | `release-check` | vor Release/Deployment |
+| `ui-feinschliff` | UI-Abnahme: Design-Vertrag, alle Zustände, Zählskript, gerenderte Prüfung (412/390 px, Desktop), Kritik im getrennten Kontext |
 | `frontend-design` (Anthropic) | UI gestalten (Rahmen: einfache Sprache, große Touch-Ziele, Deutsch) |
+| `ui-ux-pro-max` (nextlevelbuilder) | Farben, Schriften, Stile, UX-Regeln nachschlagen (lokale Datenbank) |
+| `web-design-guidelines` (Vercel) | UI-Code gegen Web Interface Guidelines prüfen (Barrierefreiheit, UX) |
+| `vercel-composition-patterns` (Vercel) | Komponenten-APIs: Compound Components statt Boolean-Props, React 19 |
 | `react-best-practices` (Vercel) | React/Next.js-Code schreiben oder prüfen (Performance) |
 | `webapp-testing` (Anthropic) | laufende App ad hoc im Browser prüfen; Tests im Repo bleiben Playwright/TypeScript |
+| `gdpr-dsgvo-expert` (borghei) | Datenschutz-Prüfung: Code-Scan auf Personendaten, DSFA-Entwurf (Projektregeln und docs/privacy.md gehen vor) |
 
 Herkunft/Lizenzen: `.claude/skills/SOURCES.md`. Projektregeln gehen öffentlichen Skills vor.
 
