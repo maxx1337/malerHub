@@ -16,12 +16,16 @@ import { tenants } from "./tenants";
 /**
  * Stammdaten aus WinWorker (nur lesend übernommen, ADR 0024). Quelle ist der zuletzt übernommene
  * Schnappschuss der Import-API; geschrieben wird nur vom Übernahme-Job (`job_service`).
- * Was im Schnappschuss fehlt, wird inaktiv gesetzt (nie gelöscht: spätere Module verweisen darauf).
+ * Fehlende Baustellen werden inaktiv gesetzt (spätere Module verweisen darauf), fehlende Kunden gelöscht.
  */
 
 const office = roleIn("admin", "office", "management");
 
-/** Kunden. Namen können Privatpersonen sein: nur Büro, Geschäftsführung und Admin sehen sie. */
+/**
+ * Kunden. Namen können Privatpersonen sein: nur Büro, Geschäftsführung und Admin sehen sie.
+ * WinWorker schickt nur Kunden mit aktiver Baustelle; wer im neuen Stand fehlt, wird gelöscht
+ * (Datensparsamkeit, keine Aufbewahrung ohne Zweck).
+ */
 export const customers = pgTable(
   "customers",
   {
@@ -32,7 +36,6 @@ export const customers = pgTable(
     /** Schlüssel in WinWorker. */
     externalId: text("external_id").notNull(),
     name: text("name").notNull(),
-    active: boolean("active").notNull().default(true),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -51,6 +54,7 @@ export const customers = pgTable(
       using: sameTenant(t.tenantId),
       withCheck: sameTenant(t.tenantId),
     }),
+    pgPolicy("customers_delete_job", { for: "delete", to: jobService, using: sameTenant(t.tenantId) }),
   ],
 ).enableRLS();
 

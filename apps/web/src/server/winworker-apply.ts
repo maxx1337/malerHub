@@ -1,6 +1,7 @@
 import { customers, importRuns, importStagingRows, sites, type TenantTx } from "@malerhub/db";
 import { importCustomerSchema, importSiteSchema } from "@malerhub/shared/winworker-import";
 import { and, desc, eq, isNull, notInArray, sql } from "drizzle-orm";
+import { errorName } from "@/lib/error-name";
 import type { JobsDatabase } from "./db";
 
 /** Nur Anzahlen (fürs Log), keine Inhalte. */
@@ -10,24 +11,34 @@ export type ApplySummary = {
   runs: number;
   /** Neu angelegte oder geänderte Einträge. */
   changed: number;
-  /** Inaktiv gesetzte Einträge (fehlen im neuen Stand). */
+  /** Inaktiv gesetzte Baustellen (fehlen im neuen Stand). */
   deactivated: number;
+  /** Gelöschte Kunden (fehlen im neuen Stand, d. h. keine aktive Baustelle mehr). */
+  deleted: number;
   /** Staging-Zeilen, die nicht zum Vertrag passen (übersprungen). */
   invalid: number;
+  /** Fehlgeschlagene Übernahmen (Betrieb × Entität); nur die Fehlerart, keine Inhalte. */
+  failed: string[];
 };
 
 const CHUNK = 500;
 const chunks = <T>(items: T[]) =>
   Array.from({ length: Math.ceil(items.length / CHUNK) }, (_, i) => items.slice(i * CHUNK, (i + 1) * CHUNK));
 
-/** Neuester vollständiger, noch nicht übernommener Lauf einer Entität (zurückgehaltene zählen nicht). */
+/**
+ * Neuester vollständiger, noch nicht übernommener Lauf einer Entität (zurückgehaltene zählen nicht).
+ * Die Zeile wird bis zum Ende der Transaktion gesperrt: Ein neuer Lauf oder eine Freigabe, die diesen
+ * Lauf (samt Staging-Zeilen) löschen will, wartet. Sonst sähe die Prüfung „fehlt im Stand“ plötzlich
+ * keine Zeilen mehr und würde alles inaktiv setzen bzw. löschen.
+ */
 async function pendingRun(tx: TenantTx, entity: "customers" | "sites") {
   const [latest] = await tx
     .select({ id: importRuns.id, appliedAt: importRuns.appliedAt })
     .from(importRuns)
     .where(and(eq(importRuns.entity, entity), eq(importRuns.status, "complete")))
     .orderBy(desc(importRuns.completedAt))
-    .limit(1);
+    .limit(1)
+    .for("update");
   return latest && latest.appliedAt === null ? latest.id : null;
 }
 
@@ -45,14 +56,26 @@ const stagedIds = (tx: TenantTx, runId: string) =>
     .from(importStagingRows)
     .where(eq(importStagingRows.importRunId, runId));
 
+/** Vermerkt die Übernahme. Ist der Lauf inzwischen weg oder schon übernommen, wird alles zurückgerollt. */
 async function markApplied(tx: TenantTx, runId: string) {
-  await tx
+  const marked = await tx
     .update(importRuns)
     .set({ appliedAt: sql`now()` })
-    .where(and(eq(importRuns.id, runId), isNull(importRuns.appliedAt)));
+    .where(and(eq(importRuns.id, runId), isNull(importRuns.appliedAt)))
+    .returning({ id: importRuns.id });
+  if (marked.length !== 1) throw new Error("Import-Lauf während der Übernahme verändert");
 }
 
-async function applyCustomers(tx: TenantTx, tenantId: string, runId: string, summary: ApplySummary) {
+/** Nur für Tests: wird nach dem Einspielen und vor „Fehlendes entfernen“ aufgerufen. */
+export type ApplyHooks = { beforeRemoveMissing?: (entity: "customers" | "sites") => Promise<void> };
+
+async function applyCustomers(
+  tx: TenantTx,
+  tenantId: string,
+  runId: string,
+  summary: ApplySummary,
+  hooks: ApplyHooks,
+) {
   const rows = [];
   for (const { data } of await stagedRows(tx, runId)) {
     const parsed = importCustomerSchema.safeParse(data);
@@ -62,24 +85,31 @@ async function applyCustomers(tx: TenantTx, tenantId: string, runId: string, sum
   for (const part of chunks(rows)) {
     const changed = await tx
       .insert(customers)
-      .values(part.map((r) => ({ tenantId, externalId: r.externalId, name: r.name, active: true })))
+      .values(part.map((r) => ({ tenantId, externalId: r.externalId, name: r.name })))
       .onConflictDoUpdate({
         target: [customers.tenantId, customers.externalId],
-        set: { name: sql`excluded.name`, active: true, updatedAt: sql`now()` },
-        setWhere: sql`(${customers.name}, ${customers.active}) is distinct from (excluded.name, true)`,
+        set: { name: sql`excluded.name`, updatedAt: sql`now()` },
+        setWhere: sql`${customers.name} is distinct from excluded.name`,
       })
       .returning({ id: customers.id });
     summary.changed += changed.length;
   }
-  const deactivated = await tx
-    .update(customers)
-    .set({ active: false, updatedAt: sql`now()` })
-    .where(and(eq(customers.active, true), notInArray(customers.externalId, stagedIds(tx, runId))))
+  await hooks.beforeRemoveMissing?.("customers");
+  // WinWorker schickt nur Kunden mit aktiver Baustelle: wer fehlt, wird gelöscht (Datensparsamkeit).
+  const deleted = await tx
+    .delete(customers)
+    .where(notInArray(customers.externalId, stagedIds(tx, runId)))
     .returning({ id: customers.id });
-  summary.deactivated += deactivated.length;
+  summary.deleted += deleted.length;
 }
 
-async function applySites(tx: TenantTx, tenantId: string, runId: string, summary: ApplySummary) {
+async function applySites(
+  tx: TenantTx,
+  tenantId: string,
+  runId: string,
+  summary: ApplySummary,
+  hooks: ApplyHooks,
+) {
   const rows = [];
   for (const { data } of await stagedRows(tx, runId)) {
     const parsed = importSiteSchema.safeParse(data);
@@ -136,6 +166,7 @@ async function applySites(tx: TenantTx, tenantId: string, runId: string, summary
       .returning({ id: sites.id });
     summary.changed += changed.length;
   }
+  await hooks.beforeRemoveMissing?.("sites");
   const deactivated = await tx
     .update(sites)
     .set({ active: false, updatedAt: sql`now()` })
@@ -146,18 +177,21 @@ async function applySites(tx: TenantTx, tenantId: string, runId: string, summary
 
 /**
  * Übernahme-Job (ADR 0024): überträgt je Betrieb den neuesten vollständigen WinWorker-Schnappschuss
- * von Kunden und Baustellen in die Fachtabellen. Fehlende Einträge werden inaktiv gesetzt, nie gelöscht.
- * Zurückgehaltene Läufe (`held`) bleiben liegen, bis ein Admin sie freigibt. Idempotent: übernommene
- * Läufe tragen `applied_at`; geändert wird nur, was sich wirklich unterscheidet.
+ * von Kunden und Baustellen in die Fachtabellen. Fehlende Baustellen werden inaktiv gesetzt, fehlende
+ * Kunden gelöscht. Zurückgehaltene Läufe (`held`) bleiben liegen, bis ein Admin sie freigibt. Idempotent:
+ * übernommene Läufe tragen `applied_at`; geändert wird nur, was sich wirklich unterscheidet.
+ * Ein Fehler in einem Betrieb hält die anderen nicht auf (wird gezählt, nächster Lauf versucht es erneut).
  */
-export async function runWinworkerApply(jobs: JobsDatabase): Promise<ApplySummary> {
+export async function runWinworkerApply(jobs: JobsDatabase, hooks: ApplyHooks = {}): Promise<ApplySummary> {
   const tenantIds = await jobs.activeTenants();
   const summary: ApplySummary = {
     tenants: tenantIds.length,
     runs: 0,
     changed: 0,
     deactivated: 0,
+    deleted: 0,
     invalid: 0,
+    failed: [],
   };
   for (const tenantId of tenantIds) {
     // Kunden vor Baustellen; je Entität eine Transaktion (Stand entweder ganz oder gar nicht).
@@ -165,13 +199,32 @@ export async function runWinworkerApply(jobs: JobsDatabase): Promise<ApplySummar
       ["customers", applyCustomers],
       ["sites", applySites],
     ] as const) {
-      await jobs.withTenant(tenantId, async (tx) => {
-        const runId = await pendingRun(tx, entity);
-        if (!runId) return;
-        await apply(tx, tenantId, runId, summary);
-        await markApplied(tx, runId);
-        summary.runs += 1;
-      });
+      // Zähler erst nach dem Commit übernehmen (bei Rollback zählt nichts).
+      const part: ApplySummary = {
+        tenants: 0,
+        runs: 0,
+        changed: 0,
+        deactivated: 0,
+        deleted: 0,
+        invalid: 0,
+        failed: [],
+      };
+      try {
+        await jobs.withTenant(tenantId, async (tx) => {
+          const runId = await pendingRun(tx, entity);
+          if (!runId) return;
+          await apply(tx, tenantId, runId, part, hooks);
+          await markApplied(tx, runId);
+          part.runs = 1;
+        });
+        summary.runs += part.runs;
+        summary.changed += part.changed;
+        summary.deactivated += part.deactivated;
+        summary.deleted += part.deleted;
+        summary.invalid += part.invalid;
+      } catch (error) {
+        summary.failed.push(errorName(error));
+      }
     }
   }
   return summary;

@@ -60,7 +60,7 @@ const site = (externalId: string, over: Record<string, unknown> = {}) => ({
 
 const customersOf = (tenantId: string) =>
   t.owner
-    .select({ externalId: customers.externalId, name: customers.name, active: customers.active })
+    .select({ externalId: customers.externalId, name: customers.name })
     .from(customers)
     .where(eq(customers.tenantId, tenantId))
     .orderBy(customers.externalId);
@@ -98,17 +98,19 @@ describe("WinWorker-Übernahme", () => {
       runs: 3,
       changed: 5,
       deactivated: 0,
+      deleted: 0,
       invalid: 1,
+      failed: [],
     });
     expect(await customersOf(A)).toEqual([
-      { externalId: "K1", name: "Kunde Eins", active: true },
-      { externalId: "K2", name: "Kunde Zwei", active: true },
+      { externalId: "K1", name: "Kunde Eins" },
+      { externalId: "K2", name: "Kunde Zwei" },
     ]);
     expect(await sitesOf(A)).toEqual([
       { externalId: "S1", name: "Baustelle S1", active: true, city: "Musterstadt" },
       { externalId: "S2", name: "Baustelle S2", active: true, city: null },
     ]);
-    expect(await customersOf(B)).toEqual([{ externalId: "K1", name: "Kunde in B", active: true }]);
+    expect(await customersOf(B)).toEqual([{ externalId: "K1", name: "Kunde in B" }]);
     const [applied] = await t.owner
       .select({ appliedAt: importRuns.appliedAt })
       .from(importRuns)
@@ -142,20 +144,68 @@ describe("WinWorker-Übernahme", () => {
     expect(after).toEqual(before);
   });
 
-  it("taucht ein Eintrag wieder auf, wird er wieder aktiv", async () => {
-    await snapshot(A, "customers", [{ externalId: "K1", name: "Kunde Eins" }]);
+  it("taucht eine Baustelle wieder auf, wird sie wieder aktiv", async () => {
+    await snapshot(A, "sites", [site("S1")]);
     await runWinworkerApply(t.jobs);
-    await snapshot(A, "customers", [{ externalId: "K2", name: "Kunde Zwei" }]);
+    await snapshot(A, "sites", [site("S2")]);
     await runWinworkerApply(t.jobs);
+    await snapshot(A, "sites", [site("S1"), site("S2")]);
+    expect(await runWinworkerApply(t.jobs)).toMatchObject({ changed: 1, deactivated: 0 });
+    expect((await sitesOf(A)).map((s) => [s.externalId, s.active])).toEqual([
+      ["S1", true],
+      ["S2", true],
+    ]);
+  });
+
+  it("Kunden ohne aktive Baustelle (fehlen im Stand) werden gelöscht, nicht aufbewahrt", async () => {
     await snapshot(A, "customers", [
       { externalId: "K1", name: "Kunde Eins" },
-      { externalId: "K2", name: "Kunde Zwei" },
+      { externalId: "K2", name: "Erika Mustermann" },
     ]);
-    expect(await runWinworkerApply(t.jobs)).toMatchObject({ changed: 1, deactivated: 0 });
-    expect(await customersOf(A)).toEqual([
-      { externalId: "K1", name: "Kunde Eins", active: true },
-      { externalId: "K2", name: "Kunde Zwei", active: true },
+    await snapshot(B, "customers", [{ externalId: "K2", name: "Kunde in B" }]);
+    await runWinworkerApply(t.jobs);
+    await snapshot(A, "customers", [{ externalId: "K1", name: "Kunde Eins" }]);
+
+    expect(await runWinworkerApply(t.jobs)).toMatchObject({ runs: 1, changed: 0, deleted: 1 });
+    expect(await customersOf(A)).toEqual([{ externalId: "K1", name: "Kunde Eins" }]);
+    expect(await customersOf(B)).toEqual([{ externalId: "K2", name: "Kunde in B" }]);
+  });
+
+  it("neuer Import während der Übernahme: alter Lauf wird erst danach gelöscht, nichts wird massenhaft inaktiv", async () => {
+    const run = await snapshot(A, "sites", [site("S1"), site("S2")]);
+    let deleting: Promise<unknown> | undefined;
+    const summary = await runWinworkerApply(t.jobs, {
+      beforeRemoveMissing: async (entity) => {
+        if (entity !== "sites") return;
+        // Wie receiveChunk bei einem neuen vollständigen Lauf: alten Lauf samt Staging-Zeilen löschen.
+        deleting = t.owner.delete(importRuns).where(eq(importRuns.id, run));
+        // Ohne Sperre wäre das Löschen hier (echtes Postgres, zweite Verbindung) längst durch.
+        await new Promise((resolve) => setTimeout(resolve, 300));
+      },
+    });
+    await deleting;
+    expect(summary).toMatchObject({ runs: 1, deactivated: 0, failed: [] });
+    expect((await sitesOf(A)).map((s) => [s.externalId, s.active])).toEqual([
+      ["S1", true],
+      ["S2", true],
     ]);
+  });
+
+  it("ein Fehler in einem Betrieb hält die anderen nicht auf und wird ohne Inhalte gezählt", async () => {
+    await snapshot(A, "customers", [{ externalId: "K1", name: "Kunde Eins" }]);
+    await snapshot(B, "customers", [{ externalId: "K1", name: "Kunde in B" }]);
+    const jobs = {
+      activeTenants: async () => [A, B],
+      withTenant: <T>(tenantId: string, fn: Parameters<typeof t.jobs.withTenant<T>>[1]) =>
+        tenantId === A ? Promise.reject(new TypeError("kaputt")) : t.jobs.withTenant(tenantId, fn),
+    };
+    expect(await runWinworkerApply(jobs)).toMatchObject({
+      runs: 1,
+      changed: 1,
+      failed: ["TypeError", "TypeError"],
+    });
+    expect(await customersOf(B)).toEqual([{ externalId: "K1", name: "Kunde in B" }]);
+    expect(await customersOf(A)).toEqual([]);
   });
 
   it("zurückgehaltener Stand wird nicht übernommen", async () => {

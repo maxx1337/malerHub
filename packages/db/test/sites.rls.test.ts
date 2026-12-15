@@ -78,7 +78,7 @@ describe("customers und sites", () => {
     );
   });
 
-  it("Job-Dienst: nur im eigenen Betrieb, schreibt nicht in fremde und löscht nie", async () => {
+  it("Job-Dienst: nur im eigenen Betrieb, schreibt nicht in fremde, löscht keine Baustellen", async () => {
     const seen = await t.jobs.withTenant(A, (tx) => tx.select({ externalId: sites.externalId }).from(sites));
     expect(seen.map((s) => s.externalId).sort()).toEqual(["A-S1", "A-S2"]);
     await expectDbError(
@@ -93,6 +93,12 @@ describe("customers und sites", () => {
       t.jobs.withTenant(A, (tx) => tx.delete(sites)),
       DENIED,
     );
+    // Kunden löschen (fehlen im WinWorker-Stand): nur im eigenen Betrieb.
+    const deleted = await t.jobs.withTenant(A, (tx) =>
+      tx.delete(customers).where(eq(customers.tenantId, B)).returning({ id: customers.id }),
+    );
+    expect(deleted).toEqual([]);
+    expect(await visibleCustomers("bOffice")).toEqual(["B-K1"]);
   });
 
   it("Job-Dienst liest Staging nur von vollständigen Läufen des eigenen Betriebs", async () => {

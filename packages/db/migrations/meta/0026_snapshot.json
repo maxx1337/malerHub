@@ -1,6 +1,6 @@
 {
-  "id": "361c8a5b-eba8-4344-a780-59320bd37f61",
-  "prevId": "21c0ae38-8ed5-47ca-8de6-5111c09c2428",
+  "id": "b0338d33-1004-4248-a684-34e5c671518f",
+  "prevId": "0f77c380-9808-41c3-a13c-29cd2b10ed53",
   "version": "7",
   "dialect": "postgresql",
   "tables": {
@@ -363,13 +363,6 @@
           "primaryKey": false,
           "notNull": true
         },
-        "active": {
-          "name": "active",
-          "type": "boolean",
-          "primaryKey": false,
-          "notNull": true,
-          "default": true
-        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -462,6 +455,15 @@
           ],
           "using": "\"customers\".\"tenant_id\" = app_current_tenant_id()",
           "withCheck": "\"customers\".\"tenant_id\" = app_current_tenant_id()"
+        },
+        "customers_delete_job": {
+          "name": "customers_delete_job",
+          "as": "PERMISSIVE",
+          "for": "DELETE",
+          "to": [
+            "job_service"
+          ],
+          "using": "\"customers\".\"tenant_id\" = app_current_tenant_id()"
         }
       },
       "checkConstraints": {},

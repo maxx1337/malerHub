@@ -3,7 +3,6 @@ CREATE TABLE "customers" (
 	"tenant_id" uuid NOT NULL,
 	"external_id" text NOT NULL,
 	"name" text NOT NULL,
-	"active" boolean DEFAULT true NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	"updated_at" timestamp with time zone DEFAULT now() NOT NULL
 );
@@ -40,6 +39,7 @@ CREATE POLICY "customers_select_office" ON "customers" AS PERMISSIVE FOR SELECT 
 CREATE POLICY "customers_select_job" ON "customers" AS PERMISSIVE FOR SELECT TO "job_service" USING ("customers"."tenant_id" = app_current_tenant_id());--> statement-breakpoint
 CREATE POLICY "customers_insert_job" ON "customers" AS PERMISSIVE FOR INSERT TO "job_service" WITH CHECK ("customers"."tenant_id" = app_current_tenant_id());--> statement-breakpoint
 CREATE POLICY "customers_update_job" ON "customers" AS PERMISSIVE FOR UPDATE TO "job_service" USING ("customers"."tenant_id" = app_current_tenant_id()) WITH CHECK ("customers"."tenant_id" = app_current_tenant_id());--> statement-breakpoint
+CREATE POLICY "customers_delete_job" ON "customers" AS PERMISSIVE FOR DELETE TO "job_service" USING ("customers"."tenant_id" = app_current_tenant_id());--> statement-breakpoint
 CREATE POLICY "sites_select_office" ON "sites" AS PERMISSIVE FOR SELECT TO "app_user" USING ("sites"."tenant_id" = app_current_tenant_id() and app_current_role() in ('admin', 'office', 'management'));--> statement-breakpoint
 CREATE POLICY "sites_select_worker" ON "sites" AS PERMISSIVE FOR SELECT TO "app_user" USING ("sites"."tenant_id" = app_current_tenant_id() and app_current_role() in ('worker') and "sites"."active");--> statement-breakpoint
 CREATE POLICY "sites_select_job" ON "sites" AS PERMISSIVE FOR SELECT TO "job_service" USING ("sites"."tenant_id" = app_current_tenant_id());--> statement-breakpoint

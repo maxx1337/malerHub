@@ -13,7 +13,7 @@ GRANT UPDATE ("applied_at") ON "import_runs" TO job_service;
 --> statement-breakpoint
 GRANT SELECT ON "import_staging_rows" TO job_service;
 --> statement-breakpoint
--- Kein DELETE: Was in WinWorker fehlt, wird inaktiv gesetzt.
-GRANT SELECT, INSERT, UPDATE ("name", "active", "updated_at") ON "customers" TO job_service;
+-- Fehlende Kunden werden gelöscht (Datensparsamkeit), fehlende Baustellen nur inaktiv gesetzt (kein DELETE).
+GRANT SELECT, INSERT, UPDATE ("name", "updated_at"), DELETE ON "customers" TO job_service;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE ("number", "name", "street", "postal_code", "city", "customer_external_id", "active", "start_date", "end_date", "updated_at") ON "sites" TO job_service;
