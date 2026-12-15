@@ -10,7 +10,7 @@ import {
   outboxCounts,
   processOutbox,
 } from "./outbox";
-import { IDEMPOTENCY_HEADER, OUTBOX_OWNER_HEADER } from "./protocol";
+import { IDEMPOTENCY_HEADER, OUTBOX_CHANGED, OUTBOX_OWNER_HEADER } from "./protocol";
 
 let db: OutboxDb;
 let clock: number;
@@ -41,6 +41,30 @@ afterEach(async () => {
 });
 
 describe("Outbox", () => {
+  it("meldet auch endgültig fehlgeschlagene Uploads (Anzeigen aktualisieren)", async () => {
+    await enqueue();
+    const events: string[] = [];
+    const dispatch = vi.fn((e: Event) => events.push(e.type));
+    vi.stubGlobal("dispatchEvent", dispatch);
+    try {
+      expect(await processOutbox({ db, fetchImpl: respond(400), now })).toBe(0);
+    } finally {
+      vi.unstubAllGlobals();
+    }
+    expect(await outboxCounts(db)).toEqual({ pending: 0, failed: 1 });
+    expect(events).toEqual([OUTBOX_CHANGED]);
+  });
+
+  it("sendet Uploads ohne Datei nur mit Feldern (z. B. Meldung ohne Foto)", async () => {
+    await enqueueUpload({ ownerId: owner, url: "/api/test/meldungen", fields: { text: "Farbe fehlt" } }, db);
+    const fetchImpl = respond(201);
+    expect(await processOutbox({ db, fetchImpl, now })).toBe(1);
+    const body = fetchImpl.mock.calls[0]?.[1]?.body as FormData;
+    expect(body.get("text")).toBe("Farbe fehlt");
+    expect(body.get("file")).toBeNull();
+    expect(await outboxCounts(db)).toEqual({ pending: 0, failed: 0 });
+  });
+
   it("sendet Foto + Felder mit Idempotency-Key und Besitzer, löscht nach Erfolg", async () => {
     const id = await enqueue();
     const fetchImpl = respond(201);

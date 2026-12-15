@@ -196,6 +196,7 @@ describe("WinWorker-Übernahme", () => {
     await snapshot(B, "customers", [{ externalId: "K1", name: "Kunde in B" }]);
     const jobs = {
       activeTenants: async () => [A, B],
+      allTenants: async () => [A, B],
       withTenant: <T>(tenantId: string, fn: Parameters<typeof t.jobs.withTenant<T>>[1]) =>
         tenantId === A ? Promise.reject(new TypeError("kaputt")) : t.jobs.withTenant(tenantId, fn),
     };

@@ -1,5 +1,6 @@
 import type { Permission } from "@malerhub/auth";
 import { licenseCheckModule } from "./license-check/module";
+import { reportsModule } from "./reports/module";
 
 /**
  * Modul-Registry. Module sind getrennte Feature-Ordner und pro Betrieb aktivierbar über
@@ -14,7 +15,7 @@ export interface ModuleDefinition {
   permission: Permission | null;
 }
 
-export const MODULES: readonly ModuleDefinition[] = [licenseCheckModule];
+export const MODULES: readonly ModuleDefinition[] = [licenseCheckModule, reportsModule];
 
 export function enabledModuleIds(settings: unknown): string[] {
   const modules = (settings as { modules?: unknown } | null)?.modules;

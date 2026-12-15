@@ -1,0 +1,315 @@
+import { randomUUID } from "node:crypto";
+import { ForbiddenError } from "@malerhub/auth";
+import {
+  auditLog,
+  REPORT_KINDS as DB_REPORT_KINDS,
+  pushSubscriptions,
+  reports,
+  sites,
+  tenants,
+} from "@malerhub/db";
+import {
+  createTestDatabase,
+  SEED,
+  type SeedUserKey,
+  seedContext,
+  type TestDatabase,
+} from "@malerhub/db/testing";
+import { and, eq } from "drizzle-orm";
+import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
+import type { PushMessage } from "@/lib/push/subscription";
+import type { PushSender } from "@/server/push-delivery";
+import { createMemoryStorage } from "@/server/storage/types";
+import { DONE_RETENTION_DAYS, REPORT_KINDS, reportInput } from "./domain";
+import { NEW_REPORTS_MESSAGE, runReportsTick } from "./jobs";
+import {
+  createReport,
+  isDuplicate,
+  listReports,
+  myReports,
+  reportPhotoKey,
+  setReportStatus,
+  siteOptions,
+  storagePrefix,
+} from "./service";
+
+const DAY = 24 * 60 * 60 * 1000;
+const A = SEED.tenants.a.id;
+let t: TestDatabase;
+let activeSite = "";
+let inactiveSite = "";
+
+const ctx = (key: SeedUserKey) => seedContext(key);
+const create = (key: SeedUserKey, values: Partial<Parameters<typeof createReport>[2]> = {}) =>
+  createReport(t.app, ctx(key), {
+    kind: "material",
+    text: `von ${key}`,
+    siteId: null,
+    idempotencyKey: randomUUID(),
+    photo: null,
+    ...values,
+  });
+
+function pushFake() {
+  const sent: { endpoint: string; message: PushMessage }[] = [];
+  const push: PushSender = async (subs, message) => {
+    for (const s of subs) sent.push({ endpoint: s.endpoint, message });
+    return { sent: subs.length, expired: [] };
+  };
+  return { sent, push };
+}
+
+beforeAll(async () => {
+  t = await createTestDatabase();
+  const site = async (externalId: string) => {
+    const [row] = await t.owner
+      .select({ id: sites.id })
+      .from(sites)
+      .where(and(eq(sites.tenantId, A), eq(sites.externalId, externalId)));
+    if (!row) throw new Error("Seed-Baustelle fehlt");
+    return row.id;
+  };
+  activeSite = await site("seed-S1");
+  inactiveSite = await site("seed-S3");
+});
+afterAll(async () => {
+  await t?.close();
+});
+beforeEach(async () => {
+  await t.owner.delete(reports);
+  await t.owner.delete(pushSubscriptions);
+});
+
+describe("Eingaben", () => {
+  it("Arten im Browser-Code passen zur Datenbank", () => {
+    expect(REPORT_KINDS).toEqual(DB_REPORT_KINDS);
+  });
+
+  it("Text Pflicht, Baustelle leer = ohne Baustelle", () => {
+    expect(reportInput.safeParse({ kind: "defect", text: "  " }).success).toBe(false);
+    expect(reportInput.safeParse({ kind: "x", text: "a" }).success).toBe(false);
+    expect(reportInput.parse({ kind: "defect", text: " Riss ", siteId: "" })).toEqual({
+      kind: "defect",
+      text: "Riss",
+      siteId: null,
+    });
+  });
+});
+
+describe("Melden", () => {
+  it("ist idempotent über den Idempotency-Key", async () => {
+    const idempotencyKey = randomUUID();
+    expect(await create("aWorker1", { idempotencyKey })).toEqual({ created: true, withoutSite: false });
+    expect(await isDuplicate(t.app, ctx("aWorker1"), idempotencyKey)).toBe(true);
+    expect(await create("aWorker1", { idempotencyKey })).toEqual({ created: false, withoutSite: false });
+    expect(await myReports(t.app, ctx("aWorker1"))).toHaveLength(1);
+  });
+
+  it("abgeschlossene Baustelle: Meldung geht nicht verloren, sondern kommt ohne Baustelle an", async () => {
+    expect(await create("aWorker1", { siteId: inactiveSite })).toEqual({ created: true, withoutSite: true });
+    expect(await create("aWorker1", { siteId: activeSite, text: "mit" })).toEqual({
+      created: true,
+      withoutSite: false,
+    });
+    const mine = await myReports(t.app, ctx("aWorker1"));
+    expect(mine.map((r) => [r.text, r.site?.number ?? null])).toEqual([
+      ["mit", "2026-041"],
+      ["von aWorker1", null],
+    ]);
+  });
+
+  it("Baustelle wählt nur aus aktiven Baustellen", async () => {
+    const options = await siteOptions(t.app, ctx("aWorker1"));
+    expect(options.map((o) => o.label)).toEqual([
+      "2026-042 – Fassade Einfamilienhaus",
+      "2026-041 – Treppenhaus streichen",
+    ]);
+  });
+});
+
+describe("Ansehen und erledigen", () => {
+  it("Baustelle sieht nur eigene Meldungen, die Liste aller nur Büro/Geschäftsführung/Admin", async () => {
+    await create("aWorker1");
+    await create("aWorker2");
+    expect((await myReports(t.app, ctx("aWorker1"))).map((r) => r.text)).toEqual(["von aWorker1"]);
+    await expect(listReports(t.app, ctx("aWorker1"), { status: "open" })).rejects.toThrow(ForbiddenError);
+    const all = await listReports(t.app, ctx("aManagement"), { status: "open" });
+    expect(all.map((r) => [r.text, r.reporterName]).sort()).toEqual([
+      ["von aWorker1", "Willi Werker"],
+      ["von aWorker2", "Wanda Werkerin"],
+    ]);
+    expect(await listReports(t.app, ctx("bOffice"), { status: "open" })).toEqual([]);
+    // Ansehen fremder Meldungen wird protokolliert, nur mit Anzahl (keine Namen, keine Texte).
+    const views = await t.owner
+      .select({ actor: auditLog.actorUserId, details: auditLog.details })
+      .from(auditLog)
+      .where(and(eq(auditLog.entityType, "report"), eq(auditLog.action, "view")));
+    expect(views).toEqual([{ actor: SEED.users.aManagement.id, details: { count: 2 } }]);
+  });
+
+  it("Büro erledigt und öffnet wieder (protokolliert); Geschäftsführung darf das nicht", async () => {
+    await create("aWorker1");
+    const [report] = await listReports(t.app, ctx("aOffice"), { status: "open" });
+    if (!report) throw new Error("keine Meldung");
+    await expect(
+      setReportStatus(t.app, ctx("aManagement"), { reportId: report.id, done: true }),
+    ).rejects.toThrow(ForbiddenError);
+
+    expect(await setReportStatus(t.app, ctx("aOffice"), { reportId: report.id, done: true })).toEqual({
+      ok: true,
+      data: undefined,
+    });
+    // Doppelt erledigen (z. B. zwei Personen gleichzeitig) meldet einen Hinweis.
+    expect((await setReportStatus(t.app, ctx("aAdmin"), { reportId: report.id, done: true })).ok).toBe(false);
+    const done = await listReports(t.app, ctx("aOffice"), { status: "done" });
+    expect(done.map((r) => r.id)).toEqual([report.id]);
+    expect(done[0]?.doneAt).toBeInstanceOf(Date);
+
+    expect((await setReportStatus(t.app, ctx("aOffice"), { reportId: report.id, done: false })).ok).toBe(
+      true,
+    );
+    expect(await listReports(t.app, ctx("aOffice"), { status: "done" })).toEqual([]);
+
+    const audit = await t.owner
+      .select({ action: auditLog.action })
+      .from(auditLog)
+      .where(and(eq(auditLog.entityType, "report"), eq(auditLog.entityId, report.id)));
+    expect(audit).toHaveLength(2);
+  });
+
+  it("Foto: eigene ohne Protokoll, Büro mit Protokoll, andere Baustelle nicht", async () => {
+    const key = `${storagePrefix(A)}${randomUUID()}.jpg`;
+    await create("aWorker1", { photo: { key, byteSize: 3 } });
+    const [own] = await myReports(t.app, ctx("aWorker1"));
+    if (!own) throw new Error("keine Meldung");
+    expect(own.hasPhoto).toBe(true);
+
+    expect(await reportPhotoKey(t.app, ctx("aWorker1"), own.id)).toBe(key);
+    expect(await reportPhotoKey(t.app, ctx("aWorker2"), own.id)).toBeNull();
+    expect(await reportPhotoKey(t.app, ctx("bOffice"), own.id)).toBeNull();
+    const viewsBefore = await t.owner.select().from(auditLog).where(eq(auditLog.entityType, "report_photo"));
+    expect(viewsBefore).toHaveLength(0);
+    expect(await reportPhotoKey(t.app, ctx("aOffice"), own.id)).toBe(key);
+    const views = await t.owner.select().from(auditLog).where(eq(auditLog.entityType, "report_photo"));
+    expect(views.map((v) => v.entityId)).toEqual([own.id]);
+  });
+});
+
+describe("Job", () => {
+  const subscribe = (key: SeedUserKey) =>
+    t.owner.insert(pushSubscriptions).values({
+      tenantId: SEED.tenants[SEED.users[key].tenant].id,
+      userId: SEED.users[key].id,
+      endpoint: `https://push.example.test/${key}`,
+      p256dh: "p",
+      auth: "a",
+    });
+
+  it("benachrichtigt Admin und Büro genau einmal, ohne Inhalt; nicht über eigene Meldungen", async () => {
+    for (const key of ["aAdmin", "aOffice", "aManagement", "aWorker1"] as const) await subscribe(key);
+    await create("aWorker1");
+    await create("aOffice");
+    const { sent, push } = pushFake();
+    const storage = createMemoryStorage();
+
+    const [first, second] = await Promise.all([
+      runReportsTick({ jobs: t.jobs, storage, push }),
+      runReportsTick({ jobs: t.jobs, storage, push }),
+    ]);
+    expect((first?.notified ?? 0) + (second?.notified ?? 0)).toBe(2);
+    expect(sent.map((s) => [s.endpoint, s.message]).sort()).toEqual([
+      ["https://push.example.test/aAdmin", NEW_REPORTS_MESSAGE(2)],
+      ["https://push.example.test/aOffice", NEW_REPORTS_MESSAGE(1)],
+    ]);
+    // Weder Inhalt der Meldung noch Namen in der Benachrichtigung.
+    const payload = JSON.stringify(sent.map((s) => s.message));
+    expect(payload).not.toMatch(/von aWorker1|von aOffice|Willi|Bea/);
+
+    const again = await runReportsTick({ jobs: t.jobs, storage, push });
+    expect(again.notified).toBe(0);
+    expect(sent).toHaveLength(2);
+  });
+
+  it("löscht erledigte Meldungen nach der Frist samt Foto, offene und frische bleiben", async () => {
+    const storage = createMemoryStorage();
+    const oldKey = `${storagePrefix(A)}${randomUUID()}.jpg`;
+    const freshKey = `${storagePrefix(A)}${randomUUID()}.jpg`;
+    await storage.put(oldKey, new Uint8Array([1]), "image/jpeg");
+    await storage.put(freshKey, new Uint8Array([1]), "image/jpeg");
+    await create("aWorker1", { text: "alt", photo: { key: oldKey, byteSize: 1 } });
+    await create("aWorker1", { text: "frisch", photo: { key: freshKey, byteSize: 1 } });
+    await create("aWorker1", { text: "offen" });
+    const now = new Date();
+    const done = (text: string, days: number) =>
+      t.owner
+        .update(reports)
+        .set({ status: "done", doneAt: new Date(now.getTime() - days * DAY) })
+        .where(eq(reports.text, text));
+    await done("alt", DONE_RETENTION_DAYS + 1);
+    await done("frisch", DONE_RETENTION_DAYS - 1);
+
+    const summary = await runReportsTick({ jobs: t.jobs, storage, push: null, now: () => now });
+    expect(summary.deleted).toBe(1);
+    const left = await t.owner.select({ text: reports.text }).from(reports);
+    expect(left.map((r) => r.text).sort()).toEqual(["frisch", "offen"]);
+    expect([...storage.files.keys()]).toEqual([freshKey]);
+  });
+
+  it("Löschfrist gilt auch bei ausgeschaltetem Modul und gesperrtem Betrieb (ohne Push)", async () => {
+    await create("aWorker1", { text: "alt" });
+    await t.owner
+      .update(reports)
+      .set({ status: "done", doneAt: new Date(Date.now() - (DONE_RETENTION_DAYS + 1) * DAY) })
+      .where(eq(reports.text, "alt"));
+    await create("aWorker1", { text: "neu" });
+    await subscribe("aOffice");
+    const [tenant] = await t.owner.select().from(tenants).where(eq(tenants.id, A));
+    await t.owner
+      .update(tenants)
+      .set({ status: "suspended", settings: { modules: [] } })
+      .where(eq(tenants.id, A));
+    try {
+      const { sent, push } = pushFake();
+      const summary = await runReportsTick({ jobs: t.jobs, storage: createMemoryStorage(), push });
+      expect(summary.deleted).toBe(1);
+      expect(summary.notified).toBe(0);
+      expect(sent).toEqual([]);
+    } finally {
+      await t.owner
+        .update(tenants)
+        .set({ status: tenant?.status ?? "active", settings: tenant?.settings ?? {} })
+        .where(eq(tenants.id, A));
+    }
+  });
+
+  it("Push-Fehler: kein Abbruch, Löschfrist läuft, kein zweiter Versuch", async () => {
+    await subscribe("aOffice");
+    await create("aWorker1", { text: "neu" });
+    await create("aWorker1", { text: "alt" });
+    await t.owner
+      .update(reports)
+      .set({ status: "done", doneAt: new Date(Date.now() - (DONE_RETENTION_DAYS + 1) * DAY) })
+      .where(eq(reports.text, "alt"));
+    let calls = 0;
+    const failing: PushSender = async () => {
+      calls++;
+      throw new Error("Push-Dienst nicht erreichbar");
+    };
+    const summary = await runReportsTick({ jobs: t.jobs, storage: createMemoryStorage(), push: failing });
+    expect(summary).toMatchObject({ notified: 2, pushed: 0, deleted: 1 });
+    await runReportsTick({ jobs: t.jobs, storage: createMemoryStorage(), push: failing });
+    expect(calls).toBe(1);
+  });
+
+  it("löscht verwaiste Fotos erst nach einer Stunde", async () => {
+    let clock = new Date("2026-12-01T10:00:00Z");
+    const storage = createMemoryStorage(() => clock);
+    const orphan = `${storagePrefix(A)}${randomUUID()}.jpg`;
+    await storage.put(orphan, new Uint8Array([1]), "image/jpeg");
+    await runReportsTick({ jobs: t.jobs, storage, push: null, now: () => clock });
+    expect(storage.files.has(orphan)).toBe(true);
+    clock = new Date(clock.getTime() + 61 * 60 * 1000);
+    await runReportsTick({ jobs: t.jobs, storage, push: null, now: () => clock });
+    expect(storage.files.has(orphan)).toBe(false);
+  });
+});

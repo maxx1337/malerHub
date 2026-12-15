@@ -22,6 +22,10 @@ export const PERMISSIONS = {
   "sites.view": ["admin", "office", "management", "worker"],
   /** WinWorker-Importe: zurückgehaltene Läufe freigeben oder verwerfen. */
   "imports.manage": ["admin"],
+  /** Meldungen: alle Meldungen des Betriebs sehen (Baustelle sieht nur eigene – RLS). */
+  "reports.view": ["admin", "office", "management"],
+  /** Meldungen: als erledigt markieren oder wieder öffnen. */
+  "reports.manage": ["admin", "office"],
   /** Führerscheinkontrolle: Übersicht und PDF-Nachweis (Halterhaftung, ohne Fotos). */
   "license.view": ["admin", "office", "management"],
   /** Führerscheinkontrolle: Fahrer, Klassen, Zuständige Person und Prüfzeitraum festlegen. */

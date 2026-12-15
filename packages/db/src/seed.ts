@@ -41,7 +41,9 @@ export function seedContext(key: SeedUserKey) {
 export async function seed(db: AnyDatabase): Promise<void> {
   await db
     .insert(tenants)
-    .values(Object.values(SEED.tenants).map((t) => ({ ...t, settings: { modules: ["license-check"] } })))
+    .values(
+      Object.values(SEED.tenants).map((t) => ({ ...t, settings: { modules: ["license-check", "reports"] } })),
+    )
     .onConflictDoNothing();
 
   await db

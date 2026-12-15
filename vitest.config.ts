@@ -31,6 +31,13 @@ export default defineConfig({
       },
       {
         test: {
+          name: "scripts",
+          root: "./scripts",
+          include: ["**/*.test.ts"],
+        },
+      },
+      {
+        test: {
           name: "sync-winworker",
           root: "./packages/sync-winworker",
           include: ["src/**/*.test.ts"],

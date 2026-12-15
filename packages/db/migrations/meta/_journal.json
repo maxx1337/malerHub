@@ -190,6 +190,20 @@
       "when": 1797292945774,
       "tag": "0026_baustellen_rechte",
       "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1797294264080,
+      "tag": "0027_meldungen",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1797294266757,
+      "tag": "0028_meldungen_rechte",
+      "breakpoints": true
     }
   ]
 }

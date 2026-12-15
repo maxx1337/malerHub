@@ -1,0 +1,215 @@
+import { authorize, can } from "@malerhub/auth";
+import {
+  type AppDatabase,
+  type ReportKind,
+  reports,
+  sites,
+  type TenantContext,
+  users,
+  writeAudit,
+} from "@malerhub/db";
+import { and, desc, eq, sql } from "drizzle-orm";
+import type * as z from "zod";
+import type { ReportInput, statusInput } from "./domain";
+
+/**
+ * Anwendungsfälle der Meldungen. Erste Schicht: `authorize` (Rolle) bzw. Besitz; zweite Schicht:
+ * RLS über `db.withTenant` (Baustelle sieht nur eigene Meldungen und nur aktive Baustellen).
+ */
+
+export type Result<T = undefined> = { ok: true; data: T } | { ok: false; message: string };
+
+export const REPORT_LIST_LIMIT = 200;
+export const MY_REPORTS_LIMIT = 20;
+
+export function storagePrefix(tenantId: string): string {
+  return `reports/${tenantId}/`;
+}
+
+/** Baustellen zur Auswahl im Formular (nur aktive; was die Rolle sieht, begrenzt RLS). */
+export async function siteOptions(
+  db: AppDatabase,
+  ctx: TenantContext,
+): Promise<{ id: string; label: string }[]> {
+  return db.withTenant(ctx, async (tx) => {
+    const rows = await tx
+      .select({ id: sites.id, number: sites.number, name: sites.name })
+      .from(sites)
+      .where(eq(sites.active, true))
+      .orderBy(desc(sql`length(${sites.number})`), desc(sites.number))
+      .limit(500);
+    return rows.map((r) => ({ id: r.id, label: `${r.number} – ${r.name}` }));
+  });
+}
+
+/** Gibt es die Meldung zu diesem Outbox-Upload schon? (vor dem Speichern des Fotos prüfen) */
+export async function isDuplicate(db: AppDatabase, ctx: TenantContext, idempotencyKey: string) {
+  const [row] = await db.withTenant(ctx, (tx) =>
+    tx.select({ id: reports.id }).from(reports).where(eq(reports.idempotencyKey, idempotencyKey)),
+  );
+  return row !== undefined;
+}
+
+/**
+ * Meldung anlegen (idempotent über den Idempotency-Key der Outbox). Ist die Baustelle inzwischen
+ * nicht mehr sichtbar (z. B. abgeschlossen, während das Handy offline war), wird die Meldung ohne
+ * Baustelle gespeichert – sie soll nicht verloren gehen.
+ */
+export async function createReport(
+  db: AppDatabase,
+  ctx: TenantContext,
+  input: ReportInput & { idempotencyKey: string; photo: { key: string; byteSize: number } | null },
+): Promise<{ created: boolean; withoutSite: boolean }> {
+  return db.withTenant(ctx, async (tx) => {
+    let siteId = input.siteId;
+    if (siteId) {
+      const [site] = await tx
+        .select({ id: sites.id })
+        .from(sites)
+        .where(and(eq(sites.id, siteId), eq(sites.active, true)));
+      if (!site) siteId = null;
+    }
+    const rows = await tx
+      .insert(reports)
+      .values({
+        tenantId: ctx.tenantId,
+        createdBy: ctx.userId,
+        siteId,
+        kind: input.kind,
+        text: input.text,
+        photoKey: input.photo?.key ?? null,
+        photoByteSize: input.photo?.byteSize ?? null,
+        idempotencyKey: input.idempotencyKey,
+      })
+      .onConflictDoNothing({ target: reports.idempotencyKey })
+      .returning({ id: reports.id });
+    return { created: rows.length > 0, withoutSite: input.siteId !== null && siteId === null };
+  });
+}
+
+export interface ReportItem {
+  id: string;
+  kind: ReportKind;
+  text: string;
+  status: "open" | "done";
+  createdAt: Date;
+  doneAt: Date | null;
+  hasPhoto: boolean;
+  site: { number: string; name: string } | null;
+}
+
+export type ReportListItem = ReportItem & { reporterName: string | null };
+
+const itemColumns = {
+  id: reports.id,
+  kind: reports.kind,
+  text: reports.text,
+  status: reports.status,
+  createdAt: reports.createdAt,
+  doneAt: reports.doneAt,
+  hasPhoto: sql<boolean>`${reports.photoKey} is not null`,
+  siteNumber: sites.number,
+  siteName: sites.name,
+};
+
+const toItem = <T extends { siteNumber: string | null; siteName: string | null }>({
+  siteNumber,
+  siteName,
+  ...rest
+}: T) => ({
+  ...rest,
+  site: siteNumber !== null && siteName !== null ? { number: siteNumber, name: siteName } : null,
+});
+
+/** Eigene Meldungen (neueste zuerst). */
+export async function myReports(db: AppDatabase, ctx: TenantContext): Promise<ReportItem[]> {
+  const rows = await db.withTenant(ctx, (tx) =>
+    tx
+      .select(itemColumns)
+      .from(reports)
+      .leftJoin(sites, eq(sites.id, reports.siteId))
+      .where(eq(reports.createdBy, ctx.userId))
+      .orderBy(desc(reports.createdAt))
+      .limit(MY_REPORTS_LIMIT),
+  );
+  return rows.map(toItem);
+}
+
+/**
+ * Alle Meldungen des Betriebs (Büro, Geschäftsführung, Admin), offene oder erledigte.
+ * Bewusst ohne Auswertung je Person (keine Zählung, kein Filter nach Person).
+ * Das Ansehen fremder Meldungen (Text, Namen) wird protokolliert, nur mit Anzahl.
+ */
+export async function listReports(
+  db: AppDatabase,
+  ctx: TenantContext,
+  opts: { status: "open" | "done" },
+): Promise<ReportListItem[]> {
+  authorize(ctx, "reports.view");
+  const rows = await db.withTenant(ctx, async (tx) => {
+    const rows = await tx
+      .select({ ...itemColumns, createdBy: reports.createdBy, reporterName: users.displayName })
+      .from(reports)
+      .leftJoin(sites, eq(sites.id, reports.siteId))
+      .leftJoin(users, eq(users.id, reports.createdBy))
+      .where(eq(reports.status, opts.status))
+      .orderBy(opts.status === "open" ? desc(reports.createdAt) : desc(reports.doneAt))
+      .limit(REPORT_LIST_LIMIT);
+    const others = rows.filter((r) => r.createdBy !== ctx.userId).length;
+    if (others > 0)
+      await writeAudit(tx, { action: "view", entityType: "report", details: { count: others } });
+    return rows;
+  });
+  return rows.map(({ createdBy: _, ...row }) => toItem(row));
+}
+
+/** Als erledigt markieren oder wieder öffnen (Admin, Büro). Protokolliert. */
+export async function setReportStatus(
+  db: AppDatabase,
+  ctx: TenantContext,
+  input: z.infer<typeof statusInput>,
+): Promise<Result> {
+  authorize(ctx, "reports.manage");
+  return db.withTenant(ctx, async (tx) => {
+    const rows = await tx
+      .update(reports)
+      .set(
+        input.done
+          ? { status: "done", doneAt: sql`now()`, updatedAt: sql`now()` }
+          : { status: "open", doneAt: null, updatedAt: sql`now()` },
+      )
+      .where(and(eq(reports.id, input.reportId), eq(reports.status, input.done ? "open" : "done")))
+      .returning({ id: reports.id });
+    if (rows.length === 0) return { ok: false, message: "Die Meldung wurde inzwischen geändert." };
+    await writeAudit(tx, {
+      action: "update",
+      entityType: "report",
+      entityId: input.reportId,
+      details: { fields: ["status"] },
+    });
+    return { ok: true, data: undefined };
+  });
+}
+
+/**
+ * Speicherschlüssel des Fotos, wenn die Person die Meldung sehen darf (RLS: eigene, Büro alle).
+ * Ansehen fremder Meldungsfotos wird protokolliert.
+ */
+export async function reportPhotoKey(
+  db: AppDatabase,
+  ctx: TenantContext,
+  reportId: string,
+): Promise<string | null> {
+  return db.withTenant(ctx, async (tx) => {
+    const [row] = await tx
+      .select({ key: reports.photoKey, createdBy: reports.createdBy })
+      .from(reports)
+      .where(eq(reports.id, reportId));
+    if (!row?.key) return null;
+    if (row.createdBy !== ctx.userId) {
+      if (!can(ctx, "reports.view")) return null;
+      await writeAudit(tx, { action: "view", entityType: "report_photo", entityId: reportId });
+    }
+    return row.key;
+  });
+}

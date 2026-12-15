@@ -41,6 +41,14 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - **Aufbewahrung der Prüfergebnisse:** bis zum 31.12. des dritten Jahres nach Ende des Prüfzeitraums, danach löscht der Job sie (`retainUntil`). Die jeweils letzte Kontrolle eingetragener Fahrer bleibt. Begründung: Eine Kontrolle belegt Fahrten höchstens bis zum Ende ihres Zeitraums; Strafverfolgung des Halters nach § 21 Abs. 1 Nr. 2 / Abs. 2 Nr. 3 StVG (Höchststrafe 1 Jahr) verjährt nach 3 Jahren (§ 78 Abs. 3 Nr. 5 StGB), zivilrechtliche Ansprüche regelmäßig nach 3 Jahren ab Jahresende (§§ 195, 199 BGB). Eine gesetzliche Aufbewahrungspflicht gibt es nicht; Speicherbegrenzung nach Art. 5 Abs. 1 lit. e DSGVO. Mit der Bestätigung wird ein früherer Ablehnungsgrund gelöscht.
 - Hinweis: Ein Gesetzentwurf des Bundesrats (BT-Drs. 21/1386) sieht vor, dass eine einmalige Vorlage genügt, wenn kein Anlass besteht; Stand Dezember 2026 nicht als verabschiedet bestätigt. Der Prüfzeitraum ist pro Betrieb einstellbar.
 
+## Meldungen
+
+- Gespeichert werden Art, Text, optional Baustelle und ein Foto (nur Kamera, ohne EXIF) sowie die meldende Person. Das Formular bittet, keine Namen von Kunden oder Kollegen einzutragen.
+- Baustelle sieht nur eigene Meldungen; Admin, Büro und Geschäftsführung sehen alle mit Namen der meldenden Person (für Rückfragen). **Keine Auswertung je Person** (keine Zählung, kein Filter nach Person). Wer erledigt hat, steht nur im Audit-Log. Das Ansehen der Liste fremder Meldungen wird protokolliert (nur Anzahl).
+- Fotos nur über signierte URLs (120 s) mit Anmeldung; Ansehen fremder Meldungsfotos wird protokolliert (nur ID).
+- Push an Admin/Büro nur mit Anzahl, ohne Inhalt und ohne Namen.
+- **Löschfrist:** erledigte Meldungen 90 Tage nach dem Erledigen samt Foto (Job, auch bei gesperrtem Betrieb oder ausgeschaltetem Modul). Wird die meldende Person gelöscht, bleibt die Meldung ohne Personenbezug.
+
 ## WinWorker-Import
 
 - Nur Felder aus dem Vertrag `@malerhub/shared/winworker-import` (unbekannte Felder werden abgelehnt). Mitarbeitende: externe ID, Personalnummer, Vor-/Nachname, aktiv – keine Kontakt-, Geburts- oder Lohndaten. Kunden: nur ID + Name und nur mit aktiver Baustelle.

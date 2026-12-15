@@ -40,7 +40,8 @@ Feature-Ordner `apps/web/src/modules/<modul>`, eingetragen in der Registry `apps
 
 - **Führerscheinkontrolle** (`license-check`, Route `/fuehrerschein`): Büro legt Fahrer und Klassen fest; je Prüfzeitraum (Standard 6 Monate) Aufgabe + Push; Fahrer fotografiert Vorder-/Rückseite (Outbox, offline); Büro prüft über signierte URLs und bestätigt (Klassen, Ablaufdatum, Prüfdatum, Prüfer) oder lehnt mit Grund ab. **Nach Bestätigung werden die Fotos gelöscht.** Erinnerung nach 3/7 Tagen, danach Mail an die zuständige Büro-Person; Warnung vor Ablauf; Übersicht mit Status und PDF-Nachweis.
 - **Baustellen** (kein Modul, immer an; Route `/baustellen`, Recht `sites.view`): Liste mit Suche aus den WinWorker-Stammdaten ([ADR 0024](adr/0024-stammdaten-uebernahme.md)); Baustelle sieht nur aktive, ohne Kunden und ohne Straße/PLZ.
-- Geplant: Sicherheitsunterweisung (H5P), Wissensdatenbank (pgvector/RAG), Meldungen, Maschinen und Material.
+- **Meldungen** (`reports`, Route `/meldungen`, [ADR 0025](adr/0025-meldungen.md)): jede Person meldet Mangel, Schaden, fehlendes Material oder Sonstiges, optional zu einer (aktiven) Baustelle und mit einem Foto; offline über die Outbox (`POST /api/meldungen`, Foto optional). Baustelle sieht eigene Meldungen, Admin/Büro/Geschäftsführung alle (`/meldungen/alle`), Admin/Büro erledigen. Push an Admin/Büro per Job, erledigte werden nach 90 Tagen samt Foto gelöscht.
+- Geplant: Sicherheitsunterweisung (H5P), Wissensdatenbank (pgvector/RAG), Maschinen und Material.
 
 ## Hintergrund-Jobs ([ADR 0019](adr/0019-hintergrund-jobs.md))
 
@@ -50,6 +51,7 @@ pg-boss im Next.js-Prozess (`src/instrumentation.ts` → `src/server/jobs.ts`, a
 |---|---|---|
 | `license-check-tick` | alle 30 min (+ sofort nach Änderungen, gedrosselt) | `modules/license-check/jobs.ts`: Aufgaben, Erinnerungen, Eskalation, Ablaufwarnung, Ablehnung melden, Fotos löschen |
 | `winworker-apply` | sofort nach vollständigem Import oder Freigabe (Queue `stately`), sonst alle 15 min | `server/winworker-apply.ts`: neuesten WinWorker-Stand von Kunden und Baustellen übernehmen, fehlende Baustellen inaktiv setzen, fehlende Kunden löschen ([ADR 0024](adr/0024-stammdaten-uebernahme.md)) |
+| `reports-tick` | sofort nach neuer Meldung (Queue `stately`), sonst alle 15 min | `modules/reports/jobs.ts`: Admin/Büro per Push über neue Meldungen informieren (ohne Inhalt, höchstens einmal); in allen Betrieben erledigte nach 90 Tagen samt Foto löschen, verwaiste Fotos entfernen |
 | `cleanup-daily` | 03:15 | `server/cleanup-job.ts`: abgelaufene Sitzungen und offene Einladungen, Push-Abos gesperrter Personen |
 
 Fotospeicher: `src/server/storage` (`local`/`s3`, signierte URLs). Mail: `src/server/mail.ts` (`log` oder SMTP, ADR 0020).
@@ -71,6 +73,7 @@ Fotospeicher: `src/server/storage` (`local`/`s3`, signierte URLs). Mail: `src/se
 | `import_staging_rows` | empfangene Stammdaten (JSONB, Vertrag v1), nur neuester Schnappschuss | `import_service`; `job_service`: nur lesen, nur vollständige Läufe; App kein Zugriff |
 | `customers` | Kunden aus WinWorker (externe ID, Name), nur solange sie eine aktive Baustelle haben | lesen `admin/office/management` (Ansehen im Audit-Log, nur Anzahl); `worker` nichts; schreiben/löschen nur `job_service` |
 | `sites` | Baustellen aus WinWorker (Nummer, Bezeichnung, Adresse, Kunde, Zeitraum, aktiv) | lesen `admin/office/management` alle, `worker` nur aktive; schreiben nur `job_service` (kein DELETE) |
+| `reports` | Meldungen: Art, Text, optional Baustelle und Foto (Speicherschlüssel), Status, meldende Person (`ON DELETE SET NULL`), Idempotency-Key | `admin/office/management`: alle; sonst nur eigene; anlegen nur im eigenen Namen, offen, zu sichtbarer Baustelle; erledigen `admin/office` (nur Status-Spalten); kein DELETE; `job_service`: lesen, `notified_at` setzen, erledigte löschen |
 | `push_subscriptions` | Web-Push-Abos (Endpunkt + Schlüssel, ein Eintrag pro Gerät) | jede Person nur eigene (lesen/anlegen/löschen, kein UPDATE) – auch Admin sieht keine fremden |
 | `entra_configs` | Microsoft-Anmeldung pro Betrieb (Verzeichnis, Client-ID, Secret AES-256-GCM-verschlüsselt) | `auth_service`: lesen; App: `admin` liest ohne Secret; schreiben nur Betreiber (Skript oder `operator_service`) |
 | `invitations` | Einladungslinks (nur Token-Hash, 24 h, einmalig) | Admin/Büro: anlegen/sehen/löschen im Betrieb (Büro nie für Admins); `auth_service`: einlösen (`used_at`); `job_service`: abgelaufene löschen |
@@ -105,7 +108,7 @@ Jede Seite/Server Action: `requireUser()`/`requirePermission()` → `TenantConte
 | Web Push | Client `src/app/geraet/push-settings.tsx`, Server `src/server/push.ts` + `push-actions.ts`, Prüfung `src/lib/push/subscription.ts` |
 | Seite „Dieses Handy“ | `/geraet`: installieren, Benachrichtigungen, Kamera prüfen, wartende Uploads |
 
-Foto hochladen in einem Modul:
+Foto hochladen in einem Modul (Foto optional, z. B. Meldungen: `readPhotoUpload(request, ctx.userId, { optional: true })`, Client `enqueueUpload` ohne `file`):
 
 ```ts
 // Client (nach CameraCapture):
