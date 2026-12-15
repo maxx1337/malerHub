@@ -188,7 +188,7 @@ describe("Outbox", () => {
     const other = "00000000-0000-4000-8000-000000000105";
     const foreignId = await enqueue();
     const get = vi.spyOn(db.entries, "get");
-    const readsOfForeign = () => get.mock.calls.filter(([key]) => key === foreignId).length;
+    const readsOfForeign = () => get.mock.calls.filter(([key]) => Object.is(key, foreignId)).length;
 
     for (let i = 0; i < 3; i++) {
       await processOutbox({ db, fetchImpl: respond(), now, ownerId: other });
