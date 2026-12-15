@@ -21,7 +21,7 @@ Abarbeitbare Aufgaben aus der Architektur-Analyse vom 2026-12-15. Grundsatzentsc
 ## Phase 1 – vor/im Pilotbetrieb
 
 ### A1 · ADR: Offline-Erfassung von Meldungen 🔒
-**Status:** offen
+**Status:** in Arbeit (Entwurf, Freigabe offen): [ADR 0026](adr/0026-offline-erfassung.md)
 **Warum:** Der Service Worker cacht keine Seiten ([sw.js](../apps/web/public/sw.js), Navigation → `offline.html`). Wer die App ohne Netz öffnet, kann keine Meldung erfassen. Die Lösung weicht von [ADR 0017](adr/0017-pwa-offline-push.md) („keine Seiten/Daten im Cache“) ab.
 **Umfang:** ADR 0026 schreiben und freigeben lassen. Inhalt:
 - Statische Erfassungsseite (z. B. `/meldungen/neu`) ohne Serverdaten, vom Service Worker vorab gespeichert; ohne Netz wird sie statt `offline.html` gezeigt.
