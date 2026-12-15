@@ -5,7 +5,7 @@ Regeln für alle, die hier entwickeln – Menschen und KI-Agenten ([AGENTS.md](h
 Mobile Web-App (PWA) für Handwerksbetriebe: Büro und Baustelle. Erster Pilot ist ein Malerbetrieb (~20 Mitarbeitende); später Lizenzierung an weitere Betriebe.
 **Mandantenfähig von Anfang an** (ein Tenant pro Betrieb). Keine betriebsspezifische Logik im Code – das gehört in Konfiguration/Daten, nie ins Repo.
 
-Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/security.md), [docs/operations.md](docs/operations.md), [docs/backup.md](docs/backup.md), [docs/privacy.md](docs/privacy.md), [docs/testing.md](docs/testing.md), Entscheidungen in [docs/adr/](docs/adr/README.md).
+Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/security.md), [docs/operations.md](docs/operations.md), [docs/backup.md](docs/backup.md), [docs/privacy.md](docs/privacy.md), [docs/testing.md](docs/testing.md), offene Aufgaben in [docs/aufgaben.md](docs/aufgaben.md), Entscheidungen in [docs/adr/](docs/adr/README.md).
 
 ## Nicht verhandelbar
 
@@ -80,6 +80,33 @@ Lokal anmelden: bei laufendem `pnpm dev` z. B. `MIGRATION_DATABASE_URL=postgres:
 - **Harte Regeln technisch absichern:** Anweisungen hier sind für Agenten kein Zwang. Neue Pflichtregeln wenn möglich zusätzlich per Biome, Strukturtest oder CI prüfen (Vorbild: roher DB-Zugriff, `rls.test.ts`).
 - **Env:** neue Variablen in `packages/shared/src/env.ts` **und** `.env.example`.
 - **Commits:** klein, eine Sache, Präfix nach Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `ci:`), Beschreibung Deutsch. Arbeit per PR, nicht direkt auf `main`.
+
+## Arbeitsweise für KI-Agenten
+
+### Stil
+
+- Antworten kurz und knapp.
+- Keine Emojis in Commits, Issues, PR-Kommentaren oder Code.
+- Keine Füllsätze, kein aufgesetzt fröhlicher Ton.
+- Gedankenstriche (– oder —) sparsam, besonders in UI-Texten. Lieber Punkt, Komma, Doppelpunkt, Klammer oder ein kürzerer Satz, außer der Strich ist klar die beste Wahl.
+
+### Codequalität
+
+- Kein `any`, außer es geht wirklich nicht anders.
+- Typen externer APIs in `node_modules` nachschlagen statt raten.
+- **Keine Inline-Imports:** kein `await import("./foo")`, kein `import("pkg").Type` in Typpositionen. Immer Top-Level-Imports.
+- **Typfehler durch veraltete Abhängigkeiten** nie durch Entfernen oder Zurückbauen von Code lösen, sondern die Abhängigkeit aktualisieren.
+- **Vorher fragen**, bevor Funktionalität oder Code entfernt wird, der absichtlich wirkt.
+- **Internen Code frei umbauen**, ohne Rückwärtskompatibilität, außer es ist ausdrücklich gewünscht. Interne APIs sind kein Vertrag. Vertrag ist nur die Deploy-Oberfläche, und die ist unantastbar (Änderung nur nach Rückfrage, mit Übergangsweg):
+  - Import-API-Vertrag v1 (`packages/shared/src/winworker-import.ts`, `/api/import/winworker/v1`): der Sync-Dienst im Büro wird nicht gleichzeitig mit der App aktualisiert.
+  - Bereits angewendete Migrationen: nie ändern, nur neue anlegen.
+  - Env-Variablen, Betreiber-Befehle (Tabelle oben) und `infra/`.
+  - Von außen genutzte Adressen und Zustände: Einladungslinks, Passkey-Domains, Push-Abos, Pfad und Cache-Verhalten von `sw.js`, Outbox-Format in Dexie.
+
+### Werkzeuge (verbindlich)
+
+- **Dateien nie mit `sed`/`cat` lesen**, auch keine Ausschnitte. Immer das Read-Werkzeug (für Ausschnitte `offset` + `limit`).
+- **Jede Datei, die geändert wird, vorher vollständig lesen.**
 
 ## Definition of Done
 
