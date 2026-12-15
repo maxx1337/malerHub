@@ -224,10 +224,7 @@ export async function ownPendingCount(ownerId: string, db = outboxDb()): Promise
  * Zahl im Hinweis-Banner: eigene wartende Einträge. Ist die Person noch unbekannt
  * (`undefined`, z. B. App ohne Netz geöffnet), alle wartenden; ohne Anmeldung (`null`) keine.
  */
-export async function bannerPendingCount(
-  owner: string | null | undefined,
-  db = outboxDb(),
-): Promise<number> {
+export async function bannerPendingCount(owner: string | null | undefined, db = outboxDb()): Promise<number> {
   if (owner === null) return 0;
   if (owner === undefined) return db.entries.where("status").equals("pending").count();
   return ownPendingCount(owner, db);
@@ -243,8 +240,7 @@ export async function fetchOutboxOwner(fetchImpl: typeof fetch = fetch): Promise
     if (res.status === 401) return null;
     if (!res.ok) return undefined;
     const body: unknown = await res.json();
-    const ownerId =
-      typeof body === "object" && body !== null && "ownerId" in body ? body.ownerId : undefined;
+    const ownerId = typeof body === "object" && body !== null && "ownerId" in body ? body.ownerId : undefined;
     return typeof ownerId === "string" && ownerId !== "" ? ownerId : undefined;
   } catch {
     return undefined;

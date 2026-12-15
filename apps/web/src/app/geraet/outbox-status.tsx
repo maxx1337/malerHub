@@ -41,21 +41,22 @@ export function OutboxStatus({ ownerId }: { ownerId: string }) {
     <>
       {counts.own > 0 && (
         <p>
-          Von dieser Anmeldung {counts.own === 1 ? "wartet" : "warten"} {items(counts.own)} auf den Upload. Das passiert
-          automatisch, sobald Netz da ist.
+          Von dieser Anmeldung {counts.own === 1 ? "wartet" : "warten"} {items(counts.own)} auf den Upload.
+          Das passiert automatisch, sobald Netz da ist.
         </p>
       )}
       {counts.others > 0 && (
         <p>
           {items(counts.others)} von einer anderen Anmeldung {counts.others === 1 ? "wartet" : "warten"} auf
-          diesem Handy. Sie werden gesendet, wenn sich diese Person hier wieder anmeldet. Nach 30 Tagen
-          können sie hier gelöscht werden.
+          diesem Handy. Sie werden gesendet, wenn sich diese Person hier wieder anmeldet. Nach 30 Tagen können
+          sie hier gelöscht werden.
         </p>
       )}
       {counts.failed > 0 && (
         <>
           <Notice tone="error">
-            {items(counts.failed)} {counts.failed === 1 ? "konnte" : "konnten"} nicht hochgeladen werden. Bitte im Büro melden und danach löschen.
+            {items(counts.failed)} {counts.failed === 1 ? "konnte" : "konnten"} nicht hochgeladen werden.
+            Bitte im Büro melden und danach löschen.
           </Notice>
           <Button variant="danger" onClick={() => void discardFailed()}>
             Nicht hochgeladene löschen
