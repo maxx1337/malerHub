@@ -33,7 +33,9 @@ async function start(): Promise<PgBoss> {
   await boss.createQueue(QUEUES.licenseCheck, { policy: "singleton", retryLimit: 3, retryDelay: 60 });
   await boss.createQueue(QUEUES.cleanup, { policy: "singleton", retryLimit: 3, retryDelay: 300 });
   await boss.schedule(QUEUES.licenseCheck, "*/30 * * * *", null, { tz: TZ });
-  await boss.createQueue(QUEUES.winworkerApply, { policy: "singleton", retryLimit: 3, retryDelay: 60 });
+  // „stately“: höchstens ein wartender und ein laufender Job. Anstoßen während eines Laufs reiht genau
+  // einen Folgelauf ein (z. B. Baustellen kommen kurz nach den Kunden), weiteres Anstoßen fällt weg.
+  await boss.createQueue(QUEUES.winworkerApply, { policy: "stately", retryLimit: 3, retryDelay: 60 });
   await boss.schedule(QUEUES.cleanup, "15 3 * * *", null, { tz: TZ });
   // Sicherheitsnetz; normalerweise stößt die Import-API die Übernahme direkt an.
   await boss.schedule(QUEUES.winworkerApply, "*/15 * * * *", null, { tz: TZ });
@@ -59,10 +61,16 @@ async function start(): Promise<PgBoss> {
   });
   await boss.work(QUEUES.winworkerApply, async () => {
     const summary = await runWinworkerApply(jobsDb());
-    if (summary.runs === 0 && summary.invalid === 0) return;
+    if (summary.runs === 0 && summary.invalid === 0 && summary.failed.length === 0) return;
     console.info(
-      `Jobs: WinWorker-Übernahme – ${summary.runs} Stand/Stände, ${summary.changed} geändert, ${summary.deactivated} inaktiv gesetzt, ${summary.invalid} ungültig`,
+      `Jobs: WinWorker-Übernahme – ${summary.runs} Stand/Stände, ${summary.changed} geändert, ${summary.deactivated} Baustelle(n) inaktiv, ${summary.deleted} Kunde(n) gelöscht, ${summary.invalid} ungültig`,
     );
+    // Nur Fehlerarten, keine Betriebe oder Inhalte.
+    if (summary.failed.length > 0) {
+      console.error(
+        `Jobs: WinWorker-Übernahme – ${summary.failed.length} fehlgeschlagen (${summary.failed.join(", ")})`,
+      );
+    }
   });
   console.info("Jobs: gestartet");
   return boss;
@@ -80,12 +88,11 @@ export function startJobsIfEnabled(): Promise<PgBoss | null> {
   return globalForJobs.__malerhubJobs;
 }
 
-async function trigger(queue: string, throttleSeconds: number): Promise<void> {
+async function trigger(send: (boss: PgBoss) => Promise<unknown>): Promise<void> {
   const boss = await globalForJobs.__malerhubJobs;
   if (!boss) return;
   try {
-    // Mehrfaches Anstoßen innerhalb des Zeitfensters ergibt einen Lauf.
-    await boss.sendThrottled(queue, {}, null, throttleSeconds);
+    await send(boss);
   } catch (error) {
     console.warn(`Jobs: Anstoßen fehlgeschlagen (${errorName(error)})`);
   }
@@ -93,10 +100,15 @@ async function trigger(queue: string, throttleSeconds: number): Promise<void> {
 
 /** Führerschein-Lauf sofort anstoßen (z. B. nach dem Eintragen eines Fahrers). Ohne Jobs: nichts. */
 export function triggerLicenseCheckRun(): Promise<void> {
-  return trigger(QUEUES.licenseCheck, 60);
+  // Mehrfaches Anstoßen innerhalb einer Minute ergibt einen Lauf.
+  return trigger((boss) => boss.sendThrottled(QUEUES.licenseCheck, {}, null, 60));
 }
 
-/** WinWorker-Übernahme anstoßen (neuer vollständiger Stand oder freigegebener Lauf). Ohne Jobs: nichts. */
+/**
+ * WinWorker-Übernahme anstoßen (neuer vollständiger Stand oder freigegebener Lauf). Ohne Jobs: nichts.
+ * Kein Drosseln: Die Queue-Regel „stately“ lässt nur einen wartenden Job zu, ein Anstoßen während eines
+ * laufenden Jobs geht also nie verloren.
+ */
 export function triggerWinworkerApply(): Promise<void> {
-  return trigger(QUEUES.winworkerApply, 10);
+  return trigger((boss) => boss.send(QUEUES.winworkerApply, {}));
 }
