@@ -166,7 +166,11 @@ describe("Job-Überwachung", () => {
     it("vor dem letzten Versuch: weder Ping noch Alarm", async () => {
       vi.spyOn(console, "error").mockImplementation(() => {});
       const fetch = mockFetch();
-      const monitor = createJobMonitor({ pingUrls: { "cleanup-daily": PING_URL }, alertUrl: ALERT_URL, fetch });
+      const monitor = createJobMonitor({
+        pingUrls: { "cleanup-daily": PING_URL },
+        alertUrl: ALERT_URL,
+        fetch,
+      });
       const controller = new AbortController();
 
       await monitoredJob(monitor, "cleanup-daily", overrunning(controller))(attempt(1, 3, controller.signal));
@@ -202,7 +206,9 @@ describe("Job-Überwachung", () => {
         now: () => NOW,
       });
 
-      await monitoredJob(monitor, "winworker-apply", async () => ({ failedTenants: 2 }))(attempt(0));
+      await monitoredJob(monitor, "winworker-apply", async (outcome) => {
+        outcome.failedTenants = 2;
+      })(attempt(0));
 
       expect(fetch).toHaveBeenCalledTimes(2);
       expect(fetch.mock.calls.map((c) => c[0])).toEqual([PING_URL, ALERT_URL]);
@@ -214,7 +220,9 @@ describe("Job-Überwachung", () => {
     it("ohne gescheiterte Betriebe kein Alarm", async () => {
       const fetch = mockFetch();
       const monitor = createJobMonitor({ alertUrl: ALERT_URL, fetch });
-      await monitoredJob(monitor, "winworker-apply", async () => ({ failedTenants: 0 }))(attempt(0));
+      await monitoredJob(monitor, "winworker-apply", async (outcome) => {
+        outcome.failedTenants = 0;
+      })(attempt(0));
       expect(fetch).not.toHaveBeenCalled();
     });
   });
@@ -265,9 +273,13 @@ describe("Job-Überwachung", () => {
       throw new TypeError("fetch failed");
     });
     const error = new Error("kaputt");
-    const handler = monitoredJob(createJobMonitor({ alertUrl: ALERT_URL, fetch }), "cleanup-daily", async () => {
-      throw error;
-    });
+    const handler = monitoredJob(
+      createJobMonitor({ alertUrl: ALERT_URL, fetch }),
+      "cleanup-daily",
+      async () => {
+        throw error;
+      },
+    );
     await expect(handler(attempt(3))).rejects.toBe(error);
   });
 

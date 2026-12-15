@@ -31,14 +31,14 @@ export interface JobMonitor {
   alert(job: string, problem?: JobProblem): Promise<void>;
 }
 
-/** Was ein Job-Lauf dem Monitor zurückmelden kann. */
+/** Was ein Job-Lauf dem Monitor zurückmelden kann (der Lauf trägt es in das übergebene Objekt ein). */
 export interface JobOutcome {
   /** Anzahl der Betriebe, für die der Lauf gescheitert ist (der Job selbst gilt als erfolgreich). */
   failedTenants?: number;
 }
 
-/** Ein Job-Lauf; ohne Rückgabe gilt er als vollständig erfolgreich. */
-export type JobRun = () => Promise<JobOutcome | undefined | void>;
+/** Ein Job-Lauf; trägt er nichts ein, gilt er als vollständig erfolgreich. */
+export type JobRun = (outcome: JobOutcome) => Promise<void>;
 
 /** Die genutzten Felder eines pg-boss-Jobs (`work` mit `includeMetadata: true`). */
 export interface MonitoredJobInfo {
@@ -119,9 +119,9 @@ export function monitoredJob(
     const isLast = jobs.some((j) => j.retryCount >= j.retryLimit);
     const aborted = () => jobs.some((j) => j.signal.aborted);
 
-    let outcome: JobOutcome | undefined | void;
+    const outcome: JobOutcome = {};
     try {
-      outcome = await run();
+      await run(outcome);
     } catch (error) {
       // Nur die Fehlerart: Meldungen können Werte und damit Personendaten enthalten.
       console.error(`Jobs: ${job} fehlgeschlagen (Versuch ${attempt} von ${attempts}, ${errorName(error)})`);
@@ -134,7 +134,7 @@ export function monitoredJob(
       return;
     }
     await monitor.ping(job);
-    const failedTenants = outcome?.failedTenants ?? 0;
+    const failedTenants = outcome.failedTenants ?? 0;
     if (failedTenants > 0) await monitor.alert(job, { kind: "partial", tenants: failedTenants });
   };
 }

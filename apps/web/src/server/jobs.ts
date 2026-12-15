@@ -83,8 +83,10 @@ async function start(): Promise<PgBoss> {
       `Jobs: Aufräumen – ${summary.tenants} Betrieb(e), ${summary.sessions} Sitzung(en), ${summary.invitations} Einladung(en), ${summary.pushSubscriptions} Push-Abo(s) gelöscht`,
     );
   });
-  await work(QUEUES.winworkerApply, async () => {
+  await work(QUEUES.winworkerApply, async (outcome) => {
     const summary = await runWinworkerApply(jobsDb());
+    // Teilfehler: Der Job wiederholt nicht (andere Betriebe sind übernommen), deshalb eigener Alarm.
+    outcome.failedTenants = summary.failedTenants;
     if (summary.runs === 0 && summary.invalid === 0 && summary.failed.length === 0) return;
     console.info(
       `Jobs: WinWorker-Übernahme – ${summary.runs} Stand/Stände, ${summary.changed} geändert, ${summary.deactivated} Baustelle(n) inaktiv, ${summary.deleted} Kunde(n) gelöscht, ${summary.invalid} ungültig`,
@@ -95,8 +97,6 @@ async function start(): Promise<PgBoss> {
         `Jobs: WinWorker-Übernahme – ${summary.failed.length} fehlgeschlagen (${summary.failed.join(", ")})`,
       );
     }
-    // Teilfehler: Der Job wiederholt nicht (andere Betriebe sind übernommen), deshalb eigener Alarm.
-    return { failedTenants: summary.failedTenants };
   });
   await work(QUEUES.reports, async () => {
     const summary = await runReportsTick({ jobs: jobsDb(), storage: fileStorage(), push: webPushSender() });
