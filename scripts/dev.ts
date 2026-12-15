@@ -4,13 +4,23 @@
  */
 import { type ChildProcess, spawn } from "node:child_process";
 import { createConnection } from "node:net";
+import { pnpmCommand } from "./pnpm-command";
 
 const dbPort = Number(process.env.PGLITE_PORT ?? 54329);
 const databaseUrl = `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`;
 const children: ChildProcess[] = [];
 
 function run(name: string, args: string[], env: NodeJS.ProcessEnv = {}) {
-  const child = spawn("pnpm", args, { stdio: "inherit", env: { ...process.env, ...env } });
+  const pnpm = pnpmCommand(args);
+  const child = spawn(pnpm.command, pnpm.args, {
+    stdio: "inherit",
+    shell: pnpm.shell,
+    env: { ...process.env, ...env },
+  });
+  child.on("error", (error) => {
+    console.error(`[dev] ${name} konnte nicht starten: ${error.message}`);
+    shutdown(1);
+  });
   child.on("exit", (code) => {
     console.log(`[dev] ${name} beendet (${code ?? "signal"})`);
     shutdown(code ?? 0);
