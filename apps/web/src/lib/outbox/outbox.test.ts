@@ -6,11 +6,13 @@ import {
   createOutboxDb,
   discardFailed,
   enqueueUpload,
+  fetchOutboxOwner,
   type OutboxDb,
   outboxCounts,
+  ownPendingCount,
   processOutbox,
 } from "./outbox";
-import { IDEMPOTENCY_HEADER, OUTBOX_CHANGED, OUTBOX_OWNER_HEADER } from "./protocol";
+import { IDEMPOTENCY_HEADER, OUTBOX_CHANGED, OUTBOX_OWNER_HEADER, OUTBOX_OWNER_URL } from "./protocol";
 
 let db: OutboxDb;
 let clock: number;
@@ -47,7 +49,7 @@ describe("Outbox", () => {
     const dispatch = vi.fn((e: Event) => events.push(e.type));
     vi.stubGlobal("dispatchEvent", dispatch);
     try {
-      expect(await processOutbox({ db, fetchImpl: respond(400), now })).toBe(0);
+      expect(await processOutbox({ db, fetchImpl: respond(400), now, ownerId: owner })).toBe(0);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -58,7 +60,7 @@ describe("Outbox", () => {
   it("sendet Uploads ohne Datei nur mit Feldern (z. B. Meldung ohne Foto)", async () => {
     await enqueueUpload({ ownerId: owner, url: "/api/test/meldungen", fields: { text: "Farbe fehlt" } }, db);
     const fetchImpl = respond(201);
-    expect(await processOutbox({ db, fetchImpl, now })).toBe(1);
+    expect(await processOutbox({ db, fetchImpl, now, ownerId: owner })).toBe(1);
     const body = fetchImpl.mock.calls[0]?.[1]?.body as FormData;
     expect(body.get("text")).toBe("Farbe fehlt");
     expect(body.get("file")).toBeNull();
@@ -68,7 +70,7 @@ describe("Outbox", () => {
   it("sendet Foto + Felder mit Idempotency-Key und Besitzer, löscht nach Erfolg", async () => {
     const id = await enqueue();
     const fetchImpl = respond(201);
-    expect(await processOutbox({ db, fetchImpl, now })).toBe(1);
+    expect(await processOutbox({ db, fetchImpl, now, ownerId: owner })).toBe(1);
 
     const [url, init] = fetchImpl.mock.calls[0] ?? [];
     expect(url).toBe("/api/test/fotos");
@@ -86,21 +88,21 @@ describe("Outbox", () => {
 
   it("ohne Netz bleibt der Upload liegen und wird nach Wartezeit wiederholt", async () => {
     await enqueue();
-    await processOutbox({ db, fetchImpl: respond(new TypeError("offline")), now });
+    await processOutbox({ db, fetchImpl: respond(new TypeError("offline")), now, ownerId: owner });
     expect(await outboxCounts(db)).toEqual({ pending: 1, failed: 0 });
 
     // Vor Ablauf der Wartezeit kein neuer Versuch.
     const early = respond(201);
-    await processOutbox({ db, fetchImpl: early, now });
+    await processOutbox({ db, fetchImpl: early, now, ownerId: owner });
     expect(early).not.toHaveBeenCalled();
 
     clock += backoffMs(0);
-    expect(await processOutbox({ db, fetchImpl: respond(201), now })).toBe(1);
+    expect(await processOutbox({ db, fetchImpl: respond(201), now, ownerId: owner })).toBe(1);
   });
 
   it.each([500, 503, 409, 429])("Status %i: später erneut versuchen", async (status) => {
     await enqueue();
-    await processOutbox({ db, fetchImpl: respond(status), now });
+    await processOutbox({ db, fetchImpl: respond(status), now, ownerId: owner });
     expect(await outboxCounts(db)).toEqual({ pending: 1, failed: 0 });
   });
 
@@ -108,14 +110,14 @@ describe("Outbox", () => {
     await enqueue();
     await enqueue();
     const fetchImpl = respond(401);
-    expect(await processOutbox({ db, fetchImpl, now })).toBe(0);
+    expect(await processOutbox({ db, fetchImpl, now, ownerId: owner })).toBe(0);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(await outboxCounts(db)).toEqual({ pending: 2, failed: 0 });
   });
 
   it("dauerhafte Fehler werden markiert und können verworfen werden", async () => {
     await enqueue();
-    await processOutbox({ db, fetchImpl: respond(413), now });
+    await processOutbox({ db, fetchImpl: respond(413), now, ownerId: owner });
     expect(await outboxCounts(db)).toEqual({ pending: 0, failed: 1 });
     await discardFailed(db);
     expect(await outboxCounts(db)).toEqual({ pending: 0, failed: 0 });
@@ -131,6 +133,48 @@ describe("Outbox", () => {
     expect(backoffMs(0)).toBe(5_000);
     expect(backoffMs(1)).toBe(10_000);
     expect(backoffMs(20)).toBe(15 * 60_000);
+  });
+
+  it("Personenwechsel: fremde Einträge werden übersprungen und nach Rückkehr gesendet", async () => {
+    const other = "00000000-0000-4000-8000-000000000105";
+    const firstId = await enqueue();
+    await enqueueUpload({ ownerId: other, url: "/api/test/meldungen", fields: { text: "Leiter" } }, db);
+    expect(await ownPendingCount(owner, db)).toBe(1);
+    expect(await ownPendingCount(other, db)).toBe(1);
+
+    // Sitzung abgelaufen, jemand anderes meldet sich an: nur dessen Eintrag wird gesendet.
+    const asOther = respond(201);
+    expect(await processOutbox({ db, fetchImpl: asOther, now, ownerId: other })).toBe(1);
+    expect(asOther).toHaveBeenCalledTimes(1);
+    expect(asOther.mock.calls[0]?.[0]).toBe("/api/test/meldungen");
+    expect(await ownPendingCount(other, db)).toBe(0);
+
+    // Der fremde Eintrag bleibt unverändert (keine Wartezeit, kein Fehler).
+    expect(await db.entries.get(firstId)).toMatchObject({ status: "pending", attempts: 0, nextAttemptAt: 0 });
+
+    // Die ursprüngliche Person ist zurück: sofort weiter senden.
+    const asOwner = respond(201);
+    expect(await processOutbox({ db, fetchImpl: asOwner, now, ownerId: owner })).toBe(1);
+    expect(asOwner.mock.calls[0]?.[0]).toBe("/api/test/fotos");
+    expect(await outboxCounts(db)).toEqual({ pending: 0, failed: 0 });
+  });
+
+  it("409 (Anmeldung hat gewechselt) pausiert das Senden, ohne Wartezeit", async () => {
+    const id = await enqueue();
+    await enqueue();
+    const fetchImpl = respond(409);
+    expect(await processOutbox({ db, fetchImpl, now, ownerId: owner })).toBe(0);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(await db.entries.get(id)).toMatchObject({ status: "pending", attempts: 0, nextAttemptAt: 0 });
+  });
+
+  it("fetchOutboxOwner: angemeldete Person, abgemeldet oder unbekannt", async () => {
+    const ok = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ ownerId: owner }));
+    expect(await fetchOutboxOwner(ok)).toBe(owner);
+    expect(ok.mock.calls[0]?.[0]).toBe(OUTBOX_OWNER_URL);
+    expect(await fetchOutboxOwner(respond(401))).toBeNull();
+    expect(await fetchOutboxOwner(respond(new TypeError("offline")))).toBeUndefined();
+    expect(await fetchOutboxOwner(respond(503))).toBeUndefined();
   });
 
   it("clearOutbox löscht alles (Abmelden)", async () => {
