@@ -5,7 +5,11 @@
  */
 /** Eindeutige ID des Uploads. Der Server muss sie speichern und Wiederholungen ignorieren (idempotent). */
 export const IDEMPOTENCY_HEADER = "Idempotency-Key";
-/** Person, die das Foto aufgenommen hat. Passt sie nicht zur Sitzung, antwortet der Server mit 409. */
+/**
+ * Person, die das Foto aufgenommen hat. Passt sie nicht zur Sitzung, antwortet der Server mit 409.
+ * Upload-Endpunkte dürfen 409 nur für „gehört zu einer anderen Anmeldung“ verwenden: Die Outbox
+ * pausiert bei 409 das Senden, ohne den Eintrag zu ändern (andere Konflikte würden sonst nie fertig).
+ */
 export const OUTBOX_OWNER_HEADER = "X-Outbox-Owner";
 /**
  * Fragt die angemeldete Person ab (`{ ownerId }`, ohne Anmeldung 401). Dieselbe ID prüft der
