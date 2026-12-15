@@ -1,0 +1,2 @@
+CREATE POLICY "audit_log_select_expired_job" ON "audit_log" AS PERMISSIVE FOR SELECT TO "job_service" USING ("audit_log"."tenant_id" = app_current_tenant_id() and "audit_log"."occurred_at" < now() - interval '12 months');--> statement-breakpoint
+CREATE POLICY "audit_log_delete_expired_job" ON "audit_log" AS PERMISSIVE FOR DELETE TO "job_service" USING ("audit_log"."tenant_id" = app_current_tenant_id() and "audit_log"."occurred_at" < now() - interval '12 months');

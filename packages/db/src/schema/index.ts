@@ -1,5 +1,5 @@
 export { appUser, authService, importService, jobService, operatorService } from "./_rls";
-export { auditLog } from "./audit-log";
+export { AUDIT_LOG_RETENTION, auditLog } from "./audit-log";
 export { accounts, passkeys, sessions, verifications } from "./auth";
 export { entraConfigs } from "./entra-configs";
 export { importApiKeys, importRuns, importStagingRows } from "./imports";

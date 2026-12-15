@@ -1,12 +1,19 @@
 import { sql } from "drizzle-orm";
 import { index, jsonb, pgPolicy, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { appUser, currentTenantId, currentUserId, operatorService, roleIn } from "./_rls";
+import { appUser, currentTenantId, currentUserId, jobService, operatorService, roleIn } from "./_rls";
 import { tenants } from "./tenants";
+
+/**
+ * Löschfrist des Audit-Logs (docs/privacy.md). Als SQL-Literal, weil Policies DDL sind
+ * (keine Parameter möglich).
+ */
+export const AUDIT_LOG_RETENTION = "12 months";
 
 /**
  * Wer hat wann was an sensiblen Daten angesehen oder geändert.
  * Nur anhängen (kein UPDATE/DELETE für app_user). `details` enthält IDs und
- * Feldnamen, niemals Inhalte personenbezogener Felder.
+ * Feldnamen, niemals Inhalte personenbezogener Felder. Nach Ablauf der Frist löscht
+ * der Aufräum-Job (job_service) die Einträge.
  */
 export const auditLog = pgTable(
   "audit_log",
@@ -41,5 +48,13 @@ export const auditLog = pgTable(
       // Nur admin: keine personenbezogenen Auswertungen durch Vorgesetzte (Verhaltenskontrolle).
       using: sql`${t.tenantId} = ${currentTenantId} and ${roleIn("admin")}`,
     }),
+    // Aufräum-Job: nur Einträge des eigenen Betriebs sehen und löschen, die älter als die Frist sind.
+    ...(["select", "delete"] as const).map((op) =>
+      pgPolicy(`audit_log_${op}_expired_job`, {
+        for: op,
+        to: jobService,
+        using: sql`${t.tenantId} = ${currentTenantId} and ${t.occurredAt} < now() - interval '${sql.raw(AUDIT_LOG_RETENTION)}'`,
+      }),
+    ),
   ],
 ).enableRLS();
