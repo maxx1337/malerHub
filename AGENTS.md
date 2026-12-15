@@ -103,3 +103,12 @@ Schritt-für-Schritt-Anleitungen; andere Agents als Claude Code lesen die Datei 
 | `webapp-testing` (Anthropic) | laufende App ad hoc im Browser prüfen; Tests im Repo bleiben Playwright/TypeScript |
 
 Herkunft/Lizenzen: `.claude/skills/SOURCES.md`. Projektregeln gehen öffentlichen Skills vor.
+
+## Code-Navigation (LSP + CodeGraph)
+
+Für Agenten: Symbole erst über diese Werkzeuge suchen, dann gezielt lesen – statt breitem `grep`/Dateien-Durchblättern.
+
+- **LSP (TypeScript):** Plugin `typescript-lsp@claude-plugins-official` (in `.claude/settings.json` aktiviert). Nutzen für Definition, Referenzen, Typen/Hover und Diagnosen nach Änderungen. Braucht `typescript-language-server` im `PATH`: lokal einmalig `npm i -g typescript-language-server typescript`.
+- **CodeGraph:** lokaler Code-Graph als MCP-Server (`.mcp.json`, `@colbymchenry/codegraph`, Version gepinnt, Telemetrie aus). Werkzeuge `codegraph_explore` u. a. für „wer ruft X auf“, Aufrufketten, Auswirkungen einer Änderung, Routen. CLI-Alternative (z. B. für Subagents): `npx @colbymchenry/codegraph@1.6.7 explore "<Frage>"`, `… callers <Symbol>`. Index liegt in `.codegraph/` (gitignored, hält sich per Datei-Watcher aktuell); erstmalig `npx @colbymchenry/codegraph@1.6.7 init -y`.
+- **Cloud-Sessions:** `.claude/hooks/session-start.sh` installiert den LSP-Server und baut den Index automatisch (nur bei `CLAUDE_CODE_REMOTE=true`).
+- Der Index enthält nur Code aus dem Repo – nie echte Daten indizieren oder `.codegraph/` committen.
