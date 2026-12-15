@@ -178,6 +178,10 @@ describe("Outbox", () => {
     expect(await db.entries.get(oldId)).toMatchObject({ status: "failed", attempts: 0 });
     expect(await db.entries.get(youngId)).toMatchObject({ status: "pending", attempts: 0 });
     expect(await outboxCounts(db)).toEqual({ pending: 1, failed: 1 });
+
+    // In „Dieses Handy“ verwerfbar; der jüngere fremde Eintrag bleibt.
+    await discardFailed(db);
+    expect(await outboxCounts(db)).toEqual({ pending: 1, failed: 0 });
   });
 
   it("fremde Einträge werden bei wiederholten Durchläufen und Zählungen nur einmal gelesen", async () => {
