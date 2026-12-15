@@ -13,8 +13,11 @@ export interface OutboxEntry {
   /** Ziel in der App, z. B. `/api/fuehrerschein/fotos`. */
   url: string;
   fields: Record<string, string>;
-  /** ArrayBuffer statt Blob: zuverlässiger in IndexedDB (ältere Safari-Versionen). */
-  file: { data: ArrayBuffer; type: string; name: string };
+  /**
+   * ArrayBuffer statt Blob: zuverlässiger in IndexedDB (ältere Safari-Versionen).
+   * Fehlt bei Uploads ohne Foto (z. B. Meldung nur mit Text).
+   */
+  file?: { data: ArrayBuffer; type: string; name: string };
   createdAt: number;
   attempts: number;
   nextAttemptAt: number;
@@ -37,8 +40,9 @@ const notify = () => globalThis.dispatchEvent?.(new Event(OUTBOX_CHANGED));
 export interface EnqueueInput {
   ownerId: string;
   url: string;
-  file: Blob;
-  fileName: string;
+  /** Optional: ohne Datei werden nur die Felder gesendet. */
+  file?: Blob;
+  fileName?: string;
   fields?: Record<string, string>;
 }
 
@@ -51,7 +55,9 @@ export async function enqueueUpload(input: EnqueueInput, db = outboxDb()): Promi
     ownerId: input.ownerId,
     url: input.url,
     fields: input.fields ?? {},
-    file: { data: await input.file.arrayBuffer(), type: input.file.type, name: input.fileName },
+    file: input.file
+      ? { data: await input.file.arrayBuffer(), type: input.file.type, name: input.fileName ?? "datei" }
+      : undefined,
     createdAt: Date.now(),
     attempts: 0,
     nextAttemptAt: 0,
@@ -112,7 +118,9 @@ export async function processOutbox({
 async function send(entry: OutboxEntry, fetchImpl: typeof fetch): Promise<number | undefined> {
   const body = new FormData();
   for (const [key, value] of Object.entries(entry.fields)) body.append(key, value);
-  body.append("file", new Blob([entry.file.data], { type: entry.file.type }), entry.file.name);
+  if (entry.file) {
+    body.append("file", new Blob([entry.file.data], { type: entry.file.type }), entry.file.name);
+  }
   try {
     const res = await fetchImpl(entry.url, {
       method: "POST",

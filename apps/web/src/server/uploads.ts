@@ -8,15 +8,26 @@ import { checkOutboxRequest } from "@/lib/outbox/server";
  */
 export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 
-export interface OutboxUpload {
+export interface OutboxUpload<File = Uint8Array> {
   idempotencyKey: string;
   fields: Record<string, string>;
-  file: Uint8Array;
+  file: File;
 }
 
 const isJpeg = (b: Uint8Array) => b.length > 3 && b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff;
 
-export async function readPhotoUpload(request: Request, userId: string): Promise<OutboxUpload | Response> {
+export function readPhotoUpload(request: Request, userId: string): Promise<OutboxUpload | Response>;
+/** Mit `{ optional: true }`: Upload ohne Foto ist erlaubt (`file` ist dann `null`). */
+export function readPhotoUpload(
+  request: Request,
+  userId: string,
+  opts: { optional: true },
+): Promise<OutboxUpload<Uint8Array | null> | Response>;
+export async function readPhotoUpload(
+  request: Request,
+  userId: string,
+  opts: { optional?: boolean } = {},
+): Promise<OutboxUpload<Uint8Array | null> | Response> {
   const checked = checkOutboxRequest(request.headers, userId);
   if ("status" in checked) return new Response(null, { status: checked.status });
   const length = Number(request.headers.get("content-length") ?? 0);
@@ -28,14 +39,15 @@ export async function readPhotoUpload(request: Request, userId: string): Promise
   } catch {
     return new Response(null, { status: 400 });
   }
+  const fields: Record<string, string> = {};
+  for (const [key, value] of form.entries()) if (typeof value === "string") fields[key] = value;
+
   const file = form.get("file");
+  if (file === null && opts.optional) return { idempotencyKey: checked.idempotencyKey, fields, file: null };
   if (!(file instanceof Blob) || file.size === 0) return new Response(null, { status: 400 });
   if (file.size > MAX_PHOTO_BYTES) return new Response(null, { status: 413 });
   const bytes = new Uint8Array(await file.arrayBuffer());
   // Nur JPEG aus der App-Kamera (neu erzeugt, ohne EXIF), keine anderen Formate.
   if (!isJpeg(bytes)) return new Response(null, { status: 415 });
-
-  const fields: Record<string, string> = {};
-  for (const [key, value] of form.entries()) if (typeof value === "string") fields[key] = value;
   return { idempotencyKey: checked.idempotencyKey, fields, file: bytes };
 }

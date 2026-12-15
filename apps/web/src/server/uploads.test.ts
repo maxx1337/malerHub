@@ -1,0 +1,43 @@
+import { describe, expect, it, vi } from "vitest";
+import { IDEMPOTENCY_HEADER, OUTBOX_OWNER_HEADER } from "@/lib/outbox/protocol";
+
+vi.mock("server-only", () => ({}));
+const { readPhotoUpload } = await import("./uploads");
+
+const user = "00000000-0000-4000-8000-000000000104";
+const key = "11111111-1111-4111-8111-111111111111";
+const jpeg = new Uint8Array([0xff, 0xd8, 0xff, 0xe0, 1, 2]);
+
+function request(fields: Record<string, string>, file?: Uint8Array) {
+  const body = new FormData();
+  for (const [k, v] of Object.entries(fields)) body.append(k, v);
+  if (file) body.append("file", new Blob([file as BlobPart], { type: "image/jpeg" }), "foto.jpg");
+  return new Request("http://localhost/api/test", {
+    method: "POST",
+    body,
+    headers: { [IDEMPOTENCY_HEADER]: key, [OUTBOX_OWNER_HEADER]: user },
+  });
+}
+
+describe("readPhotoUpload", () => {
+  it("verlangt ein Foto, wenn es nicht optional ist", async () => {
+    const result = await readPhotoUpload(request({ a: "1" }), user);
+    expect(result).toBeInstanceOf(Response);
+    expect((result as Response).status).toBe(400);
+  });
+
+  it("optional: ohne Foto nur Felder, mit Foto weiter nur JPEG", async () => {
+    expect(await readPhotoUpload(request({ a: "1" }), user, { optional: true })).toEqual({
+      idempotencyKey: key,
+      fields: { a: "1" },
+      file: null,
+    });
+    const withPhoto = await readPhotoUpload(request({ a: "1" }, jpeg), user, { optional: true });
+    expect(withPhoto).not.toBeInstanceOf(Response);
+    expect((withPhoto as { file: Uint8Array }).file).toEqual(jpeg);
+    const png = await readPhotoUpload(request({}, new Uint8Array([0x89, 0x50, 0x4e, 0x47])), user, {
+      optional: true,
+    });
+    expect((png as Response).status).toBe(415);
+  });
+});

@@ -41,6 +41,16 @@ afterEach(async () => {
 });
 
 describe("Outbox", () => {
+  it("sendet Uploads ohne Datei nur mit Feldern (z. B. Meldung ohne Foto)", async () => {
+    await enqueueUpload({ ownerId: owner, url: "/api/test/meldungen", fields: { text: "Farbe fehlt" } }, db);
+    const fetchImpl = respond(201);
+    expect(await processOutbox({ db, fetchImpl, now })).toBe(1);
+    const body = fetchImpl.mock.calls[0]?.[1]?.body as FormData;
+    expect(body.get("text")).toBe("Farbe fehlt");
+    expect(body.get("file")).toBeNull();
+    expect(await outboxCounts(db)).toEqual({ pending: 0, failed: 0 });
+  });
+
   it("sendet Foto + Felder mit Idempotency-Key und Besitzer, löscht nach Erfolg", async () => {
     const id = await enqueue();
     const fetchImpl = respond(201);

@@ -1,6 +1,7 @@
 /**
  * Vertrag zwischen Outbox (Handy) und Upload-Endpunkten (Server).
- * Jeder Upload ist `multipart/form-data` mit dem Feld `file` und optionalen Textfeldern.
+ * Jeder Upload ist `multipart/form-data` mit Textfeldern und (je nach Endpunkt Pflicht oder optional)
+ * dem Feld `file`.
  */
 /** Eindeutige ID des Uploads. Der Server muss sie speichern und Wiederholungen ignorieren (idempotent). */
 export const IDEMPOTENCY_HEADER = "Idempotency-Key";
