@@ -29,3 +29,4 @@ Neue Entscheidung = neue Datei; alte nicht umschreiben, sondern als „ersetzt d
 | 0022 | [Eigene Adresse pro Betrieb (Custom Domain)](0022-eigene-domains.md) | angenommen |
 | 0023 | [MCP-Server für KI-Assistenten](0023-mcp-server.md) | angenommen (Konzept, Bau später) |
 | 0024 | [Übernahme der WinWorker-Stammdaten: Kunden und Baustellen](0024-stammdaten-uebernahme.md) | angenommen |
+| 0025 | [Modul Meldungen (Mangel, Schaden, Material)](0025-meldungen.md) | vorgeschlagen |

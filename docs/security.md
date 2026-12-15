@@ -83,7 +83,7 @@ Regeln:
 
 ## Fotos ([ADR 0019](adr/0019-hintergrund-jobs.md))
 
-- Speicher nie öffentlich. Abruf nur über `/api/fuehrerschein/fotos/<id>` mit signierter URL (HMAC-SHA256 über Pfad + Ablauf, 120 s, Schlüssel per HKDF aus `BETTER_AUTH_SECRET`) **und** Sitzung + `license.review`; Antwort `no-store`.
+- Speicher nie öffentlich. Abruf nur über `/api/fuehrerschein/fotos/<id>` mit signierter URL (HMAC-SHA256 über Pfad + Ablauf, 120 s, Schlüssel per HKDF aus `BETTER_AUTH_SECRET`) **und** Sitzung + `license.review`; Antwort `no-store`. Meldungsfotos ebenso über `/api/meldungen/fotos/<id>` (Sitzung + Recht auf die Meldung per RLS: eigene, sonst `reports.view`).
 - Upload nur JPEG (Magic Bytes), max. 10 MB, Speicherschlüssel serverseitig erzeugt (keine Dateinamen vom Client).
 - Lokaler Speicher: Dateien 0600, Ordner 0700. S3: Zugangsdaten nur per Env.
 
