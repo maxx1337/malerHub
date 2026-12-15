@@ -1,6 +1,7 @@
 import "server-only";
 import { errorName } from "@/lib/error-name";
 import { runLicenseCheckTick } from "@/modules/license-check/jobs";
+import { runReportsTick } from "@/modules/reports/jobs";
 import { runCleanup } from "./cleanup-job";
 import { jobsDb, newJobQueue, type PgBoss } from "./db";
 import { serverEnv } from "./env";
@@ -18,6 +19,7 @@ export const QUEUES = {
   licenseCheck: "license-check-tick",
   cleanup: "cleanup-daily",
   winworkerApply: "winworker-apply",
+  reports: "reports-tick",
 } as const;
 
 const TZ = "Europe/Berlin";
@@ -39,6 +41,9 @@ async function start(): Promise<PgBoss> {
   await boss.schedule(QUEUES.cleanup, "15 3 * * *", null, { tz: TZ });
   // Sicherheitsnetz; normalerweise stößt die Import-API die Übernahme direkt an.
   await boss.schedule(QUEUES.winworkerApply, "*/15 * * * *", null, { tz: TZ });
+  // Meldungen: sofort nach jeder neuen Meldung (stately: kein Anstoßen geht verloren), sonst alle 15 min.
+  await boss.createQueue(QUEUES.reports, { policy: "stately", retryLimit: 3, retryDelay: 60 });
+  await boss.schedule(QUEUES.reports, "*/15 * * * *", null, { tz: TZ });
 
   await boss.work(QUEUES.licenseCheck, async () => {
     const summary = await runLicenseCheckTick({
@@ -71,6 +76,14 @@ async function start(): Promise<PgBoss> {
         `Jobs: WinWorker-Übernahme – ${summary.failed.length} fehlgeschlagen (${summary.failed.join(", ")})`,
       );
     }
+  });
+  await boss.work(QUEUES.reports, async () => {
+    const summary = await runReportsTick({ jobs: jobsDb(), storage: fileStorage(), push: webPushSender() });
+    if (summary.notified === 0 && summary.deleted === 0 && summary.photosDeleted === 0) return;
+    // Nur Anzahlen, keine Personen oder Inhalte.
+    console.info(
+      `Jobs: Meldungen – ${summary.tenants} Betrieb(e), ${summary.notified} neu, ${summary.pushed} Push, ${summary.deleted} gelöscht, ${summary.photosDeleted} Foto(s) gelöscht`,
+    );
   });
   console.info("Jobs: gestartet");
   return boss;
@@ -111,4 +124,9 @@ export function triggerLicenseCheckRun(): Promise<void> {
  */
 export function triggerWinworkerApply(): Promise<void> {
   return trigger((boss) => boss.send(QUEUES.winworkerApply, {}));
+}
+
+/** Meldungen-Lauf anstoßen (neue Meldung: Büro benachrichtigen). Ohne Jobs: nichts. */
+export function triggerReportsRun(): Promise<void> {
+  return trigger((boss) => boss.send(QUEUES.reports, {}));
 }

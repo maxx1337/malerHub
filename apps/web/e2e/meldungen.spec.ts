@@ -1,0 +1,92 @@
+import { type Browser, devices, expect, type Page, test } from "@playwright/test";
+import { signInWithInvite } from "./helpers";
+
+/**
+ * Meldungen auf dem Android-Viewport: Baustelle meldet mit Foto und ohne Netz (Outbox) →
+ * Büro sieht die Meldung mit Foto (signierte URL) und erledigt sie. Nur erfundene Seed-Personen.
+ */
+async function newPhone(browser: Browser, baseURL: string, email: string, ip: string): Promise<Page> {
+  // Eigene Test-IP je Handy (wie hinter Caddy): Das Anmelde-Limit je IP (10 Einladungen in 5 min)
+  // bleibt so für die übrigen E2E-Tests frei.
+  const context = await browser.newContext({
+    ...devices["Pixel 7"],
+    baseURL,
+    extraHTTPHeaders: { "x-forwarded-for": ip },
+  });
+  await context.grantPermissions(["camera"]);
+  const page = await context.newPage();
+  await signInWithInvite(context, page, email, baseURL);
+  return page;
+}
+
+test("Meldungen: Baustelle meldet (mit Foto, auch offline), Büro sieht und erledigt", async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  const base = baseURL ?? "";
+
+  // 1. Baustelle meldet einen Mangel mit Foto zur Baustelle.
+  const worker = await newPhone(browser, base, "aworker2@example.test", "192.0.2.10");
+  await worker.getByRole("link", { name: "Meldungen" }).click();
+  await expect(worker.getByRole("link", { name: "Alle Meldungen ansehen" })).toHaveCount(0);
+  await expect(worker.locator('input[type="file"]')).toHaveCount(0); // keine Galerie
+  // Nur aktive Baustellen zur Auswahl.
+  const site = worker.getByLabel("Baustelle");
+  await expect(site.locator("option", { hasText: "Büroräume tapezieren" })).toHaveCount(0);
+  await worker.getByRole("radio", { name: /Mangel/ }).check();
+  await site.selectOption({ label: "2026-041 – Treppenhaus streichen" });
+  await worker.getByLabel("Was ist los?").fill("Wand im 2. OG ist noch feucht");
+  await worker.getByRole("button", { name: "Foto hinzufügen" }).click();
+  await worker.getByRole("button", { name: "Kamera öffnen" }).click();
+  await worker.getByRole("button", { name: "Foto aufnehmen" }).click();
+  await worker.getByRole("button", { name: "Foto verwenden" }).click();
+  await expect(worker.getByRole("img", { name: "Foto zur Meldung" })).toBeVisible();
+  await worker.getByRole("button", { name: "Meldung abschicken" }).click();
+  const mine = worker.getByRole("list", { name: "Meine Meldungen" });
+  await expect(mine.getByRole("listitem").filter({ hasText: "Wand im 2. OG" })).toContainText(
+    "Baustelle 2026-041",
+    { timeout: 30_000 },
+  );
+
+  // 2. Ohne Netz: Meldung wartet auf dem Handy und kommt später an.
+  await worker.context().setOffline(true);
+  await worker.getByRole("radio", { name: /Material fehlt/ }).check();
+  await worker.getByLabel("Was ist los?").fill("Abdeckvlies fehlt");
+  await worker.getByRole("button", { name: "Meldung abschicken" }).click();
+  await expect(worker.getByText("1 Meldung wartet")).toBeVisible();
+  await worker.context().setOffline(false);
+  await worker.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(mine.getByRole("listitem").filter({ hasText: "Abdeckvlies fehlt" })).toContainText(
+    "Ohne Baustelle",
+    { timeout: 30_000 },
+  );
+  expect((await worker.request.get("/meldungen/alle")).status()).toBeGreaterThanOrEqual(400);
+
+  // 3. Büro sieht beide Meldungen, das Foto nur über eine signierte URL.
+  const office = await newPhone(browser, base, "aoffice@example.test", "192.0.2.11");
+  await office.goto("/meldungen/alle");
+  const card = office
+    .getByRole("list", { name: "Offene Meldungen" })
+    .getByRole("listitem")
+    .filter({ hasText: "Wand im 2. OG" });
+  await expect(card).toContainText("Gemeldet von: Wanda Werkerin");
+  const img = card.getByRole("img", { name: "Foto zur Meldung: Mangel" });
+  await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+  const photoUrl = (await img.getAttribute("src")) ?? "";
+  expect(photoUrl).toMatch(/^\/api\/meldungen\/fotos\/[0-9a-f-]{36}\?exp=\d+&sig=/);
+  expect((await office.request.get(photoUrl.split("?")[0] ?? "")).status()).toBe(403);
+
+  // 4. Büro erledigt die Meldung; die Baustelle sieht den Stand.
+  await card.getByRole("button", { name: "Erledigt" }).click();
+  await expect(card).toHaveCount(0);
+  await office.getByRole("link", { name: "Erledigt" }).click();
+  await expect(
+    office
+      .getByRole("list", { name: "Erledigte Meldungen" })
+      .getByRole("listitem")
+      .filter({ hasText: "Wand im 2. OG" }),
+  ).toBeVisible();
+  await worker.reload();
+  await expect(mine.getByRole("listitem").filter({ hasText: "Wand im 2. OG" })).toContainText("Erledigt am");
+});

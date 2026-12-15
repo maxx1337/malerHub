@@ -1,0 +1,51 @@
+import { formatDateTime, KIND_LABEL } from "../domain";
+import type { ReportItem } from "../service";
+
+/** Eine Meldung als Karte (Server-Komponente). Foto nur über kurzlebige signierte URL. */
+export function ReportCard({
+  report,
+  photoUrl,
+  reporterName,
+  children,
+}: {
+  report: ReportItem;
+  photoUrl: string | null;
+  /** Nur in der Büro-Ansicht; `null` = Person gelöscht. */
+  reporterName?: string | null;
+  children?: React.ReactNode;
+}) {
+  return (
+    <li
+      className={`flex flex-col gap-2 rounded-xl border-2 p-4 ${report.status === "open" ? "border-neutral-200" : "border-neutral-200 bg-neutral-100"}`}
+    >
+      <p className="flex flex-wrap items-center justify-between gap-2">
+        <span className="rounded-lg bg-sky-100 px-2 py-1 text-base font-semibold text-sky-950">
+          {KIND_LABEL[report.kind]}
+        </span>
+        <span className="text-base text-neutral-700">{formatDateTime(report.createdAt)}</span>
+      </p>
+      <p className="text-base font-semibold text-neutral-700">
+        {report.site ? `Baustelle ${report.site.number} – ${report.site.name}` : "Ohne Baustelle"}
+      </p>
+      <p className="whitespace-pre-line text-lg">{report.text}</p>
+      {reporterName !== undefined && (
+        <p className="text-base text-neutral-700">Gemeldet von: {reporterName ?? "(gelöscht)"}</p>
+      )}
+      {photoUrl && (
+        // biome-ignore lint/performance/noImgElement: kurzlebige signierte URL, darf nicht optimiert/gecacht werden
+        <img
+          src={photoUrl}
+          alt={`Foto zur Meldung: ${KIND_LABEL[report.kind]}`}
+          loading="lazy"
+          className="w-full rounded-xl border-2 border-neutral-200"
+        />
+      )}
+      <p className="text-base font-semibold">
+        {report.status === "open"
+          ? "Offen"
+          : `Erledigt${report.doneAt ? ` am ${formatDateTime(report.doneAt)}` : ""}`}
+      </p>
+      {children}
+    </li>
+  );
+}

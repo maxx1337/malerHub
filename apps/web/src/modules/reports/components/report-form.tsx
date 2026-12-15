@@ -1,0 +1,190 @@
+"use client";
+import type { ReportKind } from "@malerhub/db";
+import { useRouter } from "next/navigation";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { CameraCapture } from "@/components/camera-capture";
+import { Button, Notice } from "@/components/ui";
+import { OUTBOX_CHANGED } from "@/lib/outbox/protocol";
+import { KIND_HINT, KIND_LABEL, MAX_TEXT_LENGTH, REPORT_KINDS, REPORT_UPLOAD_URL } from "../domain";
+
+const field = "min-h-14 w-full rounded-xl border-2 border-neutral-300 px-4 text-lg";
+
+/** Meldungen, die noch auf dem Handy liegen (ohne Netz abgeschickt). */
+async function pendingCount(ownerId: string): Promise<number> {
+  const { outboxDb } = await import("@/lib/outbox/outbox");
+  return outboxDb()
+    .entries.filter((e) => e.url === REPORT_UPLOAD_URL && e.ownerId === ownerId)
+    .count();
+}
+
+/**
+ * Neue Meldung: Art, Baustelle (optional), kurzer Text und optional ein Foto (nur Kamera).
+ * Abgeschickt wird über die Outbox – ohne Netz wird die Meldung später automatisch gesendet.
+ */
+export function ReportForm({ ownerId, sites }: { ownerId: string; sites: { id: string; label: string }[] }) {
+  const router = useRouter();
+  const [kind, setKind] = useState<ReportKind | null>(null);
+  const [siteId, setSiteId] = useState("");
+  const [text, setText] = useState("");
+  const [photo, setPhoto] = useState<Blob | null>(null);
+  const [camera, setCamera] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
+  const [pending, setPending] = useState(0);
+  const lastPending = useRef(0);
+
+  const photoUrl = usePreviewUrl(photo);
+
+  const refreshPending = useCallback(async () => {
+    const next = await pendingCount(ownerId);
+    // Eine Meldung ist angekommen: Liste vom Server holen.
+    if (next < lastPending.current) router.refresh();
+    lastPending.current = next;
+    setPending(next);
+  }, [ownerId, router]);
+
+  useEffect(() => {
+    void refreshPending();
+    window.addEventListener(OUTBOX_CHANGED, refreshPending);
+    return () => window.removeEventListener(OUTBOX_CHANGED, refreshPending);
+  }, [refreshPending]);
+
+  async function submit(event: React.FormEvent) {
+    event.preventDefault();
+    if (!kind || text.trim() === "") {
+      setMessage({ tone: "error", text: "Bitte Art wählen und kurz beschreiben, was los ist." });
+      return;
+    }
+    setSending(true);
+    try {
+      const { enqueueUpload } = await import("@/lib/outbox/outbox");
+      await enqueueUpload({
+        ownerId,
+        url: REPORT_UPLOAD_URL,
+        fields: { kind, siteId, text: text.trim() },
+        ...(photo ? { file: photo, fileName: "meldung.jpg" } : {}),
+      });
+      setKind(null);
+      setSiteId("");
+      setText("");
+      setPhoto(null);
+      setCamera(false);
+      setMessage({
+        tone: "success",
+        text: navigator.onLine
+          ? "Danke! Die Meldung wird gesendet."
+          : "Danke! Kein Netz – die Meldung wird automatisch gesendet, sobald Netz da ist.",
+      });
+      await refreshPending();
+    } catch {
+      setMessage({ tone: "error", text: "Die Meldung konnte nicht gespeichert werden. Bitte noch einmal." });
+    } finally {
+      setSending(false);
+    }
+  }
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-5" aria-label="Neue Meldung">
+      <fieldset className="flex flex-col gap-2">
+        <legend className="mb-2 text-xl font-bold">Was möchten Sie melden?</legend>
+        {REPORT_KINDS.map((k) => (
+          <label
+            key={k}
+            className={`flex min-h-16 cursor-pointer flex-col justify-center rounded-xl border-2 px-4 py-2 ${kind === k ? "border-sky-800 bg-sky-50" : "border-neutral-300"}`}
+          >
+            <span className="flex items-center gap-3 text-lg font-semibold">
+              <input
+                type="radio"
+                name="kind"
+                value={k}
+                checked={kind === k}
+                onChange={() => setKind(k)}
+                className="size-6 accent-sky-800"
+              />
+              {KIND_LABEL[k]}
+            </span>
+            <span className="pl-9 text-base text-neutral-700">{KIND_HINT[k]}</span>
+          </label>
+        ))}
+      </fieldset>
+
+      <label className="flex flex-col gap-1">
+        <span className="text-lg font-semibold">Baustelle</span>
+        <select value={siteId} onChange={(e) => setSiteId(e.target.value)} className={`${field} bg-white`}>
+          <option value="">Keine Baustelle (z. B. Lager, Fahrzeug)</option>
+          {sites.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.label}
+            </option>
+          ))}
+        </select>
+      </label>
+
+      <label className="flex flex-col gap-1">
+        <span className="text-lg font-semibold">Was ist los?</span>
+        <textarea
+          value={text}
+          onChange={(e) => setText(e.target.value)}
+          maxLength={MAX_TEXT_LENGTH}
+          rows={4}
+          required
+          className="w-full rounded-xl border-2 border-neutral-300 p-4 text-lg"
+        />
+        <span className="text-base text-neutral-600">Bitte keine Namen von Kunden oder Kollegen.</span>
+      </label>
+
+      <section className="flex flex-col gap-3" aria-label="Foto">
+        <h2 className="text-lg font-semibold">Foto (freiwillig)</h2>
+        {photoUrl && (
+          <>
+            {/* biome-ignore lint/performance/noImgElement: lokale Vorschau (Blob-URL), kein optimierbares Bild */}
+            <img src={photoUrl} alt="Foto zur Meldung" className="w-full rounded-xl" />
+            <Button variant="secondary" onClick={() => setPhoto(null)}>
+              Foto entfernen
+            </Button>
+          </>
+        )}
+        {!photo && camera && (
+          <CameraCapture
+            confirmLabel="Foto verwenden"
+            onCapture={(p) => {
+              setPhoto(p);
+              setCamera(false);
+            }}
+          />
+        )}
+        {!photo && !camera && (
+          <Button variant="secondary" onClick={() => setCamera(true)}>
+            Foto hinzufügen
+          </Button>
+        )}
+      </section>
+
+      {message && <Notice tone={message.tone}>{message.text}</Notice>}
+      <Button type="submit" disabled={sending}>
+        {sending ? "Wird gespeichert …" : "Meldung abschicken"}
+      </Button>
+      {pending > 0 && (
+        <Notice>
+          {pending === 1 ? "1 Meldung wartet" : `${pending} Meldungen warten`} auf Netz und wird automatisch
+          gesendet.
+        </Notice>
+      )}
+    </form>
+  );
+}
+
+/** Blob-URL für die Vorschau, wird beim Wechsel wieder freigegeben. */
+function usePreviewUrl(blob: Blob | null): string | null {
+  const [url, setUrl] = useState<string | null>(null);
+  useEffect(() => {
+    if (!blob) {
+      setUrl(null);
+      return;
+    }
+    const next = URL.createObjectURL(blob);
+    setUrl(next);
+    return () => URL.revokeObjectURL(next);
+  }, [blob]);
+  return url;
+}
