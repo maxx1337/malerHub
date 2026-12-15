@@ -1,4 +1,11 @@
-import { invitations, pushSubscriptions, sessions, users } from "@malerhub/db";
+import {
+  AUDIT_LOG_RETENTION,
+  auditLog,
+  invitations,
+  pushSubscriptions,
+  sessions,
+  users,
+} from "@malerhub/db";
 import { and, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import type { JobsDatabase } from "./db";
 
@@ -8,12 +15,14 @@ export type CleanupSummary = {
   sessions: number;
   invitations: number;
   pushSubscriptions: number;
+  auditEntries: number;
 };
 
 /**
  * Täglicher Aufräum-Job (Löschfristen, docs/privacy.md): abgelaufene Sitzungen, nie benutzte
- * abgelaufene Einladungslinks und Push-Abos gesperrter Personen löschen. Idempotent. Die Policies
- * des Job-Dienstes erlauben zusätzlich nur „abgelaufen“ (zweite Schicht).
+ * abgelaufene Einladungslinks, Push-Abos gesperrter Personen und Audit-Einträge älter als die Frist
+ * (12 Monate) löschen. Idempotent. Die Policies des Job-Dienstes erlauben zusätzlich nur
+ * „abgelaufen“ (zweite Schicht).
  */
 export async function runCleanup(jobs: JobsDatabase): Promise<CleanupSummary> {
   const tenantIds = await jobs.activeTenants();
@@ -22,6 +31,7 @@ export async function runCleanup(jobs: JobsDatabase): Promise<CleanupSummary> {
     sessions: 0,
     invitations: 0,
     pushSubscriptions: 0,
+    auditEntries: 0,
   };
   for (const tenantId of tenantIds) {
     await jobs.withTenant(tenantId, async (tx) => {
@@ -38,9 +48,14 @@ export async function runCleanup(jobs: JobsDatabase): Promise<CleanupSummary> {
         .delete(pushSubscriptions)
         .where(inArray(pushSubscriptions.userId, disabled))
         .returning({ id: pushSubscriptions.id });
+      const a = await tx
+        .delete(auditLog)
+        .where(lt(auditLog.occurredAt, sql`now() - ${AUDIT_LOG_RETENTION}::interval`))
+        .returning({ id: auditLog.id });
       summary.sessions += s.length;
       summary.invitations += i.length;
       summary.pushSubscriptions += p.length;
+      summary.auditEntries += a.length;
     });
   }
   return summary;
