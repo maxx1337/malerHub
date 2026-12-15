@@ -1,0 +1,166 @@
+# Aufgaben
+
+Abarbeitbare Aufgaben aus der Architektur-Analyse vom 2026-12-15. Grundsatzentscheidung: **integrierter Next.js-Ansatz bleibt**; die Fachlogik wird innerhalb des Repos in eine einheitliche Use-Case-Schicht gezogen. Eine Aufteilung in zwei Apps erst bei den Auslösern unten.
+
+**So arbeiten:** Eine Aufgabe = ein Branch/PR. Status hier pflegen (`offen` → `in Arbeit` → `erledigt (PR #…)`). Für jede Aufgabe gilt die Definition of Done aus [AGENTS.md](../AGENTS.md). 🔒 = vorher den Menschen fragen (Schema mit Datenverlust, neue Dienste mit Kosten, Personendaten, RLS-Grundprinzipien, Abweichung von Regeln).
+
+## Festgelegte Rahmenbedingungen
+
+| Thema | Entscheidung |
+|---|---|
+| Offline | Die App wird auf der Baustelle ohne Netz neu geöffnet – Erfassung muss dann funktionieren. |
+| Adressen | Lizenzbetriebe nutzen eigene Domains mit DNS-Nachweis ([ADR 0022](adr/0022-eigene-domains.md)), keine automatischen Subdomains. |
+| Vertragsende | Export, 90 Tage zum Herunterladen, dann löschen, mit Löschnachweis. |
+| Instanzen | Vorerst eine App-Instanz (Rate Limits/Caches im Speicher sind ok). |
+| iPhone | Mindestens iOS 26. |
+| Monitoring | Noch keines vorhanden. |
+| Schulung | H5P soll Lernergebnisse pro Person erfassen; ob ein LMS nötig ist, ist offen. |
+
+---
+
+## Phase 1 – vor/im Pilotbetrieb
+
+### A1 · ADR: Offline-Erfassung von Meldungen 🔒
+**Status:** offen
+**Warum:** Der Service Worker cacht keine Seiten ([sw.js](../apps/web/public/sw.js), Navigation → `offline.html`). Wer die App ohne Netz öffnet, kann keine Meldung erfassen. Die Lösung weicht von [ADR 0017](adr/0017-pwa-offline-push.md) („keine Seiten/Daten im Cache“) ab.
+**Umfang:** ADR 0026 schreiben und freigeben lassen. Inhalt:
+- Statische Erfassungsseite (z. B. `/meldungen/neu`) ohne Serverdaten, vom Service Worker vorab gespeichert; ohne Netz wird sie statt `offline.html` gezeigt.
+- Auf dem Gerät gespeichert (IndexedDB): `ownerId`, Liste aktiver Baustellen **nur Nummer + Name** (keine Adressen, keine Kundennamen), Zeitstempel. Erneuert bei jedem Online-Besuch; gelöscht beim Abmelden.
+- Begründung Datensparsamkeit, Verhalten bei abgelaufener Sitzung, iOS 26 / Android (kein Background Sync – Senden nur bei offener App, wie bisher).
+**Fertig, wenn:** ADR angenommen, [ADR 0017](adr/0017-pwa-offline-push.md) und [privacy.md](privacy.md) verweisen darauf.
+
+### A2 · Offline-Erfassung umsetzen
+**Status:** offen · **Voraussetzung:** A1
+**Umfang:**
+- Erfassungsseite als Client-Komponente, die nur aus IndexedDB liest; vorhandenes `ReportForm` wiederverwenden ([report-form.tsx](../apps/web/src/modules/reports/components/report-form.tsx)).
+- Baustellenliste + `ownerId` beim Online-Aufruf von `/meldungen` lokal ablegen; `clearOutbox`-Pfad beim Abmelden erweitern.
+- `sw.js`: Seite in den Cache bei `install`, Navigations-Fallback für `/meldungen*`; `VERSION` erhöhen.
+**Fertig, wenn:** E2E-Test (Playwright, offline): App kalt starten → Meldung erfassen → online → Meldung kommt genau einmal an. Unit-Tests für Ablage/Löschen der lokalen Daten.
+
+### A3 · Löschfrist für das Audit-Log (12 Monate) 🔒
+**Status:** offen
+**Warum:** `audit_log` wird nie gelöscht (nur `SELECT, INSERT` für `app_user`, kein Job). Die DSGVO nennt keine feste Frist, verlangt aber eine festgelegte und begründete (Art. 5 Abs. 1 lit. e, Abs. 2). Orientierung: Aufsichtsbehörden empfehlen höchstens ein Jahr; § 76 Abs. 4 BDSG (Ende des Folgejahres) gilt nur für Behörden im Strafverfolgungsbereich.
+**Umfang (Skill `db-migration`):**
+- DELETE-Policy + Grant nur für `job_service`, nur Einträge älter als 12 Monate.
+- Löschung im täglichen Job [cleanup-job.ts](../apps/web/src/server/cleanup-job.ts) (Anzahl ins Log, keine Inhalte).
+- [privacy.md](privacy.md): Zweck (nur Datenschutzkontrolle, keine Leistungs-/Verhaltenskontrolle), Frist, Hinweis auf Mitbestimmung (§ 87 Abs. 1 Nr. 6 BetrVG) bei Betrieben mit Betriebsrat.
+**Fertig, wenn:** RLS-Test (App darf nicht löschen, Job nur Alte, nur im eigenen Betrieb), Job-Test, `pnpm db:generate` ohne weitere Migration. Frist mit Datenschutzbeauftragtem bestätigt.
+
+### A4 · Outbox: fremde Einträge (409) nicht endlos wiederholen
+**Status:** offen
+**Warum:** 409 („Foto gehört zu anderer Anmeldung“) steht in `RETRY_STATUS` ([outbox.ts](../apps/web/src/lib/outbox/outbox.ts)). Läuft die Sitzung ab und meldet sich jemand anderes an, bleiben fremde Einträge für immer „wartend“; das Banner in [pwa-client.tsx](../apps/web/src/components/pwa-client.tsx) zählt sie mit.
+**Umfang:** Einträge anderer Personen beim Senden überspringen (nicht senden, nicht zählen); nach Rückkehr der ursprünglichen Person weiter senden. Banner zählt nur eigene Einträge.
+**Fertig, wenn:** Unit-Test für Personenwechsel auf einem Gerät schlägt vorher fehl, danach grün.
+
+### A5 · Gerätetests Android und iOS 26
+**Status:** offen
+**Umfang:** Testprotokoll `docs/geraetetests.md` anlegen und auf echten Geräten durchgehen:
+- Android Chrome: App beenden/Neustart mit wartenden Meldungen; Kamera-Erlaubnis; Push.
+- iPhone (iOS 26, Home-Bildschirm): Push, Kamera-Erlaubnis in der Web-App (wird sie wiederholt abgefragt?), Outbox nach mehreren Tagen ohne Nutzung, Kaltstart offline (nach A2).
+**Fertig, wenn:** Ergebnisse mit Datum und Geräteversion dokumentiert, gefundene Fehler als eigene Aufgaben eingetragen.
+
+### A6 · Monitoring und Alarm für den Pilot 🔒
+**Status:** offen
+**Warum:** Ohne Alarm fällt nicht auf, wenn Löschjobs oder die App ausfallen. Job-Fehler landen heute nur in `console.error` ([jobs.ts](../apps/web/src/server/jobs.ts)).
+**Umfang:**
+- **Uptime Kuma** selbst betrieben auf einem **eigenen kleinen Server** (nicht dem App-Server), Prüfung von `/api/health`, Alarm per ntfy oder Mail. (Neuer Server = Kosten → Freigabe.)
+- **Job-Pings:** jeder pg-boss-Job meldet nach Erfolg an einen Push-Monitor (Uptime Kuma oder selbst betriebenes Healthchecks); Ausbleiben = Alarm.
+- Fehlgeschlagene Jobs zusätzlich an `ALERT_WEBHOOK_URL` melden (wie Backup-Alarm, [operations.md](operations.md)). Neue Env-Variablen in `packages/shared/src/env.ts` und `.env.example`.
+- Keine Personendaten in Alarmen.
+**Fertig, wenn:** Test für Ping/Alarm-Aufruf (gemockt), [operations.md](operations.md) beschreibt Einrichtung und Reaktion.
+
+---
+
+## Phase 2 – vor dem zweiten Betrieb / Lizenzbetrieb
+
+### B1 · ADR + Umsetzung: Vertragsende eines Betriebs 🔒
+**Status:** offen
+**Warum:** Art. 28 Abs. 3 lit. g DSGVO (Rückgabe/Löschung nach Ende der Auftragsverarbeitung). Heute kein Ablauf im Repo.
+**Umfang:**
+- ADR: Status `terminated` (nur Admins können sich anmelden, nur Export-Seite), Export-Format (JSON/CSV + Fotos als ZIP), 90 Tage Download über signierte URL, danach Löschung.
+- Export-Job (pg-boss) schreibt ZIP in den Object Storage; Download im Audit-Log.
+- Lösch-Job: Betrieb in der DB (Kaskade), alle Storage-Präfixe, Domain/Zertifikat.
+- Löschnachweis beim Betreiber ohne Personendaten (Betriebs-ID, Datum, Anzahlen) + Hinweis, bis wann die Daten noch in Backups liegen ([backup.md](backup.md)).
+- Führerschein-Nachweise (3 Jahre Aufbewahrung) müssen im Export enthalten sein.
+- Betreiber-Oberfläche: Kündigen, Status, Nachweis abrufen.
+**Fertig, wenn:** RLS-Tests, Job-Tests (Export vollständig, Löschung restlos inkl. Storage), Doku in [operations.md](operations.md) und [privacy.md](privacy.md).
+
+### B2 · Use-Case-Schicht: Modulprüfung in die Services
+**Status:** offen
+**Warum:** Der Modulschalter wird nur in Seiten/Actions/Routen geprüft (`requireModule`, `tenantModules`), nicht in `modules/*/service.ts`. Ein späterer MCP-Adapter würde ihn umgehen.
+**Umfang:** Hilfsfunktion zur Modulprüfung innerhalb von `withTenant`; in allen Service-Funktionen von `reports` und `license-check` aufrufen. Seiten behalten `requireModule` für die 404-Antwort.
+**Fertig, wenn:** Tests: jede Service-Funktion lehnt bei ausgeschaltetem Modul ab.
+
+### B3 · Inline-Datenbankzugriffe aus Seiten und Actions herauslösen
+**Status:** offen
+**Umfang:** Abfragen und `writeAudit` in Server-Module verschieben:
+- [team/page.tsx](../apps/web/src/app/team/page.tsx), [team/actions.ts](../apps/web/src/app/team/actions.ts) (`createUser`, `createInvite`, `resetLogin`) → [server/team.ts](../apps/web/src/server/team.ts)
+- [verwaltung/importe/page.tsx](../apps/web/src/app/verwaltung/importe/page.tsx), [verwaltung/protokoll/page.tsx](../apps/web/src/app/verwaltung/protokoll/page.tsx) → neue Server-Module
+- [server/push-actions.ts](../apps/web/src/server/push-actions.ts) → Service-Funktionen, Action nur noch Adapter
+Signatur wie bisher `(db, ctx, input)`; Berechtigung (`authorize`) innerhalb der Funktion.
+**Fertig, wenn:** Verhalten unverändert (bestehende Tests grün), neue Service-Tests für Rechte.
+
+### B4 · Strukturregel für die Use-Case-Schicht
+**Status:** offen · **Voraussetzung:** B3
+**Umfang:** Biome-Regel oder Strukturtest: `withTenant` und `writeAudit` nicht in `apps/web/src/app/**`. Regel in [AGENTS.md](../AGENTS.md) ergänzen.
+**Fertig, wenn:** Test/Lint schlägt bei einem Verstoß fehl.
+
+### B5 · Einheitliche Rollenprüfung
+**Status:** offen
+**Umfang:** Für jede Service-Funktion festlegen, ob sie `authorize` selbst aufruft (Regel: Funktionen, die fremde Daten lesen oder ändern, immer). Seiten mit `requireUser()` + `can()` ([baustellen](../apps/web/src/app/baustellen/page.tsx), [importe](../apps/web/src/app/verwaltung/importe/page.tsx), [protokoll](../apps/web/src/app/verwaltung/protokoll/page.tsx)) vereinheitlichen.
+**Fertig, wenn:** Regel in [architecture.md](architecture.md) dokumentiert, Tests je Rolle.
+
+### B6 · Content-Security-Policy mit Nonces
+**Status:** offen
+**Warum:** `script-src 'unsafe-inline'` (TODO in [next.config.ts](../apps/web/next.config.ts)).
+**Fertig, wenn:** CSP ohne `unsafe-inline` für Skripte, E2E grün, Header-Test.
+
+### B7 · Upload-Kontingent pro Person
+**Status:** offen
+**Umfang:** Rate Limit für `/api/meldungen` und `/api/fuehrerschein/fotos` pro Person (bis 10 MB je Foto). Antwort 429; die Outbox wiederholt 429 bereits.
+**Fertig, wenn:** Test für Limit und Retry-Verhalten.
+
+### B8 · `domain.ts` für den Client absichern
+**Status:** offen
+**Warum:** `modules/*/domain.ts` wird von Client- und Server-Code importiert. Gerät dort Server-Code hinein, landet er im Browser-Bundle.
+**Umfang:** Strukturtest: `domain.ts` importiert nur `zod`/`@malerhub/shared`/Typen.
+
+### B9 · Onboarding-Anleitung „eigene Domain“
+**Status:** offen
+**Umfang:** In [operations.md](operations.md): DNS-Einträge, Prüfung, Hinweis „nach Domainwechsel braucht jede Person einen neuen Einladungslink (Passkeys)“, Microsoft-Umleitungs-URI.
+
+---
+
+## Phase 3 – später
+
+### C1 · MCP-Zugang umsetzen
+**Status:** offen · **Voraussetzung:** B2–B5, Fachdaten vorhanden
+**Umfang:** Nach [ADR 0023](adr/0023-mcp-server.md). Werkzeuge rufen ausschließlich Use-Case-Funktionen auf; Scope → Permission; Audit je Aufruf; Rate Limit pro Person. Vorher Versionen/Spezifikation neu prüfen, `security-review` vor Merge.
+
+### C2 · ADR: Lernnachweise pro Person (Ausnahme Leistungskontrolle) 🔒
+**Status:** offen
+**Warum:** Lernergebnisse pro Person widersprechen der Regel „Keine Leistungs-/Verhaltenskontrolle“ in [AGENTS.md](../AGENTS.md). LMS-Daten sind mitbestimmungspflichtig (§ 87 Abs. 1 Nr. 6 BetrVG).
+**Umfang:** ADR mit enger Ausnahme, z. B. nur Pflichtunterweisungen; gespeichert nur „abgeschlossen am / bestanden ja-nein“ (keine Punkte, Versuche, Bearbeitungsdauer); Zweckbindung (nicht zur Beurteilung); Zugriff, Löschfrist; Hinweis Betriebsvereinbarung. Danach AGENTS.md und [privacy.md](privacy.md) anpassen.
+**Fertig, wenn:** Entscheidung vom Menschen freigegeben, ggf. mit Datenschutzbeauftragtem.
+
+### C3 · H5P ohne LMS (Prototyp)
+**Status:** offen · **Voraussetzung:** C2
+**Umfang:**
+- Inhalte extern erstellen (z. B. Lumi, h5p.org), in MalerHub mit dem Player `h5p-standalone` abspielen – **Lizenz des Players vorher prüfen**.
+- Player auf eigener Origin bzw. in Sandbox-iframe (heutige CSP lässt keine Fremdskripte zu).
+- xAPI-Ereignis „abgeschlossen“ im Browser auswerten, nur den Abschluss speichern (Modul `training`, Skill `neues-modul`).
+**Entscheidungshilfe LMS:** Node-H5P-Server (`@lumieducation/h5p-server`) ist GPL-3.0; Moodle/ILIAS sind eigene Systeme mit eigenem Betrieb – erst bei vielen Kursen/Zertifikaten sinnvoll.
+
+### C4 · Fehler-Tracking 🔒
+**Status:** offen
+**Umfang:** GlitchTip (MIT, Sentry-SDK) selbst betrieben – oder Bugsink (EU, Polyform Shield). Keine Personendaten (`sendDefaultPii: false`, Scrubbing).
+
+### C5 · Eigener Job-Worker
+**Status:** offen · **Auslöser:** mehr als eine App-Instanz oder Jobs bremsen Anfragen
+**Umfang:** Gleicher Code, eigener Container mit `JOBS_ENABLED=true`, Web-Container mit `false`. Rate Limits dann auf Postgres umstellen ([rate-limit.ts](../apps/web/src/server/rate-limit.ts)).
+
+---
+
+## Auslöser für eine Aufteilung in zwei Apps
+
+Erst prüfen, wenn mindestens einer eintritt: zweiter Client außer der PWA mit eigenem Release-Zyklus (native App, Partner-API) · Jobs/Uploads bremsen messbar trotz eigenem Worker (C5) · mehrere Instanzen mit unterschiedlichem Lastprofil · getrennte Teams für Frontend und Backend · MCP- oder Partner-Last, die eigenes Hosting erzwingt.

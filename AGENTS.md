@@ -5,7 +5,7 @@ Regeln für alle, die hier entwickeln – Menschen und KI-Agenten ([AGENTS.md](h
 Mobile Web-App (PWA) für Handwerksbetriebe: Büro und Baustelle. Erster Pilot ist ein Malerbetrieb (~20 Mitarbeitende); später Lizenzierung an weitere Betriebe.
 **Mandantenfähig von Anfang an** (ein Tenant pro Betrieb). Keine betriebsspezifische Logik im Code – das gehört in Konfiguration/Daten, nie ins Repo.
 
-Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/security.md), [docs/operations.md](docs/operations.md), [docs/backup.md](docs/backup.md), [docs/privacy.md](docs/privacy.md), [docs/testing.md](docs/testing.md), Entscheidungen in [docs/adr/](docs/adr/README.md).
+Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/security.md), [docs/operations.md](docs/operations.md), [docs/backup.md](docs/backup.md), [docs/privacy.md](docs/privacy.md), [docs/testing.md](docs/testing.md), offene Aufgaben in [docs/aufgaben.md](docs/aufgaben.md), Entscheidungen in [docs/adr/](docs/adr/README.md).
 
 ## Nicht verhandelbar
 
@@ -81,6 +81,33 @@ Lokal anmelden: bei laufendem `pnpm dev` z. B. `MIGRATION_DATABASE_URL=postgres:
 - **Env:** neue Variablen in `packages/shared/src/env.ts` **und** `.env.example`.
 - **Commits:** klein, eine Sache, Präfix nach Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `ci:`), Beschreibung Deutsch. Arbeit per PR, nicht direkt auf `main`.
 
+## Arbeitsweise für KI-Agenten
+
+### Stil
+
+- Antworten kurz und knapp.
+- Keine Emojis in Commits, Issues, PR-Kommentaren oder Code.
+- Keine Füllsätze, kein aufgesetzt fröhlicher Ton.
+- Gedankenstriche (– oder —) sparsam, besonders in UI-Texten. Lieber Punkt, Komma, Doppelpunkt, Klammer oder ein kürzerer Satz, außer der Strich ist klar die beste Wahl.
+
+### Codequalität
+
+- Kein `any`, außer es geht wirklich nicht anders.
+- Typen externer APIs in `node_modules` nachschlagen statt raten.
+- **Keine Inline-Imports:** kein `await import("./foo")`, kein `import("pkg").Type` in Typpositionen. Immer Top-Level-Imports.
+- **Typfehler durch veraltete Abhängigkeiten** nie durch Entfernen oder Zurückbauen von Code lösen, sondern die Abhängigkeit aktualisieren.
+- **Vorher fragen**, bevor Funktionalität oder Code entfernt wird, der absichtlich wirkt.
+- **Internen Code frei umbauen**, ohne Rückwärtskompatibilität, außer es ist ausdrücklich gewünscht. Interne APIs sind kein Vertrag. Vertrag ist nur die Deploy-Oberfläche, und die ist unantastbar (Änderung nur nach Rückfrage, mit Übergangsweg):
+  - Import-API-Vertrag v1 (`packages/shared/src/winworker-import.ts`, `/api/import/winworker/v1`): der Sync-Dienst im Büro wird nicht gleichzeitig mit der App aktualisiert.
+  - Bereits angewendete Migrationen: nie ändern, nur neue anlegen.
+  - Env-Variablen, Betreiber-Befehle (Tabelle oben) und `infra/`.
+  - Von außen genutzte Adressen und Zustände: Einladungslinks, Passkey-Domains, Push-Abos, Pfad und Cache-Verhalten von `sw.js`, Outbox-Format in Dexie.
+
+### Werkzeuge (verbindlich)
+
+- **Dateien nie mit `sed`/`cat` lesen**, auch keine Ausschnitte. Immer das Read-Werkzeug (für Ausschnitte `offset` + `limit`).
+- **Jede Datei, die geändert wird, vorher vollständig lesen.**
+
 ## Definition of Done
 
 - [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` grün (E2E, wenn UI/Flows betroffen)
@@ -98,9 +125,14 @@ Schritt-für-Schritt-Anleitungen; andere Agents als Claude Code lesen die Datei 
 | `neues-modul` | neues Fachmodul / Feature-Bereich anlegen |
 | `db-migration` | jede Schema-/Migrations-/Policy-Änderung |
 | `release-check` | vor Release/Deployment |
+| `ui-feinschliff` | UI-Abnahme: Design-Vertrag, alle Zustände, Zählskript, gerenderte Prüfung (412/390 px, Desktop), Kritik im getrennten Kontext |
 | `frontend-design` (Anthropic) | UI gestalten (Rahmen: einfache Sprache, große Touch-Ziele, Deutsch) |
+| `ui-ux-pro-max` (nextlevelbuilder) | Farben, Schriften, Stile, UX-Regeln nachschlagen (lokale Datenbank) |
+| `web-design-guidelines` (Vercel) | UI-Code gegen Web Interface Guidelines prüfen (Barrierefreiheit, UX) |
+| `vercel-composition-patterns` (Vercel) | Komponenten-APIs: Compound Components statt Boolean-Props, React 19 |
 | `react-best-practices` (Vercel) | React/Next.js-Code schreiben oder prüfen (Performance) |
 | `webapp-testing` (Anthropic) | laufende App ad hoc im Browser prüfen; Tests im Repo bleiben Playwright/TypeScript |
+| `gdpr-dsgvo-expert` (borghei) | Datenschutz-Prüfung: Code-Scan auf Personendaten, DSFA-Entwurf (Projektregeln und docs/privacy.md gehen vor) |
 
 Herkunft/Lizenzen: `.claude/skills/SOURCES.md`. Projektregeln gehen öffentlichen Skills vor.
 
