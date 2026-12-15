@@ -49,6 +49,16 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - Push an Admin/Büro nur mit Anzahl, ohne Inhalt und ohne Namen.
 - **Löschfrist:** erledigte Meldungen 90 Tage nach dem Erledigen samt Foto (Job, auch bei gesperrtem Betrieb oder ausgeschaltetem Modul). Wird die meldende Person gelöscht, bleibt die Meldung ohne Personenbezug.
 
+### Offline-Erfassung
+
+Nach [ADR 0026](adr/0026-offline-erfassung.md) (Umsetzung Aufgabe A2):
+
+- Eine Erfassungsseite ohne Daten liegt im Cache des Service Workers, damit die Baustelle auch ohne Netz melden kann.
+- Zusätzlich auf dem Handy (IndexedDB): ID und Vorname der angemeldeten Person (Anzeige „Wird gesendet als …“ für geteilte Handys), aktive Baustellen, die die Person sehen darf, **nur ID, Nummer und Name** (der Name vollständig, er kann einen Kundennamen enthalten; keine Adressen, keine Kundendatensätze), Zeitpunkt der letzten Aktualisierung. Büro und Admin bekommen die volle Liste.
+- Wird bei jedem Online-Aufruf der Meldungen vollständig ersetzt und beim Abmelden zusammen mit der Outbox gelöscht. Listen älter als 14 Tage werden nicht mehr angezeigt.
+- Nicht zusätzlich verschlüsselt. Schutz: Geräteverschlüsselung und Bildschirmsperre (Betriebsregel für Diensthandys), kurze Höchstdauer, Löschen beim Abmelden.
+- Gesendet wird nur unter der Person, die erfasst hat, und erst, wenn sie angemeldet ist.
+
 ## WinWorker-Import
 
 - Nur Felder aus dem Vertrag `@malerhub/shared/winworker-import` (unbekannte Felder werden abgelehnt). Mitarbeitende: externe ID, Personalnummer, Vor-/Nachname, aktiv – keine Kontakt-, Geburts- oder Lohndaten. Kunden: nur ID + Name und nur mit aktiver Baustelle.
