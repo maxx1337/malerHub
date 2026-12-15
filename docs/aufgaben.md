@@ -30,7 +30,7 @@ Abarbeitbare Aufgaben aus der Architektur-Analyse vom 2026-12-15. Grundsatzentsc
 **Fertig, wenn:** ADR angenommen, [ADR 0017](adr/0017-pwa-offline-push.md) und [privacy.md](privacy.md) verweisen darauf.
 
 ### A2 · Offline-Erfassung umsetzen
-**Status:** in Arbeit (Branch `feat/offline-erfassung`) · **Voraussetzung:** A1
+**Status:** erledigt (PR #27) · **Voraussetzung:** A1
 **Umfang:**
 - Erfassungsseite als Client-Komponente, die nur aus IndexedDB liest; vorhandenes `ReportForm` wiederverwenden ([report-form.tsx](../apps/web/src/modules/reports/components/report-form.tsx)).
 - Baustellenliste + `ownerId` beim Online-Aufruf von `/meldungen` lokal ablegen; `clearOutbox`-Pfad beim Abmelden erweitern.
