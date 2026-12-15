@@ -79,7 +79,7 @@ Regeln:
 
 - Push-Abos: Server sendet nur an bekannte Push-Dienste (`isAllowedPushEndpoint`, HTTPS, ohne Port/Benutzerinfo) – verhindert, dass ein manipuliertes Abo den Server interne Adressen aufrufen lässt (SSRF). Fehler werden nur mit Statuscode geloggt (Endpunkt = Gerätekennung).
 - VAPID-Schlüssel nur per Env (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`), alle drei oder keiner. Schlüsselwechsel macht alle Abos ungültig (Nutzer müssen neu einschalten).
-- Outbox-Uploads: `Idempotency-Key` (UUID) + `X-Outbox-Owner`; Endpunkte prüfen mit `checkOutboxRequest`, dass das Foto zur angemeldeten Person gehört (409 sonst), und speichern den Key eindeutig.
+- Outbox-Uploads: `Idempotency-Key` (UUID) + `X-Outbox-Owner`; Endpunkte prüfen mit `checkOutboxRequest`, dass das Foto zur angemeldeten Person gehört (409 sonst), und speichern den Key eindeutig. Die Outbox fragt die angemeldete Person über `GET /api/outbox/owner` ab (nur die eigene ID, `no-store`) und sendet und zählt nur deren Einträge; Einträge anderer Personen auf demselben Handy bleiben liegen, bis diese wieder angemeldet ist (Abmelden löscht alle).
 
 ## Fotos ([ADR 0019](adr/0019-hintergrund-jobs.md))
 
