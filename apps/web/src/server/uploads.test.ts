@@ -40,4 +40,30 @@ describe("readPhotoUpload", () => {
     });
     expect((png as Response).status).toBe(415);
   });
+
+  it("begrenzt die Größe auch ohne Content-Length (gestreamter Body)", async () => {
+    const chunk = new Uint8Array(1024 * 1024);
+    let sent = 0;
+    const stream = new ReadableStream<Uint8Array>({
+      pull(controller) {
+        // Mehr als die Grenze, aber nie das Ganze auf einmal.
+        if (sent++ < 20) controller.enqueue(chunk);
+        else controller.close();
+      },
+    });
+    const req = new Request("http://localhost/api/test", {
+      method: "POST",
+      body: stream,
+      headers: {
+        [IDEMPOTENCY_HEADER]: key,
+        [OUTBOX_OWNER_HEADER]: user,
+        "content-type": "multipart/form-data; boundary=x",
+      },
+      duplex: "half",
+    } as RequestInit);
+    expect(req.headers.get("content-length")).toBeNull();
+    const result = await readPhotoUpload(req, user, { optional: true });
+    expect((result as Response).status).toBe(413);
+    expect(sent).toBeLessThan(20);
+  });
 });
