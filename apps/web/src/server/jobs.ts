@@ -5,7 +5,7 @@ import { runReportsTick } from "@/modules/reports/jobs";
 import { runCleanup } from "./cleanup-job";
 import { jobsDb, newJobQueue, type PgBoss } from "./db";
 import { serverEnv } from "./env";
-import { createJobMonitor, monitoredJob, unknownPingJobs } from "./job-monitor";
+import { createJobMonitor, type JobRun, monitoredJob, unknownPingJobs } from "./job-monitor";
 import { mailer } from "./mail";
 import { webPushSender } from "./push";
 import { fileStorage } from "./storage";
@@ -24,7 +24,7 @@ export const QUEUES = {
 } as const;
 
 const TZ = "Europe/Berlin";
-/** Versuche nach dem ersten Fehlschlag (alle Queues); erst danach gibt es einen Alarm. */
+/** Versuche nach dem ersten Fehlschlag (alle Queues), nur beim Anlegen der Queues; der Monitor liest es aus dem Job. */
 const RETRY_LIMIT = 3;
 const globalForJobs = globalThis as unknown as { __malerhubJobs?: Promise<PgBoss | null> };
 
@@ -39,8 +39,9 @@ async function start(): Promise<PgBoss> {
   const monitor = createJobMonitor({ pingUrls: env.JOB_PING_URLS, alertUrl: env.ALERT_WEBHOOK_URL });
   const unknown = unknownPingJobs(env.JOB_PING_URLS ?? {}, Object.values(QUEUES));
   if (unknown.length > 0) console.warn(`Jobs: JOB_PING_URLS nennt unbekannte Jobs (${unknown.join(", ")})`);
-  const work = (name: string, run: () => Promise<void>) =>
-    boss.work(name, monitoredJob(monitor, name, RETRY_LIMIT, run));
+  // Mit Metadaten: Versuch und Wiederholungslimit kommen vom Job selbst (gilt auch nach `updateQueue`).
+  const work = (name: string, run: JobRun) =>
+    boss.work(name, { includeMetadata: true }, monitoredJob(monitor, name, run));
 
   await boss.createQueue(QUEUES.licenseCheck, {
     policy: "singleton",
