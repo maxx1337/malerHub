@@ -35,7 +35,8 @@ function AppPwaClient() {
     let again = false;
     // Zuletzt bekannte angemeldete Person (bleibt ohne Netz gültig). Gesendet und gezählt werden
     // nur ihre Einträge; Einträge anderer Personen warten, bis diese wieder angemeldet ist.
-    let owner: string | null = null;
+    // `undefined`: noch keine erfolgreiche Abfrage, das Banner zählt dann alle wartenden Einträge.
+    let owner: string | null | undefined;
     const sync = async (): Promise<void> => {
       if (running) {
         again = true; // z. B. Anmeldung während eines Durchlaufs: danach noch einmal.
@@ -62,8 +63,8 @@ function AppPwaClient() {
               : outbox.processOutbox({ ownerId }));
           }
         }
-        const own = waiting > 0 && owner ? await outbox.ownPendingCount(owner) : 0;
-        if (!stopped) setPending(own);
+        const shown = waiting > 0 ? await outbox.bannerPendingCount(owner) : 0;
+        if (!stopped) setPending(shown);
       } finally {
         running = false;
       }

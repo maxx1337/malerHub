@@ -2,6 +2,7 @@ import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   backoffMs,
+  bannerPendingCount,
   clearOutbox,
   createOutboxDb,
   discardFailed,
@@ -196,6 +197,15 @@ describe("Outbox", () => {
     // Gesendeter Eintrag zählt nicht mehr.
     await processOutbox({ db, fetchImpl: respond(201), now, ownerId: owner });
     expect(await ownPendingCount(owner, db)).toBe(0);
+  });
+
+  it("Banner: eigene wartende Einträge; Person unbekannt alle; abgemeldet keine", async () => {
+    const other = "00000000-0000-4000-8000-000000000105";
+    await enqueue();
+    await enqueueUpload({ ownerId: other, url: "/api/test/meldungen", fields: { text: "Leiter" } }, db);
+    expect(await bannerPendingCount(owner, db)).toBe(1);
+    expect(await bannerPendingCount(undefined, db)).toBe(2);
+    expect(await bannerPendingCount(null, db)).toBe(0);
   });
 
   it("ownPendingCount: nach clearOutbox und Neuanlage stimmt die Zählung", async () => {
