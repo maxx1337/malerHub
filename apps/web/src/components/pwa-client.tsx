@@ -1,6 +1,6 @@
 "use client";
 import { usePathname } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { OUTBOX_CHANGED } from "@/lib/outbox/protocol";
 
 /** Wie oft liegengebliebene Uploads erneut versucht werden, solange die App offen ist. */
@@ -9,7 +9,7 @@ const RETRY_INTERVAL_MS = 30_000;
 /**
  * Läuft auf jeder Seite: registriert den Service Worker (nur Produktions-Build), sendet die
  * Upload-Outbox, sobald Netz da ist, und zeigt einen schmalen Hinweis bei fehlender Verbindung
- * oder wartenden Fotos. Die Outbox (Dexie) wird erst nachgeladen, damit sie keine Seite bremst.
+ * oder wartenden eigenen Fotos. Die Outbox (Dexie) wird erst nachgeladen, damit sie keine Seite bremst.
  */
 export function PwaClient() {
   // Betreiber-Oberfläche (eigener Host): kein Service Worker, keine Outbox.
@@ -19,6 +19,9 @@ export function PwaClient() {
 function AppPwaClient() {
   const [online, setOnline] = useState(true);
   const [pending, setPending] = useState(0);
+  const pathname = usePathname();
+  // Nach Seitenwechsel (z. B. An- oder Abmelden) die angemeldete Person neu abfragen.
+  const ownerStale = useRef(true);
 
   useEffect(() => {
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
@@ -29,23 +32,42 @@ function AppPwaClient() {
   useEffect(() => {
     let stopped = false;
     let running = false;
-    const sync = async () => {
-      if (running) return;
+    let again = false;
+    // Zuletzt bekannte angemeldete Person (bleibt ohne Netz gültig). Gesendet und gezählt werden
+    // nur ihre Einträge; Einträge anderer Personen warten, bis diese wieder angemeldet ist.
+    let owner: string | null = null;
+    const sync = async (): Promise<void> => {
+      if (running) {
+        again = true; // z. B. Anmeldung während eines Durchlaufs: danach noch einmal.
+        return;
+      }
       running = true;
+      again = false;
       try {
         const outbox = await import("@/lib/outbox/outbox");
-        if (navigator.onLine) {
-          // Nur ein Tab sendet gleichzeitig: ohne Lock (`null`) übernimmt ein anderer Tab.
-          await (navigator.locks
-            ? navigator.locks.request("malerhub-outbox", { ifAvailable: true }, (lock) =>
-                lock ? outbox.processOutbox() : undefined,
-              )
-            : outbox.processOutbox());
+        const waiting = (await outbox.outboxCounts()).pending;
+        if (navigator.onLine && (waiting > 0 || ownerStale.current)) {
+          const current = await outbox.fetchOutboxOwner();
+          if (current !== undefined) {
+            owner = current;
+            ownerStale.current = false;
+          }
+          const ownerId = owner;
+          if (waiting > 0 && ownerId) {
+            // Nur ein Tab sendet gleichzeitig: ohne Lock (`null`) übernimmt ein anderer Tab.
+            await (navigator.locks
+              ? navigator.locks.request("malerhub-outbox", { ifAvailable: true }, (lock) =>
+                  lock ? outbox.processOutbox({ ownerId }) : undefined,
+                )
+              : outbox.processOutbox({ ownerId }));
+          }
         }
-        if (!stopped) setPending((await outbox.outboxCounts()).pending);
+        const own = waiting > 0 && owner ? await outbox.ownPendingCount(owner) : 0;
+        if (!stopped) setPending(own);
       } finally {
         running = false;
       }
+      if (again && !stopped) await sync();
     };
     const trigger = () => {
       setOnline(navigator.onLine);
@@ -67,7 +89,14 @@ function AppPwaClient() {
     };
   }, []);
 
-  // Wiederholen nur, solange Fotos warten.
+  // Seitenwechsel: Person neu abfragen und senden (nach der Anmeldung geht es sofort weiter).
+  // biome-ignore lint/correctness/useExhaustiveDependencies: läuft bewusst bei jedem Seitenwechsel
+  useEffect(() => {
+    ownerStale.current = true;
+    window.dispatchEvent(new Event(OUTBOX_CHANGED));
+  }, [pathname]);
+
+  // Wiederholen nur, solange eigene Fotos warten.
   useEffect(() => {
     if (pending === 0) return;
     const timer = setInterval(() => window.dispatchEvent(new Event(OUTBOX_CHANGED)), RETRY_INTERVAL_MS);

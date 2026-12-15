@@ -1,5 +1,5 @@
 import { Dexie, type EntityTable } from "dexie";
-import { IDEMPOTENCY_HEADER, OUTBOX_CHANGED, OUTBOX_OWNER_HEADER } from "./protocol";
+import { IDEMPOTENCY_HEADER, OUTBOX_CHANGED, OUTBOX_OWNER_HEADER, OUTBOX_OWNER_URL } from "./protocol";
 
 /**
  * Outbox für Uploads (Fotos) auf dem Handy. Ein Upload wird zuerst in IndexedDB gespeichert
@@ -72,19 +72,26 @@ export async function enqueueUpload(input: EnqueueInput, db = outboxDb()): Promi
 /** Wartezeit bis zum nächsten Versuch: 5 s, 10 s, 20 s … höchstens 15 min. */
 export const backoffMs = (attempts: number) => Math.min(5_000 * 2 ** attempts, 15 * 60_000);
 
-/** Vorübergehende Fehler: später erneut versuchen. 409 = Foto gehört zu einer anderen Anmeldung. */
-const RETRY_STATUS = new Set([408, 409, 425, 429]);
+/** Vorübergehende Fehler: später erneut versuchen. */
+const RETRY_STATUS = new Set([408, 425, 429]);
 
-/** Fällige Uploads nacheinander senden. Gibt die Zahl erfolgreicher Uploads zurück. */
+/**
+ * Fällige Uploads der angemeldeten Person (`ownerId`) nacheinander senden. Einträge anderer
+ * Personen (z. B. nach abgelaufener Sitzung und Anmeldung einer Kollegin auf demselben Handy)
+ * bleiben unverändert liegen und werden gesendet, sobald ihre Person wieder angemeldet ist.
+ * Gibt die Zahl erfolgreicher Uploads zurück.
+ */
 export async function processOutbox({
   db = outboxDb(),
   fetchImpl = fetch,
   now = Date.now,
+  ownerId,
 }: {
   db?: OutboxDb;
   fetchImpl?: typeof fetch;
   now?: () => number;
-} = {}): Promise<number> {
+  ownerId: string;
+}): Promise<number> {
   // Nur IDs laden; Fotos einzeln lesen, damit nie mehrere gleichzeitig im Speicher liegen.
   const dueIds = await db.entries
     .where("[status+nextAttemptAt]")
@@ -94,13 +101,14 @@ export async function processOutbox({
   let failed = 0;
   for (const id of dueIds) {
     const entry = await db.entries.get(id);
-    if (!entry) continue;
+    if (!entry || entry.ownerId !== ownerId) continue;
     const status = await send(entry, fetchImpl);
     if (status !== undefined && status >= 200 && status < 300) {
       await db.entries.delete(id);
       uploaded++;
-    } else if (status === 401) {
-      break; // Nicht angemeldet: nach der Anmeldung geht es weiter.
+    } else if (status === 401 || status === 409) {
+      // Nicht (mehr) bzw. anders angemeldet: Eintrag unverändert lassen, nach erneuter Abfrage geht es weiter.
+      break;
     } else if (status === undefined || status >= 500 || RETRY_STATUS.has(status)) {
       await db.entries.update(id, {
         attempts: entry.attempts + 1,
@@ -143,6 +151,33 @@ export async function outboxCounts(db = outboxDb()): Promise<{ pending: number; 
     db.entries.where("status").equals("failed").count(),
   ]);
   return { pending, failed };
+}
+
+/** Wartende Uploads einer Person (Hinweis-Banner zählt nur eigene Einträge). */
+export async function ownPendingCount(ownerId: string, db = outboxDb()): Promise<number> {
+  return db.entries
+    .where("status")
+    .equals("pending")
+    .filter((e) => e.ownerId === ownerId)
+    .count();
+}
+
+/**
+ * Angemeldete Person laut Server: ID, `null` ohne Anmeldung, `undefined` wenn unbekannt
+ * (kein Netz, Serverfehler). Dann gilt das zuletzt bekannte Ergebnis weiter.
+ */
+export async function fetchOutboxOwner(fetchImpl: typeof fetch = fetch): Promise<string | null | undefined> {
+  try {
+    const res = await fetchImpl(OUTBOX_OWNER_URL, { credentials: "same-origin", cache: "no-store" });
+    if (res.status === 401) return null;
+    if (!res.ok) return undefined;
+    const body: unknown = await res.json();
+    const ownerId =
+      typeof body === "object" && body !== null && "ownerId" in body ? body.ownerId : undefined;
+    return typeof ownerId === "string" && ownerId !== "" ? ownerId : undefined;
+  } catch {
+    return undefined;
+  }
 }
 
 /** Fehlgeschlagene Uploads verwerfen (Nutzer entscheidet in der Geräte-Ansicht). */
