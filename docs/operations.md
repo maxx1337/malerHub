@@ -83,7 +83,7 @@ Drei Signale, alle ohne Personendaten, ohne Mandantennamen und ohne Fehlertexte:
 |---|---|---|
 | Erreichbarkeit | Uptime Kuma prüft `https://<domain>/api/health` | keine Antwort oder nicht `200` |
 | Job lebt | jeder pg-boss-Job ruft nach Erfolg seine Push-URL auf (`JOB_PING_URLS`) | Ping bleibt länger als das Intervall aus |
-| Job gescheitert | App schickt nach dem letzten Versuch eine Meldung an `ALERT_WEBHOOK_URL` | sofort |
+| Job gescheitert | App schickt nach dem letzten Versuch (auch bei Zeitüberschreitung) oder bei Teilfehlern eine Meldung an `ALERT_WEBHOOK_URL` | sofort |
 
 `/api/health` prüft App und Datenbank (`SELECT 1` über die App-Rolle) und antwortet `200 {"status":"ok","db":"ok"}` bzw. `503` ohne Details. Caddy und `deploy.sh` nutzen denselben Endpunkt. Eine Prüfung über eine eigene Betriebs-Domain ist nicht nötig, es ist dieselbe App.
 
@@ -91,8 +91,10 @@ Drei Signale, alle ohne Personendaten, ohne Mandantennamen und ohne Fehlertexte:
 
 **Verhalten der App:**
 - Ping: `GET` auf die URL nach jedem erfolgreichen Lauf (auch wenn nichts zu tun war), Timeout 10 s. Fehler beim Ping oder Alarm lassen den Job nicht scheitern; im Log steht nur Job-Name und Fehlerart, nie die URL (enthält das Token).
-- Fehlschlag: Jeder gescheiterte Versuch steht im Log (`Jobs: <job> fehlgeschlagen (Versuch n von 4, <Fehlerart>)`). pg-boss wiederholt dreimal (Abstand 1 bzw. 5 min); erst wenn der vierte Versuch scheitert, geht per `POST` (Klartext, wie `infra/scripts/alert.sh`) an `ALERT_WEBHOOK_URL`: `MalerHub: Job <job> fehlgeschlagen (<Zeitpunkt UTC>). Details: docker compose logs web`.
-- `ALERT_WEBHOOK_URL` steht in `infra/.env` und gilt für Backup- und Job-Alarme; Compose reicht sie an `web` weiter.
+- Fehlschlag: Jeder gescheiterte Versuch steht im Log (`Jobs: <job> fehlgeschlagen (Versuch n von 4, <Fehlerart>)`). pg-boss wiederholt dreimal (Abstand 1 bzw. 5 min); erst wenn der vierte Versuch scheitert, geht per `POST` (Klartext, wie `infra/scripts/alert.sh`) an `ALERT_WEBHOOK_URL`: `MalerHub: Job <job> fehlgeschlagen (<Zeitpunkt UTC>). Details: docker compose logs web`. Versuch und Limit liest die App aus dem Job (pg-boss), nicht aus einer eigenen Konstante.
+- Zeitüberschreitung: Läuft ein Lauf länger als die Ablaufzeit der Queue (pg-boss-Standard 15 min), verbucht pg-boss den Versuch als gescheitert und wiederholt ihn, auch wenn der Lauf danach noch normal endet. Dann gibt es keinen Ping, im Log steht `Jobs: <job> abgebrochen (Versuch n von 4, Zeitüberschreitung)`, und nach dem letzten Versuch kommt der Alarm `MalerHub: Job <job> fehlgeschlagen, Zeitüberschreitung (…)`. Dasselbe kann beim Herunterfahren der App passieren (laufender Job wird abgebrochen).
+- Teilfehler: Jobs, die Betriebe einzeln abarbeiten, lassen einen Fehler in einem Betrieb die anderen nicht aufhalten. `license-check-tick` und `reports-tick` scheitern danach trotzdem als Ganzes (Wiederholung, Alarm wie oben). `winworker-apply` endet normal (übernommene Betriebe bleiben übernommen, der nächste Lauf versucht die übrigen erneut): Er pingt, und zusätzlich geht bei jedem solchen Lauf `MalerHub: Job winworker-apply für <n> Betrieb(e) fehlgeschlagen (…)` an `ALERT_WEBHOOK_URL`. Nur die Anzahl, keine Betriebsnamen, IDs oder Fehlertexte; welche Fehlerart es war, steht im Log (`Jobs: WinWorker-Übernahme – …`).
+- `ALERT_WEBHOOK_URL` steht in `infra/.env` und gilt für Backup- und Job-Alarme; Compose reicht sie an `web` weiter. Die App prüft beim Start, ob der Wert eine gültige URL ist (ein ungültiger Wert verhindert den Start, ebenso ein ungültiges `JOB_PING_URLS`). `http://` bleibt für `ALERT_WEBHOOK_URL` erlaubt, weil `alert.sh` es schon immer akzeptiert; über das Internet trotzdem nur `https://` verwenden (die URL kann ein Token enthalten).
 
 ### Einrichtung
 
@@ -123,6 +125,8 @@ Ein Token gehört nicht in Tickets oder Chats; bei Verdacht im Monitor neu erzeu
 |---|---|
 | `/api/health` down | `docker compose -f infra/compose.yaml ps`; `logs web` und `logs postgres`. `503` = Datenbank nicht erreichbar (Postgres läuft? Platte voll?). Keine Antwort = Caddy/Server/DNS. Nach einem Deployment: Rollback mit `deploy.sh <vorheriger-commit>`. |
 | Push-Monitor eines Jobs ausgeblieben | Läuft die App (`/api/health`)? `docker compose logs web \| grep "Jobs:"`: steht dort „Start fehlgeschlagen“, laufen gar keine Jobs (Datenbank-Rollen `job_service`/`job_queue`, `JOBS_ENABLED`). Fehlen nur Pings: Netz vom App-Server zum Monitor-Server (Log `Ping für … fehlgeschlagen`). Alle Jobs gleichzeitig = meist App oder Monitor-Server, ein einzelner = dieser Job. |
+| `Job <job> fehlgeschlagen, Zeitüberschreitung` | Lauf dauert länger als die Ablaufzeit: Datenbank langsam oder gesperrt (`pg_stat_activity`), Object Storage oder SMTP hängt, ungewöhnlich große Datenmenge (z. B. erster WinWorker-Stand). Ursache beheben; dauert ein Lauf regulär länger, `expireInSeconds` der Queue erhöhen (Code-Änderung). |
+| `Job winworker-apply für <n> Betrieb(e) fehlgeschlagen` | `docker compose logs web \| grep "WinWorker-Übernahme"` zeigt die Fehlerarten. Welche Betriebe betroffen sind, steht bewusst weder im Alarm noch im Log; ob der neueste Stand übernommen wurde, zeigt die Seite „WinWorker-Importe“ im jeweiligen Betrieb. Kommt alle 15 min erneut, bis die Ursache behoben ist. |
 | `Job <job> fehlgeschlagen` | `docker compose logs web \| grep "<job>"` zeigt die Fehlerart je Versuch. Jobs sind idempotent: Ist die Ursache behoben (z. B. Datenbank wieder da), holt der nächste geplante Lauf alles nach. Häufige Ursachen: Datenbank/Platte, Object Storage (`S3_*`), SMTP. Bleibt es, Inhalt nur mit Betreiber-Rechten in `pgboss.job` (Spalte `output`) ansehen, nichts davon in Tickets kopieren. |
 | Backup-Alarm | siehe [backup.md](backup.md). |
 
