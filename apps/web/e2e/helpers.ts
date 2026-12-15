@@ -6,14 +6,14 @@ import { pnpmCommand } from "../../../scripts/pnpm-command";
 const dbPort = Number(process.env.E2E_DB_PORT ?? 54330);
 
 /** pnpm starten, auch unter Windows (dort ist `pnpm` eine `.cmd`-Datei). */
-function pnpm(args: string[], env: NodeJS.ProcessEnv): Buffer {
+export function runPnpm(args: string[], env: NodeJS.ProcessEnv): Buffer {
   const cmd = pnpmCommand(args);
   return execFileSync(cmd.command, cmd.args, { env, shell: cmd.shell });
 }
 
 /** Einladungslink über das Betreiber-Skript erzeugen (wie beim ersten Admin eines Betriebs). */
 export function operatorInvite(email: string, baseURL: string): string {
-  const out = pnpm(
+  const out = runPnpm(
     ["--silent", "--filter", "@malerhub/auth", "invite", "--tenant", "muster-maler", "--email", email],
     {
       ...process.env,
@@ -53,7 +53,7 @@ export async function signInWithInvite(context: BrowserContext, page: Page, emai
 
 /** API-Schlüssel über das Betreiber-Skript erzeugen (wie bei der Einrichtung eines Betriebs). */
 export function operatorImportKey(): string {
-  const out = pnpm(
+  const out = runPnpm(
     ["--silent", "--filter", "@malerhub/db", "import-key", "--tenant", "muster-maler", "--create", "E2E"],
     { ...process.env, MIGRATION_DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres` },
   );
@@ -67,7 +67,7 @@ export function ownerSql(statement: string): void {
   const script =
     "const sql = require('postgres')(process.env.MIGRATION_DATABASE_URL, { max: 1, onnotice: () => {} });" +
     "sql.unsafe(process.argv[1]).then(() => sql.end(), (e) => { console.error(e.message); process.exit(1); });";
-  pnpm(["--silent", "--filter", "@malerhub/db", "exec", "node", "-e", script, statement], {
+  runPnpm(["--silent", "--filter", "@malerhub/db", "exec", "node", "-e", script, statement], {
     ...process.env,
     MIGRATION_DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`,
   });
