@@ -20,12 +20,12 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - Keine Handynummern: Das Büro teilt Einladungslinks selbst (QR-Code oder WhatsApp). Die WhatsApp-Nachricht enthält nur den Link, keinen Namen.
 - Sitzungen speichern weder IP-Adresse noch Browserkennung. Login-Zeitpunkte sind für die App nicht lesbar (keine Auswertung, wer wann angemeldet war).
 - Passkeys: nur öffentlicher Schlüssel, Gerätetyp und optionaler Name; die Biometrie bleibt auf dem Handy.
-- Einladungen: nur Hash des Tokens; abgelaufene offene werden beim nächsten Link im Betrieb gelöscht, benutzte bleiben als Nachweis (wer wurde wann eingerichtet). Ein täglicher Job (03:15) löscht abgelaufene offene Einladungen und abgelaufene Sitzungen.
+- Einladungen: nur Hash des Tokens; abgelaufene offene werden beim nächsten Link im Betrieb gelöscht, benutzte bleiben als Nachweis (wer wurde wann eingerichtet). Ein täglicher Job (03:15) löscht abgelaufene offene Einladungen und abgelaufene Sitzungen (in allen Betrieben, auch gesperrten).
 - E-Mail ist freiwillig (nur für die Microsoft-Anmeldung: Erstverknüpfung). Von Microsoft gespeichert wird nur die Objekt-ID (`oid`) des Kontos, kein Profil, kein Foto, keine Tokens.
 
 ## Handy (PWA)
 
-- Service Worker speichert nur App-Dateien (Code, Icons) und die Offline-Seite – keine Seiten mit Daten.
+- Service Worker speichert nur App-Dateien (Code, Icons), die Offline-Seite und die Erfassungsseite für Meldungen (ohne Daten, siehe unten) – keine Seiten mit Daten.
 - Fotos ohne Netz liegen nur bis zum erfolgreichen Upload in IndexedDB auf dem Handy und werden danach sofort gelöscht. Abmelden löscht sie (mit Warnung). Fehlgeschlagene Uploads löscht die Person selbst unter „Dieses Handy“.
 - Kamera: nur Live-Aufnahme, keine Galerie. Fotos werden neu erzeugt, ohne EXIF-Daten (kein Aufnahmeort, kein Gerätemodell).
 - Push: Erlaubnis nur nach Tipp. Gespeichert werden nur Endpunkt und Schlüssel (keine Gerätekennung, kein Browser). Löschen beim Ausschalten, Abmelden, wenn der Push-Dienst das Abo ablehnt, und mit der Person. **Benachrichtigungstexte ohne Namen oder andere Personendaten** (laufen über Google/Apple/Mozilla/Microsoft, verschlüsselt). Abos gesperrter Personen löscht der tägliche Job.
@@ -49,6 +49,16 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - Push an Admin/Büro nur mit Anzahl, ohne Inhalt und ohne Namen.
 - **Löschfrist:** erledigte Meldungen 90 Tage nach dem Erledigen samt Foto (Job, auch bei gesperrtem Betrieb oder ausgeschaltetem Modul). Wird die meldende Person gelöscht, bleibt die Meldung ohne Personenbezug.
 
+### Offline-Erfassung
+
+Nach [ADR 0026](adr/0026-offline-erfassung.md) (Umsetzung Aufgabe A2):
+
+- Eine Erfassungsseite ohne Daten liegt im Cache des Service Workers, damit die Baustelle auch ohne Netz melden kann.
+- Zusätzlich auf dem Handy (IndexedDB `malerhub-offline`): ID und Vorname der angemeldeten Person (Anzeige „Wird gesendet als …“ für geteilte Handys), aktive Baustellen, die die Person sehen darf, **nur ID, Nummer und Name** (der Name vollständig, er kann einen Kundennamen enthalten; keine Adressen, keine Kundendatensätze), Zeitpunkt der letzten Aktualisierung. Büro und Admin bekommen die volle Liste.
+- Wird bei jedem Online-Aufruf der Meldungen vollständig ersetzt und beim Abmelden zusammen mit der Outbox gelöscht, ebenso sobald eine andere Person auf dem Handy angemeldet ist. Listen älter als 14 Tage werden nicht mehr angezeigt und gelöscht.
+- Nicht zusätzlich verschlüsselt. Schutz: Geräteverschlüsselung und Bildschirmsperre (Betriebsregel für Diensthandys), kurze Höchstdauer, Löschen beim Abmelden.
+- Gesendet wird nur unter der Person, die erfasst hat, und erst, wenn sie angemeldet ist.
+
 ## WinWorker-Import
 
 - Nur Felder aus dem Vertrag `@malerhub/shared/winworker-import` (unbekannte Felder werden abgelehnt). Mitarbeitende: externe ID, Personalnummer, Vor-/Nachname, aktiv – keine Kontakt-, Geburts- oder Lohndaten. Kunden: nur ID + Name und nur mit aktiver Baustelle.
@@ -56,6 +66,15 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - Staging (`import_staging_rows`): je Entität nur der neueste übernommene Schnappschuss (bei `held` zusätzlich der zurückgehaltene); ältere werden beim nächsten vollständigen Lauf gelöscht, unvollständige nach 24 h. Kein Lesezugriff für die App.
 - Übernahme in `customers`/`sites` ([ADR 0024](adr/0024-stammdaten-uebernahme.md)): Kundennamen sehen nur Admin, Büro und Geschäftsführung, nie die Baustelle; das Ansehen wird protokolliert (nur Anzahl). **Kunden ohne aktive Baustelle (fehlen im neuen Stand) werden gelöscht.** Baustellen werden nur inaktiv gesetzt. Die Baustelle sieht bis zur Zuordnung „meine Baustellen“ keine Straße/PLZ (mögliche Wohnadresse).
 - Sync-Logs und Logs des Übernahme-Jobs enthalten nur Entitäten und Anzahlen.
+
+## Audit-Log
+
+- **Zweck:** nur Datenschutzkontrolle, also nachvollziehen, wer sensible Daten angesehen oder geändert hat (Art. 5 Abs. 2, Art. 32 DSGVO). **Keine Leistungs- oder Verhaltenskontrolle:** keine Auswertung, Zählung oder Filter je Person; lesen darf nur `admin`.
+- Gespeichert werden Zeitpunkt, handelnde Person (ID), Aktion, Bereich und IDs; keine Inhalte.
+- **Löschfrist: 12 Monate.** Ein täglicher Job (03:15) löscht ältere Einträge in jedem Betrieb, auch in gesperrten; ins Log schreibt er nur die Anzahl. Die App selbst darf Einträge nicht löschen oder ändern; der Job sieht nur abgelaufene Einträge des jeweiligen Betriebs und nur die Spalten, die er zum Löschen braucht (RLS, Test).
+- Begründung: Die DSGVO nennt keine feste Frist, verlangt aber eine festgelegte und begründete (Speicherbegrenzung, Art. 5 Abs. 1 lit. e; Rechenschaftspflicht, Art. 5 Abs. 2). Zwölf Monate decken den üblichen Zeitraum ab, in dem ein unberechtigter Zugriff auffällt und geklärt wird (z. B. Auskunftsersuchen, Beschwerde, interne Prüfung). Die Frist orientiert sich an der verbreiteten Praxis und an Empfehlungen, Protokolldaten nicht länger als etwa ein Jahr aufzubewahren; die Fundstelle bestätigt der Datenschutzbeauftragte. § 76 Abs. 4 BDSG (Ende des Folgejahres) gilt nur für Behörden im Strafverfolgungsbereich und ist hier nicht anwendbar.
+- **Mitbestimmung:** Das Audit-Log ist eine technische Einrichtung, die Verhalten erfassen kann. In Betrieben mit Betriebsrat ist die Einführung mitbestimmungspflichtig (§ 87 Abs. 1 Nr. 6 BetrVG); Zweck, Zugriff und Frist gehören in die Betriebsvereinbarung.
+- **Offen:** Bestätigung der Frist durch den Datenschutzbeauftragten steht aus.
 
 ## Logs
 

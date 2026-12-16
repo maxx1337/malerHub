@@ -2,9 +2,11 @@ import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Page } from "@/components/ui";
+import { OfflineSnapshot } from "@/modules/reports/components/offline-snapshot";
 import { ReportCard } from "@/modules/reports/components/report-card";
 import { ReportForm } from "@/modules/reports/components/report-form";
 import { MODULE_ID } from "@/modules/reports/domain";
+import { firstNameOf } from "@/modules/reports/offline-store";
 import { myReports, siteOptions } from "@/modules/reports/service";
 import { db } from "@/server/db";
 import { requireModule } from "@/server/modules";
@@ -16,7 +18,7 @@ import { NavLink } from "../nav-link";
 export const metadata: Metadata = { title: "Meldungen – MalerHub" };
 
 export default async function ReportsPage() {
-  const { ctx } = await requireUser();
+  const { ctx, displayName } = await requireUser();
   await requireModule(ctx, MODULE_ID);
   const [sites, mine] = await Promise.all([siteOptions(db(), ctx), myReports(db(), ctx)]);
   const key = signedUrlKey();
@@ -31,6 +33,7 @@ export default async function ReportsPage() {
           <NavLink href="/meldungen/alle">Alle Meldungen ansehen</NavLink>
         </nav>
       )}
+      <OfflineSnapshot ownerId={ctx.userId} firstName={firstNameOf(displayName)} sites={sites} />
       <ReportForm ownerId={ctx.userId} sites={sites} />
       <section className="flex flex-col gap-3" aria-labelledby="meine">
         <h2 id="meine" className="text-2xl font-bold">

@@ -80,7 +80,7 @@ async function start(): Promise<PgBoss> {
   await work(QUEUES.cleanup, async () => {
     const summary = await runCleanup(jobsDb());
     console.info(
-      `Jobs: Aufräumen – ${summary.tenants} Betrieb(e), ${summary.sessions} Sitzung(en), ${summary.invitations} Einladung(en), ${summary.pushSubscriptions} Push-Abo(s) gelöscht`,
+      `Jobs: Aufräumen – ${summary.tenants} Betrieb(e), ${summary.sessions} Sitzung(en), ${summary.invitations} Einladung(en), ${summary.pushSubscriptions} Push-Abo(s), ${summary.auditEntries} Audit-Eintrag/Einträge gelöscht`,
     );
   });
   await work(QUEUES.winworkerApply, async (outcome) => {

@@ -4,10 +4,13 @@ import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Notice } from "@/components/ui";
 import { unsubscribeThisDevice } from "@/lib/pwa";
+import { clearOfflineSnapshot } from "@/modules/reports/offline-store";
 
 /**
- * Abmelden räumt das Handy auf: Push-Abo dieses Geräts und wartende Fotos werden gelöscht
- * (geteilte Handys). Liegen noch Fotos, wird vorher gewarnt.
+ * Abmelden räumt das Handy auf: Push-Abo dieses Geräts, die Daten für Meldungen ohne Netz
+ * (ADR 0026) und bewusst alle wartenden Fotos und Meldungen werden gelöscht, auch die anderer
+ * Anmeldungen (Datensparsamkeit auf geteilten Handys).
+ * Liegt noch etwas, wird vorher gewarnt.
  */
 export function SignOutButton() {
   const router = useRouter();
@@ -24,7 +27,11 @@ export function SignOutButton() {
         return;
       }
     }
-    await Promise.all([unsubscribeThisDevice().catch(() => {}), outbox?.clearOutbox().catch(() => {})]);
+    await Promise.all([
+      unsubscribeThisDevice().catch(() => {}),
+      outbox?.clearOutbox().catch(() => {}),
+      clearOfflineSnapshot().catch(() => {}),
+    ]);
     await authClient.signOut();
     router.replace("/anmelden");
     router.refresh();
@@ -34,9 +41,10 @@ export function SignOutButton() {
     return (
       <div className="flex flex-col gap-3">
         <Notice tone="error">
-          {pendingPhotos === 1 ? "1 Foto ist" : `${pendingPhotos} Fotos sind`} noch nicht hochgeladen. Beim
-          Abmelden {pendingPhotos === 1 ? "geht es" : "gehen sie"} verloren. Besser erst warten, bis wieder
-          Netz da ist.
+          Auf diesem Handy {pendingPhotos === 1 ? "ist" : "sind"} noch{" "}
+          {pendingPhotos === 1 ? "1 Foto oder Meldung" : `${pendingPhotos} Fotos oder Meldungen`} nicht
+          hochgeladen, auch von anderen Anmeldungen. Beim Abmelden werden alle gelöscht. Besser erst warten,
+          bis wieder Netz da ist.
         </Notice>
         <Button variant="secondary" onClick={() => setPendingPhotos(0)}>
           Angemeldet bleiben
