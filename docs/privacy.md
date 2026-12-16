@@ -74,7 +74,7 @@ Nach [ADR 0026](adr/0026-offline-erfassung.md) (Umsetzung Aufgabe A2):
 - **Löschfrist: 12 Monate.** Ein täglicher Job (03:15) löscht ältere Einträge in jedem Betrieb, auch in gesperrten; ins Log schreibt er nur die Anzahl. Die App selbst darf Einträge nicht löschen oder ändern; der Job sieht nur abgelaufene Einträge des jeweiligen Betriebs und nur die Spalten, die er zum Löschen braucht (RLS, Test).
 - Begründung: Die DSGVO nennt keine feste Frist, verlangt aber eine festgelegte und begründete (Speicherbegrenzung, Art. 5 Abs. 1 lit. e; Rechenschaftspflicht, Art. 5 Abs. 2). Zwölf Monate decken den üblichen Zeitraum ab, in dem ein unberechtigter Zugriff auffällt und geklärt wird (z. B. Auskunftsersuchen, Beschwerde, interne Prüfung). Die Frist orientiert sich an der verbreiteten Praxis und an Empfehlungen, Protokolldaten nicht länger als etwa ein Jahr aufzubewahren; die Fundstelle bestätigt der Datenschutzbeauftragte. § 76 Abs. 4 BDSG (Ende des Folgejahres) gilt nur für Behörden im Strafverfolgungsbereich und ist hier nicht anwendbar.
 - **Mitbestimmung:** Das Audit-Log ist eine technische Einrichtung, die Verhalten erfassen kann. In Betrieben mit Betriebsrat ist die Einführung mitbestimmungspflichtig (§ 87 Abs. 1 Nr. 6 BetrVG); Zweck, Zugriff und Frist gehören in die Betriebsvereinbarung.
-- **Offen:** Bestätigung der Frist durch den Datenschutzbeauftragten steht aus.
+- Frist am 2026-12-16 vom Projektverantwortlichen freigegeben. Ein Betrieb mit eigenem Datenschutzbeauftragten oder Betriebsrat sollte sie dort bestätigen lassen.
 
 ## Logs
 
