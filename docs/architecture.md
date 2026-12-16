@@ -56,6 +56,10 @@ pg-boss im Next.js-Prozess (`src/instrumentation.ts` → `src/server/jobs.ts`, a
 
 Fotospeicher: `src/server/storage` (`local`/`s3`, signierte URLs). Mail: `src/server/mail.ts` (`log` oder SMTP, ADR 0020).
 
+## Live-Aktualisierung
+
+Seiten mit Fremdänderungen (Meldungen, Führerschein) enthalten `LiveRefresh`: öffnet `GET /api/live?topics=…` (Server-Sent Events, nur mit Anmeldung) und ruft bei einem Ereignis `router.refresh()` auf. Speichernde Stellen (Upload-Endpunkte, Server Actions) rufen `publishChange(tenantId, topic)` (`server/live.ts`). Ereignisse enthalten nur das Thema, nie Daten; Rechte prüft die Seite beim Neuladen. Verteiler im Speicher des Prozesses: gilt nur für eine App-Instanz, bei mehreren Instanzen auf Postgres LISTEN/NOTIFY umstellen. Neue Seiten: `LiveRefresh` einbauen; neue Themen in `LIVE_TOPICS`. Nicht in der statischen Erfassungsseite `/meldungen/neu`.
+
 ## Datenbank-Basisschema
 
 | Tabelle | Inhalt | RLS (app_user) |

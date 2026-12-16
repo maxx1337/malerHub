@@ -8,6 +8,7 @@ import { enqueueUpload, outboxDb } from "@/lib/outbox/outbox";
 import { OUTBOX_CHANGED } from "@/lib/outbox/protocol";
 import { KIND_HINT, KIND_LABEL, MAX_TEXT_LENGTH, REPORT_KINDS, REPORT_UPLOAD_URL } from "../domain";
 
+const ARRIVED_TEXT = "Danke! Die Meldung ist angekommen.";
 const field = "min-h-14 w-full rounded-xl border-2 border-neutral-300 px-4 text-lg";
 
 /** Meldungen, die noch auf dem Handy liegen: wartend (ohne Netz) bzw. endgültig fehlgeschlagen. */
@@ -45,14 +46,20 @@ export function ReportForm({
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [outbox, setOutbox] = useState({ pending: 0, failed: 0 });
   const lastPending = useRef(0);
+  const lastFailed = useRef(0);
 
   const photoUrl = usePreviewUrl(photo);
 
   const refreshPending = useCallback(async () => {
     const next = await outboxState(ownerId);
     // Eine Meldung ist angekommen: Liste vom Server holen.
-    if (refreshOnArrival && next.pending < lastPending.current) router.refresh();
+    if (next.pending < lastPending.current && next.failed <= lastFailed.current) {
+      // Statt "wird gesendet" jetzt "angekommen" zeigen (sonst bleibt der alte Hinweis stehen).
+      setMessage((m) => (m?.tone === "success" ? { tone: "success", text: ARRIVED_TEXT } : m));
+      if (refreshOnArrival) router.refresh();
+    }
     lastPending.current = next.pending;
+    lastFailed.current = next.failed;
     setOutbox(next);
   }, [ownerId, router, refreshOnArrival]);
 

@@ -1,6 +1,7 @@
 import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/ui";
 import { MyCheck } from "@/modules/license-check/components/my-check";
 import { MODULE_ID } from "@/modules/license-check/domain";
@@ -20,6 +21,7 @@ export default async function LicenseCheckPage() {
 
   return (
     <Page title="Führerscheinkontrolle">
+      <LiveRefresh topics={["license-check"]} />
       <Link href="/" className="-mt-4 text-base text-sky-800 underline">
         ← Zurück
       </Link>

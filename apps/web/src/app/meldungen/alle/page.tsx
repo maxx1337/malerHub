@@ -1,6 +1,7 @@
 import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LiveRefresh } from "@/components/live-refresh";
 import { Notice, Page } from "@/components/ui";
 import { ReportCard } from "@/modules/reports/components/report-card";
 import { StatusButton } from "@/modules/reports/components/status-button";
@@ -31,6 +32,7 @@ export default async function AllReportsPage({
 
   return (
     <Page title="Alle Meldungen">
+      <LiveRefresh topics={["reports"]} />
       <Link href="/meldungen" className="-mt-4 text-base text-sky-800 underline">
         ← Zurück
       </Link>
