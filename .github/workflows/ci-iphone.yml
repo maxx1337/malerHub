@@ -1,0 +1,86 @@
+name: CI iPhone
+
+# iPhone-E2E (WebKit) auf macOS. Läuft nicht bei jedem Pull Request (lange Wartezeit auf macOS-Runner),
+# sondern nach dem Merge auf main, nachts, manuell und in PRs mit dem Label `ios-test`.
+# Bei Änderungen, die iOS betreffen können (Service Worker, Cookies, Kamera, Push), das Label setzen.
+on:
+  push:
+    branches: [main]
+  schedule:
+    - cron: "30 2 * * *"
+  workflow_dispatch:
+  pull_request:
+    types: [labeled, synchronize, reopened]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-iphone-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  e2e-iphone:
+    name: E2E iPhone (WebKit, macOS)
+    # In PRs nur mit Label `ios-test`.
+    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ios-test')
+    runs-on: macos-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile --prefer-offline
+      # WebKit unter Linux sendet keine `Secure`-Cookies an http://localhost, der E2E-Server läuft
+      # aber im Produktionsmodus mit `__Secure-`-Cookies. Unter macOS geht das.
+      - name: Playwright-Browser cachen
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/ms-playwright
+          key: playwright-webkit-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @malerhub/web exec playwright install webkit
+      - name: Next.js-Build-Cache
+        uses: actions/cache@v4
+        with:
+          path: apps/web/.next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/src/**') }}
+          restore-keys: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+      - run: pnpm e2e --project=iphone
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-iphone
+          path: apps/web/playwright-report
+          retention-days: 7
+
+  # Rote Läufe auf main oder nachts: Issue anlegen (eines, solange es offen ist).
+  melden:
+    name: Issue bei Fehler
+    needs: e2e-iphone
+    if: failure() && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    steps:
+      - name: Issue anlegen
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TITLE: iPhone-E2E (WebKit) fehlgeschlagen
+        run: |
+          offen=$(gh issue list --repo "$REPO" --state open --search "$TITLE in:title" --json number --jq 'length')
+          if [ "$offen" -gt 0 ]; then
+            echo "Issue bereits offen."
+            exit 0
+          fi
+          gh issue create --repo "$REPO" --title "$TITLE" \
+            --body "Der iPhone-E2E-Lauf (${{ github.event_name }}) ist fehlgeschlagen: $RUN_URL"
