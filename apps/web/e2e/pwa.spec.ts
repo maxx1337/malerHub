@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signInWithInvite } from "./helpers";
+import { signInWithInvite, signInWithSession } from "./helpers";
 
 test("Manifest, Icons und Service Worker werden ausgeliefert", async ({ request }) => {
   const manifest = await request.get("/manifest.webmanifest");
@@ -53,4 +53,32 @@ test("Dieses Handy: Kamera prüfen und Benachrichtigungen anbieten", { tag: "@ka
   // Push: Erlaubnis wird erst nach Tipp abgefragt – hier nur das Angebot prüfen.
   await expect(page.getByRole("button", { name: "Benachrichtigungen einschalten" })).toBeVisible();
   await expect(page.getByText("Alle Fotos sind hochgeladen.")).toBeVisible();
+});
+
+test("Installationsanleitung: Hinweis auf der Startseite, Schritte je nach Handy", async ({
+  browser,
+  page,
+  context,
+  baseURL,
+}) => {
+  await signInWithInvite(context, page, "aworker2@example.test", baseURL ?? "");
+  // Startseite (Browser, nicht installiert): Hinweis führt zur Anleitung.
+  await page.getByRole("link", { name: /Noch nicht als App installiert/ }).click();
+  await expect(page.getByRole("heading", { name: "Dieses Handy" })).toBeVisible();
+  await expect(page.getByText("Bitte die App auf Ihr Handy legen")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Schritt 1: Menü öffnen/ })).toBeVisible();
+  await expect(page.getByText("Safari")).toHaveCount(0);
+
+  // iPhone: andere Schritte und der Hinweis, dass Benachrichtigungen sonst nicht gehen.
+  const iphone = await browser.newContext({
+    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148",
+  });
+  const iphonePage = await iphone.newPage();
+  await signInWithSession(iphone, iphonePage, "aworker2@example.test", baseURL ?? "");
+  await iphonePage.goto("/geraet");
+  await expect(iphonePage.getByRole("heading", { name: /Schritt 2: .*Zum Home-Bildschirm/ })).toBeVisible();
+  await expect(
+    iphonePage.getByText("Auf dem iPhone gehen Benachrichtigungen sonst gar nicht."),
+  ).toBeVisible();
+  await iphone.close();
 });

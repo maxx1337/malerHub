@@ -1,7 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
-import type { Platform } from "@/lib/device";
+import { detectPlatform, type Platform } from "@/lib/device";
 import { isStandalone } from "@/lib/pwa";
 import {
   AndroidConfirm,
@@ -21,8 +21,8 @@ const IOS_STEPS: Step[] = [
     title: "Teilen antippen",
     text: (
       <>
-        Öffnen Sie MalerHub in <strong>Safari</strong>. Tippen Sie unten in der Leiste auf das Symbol{" "}
-        <strong>Teilen</strong> (Quadrat mit Pfeil nach oben).
+        Öffnen Sie MalerHub in <strong>Safari</strong>. Tippen Sie auf das Symbol <strong>Teilen</strong>{" "}
+        (Quadrat mit Pfeil nach oben). Es sitzt am iPhone unten in der Leiste, am iPad oben.
       </>
     ),
     art: <IosShare />,
@@ -104,9 +104,11 @@ const ANDROID_STEPS: Step[] = [
  * Erkennung „schon installiert“ nur im Client; bis dahin wird die Anleitung gezeigt.
  */
 export function InstallGuide({ platform }: { platform: Platform }) {
-  const [installed, setInstalled] = useState(false);
+  // null: Prüfung im Browser läuft noch (nichts zeigen, sonst blitzt die Anleitung in der installierten App auf).
+  const [installed, setInstalled] = useState<boolean | null>(null);
   useEffect(() => setInstalled(isStandalone()), []);
 
+  if (installed === null) return null;
   if (installed) {
     return <Notice tone="success">MalerHub ist auf diesem Handy schon als App installiert.</Notice>;
   }
@@ -157,8 +159,7 @@ export function InstallGuide({ platform }: { platform: Platform }) {
 export function InstallBanner() {
   const [show, setShow] = useState(false);
   useEffect(() => {
-    const mobile = navigator.userAgent.match(/iPhone|iPad|iPod|Android/i) !== null;
-    setShow(mobile && !isStandalone());
+    setShow(detectPlatform(navigator.userAgent) !== "other" && !isStandalone());
   }, []);
   if (!show) return null;
   return (
@@ -166,7 +167,7 @@ export function InstallBanner() {
       href="/geraet"
       className="block rounded-xl border-2 border-amber-300 bg-amber-50 p-4 text-amber-950 underline-offset-2 hover:underline"
     >
-      <strong>App noch nicht auf dem Handy.</strong> Ohne App keine Benachrichtigungen. Hier tippen für die
+      <strong>Noch nicht als App installiert?</strong> Ohne App keine Benachrichtigungen. Hier tippen für die
       Anleitung.
     </Link>
   );
