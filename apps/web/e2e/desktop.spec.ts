@@ -1,12 +1,13 @@
 import { expect, test } from "@playwright/test";
-import { signInWithInvite } from "./helpers";
+import { signInWithSession } from "./helpers";
 
 test("Büro am Rechner: Seitenleiste, breiter Inhalt; am Handy keine Seitenleiste", async ({
   page,
   context,
   baseURL,
 }) => {
-  await signInWithInvite(context, page, "aoffice@example.test", baseURL ?? "");
+  // Test-Sitzung statt Einladung: die Einladungs-Schnittstelle hat eine Grenze von 10 je 5 Minuten.
+  await signInWithSession(context, page, "aoffice@example.test", baseURL ?? "");
 
   // Handy: keine Seitenleiste, schmale Spalte.
   await expect(page.getByRole("navigation", { name: "Bereiche" })).toHaveCount(1);
