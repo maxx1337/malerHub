@@ -77,22 +77,56 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-chromium-webkit-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
-      # Chromium für das Projekt „android“, WebKit für „iphone“ (playwright.config.ts).
+          key: playwright-chromium-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
       - if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: pnpm --filter @malerhub/web exec playwright install --with-deps chromium webkit
+        run: pnpm --filter @malerhub/web exec playwright install --with-deps chromium
       - if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: pnpm --filter @malerhub/web exec playwright install-deps chromium webkit
+        run: pnpm --filter @malerhub/web exec playwright install-deps chromium
       - name: Next.js-Build-Cache
         uses: actions/cache@v4
         with:
           path: apps/web/.next/cache
           key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/src/**') }}
           restore-keys: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
-      - run: pnpm e2e
+      - run: pnpm e2e --project=android
       - uses: actions/upload-artifact@v4
         if: failure()
         with:
           name: playwright-report
+          path: apps/web/playwright-report
+          retention-days: 7
+
+  # iPhone (WebKit) auf macOS: WebKit unter Linux sendet keine `Secure`-Cookies an http://localhost,
+  # der E2E-Server läuft aber im Produktionsmodus mit `__Secure-`-Cookies. Unter macOS geht das.
+  e2e-iphone:
+    name: E2E iPhone (WebKit, macOS)
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - name: Playwright-Browser cachen
+        id: pw-cache
+        uses: actions/cache@v4
+        with:
+          path: ~/Library/Caches/ms-playwright
+          key: playwright-webkit-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      - if: steps.pw-cache.outputs.cache-hit != 'true'
+        run: pnpm --filter @malerhub/web exec playwright install webkit
+      - name: Next.js-Build-Cache
+        uses: actions/cache@v4
+        with:
+          path: apps/web/.next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/src/**') }}
+          restore-keys: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+      - run: pnpm e2e --project=iphone
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-iphone
           path: apps/web/playwright-report
           retention-days: 7

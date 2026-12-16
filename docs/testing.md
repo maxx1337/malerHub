@@ -56,7 +56,7 @@ Der Strukturtest in `packages/db/test/rls.test.ts` schlägt fehl, wenn eine neue
 | Projekt | Browser | Was läuft | Wo |
 |---|---|---|---|
 | `android` | Chromium, „Pixel 7“ | alle Specs außer `android-emulator.spec.ts` | jede CI (`ci.yml`), lokal |
-| `iphone` | WebKit, „iPhone 15“ | `smoke`, `meldungen` (ohne Foto), `offline-erfassung`, `pwa` (ohne Kamera) | jede CI (`ci.yml`), lokal |
+| `iphone` | WebKit, „iPhone 15“ | `smoke`, `meldungen` (ohne Foto), `offline-erfassung`, `pwa` (ohne Kamera) | jede CI (`ci.yml`, eigener Job auf macOS: WebKit unter Linux sendet keine `Secure`-Cookies an `http://localhost`), lokal unter Windows/macOS |
 | `android-emulator` | Chrome im Android-Emulator (API 34, `google_apis`) | `android-emulator.spec.ts`: Kaltstart ohne Netz, Meldung erfassen, online genau einmal | nachts und von Hand (`android-emulator.yml`), nur mit `E2E_ANDROID_EMULATOR=1` |
 
 - **Anmeldung ohne Passkey:** Virtuelle Passkeys (CDP `WebAuthn`) gibt es nur in Chromium. In WebKit und im Emulator legt `signInWithSession` (`e2e/helpers.ts`) eine Sitzung direkt in der DB an und setzt das signierte Cookie `__Secure-malerhub.session_token` (der E2E-Server läuft mit `next start`, also im Produktionsmodus; Geheimnis `E2E_AUTH_SECRET` aus `e2e/phones.ts`). Das ist reine Testvorbereitung, die App hat keinen solchen Zugang. Den Passkey-Ablauf selbst prüft nur `android` (`auth.spec.ts`, `operator.spec.ts`).
