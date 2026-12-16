@@ -1,4 +1,5 @@
 import type { Metadata, Viewport } from "next";
+import { connection } from "next/server";
 import { PwaClient } from "@/components/pwa-client";
 import "./globals.css";
 
@@ -17,7 +18,10 @@ export const viewport: Viewport = {
   themeColor: "#ffffff",
 };
 
-export default function RootLayout({ children }: { children: React.ReactNode }) {
+export default async function RootLayout({ children }: { children: React.ReactNode }) {
+  // Alle Seiten pro Anfrage rendern: nur so setzt Next den Nonce der Content-Security-Policy
+  // (src/proxy.ts) an seine Skripte. Vorab erzeugte Seiten hätten keinen Nonce und würden blockiert.
+  await connection();
   return (
     <html lang="de">
       <body className="min-h-dvh antialiased">

@@ -111,8 +111,8 @@ Signatur wie bisher `(db, ctx, input)`; Berechtigung (`authorize`) innerhalb der
 **Fertig, wenn:** Regel in [architecture.md](architecture.md) dokumentiert, Tests je Rolle.
 
 ### B6 · Content-Security-Policy mit Nonces
-**Status:** offen
-**Warum:** `script-src 'unsafe-inline'` (TODO in [next.config.ts](../apps/web/next.config.ts)).
+**Status:** erledigt (Proxy `apps/web/src/proxy.ts`, `lib/csp.ts`)
+**Warum:** `script-src 'unsafe-inline'` ersetzt durch Nonce.
 **Fertig, wenn:** CSP ohne `unsafe-inline` für Skripte, E2E grün, Header-Test.
 
 ### B7 · Upload-Kontingent pro Person

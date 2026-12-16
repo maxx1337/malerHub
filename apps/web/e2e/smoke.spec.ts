@@ -16,9 +16,27 @@ test("Health-Check erreicht die Datenbank", async ({ request }) => {
 test("Sicherheits-Header sind gesetzt", async ({ request }) => {
   const res = await request.get("/anmelden");
   const h = res.headers();
-  expect(h["content-security-policy"]).toContain("frame-ancestors 'none'");
+  const csp = h["content-security-policy"] ?? "";
+  expect(csp).toContain("frame-ancestors 'none'");
+  const script = csp.split("; ").find((d) => d.startsWith("script-src")) ?? "";
+  expect(script).toMatch(/'nonce-[A-Za-z0-9+/=]+'/);
+  expect(script).not.toContain("unsafe-inline");
+  const again = await request.get("/anmelden");
+  expect(again.headers()["content-security-policy"]).not.toBe(csp);
   expect(h["x-content-type-options"]).toBe("nosniff");
   expect(h["x-powered-by"]).toBeUndefined();
+});
+
+test("CSP blockiert nichts: keine Verstöße, Seite wird interaktiv", async ({ page }) => {
+  const violations: string[] = [];
+  page.on("console", (m) => {
+    if (m.text().includes("Content Security Policy")) violations.push(m.text());
+  });
+  for (const path of ["/anmelden", "/gibt-es-nicht", "/meldungen/neu"]) {
+    await page.goto(path);
+    await page.waitForLoadState("networkidle");
+  }
+  expect(violations).toEqual([]);
 });
 
 test("Microsoft-Anmeldung: Kürzel aus dem Link, Hinweis wenn nicht eingerichtet", async ({ page }) => {
