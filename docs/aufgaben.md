@@ -38,7 +38,7 @@ Abarbeitbare Aufgaben aus der Architektur-Analyse vom 2026-12-15. Grundsatzentsc
 **Fertig, wenn:** E2E-Test (Playwright, offline): App kalt starten → Meldung erfassen → online → Meldung kommt genau einmal an. Unit-Tests für Ablage/Löschen der lokalen Daten.
 
 ### A3 · Löschfrist für das Audit-Log (12 Monate) 🔒
-**Status:** Code erledigt (PR #23), Bestätigung der Frist durch den Datenschutzbeauftragten offen
+**Status:** erledigt (PR #23), Frist am 2026-12-16 freigegeben
 **Warum:** `audit_log` wird nie gelöscht (nur `SELECT, INSERT` für `app_user`, kein Job). Die DSGVO nennt keine feste Frist, verlangt aber eine festgelegte und begründete (Art. 5 Abs. 1 lit. e, Abs. 2). Orientierung: verbreitete Praxis und Empfehlungen, Protokolldaten nicht länger als etwa ein Jahr aufzubewahren (Fundstelle bestätigt der DSB); § 76 Abs. 4 BDSG (Ende des Folgejahres) gilt nur für Behörden im Strafverfolgungsbereich.
 **Umfang (Skill `db-migration`):**
 - DELETE-Policy + Grant nur für `job_service`, nur Einträge älter als 12 Monate.
@@ -60,10 +60,10 @@ Abarbeitbare Aufgaben aus der Architektur-Analyse vom 2026-12-15. Grundsatzentsc
 **Fertig, wenn:** Ergebnisse mit Datum und Geräteversion dokumentiert, gefundene Fehler als eigene Aufgaben eingetragen.
 
 ### A6 · Monitoring und Alarm für den Pilot 🔒
-**Status:** in Arbeit (Code erledigt mit PR #24; Monitoring-Server freigegeben, Einrichtung vorbereitet in `infra/monitoring/` und [ADR 0027](adr/0027-monitoring-uptime-kuma.md); offen: Server bestellen und nach [operations.md](operations.md#monitoring-server-einrichten) einrichten)
+**Status:** in Arbeit (Code erledigt mit PR #24; Monitoring-Server am 2026-12-16 freigegeben, Einrichtung vorbereitet in `infra/monitoring/` und [ADR 0027](adr/0027-monitoring-uptime-kuma.md); offen: Server bestellen und nach [operations.md](operations.md#monitoring-server-einrichten) einrichten)
 **Warum:** Ohne Alarm fällt nicht auf, wenn Löschjobs oder die App ausfallen. Job-Fehler landen heute nur in `console.error` ([jobs.ts](../apps/web/src/server/jobs.ts)).
 **Umfang:**
-- **Uptime Kuma** selbst betrieben auf einem **eigenen kleinen Server** (nicht dem App-Server), Prüfung von `/api/health`, Alarm per ntfy oder Mail. (Neuer Server = Kosten → Freigabe.)
+- **Uptime Kuma** selbst betrieben auf einem **eigenen kleinen Server** (nicht dem App-Server), Prüfung von `/api/health`, Alarm per ntfy oder Mail. (Neuer Server = Kosten, am 2026-12-16 freigegeben.)
 - **Job-Pings:** jeder pg-boss-Job meldet nach Erfolg an einen Push-Monitor (Uptime Kuma oder selbst betriebenes Healthchecks); Ausbleiben = Alarm.
 - Fehlgeschlagene Jobs zusätzlich an `ALERT_WEBHOOK_URL` melden (wie Backup-Alarm, [operations.md](operations.md)). Neue Env-Variablen in `packages/shared/src/env.ts` und `.env.example`.
 - Keine Personendaten in Alarmen.
