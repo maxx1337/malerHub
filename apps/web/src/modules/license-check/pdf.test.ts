@@ -52,12 +52,25 @@ describe("PDF-Nachweis", () => {
     const fonts = embeddedFonts(doc);
     expect(fonts).toHaveLength(2);
     for (const font of fonts) {
-      for (const char of "Nachweis Führerscheinkontrolle Łukasz 16.12.2026") {
+      // Deutsch, Latin-1, Latin Extended-A (Namen) und Satzzeichen aus Tabelle und Kopfzeile.
+      for (const char of "Nachweis Führerscheinkontrolle ÄÖÜäöüß ŁłŞşĆćŽžŐő 16.12.2026 · – … „“") {
         if (char === " ") continue;
         // Wirft bei kaputter Teilmenge (fehlende cmap/glyf) oder liefert leere Umrisse.
         expect(font.layout(char).glyphs[0]?.path.toSVG() ?? "").not.toBe("");
       }
     }
+  });
+
+  it("bleibt klein: Schriften auf lateinische Zeichen zugeschnitten", async () => {
+    const pdf = await buildReportPdf({
+      tenantName: "Muster Malerbetrieb GmbH (Test)",
+      generatedOn: "2026-03-02",
+      intervalMonths: 6,
+      rows: [],
+      fonts: await loadFonts(),
+    });
+    // Volle Noto Sans (Kyrillisch, Griechisch, Vietnamesisch …) ergab ca. 490 kB.
+    expect(pdf.byteLength).toBeLessThan(150_000);
   });
 });
 

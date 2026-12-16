@@ -19,4 +19,4 @@
 **Folgen:**
 - Produktion: Die Login-Rolle braucht `job_service` und `job_queue` (wie `auth_service`/`import_service` über `infra/postgres/bin/mh-roles.sh`, da `app_owner` keine Rollen anlegen darf). Lokaler Fotospeicher braucht ein beschreibbares Volume (Web-Container ist `read_only`).
 - Eskalation per Mail erreicht in Produktion erst jemanden, wenn ein Mail-Dienst gewählt ist; bis dahin sieht das Büro überfällige Prüfungen in der Übersicht.
-- PDF-Nachweis mit `pdf-lib` und eingebetteter Noto Sans (OFL), damit alle Namen korrekt erscheinen.
+- PDF-Nachweis mit `pdf-lib` und eingebetteter Noto Sans (OFL, auf lateinische Zeichen zugeschnitten, `apps/web/assets/fonts/README.md`), damit alle Namen korrekt erscheinen.

@@ -5,8 +5,9 @@ import type { OverviewRow } from "./service";
 
 /**
  * PDF-Nachweis der Führerscheinkontrollen (Halterhaftung). Enthält nur die gespeicherten
- * Nachweisdaten (keine Fotos). Schrift: Noto Sans (SIL OFL), vollständig eingebettet, damit
- * alle Namen (z. B. ł, ş, ć) korrekt erscheinen.
+ * Nachweisdaten (keine Fotos). Schrift: Noto Sans (SIL OFL), im Repo schon auf lateinische Zeichen
+ * zugeschnitten (Basic Latin, Latin-1, Latin Extended-A, typografische Satzzeichen; Anleitung in
+ * `assets/fonts/README.md`) und vollständig eingebettet. Namen wie ł, ş, ć, ő erscheinen korrekt.
  */
 export interface ReportFonts {
   regular: Uint8Array;
@@ -58,8 +59,9 @@ export async function buildReportPdf(input: {
   doc.setTitle("Nachweis Führerscheinkontrolle");
   doc.setCreator("MalerHub");
   doc.setProducer("MalerHub");
-  // Ohne Teilmenge: das Subsetting von @pdf-lib/fontkit erzeugt mit Noto Sans eine kaputte
-  // Schriftdatei (fehlende cmap, falsche glyf-Offsets), Viewer zeigen dann nur einzelne Buchstaben.
+  // Ohne Teilmenge beim Einbetten: das Subsetting von @pdf-lib/fontkit erzeugt mit Noto Sans eine
+  // kaputte Schriftdatei, Viewer zeigen dann nur einzelne Buchstaben. Klein bleibt das PDF, weil die
+  // Schriftdateien selbst schon zugeschnitten sind.
   const regular = await doc.embedFont(input.fonts.regular, { subset: false });
   const bold = await doc.embedFont(input.fonts.bold, { subset: false });
   const grey = rgb(0.35, 0.35, 0.35);
