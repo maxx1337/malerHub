@@ -233,7 +233,12 @@ Stand 2026-12-16: echte Backups der 17 `_Standard`-DBs liegen anonymisiert auf d
 1. Testserver einmal mit `testserver.ps1 -Recreate` neu anlegen (bringt `/stand`), dann
    `testserver-stand-sichern.sql` mit `@bezeichnung = N'anonymisiert'`.
 2. Auf dem Testserver `readonly-alle-dbs.sql` für einen Lese-Login. Entwicklung und Claude greifen nur
-   damit zu, nie als `sa`.
+   damit zu, nie als `sa`. (erledigt 2026-12-16)
+   **Lücke:** `Einstellungen.Einstellungen.sValue` (Schlüssel-Wert-Einstellungen, kann Zugangsdaten enthalten)
+   wird von der Anonymisierung nicht verändert. Sofort: `readonly-geheimnisse-sperren.sql` auch auf dem
+   Testserver für den Lese-Login ausführen (sperrt u. a. die ganze Tabelle). Dauerhaft: Tabelle in
+   `tools/rules.mjs` zu `CLEAR_TABLES` (der Sync braucht sie nicht), neu erzeugen, testen, auf der Testkopie
+   erneut anonymisieren, Stand neu sichern. Danach Regelliste auf weitere Schlüssel-Wert-Tabellen prüfen.
 3. `readonly-geheimnisse-sperren.sql` auf dem Live-Server als Admin ausführen (erst `@apply = 0`, dann `1`).
 4. Gegen die anonymisierte Testkopie die offenen Fragen (Abschnitt 8) klären: Zeilenzahlen, Füllgrad, Codewerte
    (`sPrjStatus`, `bAktiv`/`bArchiv`, `lKundenNr > 0` …), Artikelnummer bei Material.
