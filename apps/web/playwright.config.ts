@@ -1,5 +1,6 @@
-import { defineConfig, devices } from "@playwright/test";
+import { defineConfig, type Project } from "@playwright/test";
 import { generateVAPIDKeys } from "web-push";
+import { E2E_AUTH_SECRET, EMULATOR_PROJECT, PHONES } from "./e2e/phones";
 
 const port = Number(process.env.E2E_PORT ?? 3100);
 const dbPort = Number(process.env.E2E_DB_PORT ?? 54330);
@@ -7,6 +8,39 @@ const dbPort = Number(process.env.E2E_DB_PORT ?? 54330);
 // Wegwerf-Schlüssel nur für E2E (pro Lauf neu erzeugt).
 const vapid = generateVAPIDKeys();
 const executablePath = process.env.PLAYWRIGHT_CHROMIUM_PATH;
+const emulatorSpec = /android-emulator\.spec\.ts$/;
+
+const projects: Project[] = [
+  // Baustelle: Android
+  // channel "chromium": voller Browser im neuen Headless-Modus (die Headless-Shell kennt keine
+  // Benachrichtigungen und meldet sie immer als blockiert).
+  {
+    name: "android",
+    testIgnore: emulatorSpec,
+    use: {
+      ...PHONES.android,
+      channel: "chromium",
+      launchOptions: {
+        ...(executablePath ? { executablePath } : {}),
+        // Simulierte Kamera (Testbild) für Kamera-Tests, ohne Rückfrage.
+        args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
+      },
+    },
+  },
+  // Geschäftsführung: iPhone (WebKit). Ohne virtuelle Passkeys und Kamera (gibt es nur in Chromium):
+  // Anmeldung über eine Test-Sitzung (e2e/helpers.ts), Kamera-Tests (@kamera) nur auf Android.
+  {
+    name: "iphone",
+    testMatch: /(smoke|meldungen|offline-erfassung|pwa)\.spec\.ts$/,
+    grepInvert: /@kamera/,
+    use: { ...PHONES.iphone },
+  },
+];
+
+// Chrome im Android-Emulator (Workflow android-emulator.yml), erreichbar über `adb reverse`.
+if (process.env.E2E_ANDROID_EMULATOR === "1") {
+  projects.push({ name: EMULATOR_PROJECT, testMatch: emulatorSpec, timeout: 300_000 });
+}
 
 export default defineConfig({
   testDir: "./e2e",
@@ -16,18 +50,8 @@ export default defineConfig({
   use: {
     // localhost statt 127.0.0.1: Passkeys (WebAuthn) brauchen einen Domainnamen.
     baseURL: `http://localhost:${port}`,
-    launchOptions: {
-      ...(executablePath ? { executablePath } : {}),
-      // Simulierte Kamera (Testbild) für Kamera-Tests, ohne Rückfrage.
-      args: ["--use-fake-device-for-media-stream", "--use-fake-ui-for-media-stream"],
-    },
   },
-  projects: [
-    // Baustelle: Android
-    // channel "chromium": voller Browser im neuen Headless-Modus (die Headless-Shell kennt keine
-    // Benachrichtigungen und meldet sie immer als blockiert).
-    { name: "android", use: { ...devices["Pixel 7"], channel: "chromium" } },
-  ],
+  projects,
   webServer: [
     {
       command: `pnpm --filter @malerhub/db dev-server`,
@@ -44,7 +68,7 @@ export default defineConfig({
         APP_URL: `http://localhost:${port}`,
         OPERATOR_URL: `http://betreiber.localhost:${port}`,
         // Nur für E2E (erfundene Daten), niemals in Produktion verwenden.
-        BETTER_AUTH_SECRET: "e2e-secret-nur-fuer-tests-0123456789abcdef",
+        BETTER_AUTH_SECRET: E2E_AUTH_SECRET,
         VAPID_PUBLIC_KEY: vapid.publicKey,
         VAPID_PRIVATE_KEY: vapid.privateKey,
         VAPID_SUBJECT: "mailto:e2e@example.test",

@@ -1,0 +1,68 @@
+name: Android-Emulator
+
+# Nachts: echtes Chrome in einem Android-Emulator (Service Worker, Cache, IndexedDB von Android-Chrome).
+# Läuft nicht bei Pull Requests und blockiert sie daher nicht; ein Fehlschlag macht nur diesen Lauf rot.
+# Test: apps/web/e2e/android-emulator.spec.ts, Doku: docs/testing.md.
+on:
+  schedule:
+    - cron: "41 2 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: android-emulator-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  NEXT_TELEMETRY_DISABLED: "1"
+
+jobs:
+  emulator:
+    name: Offline-Erfassung in Chrome (Android-Emulator)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    env:
+      # Schaltet das Projekt „android-emulator“ in playwright.config.ts ein.
+      E2E_ANDROID_EMULATOR: "1"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # Hardware-Beschleunigung für den Emulator (sonst sehr langsam).
+      - name: KVM freigeben
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+      - name: Next.js-Build-Cache
+        uses: actions/cache@v4
+        with:
+          path: apps/web/.next/cache
+          key: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-${{ hashFiles('apps/web/src/**') }}
+          restore-keys: next-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}-
+      # Image „google_apis“: enthält Chrome und ist debugfähig (Chrome liest dann die
+      # Startparameter, über die Playwright sich verbindet). Jede Zeile von `script` läuft einzeln.
+      - name: E2E im Emulator
+        uses: reactivecircus/android-emulator-runner@a421e43855164a8197daf9d8d40fe71c6996bb0d # v2.38.0
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          disable-animations: true
+          script: |
+            adb shell pm path com.android.chrome | grep -q package: || (echo "Chrome fehlt im Emulator-Image" && exit 1)
+            adb reverse tcp:3100 tcp:3100
+            pnpm e2e --project=android-emulator --reporter=list,html
+      - uses: actions/upload-artifact@v4
+        if: failure()
+        with:
+          name: playwright-report-android-emulator
+          path: apps/web/playwright-report
+          retention-days: 7

@@ -1,0 +1,69 @@
+import { _android, type AndroidDevice, expect, test } from "@playwright/test";
+import { signInWithSession, waitForOfflineData } from "./helpers";
+
+/**
+ * Echtes Chrome im Android-Emulator (nachts, `.github/workflows/android-emulator.yml`, Projekt
+ * `android-emulator`): Service Worker, Cache und IndexedDB von Android-Chrome statt simuliertem Handy.
+ * Kaltstart ohne Netz (Chrome wird beendet und neu gestartet) → Meldung erfassen → online → genau einmal.
+ *
+ * Die App ist im Emulator über `adb reverse tcp:3100 tcp:3100` als `localhost` erreichbar. „Ohne Netz“
+ * kommt aus der Netzwerk-Emulation von Chrome: Ein Flugmodus im Emulator würde den adb-Tunnel nicht
+ * trennen. Anmeldung über eine Test-Sitzung (kein virtueller Passkey auf dem Gerät).
+ */
+let device: AndroidDevice | undefined;
+
+test.beforeAll(async () => {
+  [device] = await _android.devices();
+  if (!device) throw new Error("Kein Android-Emulator über adb gefunden");
+});
+
+test.afterAll(async () => {
+  await device?.close();
+});
+
+test("Chrome im Emulator: Meldung nach Kaltstart ohne Netz kommt online genau einmal an", async ({
+  baseURL,
+}) => {
+  const base = baseURL ?? "";
+  const phone = device;
+  if (!phone) throw new Error("Kein Android-Emulator");
+
+  // 1. Online anmelden und „Meldungen“ öffnen: Seite und Daten für die Erfassung ohne Netz liegen ab.
+  const online = await phone.launchBrowser({ baseURL: base });
+  const first = await online.newPage();
+  await signInWithSession(online, first, "aworker1@example.test", base);
+  await first.goto("/meldungen");
+  await expect(first.getByRole("heading", { name: "Meldungen", exact: true })).toBeVisible();
+  await waitForOfflineData(first);
+  await online.close();
+
+  // 2. Kaltstart ohne Netz: launchBrowser beendet Chrome und startet es neu (gleiches Profil).
+  const offline = await phone.launchBrowser({ baseURL: base, offline: true });
+  const page = await offline.newPage();
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Keine Verbindung" })).toBeVisible();
+  await page.getByRole("link", { name: "Meldung erfassen" }).click();
+  await expect(page.getByRole("heading", { name: "Meldung erfassen" })).toBeVisible();
+  await expect(page.getByText("Wird gesendet als Willi")).toBeVisible();
+
+  const text = `Emulator ohne Netz (${Date.now()})`;
+  await page.getByRole("radio", { name: /Material fehlt/ }).check();
+  await page.getByLabel("Baustelle").selectOption({ label: "2026-041 – Treppenhaus streichen" });
+  await page.getByLabel("Was ist los?").fill(text);
+  await page.getByRole("button", { name: "Meldung abschicken" }).click();
+  await expect(page.getByText("1 Meldung wartet")).toBeVisible();
+
+  // 3. Wieder online: genau einmal gesendet.
+  await offline.setOffline(false);
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(page.getByText("1 Meldung wartet")).toHaveCount(0, { timeout: 60_000 });
+  await page.goto("/meldungen");
+  const mine = page
+    .getByRole("list", { name: "Meine Meldungen" })
+    .getByRole("listitem")
+    .filter({ hasText: text });
+  await expect(mine).toHaveCount(1);
+  await page.reload();
+  await expect(mine).toHaveCount(1);
+  await offline.close();
+});

@@ -1,8 +1,9 @@
-import { devices, expect, test } from "@playwright/test";
-import { signInWithInvite } from "./helpers";
+import { expect, test } from "@playwright/test";
+import { signIn, waitForOfflineData } from "./helpers";
+import { currentPhone } from "./phones";
 
 /**
- * Offline-Erfassung (ADR 0026), Android-Viewport: einmal online „Meldungen“ öffnen, dann die App
+ * Offline-Erfassung (ADR 0026), Android und iPhone (simuliert): einmal online „Meldungen“ öffnen, dann die App
  * ohne Netz neu starten, Meldung erfassen, wieder online → die Meldung kommt genau einmal an.
  * Abmelden löscht die Daten für die Erfassung ohne Netz. Nur erfundene Seed-Personen.
  */
@@ -13,40 +14,17 @@ test("Meldung nach Kaltstart ohne Netz erfassen, kommt online genau einmal an", 
   test.setTimeout(180_000);
   const base = baseURL ?? "";
   const context = await browser.newContext({
-    ...devices["Pixel 7"],
+    ...currentPhone(),
     baseURL: base,
     extraHTTPHeaders: { "x-forwarded-for": "192.0.2.30" },
   });
   const first = await context.newPage();
-  await signInWithInvite(context, first, "aworker2@example.test", base);
+  await signIn(context, first, "aworker2@example.test", base);
 
   // 1. Online: Meldungen öffnen legt Person und Baustellen ab; der Service Worker hat die Seite.
   await first.goto("/meldungen");
   await expect(first.getByRole("heading", { name: "Meldungen", exact: true })).toBeVisible();
-  await first.evaluate(() => navigator.serviceWorker.ready);
-  await expect
-    .poll(() => first.evaluate(async () => Boolean(await caches.match("/meldungen/neu"))), {
-      timeout: 30_000,
-    })
-    .toBe(true);
-  await expect
-    .poll(() =>
-      first.evaluate(
-        () =>
-          new Promise<boolean>((resolve) => {
-            const req = indexedDB.open("malerhub-offline");
-            req.onsuccess = () => {
-              const db = req.result;
-              if (!db.objectStoreNames.contains("snapshots")) return resolve(false);
-              const get = db.transaction("snapshots").objectStore("snapshots").get("reports");
-              get.onsuccess = () => resolve(get.result !== undefined);
-              get.onerror = () => resolve(false);
-            };
-            req.onerror = () => resolve(false);
-          }),
-      ),
-    )
-    .toBe(true);
+  await waitForOfflineData(first);
   await first.close();
 
   // 2. Kaltstart ohne Netz: Start bei „/“ zeigt die Offline-Seite mit dem Weg zur Erfassung.

@@ -30,7 +30,12 @@ test("ohne Netz zeigt die App die Offline-Seite und einen Hinweis", async ({ pag
   await expect(page).toHaveURL(/\/anmelden$/);
 });
 
-test("Dieses Handy: Kamera prüfen und Benachrichtigungen anbieten", async ({ page, context, baseURL }) => {
+// Simulierte Kamera und Benachrichtigungen nur in Chromium (Projekt android).
+test("Dieses Handy: Kamera prüfen und Benachrichtigungen anbieten", { tag: "@kamera" }, async ({
+  page,
+  context,
+  baseURL,
+}) => {
   // Headless-Chromium meldet Benachrichtigungen sonst als „blockiert“ (wie nach Ablehnen).
   await context.grantPermissions(["camera", "notifications"]);
   await signInWithInvite(context, page, "aworker2@example.test", baseURL ?? "");
