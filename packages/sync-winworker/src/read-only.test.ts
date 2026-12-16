@@ -1,17 +1,18 @@
 import { describe, expect, it } from "vitest";
-import { queriesConfigured, WINWORKER_QUERIES } from "./source/queries";
+import { buildWinworkerQueries, queriesConfigured } from "./source/queries";
 import {
   assertNoWritableObjects,
   assertReadOnlyPermissions,
   assertReadOnlyQuery,
-  MY_PERMISSIONS_QUERY,
+  myPermissionsQuery,
+  writableObjectsQuery,
 } from "./source/read-only";
 
 describe("assertReadOnlyQuery", () => {
   it.each([
     "SELECT a AS external_id FROM dbo.T",
     "  with x AS (SELECT 1 AS a) SELECT a FROM x",
-    MY_PERMISSIONS_QUERY,
+    myPermissionsQuery("WinWorker_Projekte_Standard"),
     "SELECT t.[Set] AS external_id FROM dbo.T AS t WHERE t.Status <> 'Delete; --'",
   ])("erlaubt Lesen: %s", (q) => {
     expect(() => assertReadOnlyQuery(q)).not.toThrow();
@@ -35,11 +36,21 @@ describe("assertReadOnlyQuery", () => {
   });
 
   it("alle WinWorker-Abfragen sind reine Leseabfragen", () => {
-    for (const q of Object.values(WINWORKER_QUERIES)) expect(() => assertReadOnlyQuery(q)).not.toThrow();
+    for (const q of Object.values(buildWinworkerQueries("Standard"))) {
+      expect(() => assertReadOnlyQuery(q)).not.toThrow();
+    }
   });
 
-  it("Platzhalter werden erkannt (Termin 16.12.2026)", () => {
-    expect(queriesConfigured()).toBe(false);
+  it("Platzhalter werden erkannt, die festgelegten Abfragen enthalten keine", () => {
+    expect(queriesConfigured(buildWinworkerQueries("Standard"))).toBe(true);
+    expect(
+      queriesConfigured({
+        customers: "SELECT k.TODO_Id FROM dbo.TODO_Kunden AS k",
+        sites: "SELECT 1",
+        employees: "SELECT 1",
+        materials: "SELECT 1",
+      }),
+    ).toBe(false);
     expect(
       queriesConfigured({
         customers: "SELECT 1",
@@ -69,6 +80,37 @@ describe("assertReadOnlyPermissions", () => {
   it("akzeptiert Leserechte nur auf einzelnen Tabellen (kein SELECT auf Datenbankebene)", () => {
     expect(() => assertReadOnlyPermissions(["CONNECT"])).not.toThrow();
   });
+});
+
+describe("Rechte-Abfragen pro Datenbank", () => {
+  it("prüfen die genannte Datenbank über dreiteilige Namen", () => {
+    expect(myPermissionsQuery("WinWorker_Adressen_Standard")).toContain(
+      "[WinWorker_Adressen_Standard].sys.fn_my_permissions",
+    );
+    const writable = writableObjectsQuery("WinWorker_Adressen_Standard");
+    expect(writable).toContain("FROM [WinWorker_Adressen_Standard].sys.objects");
+    expect(writable).toContain("N'[WinWorker_Adressen_Standard].' + QUOTENAME(s.name)");
+  });
+
+  it("prüft auch als System-Objekt markierte Prozeduren (WinWorker hat dt_* mit is_ms_shipped = 1)", () => {
+    const writable = writableObjectsQuery("WinWorker_Adressen_Standard");
+    expect(writable).not.toContain("is_ms_shipped");
+    expect(writable).toContain("s.name <> N'sys'");
+  });
+
+  it("erlaubt DB-Namen mit Unterstrich, Bindestrich und Umlauten", () => {
+    expect(myPermissionsQuery("WinWorker_Projekte_Bäckerei-Bau")).toContain(
+      "[WinWorker_Projekte_Bäckerei-Bau].sys",
+    );
+  });
+
+  it.each(["WinWorker]; DROP TABLE x --", "Win Worker", "", "a.b", "a'b"])(
+    "verweigert DB-Namen %j",
+    (name) => {
+      expect(() => myPermissionsQuery(name)).toThrowError(/Ungültiger Datenbankname/);
+      expect(() => writableObjectsQuery(name)).toThrowError(/Ungültiger Datenbankname/);
+    },
+  );
 });
 
 describe("assertNoWritableObjects", () => {

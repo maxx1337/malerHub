@@ -9,15 +9,18 @@ gehören weiterhin in ADRs ([0010](adr/0010-winworker-readonly.md), [0013](adr/0
 Wertebereiche wie Statuscodes). **Keine Inhalte**: keine Namen, Adressen, Telefonnummern, Beispielzeilen
 aus echten Daten. WinWorker wird nur gelesen, nie beschrieben.
 
-**Kennzeichnung:** „belegt“ = steht so in der DDL. „Vermutung“ = aus Namen abgeleitet, mit Daten prüfen.
+**Kennzeichnung:** „belegt“ = auf dem Server bzw. mit Daten geprüft. „Vermutung“ = aus Namen abgeleitet, mit Daten prüfen.
 
-Stand: 2026-12-16 (Quelle: DDL-Export aller 17 `_Standard`-DBs per DBeaver, 413 Tabellen, 5734 Spalten)
+Stand: 2026-12-16. **Quelle ist die anonymisierte Testkopie** (Backup vom 2026-12-15, nur Aggregate über den
+Lese-Login). Der anfangs genutzte DDL-Export (DBeaver) gilt nicht mehr als Quelle (Tabellen und Spalten stimmten
+mit dem Server überein, Prozeduren fehlten). Tabellen, Schlüssel und Verknüpfungen: [winworker-datenmodell.md](winworker-datenmodell.md).
 
 ## 1. Zugang
 
 | Was | Wert |
 |---|---|
-| Server | SQL Server im Büro (Version noch erfassen: `SELECT @@VERSION`) |
+| Server | SQL Server 2019, Build 15.0.4520 (aus den Backups; Edition noch offen) |
+| WinWorker-DB-Version | `Versionskontrolle.Versionsnummer` = 243 (Projekte) |
 | Login | `malerHub-sync` (SQL-Login) |
 | Rechte | `db_datareader` + `VIEW DEFINITION`, `DENY` auf alles Schreibende, pro DB |
 | Geheimnisse | Spalten-`DENY` auf Passwörter/Schlüssel, siehe Abschnitt 6 |
@@ -46,81 +49,45 @@ Admin und danach als `malerHub-sync` mit Erfolgs- und Fehlerfällen ausführen, 
 
 ## 2. Datenbanken
 
-WinWorker legt **pro Modul eine eigene Datenbank** an, Namensschema `WinWorker_<Modul>_<Mandant>`.
-Auf dem Server liegen DBs der WinWorker-Mandanten `Standard`, `Zweitmandant` und `Drittmandant`.
+Umgezogen nach [winworker-datenmodell.md](winworker-datenmodell.md) (Datenbanken, Inhalt, Tabellen,
+Zeilenzahlen). Dort wird es gepflegt.
 
-| Modul | Std | Mandant 2 | Mandant 3 | Tabellen (Std) | Inhalt (aus Tabellennamen) |
-|---|:-:|:-:|:-:|--:|---|
-| Adressen | x | | | 29 | Kunden (alle Adressarten), Ansprechpartner, Lieferanten, Termine, Kundenportal |
-| Arbeitspakete | x | x | | 12 | Arbeitspakete (AP) zu Angebots-/Auftragspositionen, Ist-Stand-Meldungen |
-| Betriebsdaten | x | x | | 26 | Firmenstamm: Bankkonten, Feiertage, Kostenstellen, Steuersätze, Benutzer/Rechte |
-| DBErweiterung | x | x | | 21 | frei definierte Zusatzfelder je Objektart (`<Art>` + `<Art>_Schema`) |
-| DatanormOtf | x | | | 11 | Lieferantenkataloge (Datanorm): Preise, Rabatt-/Warengruppen |
-| Einstellungen | x | | | 4 | Programmeinstellungen (Key/Value), Profile |
-| Mitschreibung | x | x | | 31 | **Zeiterfassung** (Stunden-/Materialmitschreibung), Lohnexport, Arbeitszeitkonten, **Mitarbeiterortungen** |
-| MobileLog | x | x | | 4 | Synchronisationen/Aktivitäten der mobilen App |
-| Personal | x | x | | 14 | Mitarbeitende (`LohnEmpfaenger`, `GehaltsEmpfaenger`), Mobilgeräte, Lizenzen |
-| Positionen | x | x | | 23 | Angebots-/Auftragspositionen (LV), Aufmaß, Bestellpositionen |
-| Projekte | x | x | | 103 | Projekte/Baustellen, Belege (Angebot, Rechnung, Mahnung …), Kasse, Fibu, Dokumente, Einteilung |
-| Ressourcen | x | x | | 17 | Geräte/Fahrzeuge, Reservierungen, Zählerstände, Wartung |
-| Revisionen | | x | x | – | (keine DDL, nicht Standard) |
-| SiebertScale | | x | x | – | (keine DDL, nicht Standard) |
-| Sperrungen | x | x | x | 2 | technische Datensatzsperren |
-| Stammdaten | x | | | 57 | **Material**, Leistungstexte, Lager, Geräte, Sets, Seriennummern |
-| Statistik | x | x | | 9 | verdichtete Auswertungen (Projektkosten/-stunden, Personal) |
-| Telefonie | x | x | | 7 | Anrufe, Rufnummern |
-| Workflow | x | x | | 17 | Aufgaben, Ereignisse, Notizen |
+## 3. Allgemeine Muster
 
-Beobachtungen:
-
-- `Adressen`, `DatanormOtf`, `Einstellungen`, `Stammdaten` gibt es nur als `_Standard`. **Vermutung:** gemeinsame
-  DBs aller WinWorker-Mandanten (Zweitmandant hat `Projekte`, aber keine eigene `Adressen`). In `Kunden`,
-  `Projekte`, `Material` gibt es **keine Mandanten-Spalte** (belegt). Klären, wie WinWorker die Mandanten dort trennt.
-- `Drittmandant` hat nur `Revisionen`, `SiebertScale`, `Sperrungen`: wohl Altbestand oder Testmandant.
-- **Sortierungen (Collations):** fast alles `Latin1_General_CI_AS`; einzelne Spalten in Adressen, Arbeitspakete,
-  DBErweiterung, Mitschreibung, Workflow mit `SQL_Latin1_General_CP1_CI_AS` (belegt). Abfragen, die Textspalten
-  über DB-/Tabellengrenzen vergleichen, verbinden oder per `UNION` zusammenführen, brauchen `COLLATE DATABASE_DEFAULT`
-  (sonst Fehler 451, so am 2026-12-16 im Inventar-Skript passiert). Joins über `int`-Schlüssel sind nicht betroffen.
-
-## 3. Allgemeine Muster (belegt)
-
-- **Keine Fremdschlüssel, keine Sichten (bis auf eine), keine Prozeduren** im Export. Beziehungen sind nur
-  logisch, über Namenskonventionen. Die Zuordnungen in Abschnitt 4 sind daher Vermutungen und mit Daten zu prüfen.
-- **Ungarische Notation:** Präfix = Typ. `s` Text, `l`/`n` Ganzzahl, `b` bit, `dz` Datum/Zeit, `d`/`f` Dezimal,
-  `c` Geldbetrag, `g` GUID, `e` Enum (Code), `CRC…` Prüfsumme. Ältere Spalten ohne Präfix (`Aufgenommen`, `Geändert`).
-- **Schlüssel:** ältere Tabellen `StammIndex`/`ProjektIndex` (`int`), neuere `gID` (`uniqueidentifier`).
-  Verweise: `l<Ding>Index` bzw. `<Ding>Index` (int), `g<Ding>ID` (GUID).
-- **Zeitstempel:** `Aufgenommen`/`Geändert` bzw. `dzAufgenommen`/`dzGeaendert` in fast allen Stammtabellen
-  → Grundlage für spätere Delta-Syncs.
-- **In jeder DB:** `Versionskontrolle` (`Versionsnummer`, `sDBStrukturMD5`, `sDBTyp`, `gDBGuid`) → der Sync kann
-  beim Start die Schemaversion prüfen und bei einem WinWorker-Update ohne Prüfung anhalten.
-  Außerdem `LogDBAction`, `Sperrungen`, `Zugriff` (technisch, für uns irrelevant).
-- **Musterdaten:** `bIstMusterdatensatz` in `Kunden`, `LohnEmpfaenger`, `Material` → beim Import ausfiltern.
-- **Suchbaum:** `sSuchbaum1…10` = frei belegbare Kategorien.
+Umgezogen nach [winworker-datenmodell.md](winworker-datenmodell.md) (Muster, Eigenheiten, geprüfte Beziehungen).
 
 ## 4. Tabellen pro Entität (Import-Vertrag)
 
-Ziel: die `TODO_…`-Platzhalter in [`queries.ts`](../packages/sync-winworker/src/source/queries.ts) ersetzen.
+Umgesetzt in [`queries.ts`](../packages/sync-winworker/src/source/queries.ts) (`buildWinworkerQueries(mandant)`),
 Felder des Import-Vertrags: [`winworker-import.ts`](../packages/shared/src/winworker-import.ts).
+Probelauf gegen die Testkopie (2026-12-16, `--dry-run`, Lese-Login): 47 Kunden, 91 Baustellen, 27 Mitarbeitende
+(1 verworfen, ohne Vorname). Material seit 2026-12-17 eingegrenzt: 187 Artikel (6 verworfen, ohne Artikelnummer),
+vorher der ganze Stamm mit 182.952.
+
+**Allgemein (Testkopie):** WinWorker speichert „kein Datum“ als `1800-01-01` (belegt in `dzStart`, `dzEnde`,
+`Abgang`, `dzLetzterLeistungsstand`). `bit`-Spalten sind oft `NULL` (→ `ISNULL(…, 0)`).
 
 | Entität | DB.Tabelle | Schlüssel | Status |
 |---|---|---|---|
-| customers | `Adressen.Kunden` | `StammIndex` (int, PK), `gID` (unique) | Kandidat, Feldzuordnung prüfen |
-| sites | `Projekte.Projekte` | `ProjektIndex` (int, PK) | Kandidat, Adresse/Aktiv prüfen |
-| employees | `Personal.LohnEmpfaenger` | `StammIndex` (int, Identity, PK), `gID` | Kandidat; `GehaltsEmpfaenger` klären |
-| materials | `Stammdaten.Material` | `StammIndex` (int, PK) | Kandidat, Artikelnummer unklar |
+| customers | `Adressen.Kunden` | `StammIndex` (int, PK), `gID` (unique) | umgesetzt |
+| sites | `Projekte.Projekte` | `ProjektIndex` (int, PK) | umgesetzt; Adresse siehe unten |
+| employees | `Personal.LohnEmpfaenger` | `StammIndex` (int, Identity, PK), `gID` | umgesetzt |
+| materials | `Stammdaten.Material` | `StammIndex` (int, PK) | umgesetzt; nur genutzte Artikel (siehe unten) |
 
 ### customers ← `Adressen.Kunden` (137 Spalten)
 
-`Kunden` enthält **alle Adressarten** (Kunden, Objekte/Baustellenadressen, Planer, Lieferanten …):
-Nummernkreise `lKundenNr`, `lObjektNr`, `lPlanerNr`, `lLieferantenNr`; frei definierte Typen `bAdrType01…10`
-(Bedeutung in `UserDefinedAdrTypes`).
+`Kunden` ist als Sammeltabelle für alle Adressarten angelegt (`lKundenNr`, `lObjektNr`, `lPlanerNr`,
+`lLieferantenNr`, `bAdrType01…10`, Bedeutung in `UserDefinedAdrTypes`). **Testkopie:** 2307 Adressen, davon
+2295 mit `lKundenNr > 0`, 1 Lieferant, **keine** Objekt- oder Planeradressen (`lObjektNr`/`lPlanerNr` immer 0).
+`bAdrType01` bei 2262 gesetzt. Kein Musterdatensatz, nichts in WinWorker anonymisiert. 1378 Adressen hängen an
+Projekten, 47 an aktiven Baustellen. `AnFirma` ist uneinheitlich: 147 Firmen, aber 417 weitere Adressen mit
+`AnFirma = 0` haben `sFirma` gefüllt (davon 171 ohne `sName`).
 
 | Vertrag | Spalte | Anmerkung |
 |---|---|---|
 | externalId | `StammIndex` | |
-| name | `sFirma` bzw. `sName` + `sVorname` | `AnFirma` (bit) unterscheidet Firma/Person (Vermutung) |
-| Filter | nur Kunden, die an übertragenen Projekten hängen (`Projekte.KundenIndex`) | so in queries.ts vorgesehen |
+| name | `AnFirma = 1` → `sFirma`; sonst `sName, sVorname`; ohne `sName` → `sFirma` | |
+| Filter | nur Kunden an übertragenen Baustellen (`Projekte.KundenIndex`) | |
 | Filter | `bAnonymisiert = 0`, `bIstMusterdatensatz = 0` | |
 
 Nicht lesen (nicht im Vertrag): Bank (`sIBAN`, `sBIC` …), Kontakt (`sTelefon`, `sMobil`, `sEmail` …),
@@ -128,45 +95,77 @@ Geburtstag/Jahrestag, `sMemo`, `sBemerkung`, Geo (`dLocationLongitude/Latitude`)
 
 ### sites ← `Projekte.Projekte` (102 Spalten)
 
+**Testkopie:** 4589 Projekte. `sProjektNummer` immer gefüllt und eindeutig: 7 Ziffern, bei 18 internen Projekten
+(`bUnproduktiv = 1`) 3 Ziffern. `sProjekt` immer gefüllt, `sBauvorhaben` (5) und `sBaustelle` (8) fast nie.
+`bAktiv = 1` bei 94 (davon 3 unproduktiv); `bArchiv` (8) und `bIstAbgeschlossen` (6) nie zusammen mit `bAktiv`.
+`bAbgerechnet` (2301) auch bei aktiven Projekten. `sPrjStatus` fast nie gefüllt (`Ausführung`, `Erledigt`,
+`Entwurf`; nie bei aktiven). `dzStart`/`dzEnde` praktisch ungenutzt (14 bzw. 10 echte Werte, sonst 1800-01-01),
+`dzMobileDataChanged` ist aktuell (bis 2026-12-15).
+
 | Vertrag | Spalte | Anmerkung |
 |---|---|---|
 | externalId | `ProjektIndex` | |
-| number | `sProjektNummer` | Alternativ `sAlternativePrjNr`, `sAuftraggeberPrjNr` |
-| name | `sBauvorhaben` / `sProjekt` / `sBaustelle` | welches im Büro genutzt wird: mit Daten prüfen |
-| street/postalCode/city | über `lObjektIndex` → `Adressen.Kunden` (`sStrasse`, `sPLZ`, `sOrt`) | Vermutung; Alternativ `Projekt Info.sO1…sO7` (Objektadresse als Textzeilen) |
-| customerExternalId | `KundenIndex` → `Adressen.Kunden.StammIndex` | Vermutung; `lEndkunde` gibt es zusätzlich |
-| active | `bAktiv`, `bArchiv`, `bIstAbgeschlossen`, `bAbgerechnet`, `sPrjStatus` | Kombination mit Daten klären |
-| startDate/endDate | `dzStart`, `dzEnde` | daneben `dzWunschStart/-Ende` |
+| number | `sProjektNummer` | |
+| name | `sProjekt` (sonst `sBauvorhaben`, `sBaustelle`), auf 200 Zeichen gekürzt | |
+| street/postalCode/city | `lObjektIndex` → `Adressen.Kunden` (`sStrasse`, `sPLZ`, `sOrt`) | nur 5 Projekte haben eine Objektadresse, sonst leer |
+| customerExternalId | `KundenIndex` → `Adressen.Kunden.StammIndex` | nur wenn die Adresse existiert und kein Muster ist (7 Verweise ins Leere) |
+| active | `bAktiv` | |
+| Filter | `bAktiv = 1`, nicht `bArchiv`, nicht `bIstAbgeschlossen`, nicht `bUnproduktiv` | |
+| startDate/endDate | `dzStart`, `dzEnde` | 1800-01-01 → leer |
 
-Weitere Verweise: `lMABaustelle`, `lMABetrieb`, `lMASachbearbeiter` → vermutlich `Personal.LohnEmpfaenger.StammIndex`.
-`Projekt Info` hat je Projekt Adressblöcke `R` (Rechnung), `O` (Objekt), `P` (Planung), `L` (Leistungsempfänger).
-Einteilung von Personen auf Projekte: `Projekte.MitarbeiterEinteilung` (`lProjektindex`, `lMAIndex`).
+**Baustellenadresse:** `Projekt Info` (Blöcke `R` Rechnung, `O` Objekt, `P` Planung, `L` Leistungsempfänger)
+hilft nicht: `lRAdr` = `KundenIndex` (Rechnungsadresse = Kunde), die Objektzeilen `sO1…sO7` sind fast leer
+(`sO5` bei 4486 gefüllt, aber nur 2 verschiedene Werte, also Vorbelegung), `lOAdr` 5-mal. Die Kundenadresse
+wird bewusst **nicht** als Baustellenadresse übernommen (bei Hausverwaltungen falsch). Ob die Baustellenadresse
+im Projektnamen steht (die Anonymisierung behandelt `sProjekt` als Adresse), im Büro klären (Abschnitt 8).
+
+Weitere Verweise: `lMABaustelle` (1-mal gesetzt), `lMASachbearbeiter` → `Personal.LohnEmpfaenger.StammIndex`
+(belegt, keine Verweise ins Leere). `KundenIndex` = `lEndkunde` bei 4568 von 4589.
+`Projekte.MitarbeiterEinteilung` ist leer (Einteilung wird nicht genutzt).
 
 ### employees ← `Personal.LohnEmpfaenger` (70 Spalten)
+
+**Testkopie:** 83 Personen, 51 ausgeschieden (`Abgang` in der Vergangenheit), 32 ohne Abgang (leer oder
+1800-01-01), davon 4 `bKalkulatorisch` → **28 aktive**, passt zur Betriebsgröße. `sMANr` nur bei 9 der 28 aktiven
+gefüllt (1–3 Ziffern), daher im Vertrag optional. 1 aktive Person ohne `sVorname` (wird verworfen).
+`GehaltsEmpfaenger` ist **leer** (0 Zeilen) und wird nicht gelesen.
 
 | Vertrag | Spalte | Anmerkung |
 |---|---|---|
 | externalId | `StammIndex` | |
-| personnelNumber | `sMANr` | |
+| personnelNumber | `sMANr` | oft leer |
 | firstName / lastName | `sVorname` / `sName` | |
-| active | `Abgang IS NULL OR Abgang > heute` | Vermutung; `Zugang` = Eintritt |
-| Filter | `bKalkulatorisch = 0`, `bIstMusterdatensatz = 0` | kalkulatorische MA sind Rechenposten (Vermutung) |
+| active | immer 1 (nur aktive werden gelesen) | |
+| Filter | `Abgang` leer, 1800-01-01 oder ab heute; `bKalkulatorisch = 0`, `bIstMusterdatensatz = 0` | |
 
-`GehaltsEmpfaenger` (31 Spalten, deutlich weniger Felder) wirkt wie eine ältere/zweite Personengruppe
-(Angestellte?). Zeilenzahl prüfen, ob sie genutzt wird.
 **Nie lesen:** `GeburtsDatum`, Adresse, Lohn (`cStundenLohn`, `dWochenStd` …), `dLeistungsfaehigkeitvH` und die
 Geheimnis-Spalten (Abschnitt 6).
 
 ### materials ← `Stammdaten.Material` (145 Spalten)
 
+**Testkopie:** 182.993 Artikel, fast alle aus Datanorm-Katalogen (`sCalcDNMatchCode` bei 164.535, nur 661
+verschiedene). `sCalcDNArtikelNr` ist überall, wo beide gefüllt sind, gleich `sCalcBestellNr` (179.841) und
+**nicht eindeutig** (100.693 verschiedene; gleiche Nummer bei mehreren Lieferanten). `sFremdIndex` fast immer
+gefüllt, gleiches Muster. `sEAN`/`sBarcode` bei etwa zwei Dritteln. 88 Auslaufartikel, keine Musterdaten.
+70 verschiedene Einheiten (`ST`, `QM`, `l`, `Stück`, `kg` …, uneinheitlich). `Mitschreibung.Materialmitschreibung`
+hat nur 679 Zeilen (2015–2023) und taugt nicht als Filter „genutzte Artikel“.
+
 | Vertrag | Spalte | Anmerkung |
 |---|---|---|
 | externalId | `StammIndex` | |
-| articleNumber | **unklar** | keine Spalte „Artikelnummer“; Kandidaten `sCalcBestellNr`, `sCalcDNArtikelNr`, `sEAN`, `sBarcode`, `sFremdIndex` |
-| name | `sKurztext` | `sKurztext2`, `sLangtext` zusätzlich |
+| articleNumber | `sCalcDNArtikelNr`, sonst `sFremdIndex` | ohne beides wird die Zeile verworfen |
+| name | `sKurztext` (max. 40 Zeichen) | `sKurztext2`, `sLangtext` zusätzlich |
 | unit | `sEinheit` | |
-| active | `dzAuslaufArtikel IS NULL OR > heute` | Vermutung |
+| active | `dzAuslaufArtikel` nicht erreicht | |
 | Filter | `bIstMusterdatensatz = 0` | |
+| Filter | nur Artikel aus `Positionen.AngPos_Material` (siehe unten) | `StammIndex = 0` dort = freier Text |
+
+**Eingrenzung (Entscheidung 2026-12-17):** Übertragen wird nicht der ganze Stamm, sondern die Vereinigung aus
+(a) Artikeln in Materialpositionen laufender Baustellen (147) und (b) gängigen Artikeln: in mindestens 2 Projekten,
+die laufen oder deren `dzMobileDataChanged` bzw. `dzAbgerechnet` höchstens 2 Jahre zurückliegt (165). Zusammen
+193 Artikel. Last pro Lauf: 1 Block, ca. 22 KB, ca. 80 ms Abfrage (voller Stamm: 366 Blöcke, ca. 21 MB, mindestens
+6 Minuten bei 60 Anfragen pro Minute). Material aus Leistungen (`LMaterial`, 74 Artikel) bewusst nicht. Liest
+zusätzlich die DB `Positionen`.
 
 `LMaterial` ist **nicht** der Artikelstamm, sondern Material innerhalb von Leistungen (`LeistungsIndex`, `MaterialIndex`).
 `DatanormOtf` enthält Lieferantenkataloge (nicht der eigene Stamm).
@@ -190,7 +189,7 @@ Geo-Spalten der Stundenmitschreibung sind Bewegungsdaten. Nach den Projektregeln
 
 ## 6. Geheimnisse in WinWorker (Sicherheitsbefund)
 
-Mit `db_datareader` darf der Sync-Login **alle** Spalten lesen, auch diese (belegt in der DDL):
+Mit `db_datareader` darf der Sync-Login **alle** Spalten lesen, auch diese (Spalten auf dem Server vorhanden):
 
 | DB.Tabelle | Spalten |
 |---|---|
@@ -207,42 +206,63 @@ fehl, ausdrücklich genannte Spalten gehen. Ziel bleibt: für den Produktivbetri
 
 ## 7. Folgen für den Sync-Dienst
 
-- Der Dienst verbindet sich heute mit **einer** DB (`WINWORKER_SQL_*`). Die vier Entitäten liegen in vier DBs
-  (Adressen, Projekte, Personal, Stammdaten). Abfragen über DB-Grenzen (`[WinWorker_Projekte_Standard].dbo.…`)
-  gehen mit demselben Login; Joins dort über `int`-Schlüssel, Text-Vergleiche mit `COLLATE DATABASE_DEFAULT`.
-- Der Start-Check der Rechte prüft nur die verbundene DB. Bei mehreren DBs muss er jede genutzte DB prüfen.
-- Der WinWorker-Mandant (Suffix `_Standard`/`_Zweitmandant`) muss konfigurierbar sein (Env), nicht im Code stehen.
-- Start-Check gegen `Versionskontrolle` (Versionsnummer/MD5), damit ein WinWorker-Update nicht unbemerkt die
-  Abfragen bricht.
+- **Erledigt (2026-12-16):** Der Dienst verbindet sich mit einer DB (`WINWORKER_SQL_DATABASE`, z. B.
+  `WinWorker_Projekte_Standard`) und liest die vier Entitäten über dreiteilige Namen aus Adressen, Projekte,
+  Personal, Positionen (seit 2026-12-17, für die Material-Eingrenzung) und Stammdaten. Joins nur über `int`-Schlüssel (keine Text-Vergleiche, daher kein `COLLATE` nötig).
+- **Erledigt:** Der WinWorker-Mandant kommt aus `WINWORKER_SQL_DATABASE` (Muster `WinWorker_<Modul>_<Mandant>`,
+  sonst startet der Dienst nicht), keine neue Env-Variable.
+- **Erledigt:** Der Start-Check der Rechte (`fn_my_permissions`, `HAS_PERMS_BY_NAME`) läuft für die verbundene DB
+  und jede genutzte DB (dreiteilige Namen, gegen den Testserver geprüft: Lese-Login 0 schreibbare Objekte, `sa` 140).
+- Offen: Start-Check gegen `Versionskontrolle` (Versionsnummer/MD5), damit ein WinWorker-Update nicht unbemerkt die
+  Abfragen bricht. Vorher klären, wer bei einem Update die Abfragen prüft (der Dienst würde dann anhalten).
 
 ## 8. Offene Fragen
 
-- [ ] SQL-Server-Version und Edition (`SELECT @@VERSION`).
-- [ ] Welcher WinWorker-Mandant ist produktiv? Wie trennt WinWorker Mandanten in den nur einmal vorhandenen DBs?
-- [ ] Kunden: Wie erkennt man echte Kunden gegenüber Objekt-/Planer-/Lieferantenadressen (`lKundenNr > 0`? `bAdrType…`?)
-- [ ] Projekte: welches Namensfeld, welche Aktiv-Logik, Baustellenadresse über `lObjektIndex` oder `Projekt Info`?
-- [ ] Material: welche Spalte ist die Artikelnummer?
-- [ ] Wird `GehaltsEmpfaenger` genutzt? Was bedeutet `bKalkulatorisch`?
+- [x] SQL-Server-Version: 2019, Build 15.0.4520 (Restore-Historie). Edition offen (`SELECT @@VERSION` im Büro).
+- [ ] Welcher WinWorker-Mandant ist produktiv? `_Standard` enthält aktuelle Daten (Projekte bis 2026-12-15).
+  Wie trennt WinWorker Mandanten in den nur einmal vorhandenen DBs? In `Betriebsdaten`/`Personal` gibt es nur
+  `MandantenMitarbeiterIDs` und `MobileUnit_Mandantenzuordnung`, keine Mandantenspalte in `Kunden`/`Material`.
+- [x] Kunden: In `_Standard` gibt es praktisch nur Kunden (`lKundenNr > 0`), keine Objekt-/Planeradressen.
+  Gelesen werden ohnehin nur Adressen, die als `KundenIndex` an aktiven Baustellen hängen.
+- [x] Projekte: Name `sProjekt`, aktiv = `bAktiv` ohne Archiv/Abgeschlossen/Unproduktiv (Abschnitt 4).
+- [ ] **Baustellenadresse:** fast nie als Objektadresse gepflegt. Im Büro fragen: Steht sie im Projektnamen? Soll
+  ersatzweise die Kundenadresse gelten (falsch bei Hausverwaltungen)?
+- [x] Material: Artikelnummer = `sCalcDNArtikelNr` (= Bestellnummer), sonst `sFremdIndex`; nicht eindeutig.
+- [x] **Material-Menge:** statt 183.000 Artikeln nur die von laufenden Baustellen plus gängige (193, Abschnitt 4).
+  Ob die Baustelle weitere Artikel braucht, zeigt sich, wenn die App Material nutzt.
+- [x] `GehaltsEmpfaenger` ist leer. `bKalkulatorisch`: 4 Einträge ohne Abgang, werden ausgefiltert.
 - [ ] Mit WinWorker-Support klären: ist ein zusätzlicher Lese-Login unterstützt, wie oft ändert sich das Schema?
+- [ ] **Weiterer WinWorker-Mandant** (Name frei, z. B. `Zweitmandant`): Adressen, Stammdaten usw. gibt es nur als
+  `_Standard`. Liest der Mandant seine Kunden/Artikel von dort, und wie unterscheidet WinWorker sie? Bis zur Klärung
+  bricht der Sync mit der Liste der fehlenden DBs ab. Dafür bräuchten wir ein Backup eines zweiten Mandanten.
+- [ ] Anonymisierungs-Regeln aus dem Schema der Testkopie statt aus dem DDL-Export erzeugen (heute identisch,
+  aber bei einer neuen WinWorker-Version sonst zwei Quellen).
 
 ## 9. Nächste Schritte
 
 Stand 2026-12-16: echte Backups der 17 `_Standard`-DBs liegen anonymisiert auf dem Docker-Testserver
 (`mh-winworker-test`, 127.0.0.1:14340, Abschnitt 10). Die Stand-Skripte sind fertig.
 
-1. Testserver einmal mit `testserver.ps1 -Recreate` neu anlegen (bringt `/stand`), dann
-   `testserver-stand-sichern.sql` mit `@bezeichnung = N'anonymisiert'`.
-2. Auf dem Testserver `readonly-alle-dbs.sql` für einen Lese-Login. Entwicklung und Claude greifen nur
-   damit zu, nie als `sa`. (erledigt 2026-12-16)
-   **Lücke:** `Einstellungen.Einstellungen.sValue` (Schlüssel-Wert-Einstellungen, kann Zugangsdaten enthalten)
-   wird von der Anonymisierung nicht verändert. Sofort: `readonly-geheimnisse-sperren.sql` auch auf dem
-   Testserver für den Lese-Login ausführen (sperrt u. a. die ganze Tabelle). Dauerhaft: Tabelle in
-   `tools/rules.mjs` zu `CLEAR_TABLES` (der Sync braucht sie nicht), neu erzeugen, testen, auf der Testkopie
-   erneut anonymisieren, Stand neu sichern. Danach Regelliste auf weitere Schlüssel-Wert-Tabellen prüfen.
+1. ~~Testserver mit `/stand`, Stand sichern~~ (erledigt 2026-12-16: `/stand` war schon eingehängt, Prüfteil der
+   Anonymisierung ergab überall 0, Stand `20261216-2242_anonymisiert`, 17 DBs).
+2. ~~Lese-Login auf dem Testserver~~ (erledigt 2026-12-16): `malerHub-sync` mit `readonly-alle-dbs.sql` und
+   `readonly-geheimnisse-sperren.sql`. Passwort in `%USERPROFILE%\malerhub-winworker-test\sync-passwort.txt`.
+   Geprüft: nur `CONNECT`/`SELECT`/`VIEW …`, `UPDATE` (229), `CREATE TABLE` (262), Geheimnis-Spalte (230) und
+   `Einstellungen` (229) verweigert. Entwicklung und Claude greifen nur damit zu, nie als `sa`.
+   **Lücke (noch offen):** `Einstellungen.Einstellungen.sValue` (Schlüssel-Wert-Einstellungen, kann Zugangsdaten
+   enthalten) wird von der Anonymisierung nicht verändert. Für den Lese-Login ist die Tabelle gesperrt (siehe oben).
+   Dauerhaft: Tabelle in `tools/rules.mjs` zu `CLEAR_TABLES` (der Sync braucht sie nicht), neu erzeugen, testen,
+   auf der Testkopie erneut anonymisieren, Stand neu sichern. Danach Regelliste auf weitere Schlüssel-Wert-Tabellen prüfen.
 3. `readonly-geheimnisse-sperren.sql` auf dem Live-Server als Admin ausführen (erst `@apply = 0`, dann `1`).
-4. Gegen die anonymisierte Testkopie die offenen Fragen (Abschnitt 8) klären: Zeilenzahlen, Füllgrad, Codewerte
-   (`sPrjStatus`, `bAktiv`/`bArchiv`, `lKundenNr > 0` …), Artikelnummer bei Material.
-5. Feldzuordnung in `queries.ts` eintragen und gegen die Testkopie prüfen.
+   **Offen**, nur im Büro möglich.
+4. ~~Offene Fragen gegen die Testkopie~~ (erledigt 2026-12-16, Ergebnisse in Abschnitt 4 und 8).
+5. ~~Feldzuordnung in `queries.ts`~~ (erledigt 2026-12-16, Probelauf in Abschnitt 4).
+
+Danach:
+
+6. Offene Fragen aus Abschnitt 8 im Büro klären (Baustellenadresse, produktiver Mandant).
+7. Probelauf im Büro gegen die Live-DB (`--dry-run`, Lese-Login, `WINWORKER_SQL_DATABASE=WinWorker_Projekte_<Mandant>`).
+8. Start-Check gegen `Versionskontrolle` (Abschnitt 7).
 
 ## 10. Anonymisierte Testkopie
 
@@ -269,6 +289,9 @@ Ziel: gegen echte Strukturen und Mengen entwickeln, ohne echte Personendaten. Ab
   Probelauf ändert nichts, Daten/Tabellen/gelöschte DB zurück, offene Verbindung, Wiederherstellungsmodell bleibt,
   unbekannter Stand, kaputte `.bak`. Vorhandene Container einmal mit `testserver.ps1 -Recreate` neu anlegen, damit
   `/stand` eingehängt ist (DBs liegen im Volume und bleiben).
+  Der Stand `20261216-2242_anonymisiert` entstand **vor** dem Lese-Login: nach dem Zurücksetzen fehlen die
+  DB-Benutzer, dann `readonly-alle-dbs.sql` und `readonly-geheimnisse-sperren.sql` erneut ausführen (der Login
+  in `master` bleibt).
 
 - **Verfahren (Entscheidung 2026-12-16):** nur bekannte Personenspalten, per fester Regelliste
   (669 Spalten in 194 Tabellen, aus den DDL-Exporten erzeugt). Namen, Adressen, Windows-Benutzer, Rechner,
@@ -286,3 +309,6 @@ Ziel: gegen echte Strukturen und Mengen entwickeln, ohne echte Personendaten. Ab
 - **Danach:** Kopie nicht weitergeben, kein Backup der anonymisierten DB verteilen (gelöschte Inhalte können in
   Datendateien/Log liegen bleiben). Zugriff für MalerHub-Entwicklung nur per SQL mit Lese-Login.
 - Bei neuen WinWorker-Versionen: DDL neu exportieren und Regelliste prüfen (neue Spalten sind sonst nicht abgedeckt).
+  Abgleich 2026-12-17: Die Regeln aus dem DDL-Export und aus dem Server-Schema sind identisch (669 Spalten), es
+  fehlt keine Personenspalte. **Offen:** Die Regelliste wird noch aus dem DDL-Export erzeugt (`build-anonymize.mjs`).
+  Besser wäre das Schema der eingespielten DBs selbst (keine Extra-Datei). Umbau steht aus (Abschnitt 8).
