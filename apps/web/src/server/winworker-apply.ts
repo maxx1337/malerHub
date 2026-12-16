@@ -19,6 +19,8 @@ export type ApplySummary = {
   invalid: number;
   /** Fehlgeschlagene Übernahmen (Betrieb × Entität); nur die Fehlerart, keine Inhalte. */
   failed: string[];
+  /** Betriebe mit mindestens einer fehlgeschlagenen Übernahme (nur die Anzahl, für den Alarm). */
+  failedTenants: number;
 };
 
 const CHUNK = 500;
@@ -192,8 +194,10 @@ export async function runWinworkerApply(jobs: JobsDatabase, hooks: ApplyHooks = 
     deleted: 0,
     invalid: 0,
     failed: [],
+    failedTenants: 0,
   };
   for (const tenantId of tenantIds) {
+    let tenantFailed = false;
     // Kunden vor Baustellen; je Entität eine Transaktion (Stand entweder ganz oder gar nicht).
     for (const [entity, apply] of [
       ["customers", applyCustomers],
@@ -208,6 +212,7 @@ export async function runWinworkerApply(jobs: JobsDatabase, hooks: ApplyHooks = 
         deleted: 0,
         invalid: 0,
         failed: [],
+        failedTenants: 0,
       };
       try {
         await jobs.withTenant(tenantId, async (tx) => {
@@ -224,8 +229,10 @@ export async function runWinworkerApply(jobs: JobsDatabase, hooks: ApplyHooks = 
         summary.invalid += part.invalid;
       } catch (error) {
         summary.failed.push(errorName(error));
+        tenantFailed = true;
       }
     }
+    if (tenantFailed) summary.failedTenants += 1;
   }
   return summary;
 }

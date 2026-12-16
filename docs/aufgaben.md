@@ -60,7 +60,7 @@ Abarbeitbare Aufgaben aus der Architektur-Analyse vom 2026-12-15. Grundsatzentsc
 **Fertig, wenn:** Ergebnisse mit Datum und Geräteversion dokumentiert, gefundene Fehler als eigene Aufgaben eingetragen.
 
 ### A6 · Monitoring und Alarm für den Pilot 🔒
-**Status:** offen
+**Status:** in Arbeit (Code-Teil PR folgt; Monitoring-Server braucht Freigabe)
 **Warum:** Ohne Alarm fällt nicht auf, wenn Löschjobs oder die App ausfallen. Job-Fehler landen heute nur in `console.error` ([jobs.ts](../apps/web/src/server/jobs.ts)).
 **Umfang:**
 - **Uptime Kuma** selbst betrieben auf einem **eigenen kleinen Server** (nicht dem App-Server), Prüfung von `/api/health`, Alarm per ntfy oder Mail. (Neuer Server = Kosten → Freigabe.)

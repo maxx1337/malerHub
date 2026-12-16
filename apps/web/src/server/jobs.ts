@@ -5,6 +5,7 @@ import { runReportsTick } from "@/modules/reports/jobs";
 import { runCleanup } from "./cleanup-job";
 import { jobsDb, newJobQueue, type PgBoss } from "./db";
 import { serverEnv } from "./env";
+import { createJobMonitor, type JobRun, monitoredJob, unknownPingJobs } from "./job-monitor";
 import { mailer } from "./mail";
 import { webPushSender } from "./push";
 import { fileStorage } from "./storage";
@@ -23,6 +24,8 @@ export const QUEUES = {
 } as const;
 
 const TZ = "Europe/Berlin";
+/** Versuche nach dem ersten Fehlschlag (alle Queues), nur beim Anlegen der Queues; der Monitor liest es aus dem Job. */
+const RETRY_LIMIT = 3;
 const globalForJobs = globalThis as unknown as { __malerhubJobs?: Promise<PgBoss | null> };
 
 async function start(): Promise<PgBoss> {
@@ -32,20 +35,36 @@ async function start(): Promise<PgBoss> {
   boss.on("error", (error) => console.error(`Jobs: Fehler (${errorName(error)})`));
   await boss.start();
 
-  await boss.createQueue(QUEUES.licenseCheck, { policy: "singleton", retryLimit: 3, retryDelay: 60 });
-  await boss.createQueue(QUEUES.cleanup, { policy: "singleton", retryLimit: 3, retryDelay: 300 });
+  // Ping nach Erfolg, Alarm nach dem letzten gescheiterten Versuch (docs/operations.md).
+  const monitor = createJobMonitor({ pingUrls: env.JOB_PING_URLS, alertUrl: env.ALERT_WEBHOOK_URL });
+  const unknown = unknownPingJobs(env.JOB_PING_URLS ?? {}, Object.values(QUEUES));
+  if (unknown.length > 0) console.warn(`Jobs: JOB_PING_URLS nennt unbekannte Jobs (${unknown.join(", ")})`);
+  // Mit Metadaten: Versuch und Wiederholungslimit kommen vom Job selbst (gilt auch nach `updateQueue`).
+  const work = (name: string, run: JobRun) =>
+    boss.work(name, { includeMetadata: true }, monitoredJob(monitor, name, run));
+
+  await boss.createQueue(QUEUES.licenseCheck, {
+    policy: "singleton",
+    retryLimit: RETRY_LIMIT,
+    retryDelay: 60,
+  });
+  await boss.createQueue(QUEUES.cleanup, { policy: "singleton", retryLimit: RETRY_LIMIT, retryDelay: 300 });
   await boss.schedule(QUEUES.licenseCheck, "*/30 * * * *", null, { tz: TZ });
   // „stately“: höchstens ein wartender und ein laufender Job. Anstoßen während eines Laufs reiht genau
   // einen Folgelauf ein (z. B. Baustellen kommen kurz nach den Kunden), weiteres Anstoßen fällt weg.
-  await boss.createQueue(QUEUES.winworkerApply, { policy: "stately", retryLimit: 3, retryDelay: 60 });
+  await boss.createQueue(QUEUES.winworkerApply, {
+    policy: "stately",
+    retryLimit: RETRY_LIMIT,
+    retryDelay: 60,
+  });
   await boss.schedule(QUEUES.cleanup, "15 3 * * *", null, { tz: TZ });
   // Sicherheitsnetz; normalerweise stößt die Import-API die Übernahme direkt an.
   await boss.schedule(QUEUES.winworkerApply, "*/15 * * * *", null, { tz: TZ });
   // Meldungen: sofort nach jeder neuen Meldung (stately: kein Anstoßen geht verloren), sonst alle 15 min.
-  await boss.createQueue(QUEUES.reports, { policy: "stately", retryLimit: 3, retryDelay: 60 });
+  await boss.createQueue(QUEUES.reports, { policy: "stately", retryLimit: RETRY_LIMIT, retryDelay: 60 });
   await boss.schedule(QUEUES.reports, "*/15 * * * *", null, { tz: TZ });
 
-  await boss.work(QUEUES.licenseCheck, async () => {
+  await work(QUEUES.licenseCheck, async () => {
     const summary = await runLicenseCheckTick({
       jobs: jobsDb(),
       storage: fileStorage(),
@@ -58,14 +77,16 @@ async function start(): Promise<PgBoss> {
       `Jobs: Führerscheinkontrolle – ${summary.tenants} Betrieb(e), ${summary.created} neu, ${summary.pushed} Push, ${summary.mails} E-Mail(s), ${summary.photosDeleted} Foto(s), ${summary.resultsDeleted} alte Nachweis(e) gelöscht`,
     );
   });
-  await boss.work(QUEUES.cleanup, async () => {
+  await work(QUEUES.cleanup, async () => {
     const summary = await runCleanup(jobsDb());
     console.info(
       `Jobs: Aufräumen – ${summary.tenants} Betrieb(e), ${summary.sessions} Sitzung(en), ${summary.invitations} Einladung(en), ${summary.pushSubscriptions} Push-Abo(s), ${summary.auditEntries} Audit-Eintrag/Einträge gelöscht`,
     );
   });
-  await boss.work(QUEUES.winworkerApply, async () => {
+  await work(QUEUES.winworkerApply, async (outcome) => {
     const summary = await runWinworkerApply(jobsDb());
+    // Teilfehler: Der Job wiederholt nicht (andere Betriebe sind übernommen), deshalb eigener Alarm.
+    outcome.failedTenants = summary.failedTenants;
     if (summary.runs === 0 && summary.invalid === 0 && summary.failed.length === 0) return;
     console.info(
       `Jobs: WinWorker-Übernahme – ${summary.runs} Stand/Stände, ${summary.changed} geändert, ${summary.deactivated} Baustelle(n) inaktiv, ${summary.deleted} Kunde(n) gelöscht, ${summary.invalid} ungültig`,
@@ -77,7 +98,7 @@ async function start(): Promise<PgBoss> {
       );
     }
   });
-  await boss.work(QUEUES.reports, async () => {
+  await work(QUEUES.reports, async () => {
     const summary = await runReportsTick({ jobs: jobsDb(), storage: fileStorage(), push: webPushSender() });
     if (summary.notified === 0 && summary.deleted === 0 && summary.photosDeleted === 0) return;
     // Nur Anzahlen, keine Personen oder Inhalte.
