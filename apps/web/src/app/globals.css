@@ -17,3 +17,81 @@ body {
   font-size: 1.125rem;
   line-height: 1.5;
 }
+
+/* Installationsanleitung (components/install-guide*.tsx): reines CSS, bei „weniger Bewegung“ aus. */
+.guide-pulse {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: guide-pulse 1.6s ease-out infinite;
+}
+
+.guide-sheet {
+  animation: guide-sheet 4s ease-out infinite;
+}
+
+.guide-pop {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: guide-pop 2.4s ease-in-out infinite;
+}
+
+.guide-step {
+  animation: guide-in 0.5s ease-out both;
+  animation-delay: calc(var(--i, 0) * 120ms);
+}
+
+@keyframes guide-pulse {
+  from {
+    transform: scale(0.8);
+    opacity: 1;
+  }
+  to {
+    transform: scale(1.5);
+    opacity: 0;
+  }
+}
+
+@keyframes guide-sheet {
+  0% {
+    transform: translateY(36px);
+    opacity: 0;
+  }
+  20%,
+  100% {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@keyframes guide-pop {
+  0%,
+  100% {
+    transform: scale(1);
+  }
+  50% {
+    transform: scale(1.12);
+  }
+}
+
+@keyframes guide-in {
+  from {
+    transform: translateY(12px);
+    opacity: 0;
+  }
+  to {
+    transform: translateY(0);
+    opacity: 1;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .guide-pulse,
+  .guide-sheet,
+  .guide-pop,
+  .guide-step {
+    animation: none;
+  }
+  .guide-pulse {
+    display: none;
+  }
+}
