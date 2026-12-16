@@ -51,6 +51,16 @@ describe("Baustellen-Liste", () => {
     expect(list.map((s) => s.number)).toEqual(["10", "9", "8"]);
   });
 
+  it("Büro: Sortierung nach Spalte und Richtung, Aktive bleiben oben", async () => {
+    const ctx = seedContext("aOffice");
+    const numbers = async (opts: Parameters<typeof listSites>[2]) =>
+      (await listSites(t.app, ctx, { includeInactive: true, ...opts })).map((s) => s.number);
+    expect(await numbers({ sort: "number", descending: false })).toEqual(["9", "10", "8"]);
+    expect(await numbers({ sort: "name" })).toEqual(["10", "9", "8"]);
+    expect(await numbers({ sort: "name", descending: true })).toEqual(["9", "10", "8"]);
+    expect(await numbers({ sort: "city" })).toEqual(["10", "9", "8"]);
+  });
+
   it("Baustelle: nur aktive, nie Kundennamen – auch wenn inaktive verlangt werden", async () => {
     const list = await listSites(t.app, seedContext("aWorker1"), { includeInactive: true });
     expect(list.map((s) => [s.number, s.customerName])).toEqual([

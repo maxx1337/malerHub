@@ -1,9 +1,10 @@
 import { can } from "@malerhub/auth";
 import { auditLog, users, writeAudit } from "@malerhub/db";
-import { desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { DataTable, Td, Th } from "@/components/data-table";
 import { Page } from "@/components/page";
 import { Notice } from "@/components/ui";
 import { db } from "@/server/db";
@@ -40,7 +41,18 @@ const ENTITIES: Record<string, string> = {
 
 const PERSON_ENTITIES = ["user", "login"];
 
-export default async function AuditPage({ searchParams }: { searchParams: Promise<{ seite?: string }> }) {
+type Action = (typeof auditLog.$inferSelect)["action"];
+const isAction = (v: unknown): v is Action => typeof v === "string" && v in ACTIONS;
+const isEntity = (v: unknown): v is string => typeof v === "string" && v in ENTITIES;
+
+const formatTime = (d: Date) =>
+  `${d.toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" })} Uhr`;
+
+export default async function AuditPage({
+  searchParams,
+}: {
+  searchParams: Promise<{ seite?: string; aktion?: string; bereich?: string }>;
+}) {
   const { ctx } = await requireUser();
   if (!can(ctx, "audit.view")) {
     return (
@@ -49,13 +61,27 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
       </Page>
     );
   }
-  const page = Math.max(1, Math.min(1000, Number.parseInt((await searchParams).seite ?? "1", 10) || 1));
+  const params = await searchParams;
+  const page = Math.max(1, Math.min(1000, Number.parseInt(params.seite ?? "1", 10) || 1));
+  const action = isAction(params.aktion) ? params.aktion : undefined;
+  const entity = isEntity(params.bereich) ? params.bereich : undefined;
+  const pageHref = (n: number) => {
+    const q = new URLSearchParams();
+    if (action) q.set("aktion", action);
+    if (entity) q.set("bereich", entity);
+    q.set("seite", String(n));
+    return `/verwaltung/protokoll?${q}`;
+  };
   const actor = alias(users, "actor");
   const subject = alias(users, "subject");
 
   const rows = await db().withTenant(ctx, async (tx) => {
     // Auch das Ansehen des Protokolls wird protokolliert.
-    await writeAudit(tx, { action: "view", entityType: "audit_log", details: { page } });
+    await writeAudit(tx, {
+      action: "view",
+      entityType: "audit_log",
+      details: { page, ...(action && { filterAction: action }), ...(entity && { filterEntity: entity }) },
+    });
     return tx
       .select({
         id: auditLog.id,
@@ -72,6 +98,12 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         subject,
         sql`${auditLog.entityType} in ('user', 'login') and ${subject.id}::text = ${auditLog.entityId}`,
       )
+      .where(
+        and(
+          action ? eq(auditLog.action, action) : undefined,
+          entity ? eq(auditLog.entityType, entity) : undefined,
+        ),
+      )
       .orderBy(desc(auditLog.occurredAt), desc(auditLog.id))
       .limit(PAGE_SIZE + 1)
       .offset((page - 1) * PAGE_SIZE);
@@ -79,25 +111,66 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
   const hasMore = rows.length > PAGE_SIZE;
 
   return (
-    <Page title="Protokoll">
+    <Page title="Protokoll" wide>
       <Link href="/" className="-mt-4 text-base text-sky-800 underline">
         ← Zurück
       </Link>
       <p className="text-base text-neutral-700">
         Wer hat wann sensible Daten angesehen oder geändert. Nur für Admins sichtbar, ohne Inhalte.
       </p>
+      <search className="hidden lg:block">
+        <form method="get" className="flex flex-wrap items-end gap-3">
+          <label className="flex flex-col gap-1 text-base font-semibold">
+            Aktion
+            <select
+              name="aktion"
+              defaultValue={action ?? ""}
+              className="min-h-12 rounded-xl border-2 border-neutral-300 bg-white px-3 text-base font-normal"
+            >
+              <option value="">Alle</option>
+              {Object.entries(ACTIONS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <label className="flex flex-col gap-1 text-base font-semibold">
+            Bereich
+            <select
+              name="bereich"
+              defaultValue={entity ?? ""}
+              className="min-h-12 rounded-xl border-2 border-neutral-300 bg-white px-3 text-base font-normal"
+            >
+              <option value="">Alle</option>
+              {Object.entries(ENTITIES).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <button
+            type="submit"
+            className="min-h-12 rounded-xl bg-sky-800 px-5 text-base font-semibold text-white hover:bg-sky-900"
+          >
+            Filtern
+          </button>
+          {(action || entity) && (
+            <Link
+              href="/verwaltung/protokoll"
+              className="flex min-h-12 items-center text-base text-sky-800 underline"
+            >
+              Filter zurücksetzen
+            </Link>
+          )}
+        </form>
+      </search>
       {rows.length === 0 && <Notice>Keine Einträge.</Notice>}
-      <ol className="flex flex-col gap-2">
+      <ol className="flex flex-col gap-2 lg:hidden">
         {rows.slice(0, PAGE_SIZE).map((r) => (
           <li key={r.id} className="rounded-xl border-2 border-neutral-200 p-3">
-            <p className="text-base text-neutral-700">
-              {r.occurredAt.toLocaleString("de-DE", {
-                dateStyle: "short",
-                timeStyle: "short",
-                timeZone: "Europe/Berlin",
-              })}{" "}
-              Uhr
-            </p>
+            <p className="text-base text-neutral-700">{formatTime(r.occurredAt)}</p>
             <p className="text-lg">
               <strong>{r.actorName ?? (r.byOperator ? "Betreiber" : "Gelöschte Person oder System")}</strong>:{" "}
               {ENTITIES[r.entityType] ?? r.entityType}
@@ -107,10 +180,37 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
           </li>
         ))}
       </ol>
+      {rows.length > 0 && (
+        <DataTable label="Protokoll (Tabelle)">
+          <thead>
+            <tr>
+              <Th>Zeitpunkt</Th>
+              <Th>Wer</Th>
+              <Th>Bereich</Th>
+              <Th>Aktion</Th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.slice(0, PAGE_SIZE).map((r) => (
+              <tr key={r.id}>
+                <Td className="whitespace-nowrap">{formatTime(r.occurredAt)}</Td>
+                <Td className="font-semibold">
+                  {r.actorName ?? (r.byOperator ? "Betreiber" : "Gelöschte Person oder System")}
+                </Td>
+                <Td>
+                  {ENTITIES[r.entityType] ?? r.entityType}
+                  {PERSON_ENTITIES.includes(r.entityType) && ` (${r.subjectName ?? "gelöschte Person"})`}
+                </Td>
+                <Td className="whitespace-nowrap">{ACTIONS[r.action]}</Td>
+              </tr>
+            ))}
+          </tbody>
+        </DataTable>
+      )}
       <nav className="flex gap-3" aria-label="Seiten">
         {page > 1 && (
           <Link
-            href={`/verwaltung/protokoll?seite=${page - 1}`}
+            href={pageHref(page - 1)}
             className="flex min-h-14 flex-1 items-center justify-center rounded-xl border-2 border-neutral-300 text-lg font-semibold"
           >
             Neuere
@@ -118,7 +218,7 @@ export default async function AuditPage({ searchParams }: { searchParams: Promis
         )}
         {hasMore && (
           <Link
-            href={`/verwaltung/protokoll?seite=${page + 1}`}
+            href={pageHref(page + 1)}
             className="flex min-h-14 flex-1 items-center justify-center rounded-xl border-2 border-neutral-300 text-lg font-semibold"
           >
             Ältere
