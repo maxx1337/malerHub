@@ -1,11 +1,4 @@
-import {
-  AUDIT_LOG_RETENTION,
-  auditLog,
-  invitations,
-  pushSubscriptions,
-  sessions,
-  users,
-} from "@malerhub/db";
+import { AUDIT_LOG_RETENTION, auditLog, invitations, pushSubscriptions, sessions, users } from "@malerhub/db";
 import { and, eq, inArray, isNull, lt, sql } from "drizzle-orm";
 import { errorName } from "@/lib/error-name";
 import type { JobsDatabase } from "./db";
@@ -56,7 +49,12 @@ export async function runCleanup(jobs: JobsDatabase): Promise<CleanupSummary> {
           .delete(auditLog)
           .where(lt(auditLog.occurredAt, sql`now() - ${AUDIT_LOG_RETENTION}::interval`))
           .returning({ id: auditLog.id });
-        return { sessions: s.length, invitations: i.length, pushSubscriptions: p.length, auditEntries: a.length };
+        return {
+          sessions: s.length,
+          invitations: i.length,
+          pushSubscriptions: p.length,
+          auditEntries: a.length,
+        };
       });
       // Erst nach dem Commit zählen, damit ein abgebrochener Betrieb nicht mitgezählt wird.
       summary.sessions += counts.sessions;

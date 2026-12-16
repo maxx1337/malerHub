@@ -104,9 +104,9 @@ describe("Aufräum-Job", () => {
       expect(summary.tenants).toBe(2);
       expect(summary.auditEntries).toBe(1);
       expect(summary.sessions).toBe(1);
-      expect(await t.owner.select().from(auditLog).where(eq(auditLog.entityType, "cleanup-gesperrt"))).toEqual(
-        [],
-      );
+      expect(
+        await t.owner.select().from(auditLog).where(eq(auditLog.entityType, "cleanup-gesperrt")),
+      ).toEqual([]);
     } finally {
       await t.owner
         .update(tenants)
@@ -139,6 +139,8 @@ describe("Aufräum-Job", () => {
     } finally {
       errors.mockRestore();
     }
-    expect(await t.owner.select().from(auditLog).where(eq(auditLog.entityType, "cleanup-fehler"))).toEqual([]);
+    expect(await t.owner.select().from(auditLog).where(eq(auditLog.entityType, "cleanup-fehler"))).toEqual(
+      [],
+    );
   });
 });
