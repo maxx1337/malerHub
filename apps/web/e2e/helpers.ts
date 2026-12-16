@@ -73,7 +73,10 @@ export async function signInWithSession(context: BrowserContext, page: Page, ema
       // Der E2E-Server läuft im Produktionsmodus (`next start`): Cookie mit `__Secure-`-Präfix.
       name: "__Secure-malerhub.session_token",
       value: encodeURIComponent(`${token}.${signature}`),
-      url: baseURL,
+      // `domain`/`path` statt `url`: Mit einer http-Adresse lehnt Chrome im Android-Emulator ein
+      // `__Secure-`-Cookie beim Setzen ab („Invalid cookie fields“). Ohne `url` gilt es als von https gesetzt.
+      domain: new URL(baseURL).hostname,
+      path: "/",
       // Dauerhaft wie nach echter Anmeldung (übersteht auch einen Neustart des Browsers).
       expires: Math.floor(Date.now() / 1000) + 24 * 60 * 60,
       httpOnly: true,
