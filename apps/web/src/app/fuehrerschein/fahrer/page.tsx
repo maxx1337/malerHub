@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LiveRefresh } from "@/components/live-refresh";
-import { Page } from "@/components/ui";
+import { Page } from "@/components/page";
 import {
   DriverForm,
   RemoveDriverButton,

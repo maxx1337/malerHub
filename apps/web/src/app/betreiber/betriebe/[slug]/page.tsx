@@ -2,7 +2,8 @@ import { customDomainUrl, domainVerificationRecord } from "@malerhub/shared/cust
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { Button, Page } from "@/components/ui";
+import { Page } from "@/components/page";
+import { Button } from "@/components/ui";
 import { MODULES } from "@/modules/registry";
 import { serverEnv } from "@/server/env";
 import { requireOperator } from "@/server/operator";
@@ -45,7 +46,7 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
   const appUrl = domain?.verifiedAt ? customDomainUrl(defaultUrl, domain.hostname) : defaultUrl;
 
   return (
-    <Page title={tenant.name}>
+    <Page title={tenant.name} shell={false}>
       <Link href="/betreiber" className="-mt-4 text-base text-sky-800 underline">
         ← Alle Betriebe
       </Link>

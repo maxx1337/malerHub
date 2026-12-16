@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { Notice, Page } from "@/components/ui";
+import { Page } from "@/components/page";
+import { Notice } from "@/components/ui";
 import { getCurrentUser } from "@/server/session";
 import { MicrosoftLogin } from "./microsoft-login";
 import { PasskeyLogin } from "./passkey-login";
@@ -30,7 +31,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
   const tenantSlug = first(params.betrieb)?.slice(0, 100);
 
   return (
-    <Page title="Anmelden">
+    <Page title="Anmelden" shell={false}>
       {error && <Notice tone="error">{error}</Notice>}
       <p>
         Melden Sie sich mit Ihrem Handy an – mit Fingerabdruck, Gesicht oder Displaysperre. Ein Passwort gibt

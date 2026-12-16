@@ -1,7 +1,7 @@
 import { headers } from "next/headers";
 import Link from "next/link";
 import { InstallHint } from "@/components/install-hint";
-import { Page } from "@/components/ui";
+import { Page } from "@/components/page";
 import { detectPlatform } from "@/lib/device";
 import { vapidPublicKey } from "@/server/push";
 import { requireUser } from "@/server/session";

@@ -2,7 +2,7 @@ import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LiveRefresh } from "@/components/live-refresh";
-import { Page } from "@/components/ui";
+import { Page } from "@/components/page";
 import { MyCheck } from "@/modules/license-check/components/my-check";
 import { MODULE_ID } from "@/modules/license-check/domain";
 import { myCheck } from "@/modules/license-check/service";

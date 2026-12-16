@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { Page } from "@/components/ui";
+import { Page } from "@/components/page";
 import { ApproveForm, RejectForm } from "@/modules/license-check/components/review-forms";
 import { LICENSE_CLASSES, MODULE_ID, today } from "@/modules/license-check/domain";
 import { reviewData } from "@/modules/license-check/service";

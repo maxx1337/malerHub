@@ -29,15 +29,6 @@ export function LinkButton({
   return <a className={cn(base, variants[variant], className)} {...props} />;
 }
 
-export function Page({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <main className="mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-5 py-8">
-      <h1 className="text-3xl font-bold tracking-tight">{title}</h1>
-      {children}
-    </main>
-  );
-}
-
 export function Notice({
   tone = "info",
   children,
