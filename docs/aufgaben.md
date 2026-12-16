@@ -47,7 +47,7 @@ Abarbeitbare Aufgaben aus der Architektur-Analyse vom 2026-12-15. Grundsatzentsc
 **Fertig, wenn:** RLS-Test (App darf nicht löschen, Job nur Alte, nur im eigenen Betrieb), Job-Test, `pnpm db:generate` ohne weitere Migration. Frist mit Datenschutzbeauftragtem bestätigt.
 
 ### A4 · Outbox: fremde Einträge (409) nicht endlos wiederholen
-**Status:** offen
+**Status:** erledigt (PR folgt)
 **Warum:** 409 („Foto gehört zu anderer Anmeldung“) steht in `RETRY_STATUS` ([outbox.ts](../apps/web/src/lib/outbox/outbox.ts)). Läuft die Sitzung ab und meldet sich jemand anderes an, bleiben fremde Einträge für immer „wartend“; das Banner in [pwa-client.tsx](../apps/web/src/components/pwa-client.tsx) zählt sie mit.
 **Umfang:** Einträge anderer Personen beim Senden überspringen (nicht senden, nicht zählen); nach Rückkehr der ursprünglichen Person weiter senden. Banner zählt nur eigene Einträge.
 **Fertig, wenn:** Unit-Test für Personenwechsel auf einem Gerät schlägt vorher fehl, danach grün.
