@@ -31,7 +31,19 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck -x infra/scripts/*.sh infra/test/*.sh infra/postgres/bin/* infra/postgres/initdb/*.sh
+      - run: shellcheck -x infra/scripts/*.sh infra/test/*.sh infra/postgres/bin/* infra/postgres/initdb/*.sh infra/monitoring/*.sh
+
+  monitoring:
+    name: Monitoring-Server (Compose, Caddyfile)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compose-Datei mit .env.example gültig
+        run: docker compose -f infra/monitoring/compose.yaml --env-file infra/monitoring/.env.example config --quiet
+      - name: Caddyfile gültig
+        run: >-
+          docker compose -f infra/monitoring/compose.yaml --env-file infra/monitoring/.env.example
+          run --rm --no-deps caddy caddy validate --config /etc/caddy/Caddyfile --adapter caddyfile
 
   smoke:
     name: Stack, Backup und Restore-Test (Docker)

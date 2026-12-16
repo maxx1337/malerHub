@@ -98,26 +98,7 @@ Drei Signale, alle ohne Personendaten, ohne Mandantennamen und ohne Fehlertexte:
 
 ### Einrichtung
 
-Voraussetzung: eigener kleiner Server, **nicht** der App-Server (fällt der aus, muss der Alarm trotzdem kommen). Neuer Server = Kosten, vorher freigeben lassen.
-
-1. Kleinster Hetzner-Cloud-Server (Standort Deutschland), Docker, Firewall nur 22 (Admin-IPs) und 443. Uptime Kuma (Image `louislam/uptime-kuma`) und ntfy (Image `binwiederhier/ntfy`, Topics mit Zugriffsschutz) hinter Caddy mit HTTPS, eigener Subdomain, Anmeldung mit starkem Passwort und 2FA.
-2. **Benachrichtigung** in Uptime Kuma einrichten: ntfy (App auf dem Handy des Betreibers) oder SMTP. Keine Dienste außerhalb der EU ohne AV-Vertrag; Texte enthalten ohnehin nur Job-Namen.
-3. **HTTP-Monitor** „MalerHub App“: `https://<domain>/api/health`, alle 60 s, Schlüsselwort `"status":"ok"`, Alarm nach 3 Fehlversuchen. Zertifikatsablauf-Warnung einschalten.
-4. **Push-Monitore** je Job, Intervall = Takt + Puffer:
-
-   | Job (`queue-name`) | Takt | Intervall im Monitor |
-   |---|---|---|
-   | `license-check-tick` | alle 30 min | 40 min |
-   | `winworker-apply` | alle 15 min (plus nach jedem Import) | 20 min |
-   | `reports-tick` | alle 15 min (plus nach jeder Meldung) | 20 min |
-   | `cleanup-daily` | täglich 03:15 | 25 h |
-
-   Push-URLs der Monitore (`https://kuma.example.de/api/push/<token>?status=up&msg=OK`) in `infra/app.env` eintragen:
-   `JOB_PING_URLS=license-check-tick=https://…,winworker-apply=https://…,reports-tick=https://…,cleanup-daily=https://…`
-5. **Alarm-Webhook:** ntfy-Topic (z. B. `https://ntfy.example.de/malerhub-alarm`, mit Zugriffstoken in der URL oder Topic nur für den Betreiber) als `ALERT_WEBHOOK_URL` in `infra/.env`. Gilt dann auch für Backup-Fehler.
-6. Deployen (`infra/scripts/deploy.sh`). Prüfen: Nach dem nächsten Lauf werden die Push-Monitore grün; `docker compose logs web | grep "Jobs:"` zeigt keine Warnung zu `JOB_PING_URLS`. Test-Alarm: `curl -fsS -H 'Content-Type: text/plain' --data 'MalerHub: Test' "$ALERT_WEBHOOK_URL"`.
-
-Ein Token gehört nicht in Tickets oder Chats; bei Verdacht im Monitor neu erzeugen und `app.env` anpassen.
+Uptime Kuma und ntfy laufen auf einem eigenen Monitoring-Server: siehe [„Monitoring-Server einrichten“](#monitoring-server-einrichten) unten ([ADR 0027](adr/0027-monitoring-uptime-kuma.md)).
 
 ### Reaktion auf Alarme
 
@@ -131,6 +112,67 @@ Ein Token gehört nicht in Tickets oder Chats; bei Verdacht im Monitor neu erzeu
 | Backup-Alarm | siehe [backup.md](backup.md). |
 
 Der Ping von `winworker-apply` zeigt nur, dass der Job läuft, nicht dass der Sync-Dienst im Büro Daten schickt. Ob neue Stände ankommen, zeigt die Seite „WinWorker-Importe“.
+
+Fällt der Monitoring-Server selbst aus, kommt kein Alarm. Deshalb einmal pro Woche kurz `https://<MONITOR_DOMAIN>` öffnen (alle Monitore grün?) und Hetzner-Statusmails für beide Server abonnieren.
+
+## Monitoring-Server einrichten
+
+Eigener kleiner Server, **nicht** der App-Server: Fällt der App-Server aus, muss der Alarm trotzdem kommen. Alles liegt in `infra/monitoring/` ([ADR 0027](adr/0027-monitoring-uptime-kuma.md)).
+
+```
+App-Server ─443─> caddy ──> uptime-kuma   (Oberfläche, Push-URLs der Jobs, prüft /api/health)
+                        └─> ntfy          (ALERT_WEBHOOK_URL, Benachrichtigungen ans Handy)
+```
+
+| Dienst | Image | Härtung |
+|---|---|---|
+| `caddy` | `caddy:2.11.9` (Digest fest) | HTTPS, HSTS wie App-Stack, keine Zugriffslogs, `cap_drop: ALL` + `NET_BIND_SERVICE` |
+| `uptime-kuma` | `louislam/uptime-kuma:2.5.13-slim-rootless` (Digest fest) | läuft als `node`, Dateisystem schreibgeschützt (außer Volume `kuma_data`), `cap_drop: ALL`, kein veröffentlichter Port |
+| `ntfy` | `binwiederhier/ntfy:v2.38.4` (Digest fest) | Zugriff nur mit Konto/Token (`deny-all`), keine Registrierung, keine Anhänge, schreibgeschützt (außer `ntfy_data`), `cap_drop: ALL`, kein veröffentlichter Port |
+
+Alle mit `no-new-privileges`. Updates: neuen Tag prüfen (Kuma nur stabile 2.x, keine Beta), Digest mit `docker buildx imagetools inspect <image>:<tag>` in `compose.yaml` eintragen, per PR. CI (Workflow „Infra“) prüft Compose-Datei, Caddyfile und `backup.sh`.
+
+1. **Server bestellen** (Kosten, Freigabe liegt vor): Hetzner Cloud, kleinster Typ mit Shared vCPU (amd64 oder Arm, die Images gibt es für beide), Standort `fsn1` oder `nbg1` (gern ein anderer als der App-Server), Ubuntu LTS, nur SSH-Schlüssel. Hetzner-Backups nicht nötig (eigenes Backup, Schritt 9).
+2. **Cloud-Firewall** (Hetzner, nicht `ufw`): eingehend nur TCP 22 (nur feste Admin-IPs), TCP 80 (Zertifikat), TCP 443, UDP 443. Keine weiteren Ports.
+3. **SSH und Pakete:** wie beim App-Server (Schritt 3 und 4 in „Server einrichten“): nur Schlüssel, `PasswordAuthentication no`, `PermitRootLogin no`, `unattended-upgrades`, Zeitzone `Europe/Berlin`, Docker Engine + Compose-Plugin, `git`. Repo nach `/opt/malerhub` klonen (Deploy-Key, nur lesend); genutzt wird nur `infra/monitoring/`.
+4. **DNS:** A/AAAA-Records für zwei Subdomains auf den Monitoring-Server, z. B. `status.example.test` (Uptime Kuma) und `ntfy.example.test` (ntfy).
+5. **Konfiguration und Start:**
+   ```bash
+   cd /opt/malerhub/infra/monitoring
+   cp .env.example .env && chmod 600 .env   # MONITOR_DOMAIN, NTFY_DOMAIN, ACME_EMAIL
+   docker compose up -d && docker compose ps
+   ```
+6. **ntfy-Konten** (Topic `malerhub-alarm`, Passwort wird abgefragt):
+   ```bash
+   docker compose exec ntfy ntfy user add betreiber             # Handy: nur lesen
+   docker compose exec ntfy ntfy access betreiber malerhub-alarm ro
+   docker compose exec ntfy ntfy user add melder                # App-Server und Uptime Kuma: nur schreiben
+   docker compose exec ntfy ntfy access melder malerhub-alarm wo
+   docker compose exec ntfy ntfy token add melder               # gibt tk_… aus
+   ```
+   ntfy-App auf dem Handy des Betreibers: eigener Server `https://<NTFY_DOMAIN>`, Konto `betreiber`, Topic `malerhub-alarm` abonnieren. Android braucht nichts weiter. iPhone: Sofort-Benachrichtigungen für eigene Server laufen nur über das Weiterleiten an ntfy.sh (`NTFY_UPSTREAM_BASE_URL`, überträgt nur Topic-Hash und Nachrichten-ID). Das ist ein externer Dienst und erst nach Rückfrage einzuschalten; sonst Benachrichtigung per Mail (Schritt 7).
+7. **Uptime Kuma** (`https://<MONITOR_DOMAIN>`): beim ersten Aufruf sofort Admin-Konto anlegen (starkes Passwort), danach unter Einstellungen → Sicherheit 2FA einschalten. Datenbank: SQLite (ist vorgegeben).
+   - **Benachrichtigung** (Einstellungen → Benachrichtigungen, „Standard für neue Monitore“): Typ ntfy, Server `https://<NTFY_DOMAIN>`, Topic `malerhub-alarm`, Authentifizierung per Zugriffstoken des Kontos `melder`. Alternativ oder zusätzlich SMTP (Postfach des Betreibers, Port 587 mit STARTTLS). Keine Dienste außerhalb der EU ohne AV-Vertrag.
+   - **HTTP-Monitor** „MalerHub App“: Typ „HTTP(s) - Schlüsselwort“, `https://<MALERHUB_DOMAIN>/api/health`, Schlüsselwort `"status":"ok"`, alle 60 s, Wiederholungen 2 (Alarm nach 3 Fehlversuchen), Zertifikatsablauf-Benachrichtigung an.
+   - **Push-Monitore** je Job (Typ „Push“), Name = Queue-Name aus `apps/web/src/server/jobs.ts` (`QUEUES`), Intervall = Takt + Puffer:
+
+     | Job (`queue-name`) | Takt | Intervall im Monitor |
+     |---|---|---|
+     | `license-check-tick` | alle 30 min | 40 min |
+     | `winworker-apply` | alle 15 min (plus nach jedem Import) | 20 min |
+     | `reports-tick` | alle 15 min (plus nach jeder Meldung) | 20 min |
+     | `cleanup-daily` | täglich 03:15 | 25 h |
+
+     Uptime Kuma zeigt je Monitor die Push-URL (`https://<MONITOR_DOMAIN>/api/push/<token>?status=up&msg=OK&ping=`).
+8. **App-Server verbinden** (dort, nicht auf dem Monitoring-Server):
+   - `infra/app.env`: `JOB_PING_URLS=license-check-tick=https://…,winworker-apply=https://…,reports-tick=https://…,cleanup-daily=https://…` (die vier Push-URLs).
+   - `infra/.env`: `ALERT_WEBHOOK_URL=https://<NTFY_DOMAIN>/malerhub-alarm?auth=<wert>` mit `<wert>` aus `printf 'Bearer %s' 'tk_…' | base64 -w0 | tr '+/' '-_' | tr -d '='` (Token des Kontos `melder`). Gilt für Job- und Backup-Alarme.
+   - Deployen (`infra/scripts/deploy.sh`). Prüfen: Test-Alarm `curl -fsS -H 'Content-Type: text/plain' --data 'MalerHub: Test' "$ALERT_WEBHOOK_URL"` kommt auf dem Handy an; nach dem nächsten Lauf werden die Push-Monitore grün; `docker compose logs web | grep "Jobs:"` zeigt keine Warnung zu `JOB_PING_URLS`.
+9. **Backup:** `infra/monitoring/backup.sh` stoppt Uptime Kuma und ntfy kurz, sichert beide SQLite-Volumes als `tar.gz` nach `/var/backups/malerhub-monitoring` (nur root lesbar, 14 Tage) und startet sie wieder. Täglich per root-Crontab, außerhalb der Job-Zeiten: `40 4 * * * /opt/malerhub/infra/monitoring/backup.sh >/dev/null`. Gelegentlich das neueste Archiv per `scp` auf einen Admin-Rechner holen (enthält Tokens, verschlüsselt ablegen). Wiederherstellen: `docker compose down && docker volume rm malerhub-monitoring_kuma_data malerhub-monitoring_ntfy_data`, dann `docker compose run --rm -T --no-deps --entrypoint tar uptime-kuma -xzf - -C /app/data < kuma-….tar.gz` und `docker compose run --rm -T --no-deps --entrypoint tar ntfy -xzf - -C /var/lib/ntfy < ntfy-….tar.gz`, danach `docker compose up -d`. Geht beides verloren: Server neu aufsetzen, Monitore neu anlegen und die neuen URLs auf dem App-Server eintragen (Schritt 7 und 8).
+
+**Datenschutz:** Monitore und Alarme enthalten keine Personendaten: Monitor-Namen nur Job- oder Dienstnamen, keine Betriebsnamen, keine Status-Seite öffentlich. Die App schickt nur Job-Name, Zeitpunkt und Anzahlen (siehe oben). Caddy schreibt keine Zugriffslogs. Tokens (Push-URLs, ntfy) gehören nicht in Tickets oder Chats; bei Verdacht im Monitor bzw. mit `ntfy token remove` neu erzeugen und `app.env`/`.env` anpassen.
+
+**Reaktion bei Alarm:** siehe „Reaktion auf Alarme“ oben. Meldet Uptime Kuma alle Monitore gleichzeitig rot, zuerst den Monitoring-Server prüfen (`docker compose ps`, ausgehendes Netz).
 
 ## Lokal testen
 
