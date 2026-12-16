@@ -2,6 +2,21 @@
 
 Protokoll zum Abhaken auf echten Handys (Aufgabe A5 in [aufgaben.md](aufgaben.md)). Was Playwright nicht kann (echte Push-Zustellung, Kamera-Erlaubnis, Home-Bildschirm, App beenden), wird hier von Hand geprüft. Automatische Tests: [testing.md](testing.md).
 
+## Was schon automatisch läuft
+
+Diese Abläufe prüft die CI bei jedem Pull Request auf simuliertem Android (Chromium) und iPhone (WebKit), nachts zusätzlich mit echtem Chrome im Android-Emulator. Die Gerätetests unten ersetzen sie nicht: Simulation ist kein iOS, kein Home-Bildschirm und kein echter Flugmodus.
+
+| Ablauf | Android simuliert | iPhone simuliert | Chrome im Emulator (nachts) | Gerätetest bleibt nötig für |
+|---|---|---|---|---|
+| Kaltstart ohne Netz, Meldung erfassen, kommt genau einmal an (G9) | ja | ja | ja | Start über das Symbol, echter Flugmodus |
+| Meldung ohne Netz wartet, wird online gesendet (Teil von G3) | ja | ja | ja | App wegwischen, Handy-Neustart, Foto |
+| Meldung mit Foto (simulierte Kamera) | ja | nein | nein | Kamera-Erlaubnis (G2, G7) |
+| Abmelden löscht die Daten für die Erfassung ohne Netz (Teil von G10) | ja | ja | nein | Warnung mit wartendem Foto |
+| Abgelaufene Sitzung: nichts senden, nach Anmeldung genau einmal (Teil von G11) | ja | ja | nein | Personenwechsel mit Sperren/Entsperren |
+| Offline-Seite und Hinweis ohne Netz | ja | ja | nein | |
+| Anmeldung mit Passkey | ja (virtuell) | nein | nein | Face ID / Fingerabdruck (G1, G5) |
+| Push | nur das Angebot | nein | nein | Zustellung (G4, G6) |
+
 ## Vorbereitung
 
 - **Testumgebung mit HTTPS** und Produktions-Build: Service Worker, Passkeys, Kamera und Push gehen nur über HTTPS (nicht über `http://<IP>:3000`), der Service Worker nur im Produktions-Build. Nie die Produktion eines Betriebs nutzen.

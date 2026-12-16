@@ -4,7 +4,8 @@
 |---|---|---|---|
 | Unit/Integration | Vitest | `pnpm test` | PGlite im Speicher, frisch pro Testdatei |
 | DB gegen echtes Postgres | Vitest | `TEST_DATABASE_URL=postgres://… pnpm test:pg` | eigene DB pro Testdatei, wird danach gelöscht |
-| E2E | Playwright (Android-Viewport „Pixel 7“) | `pnpm e2e` | PGlite-Socket-Server (`.pgdata-e2e`) |
+| E2E | Playwright, Projekte `android` („Pixel 7“, Chromium) und `iphone` („iPhone 15“, WebKit) | `pnpm e2e` (ein Projekt: `pnpm e2e --project=iphone`) | PGlite-Socket-Server (`.pgdata-e2e`) |
+| E2E im Android-Emulator | Playwright `_android`, echtes Chrome | nur CI, nachts (`.github/workflows/android-emulator.yml`) | wie E2E |
 
 ## DB-Tests schreiben
 
@@ -48,7 +49,21 @@ Der Strukturtest in `packages/db/test/rls.test.ts` schlägt fehl, wenn eine neue
 - RLS: `packages/db/test/push-subscriptions.rls.test.ts`.
 - E2E `apps/web/e2e/pwa.spec.ts`: Manifest/Icons/`sw.js`, Offline-Seite und Hinweis (`context.setOffline`), Kamera mit simuliertem Testbild (Chromium `--use-fake-device-for-media-stream`, in `playwright.config.ts`), Angebot „Benachrichtigungen einschalten“ (VAPID-Schlüssel werden pro Lauf erzeugt; E2E nutzt `channel: "chromium"`, weil die Headless-Shell Benachrichtigungen immer als blockiert meldet). Echte Zustellung von Push ist im Headless-Browser nicht testbar → manuell auf Android/iPhone prüfen, Protokoll: [geraetetests.md](geraetetests.md).
 - E2E `apps/web/e2e/offline-erfassung.spec.ts` ([ADR 0026](adr/0026-offline-erfassung.md)): einmal online „Meldungen“ öffnen, App ohne Netz neu starten, Meldung erfassen, online → genau eine Meldung; Abmelden löscht die lokalen Daten. **Pflicht bei Änderungen an `sw.js` und der Erfassungsseite.** Unit-Tests der lokalen Daten: `src/modules/reports/offline-store.test.ts`.
-- Login-Helfer für E2E: `e2e/helpers.ts` (`signInWithInvite`). Betreiber-Skripte starten die Helfer über `scripts/pnpm-command.ts` (auch unter Windows).
+- Login-Helfer für E2E: `e2e/helpers.ts` (`signInWithInvite`, `signIn` wählt je Browser). Betreiber-Skripte starten die Helfer über `scripts/pnpm-command.ts` (auch unter Windows).
+
+## Simulierte Geräte und Emulator
+
+| Projekt | Browser | Was läuft | Wo |
+|---|---|---|---|
+| `android` | Chromium, „Pixel 7“ | alle Specs außer `android-emulator.spec.ts` | jede CI (`ci.yml`), lokal |
+| `iphone` | WebKit, „iPhone 15“ | `smoke`, `meldungen` (ohne Foto), `offline-erfassung`, `pwa` (ohne Kamera) | jede CI (`ci.yml`), lokal |
+| `android-emulator` | Chrome im Android-Emulator (API 34, `google_apis`) | `android-emulator.spec.ts`: Kaltstart ohne Netz, Meldung erfassen, online genau einmal | nachts und von Hand (`android-emulator.yml`), nur mit `E2E_ANDROID_EMULATOR=1` |
+
+- **Anmeldung ohne Passkey:** Virtuelle Passkeys (CDP `WebAuthn`) gibt es nur in Chromium. In WebKit und im Emulator legt `signInWithSession` (`e2e/helpers.ts`) eine Sitzung direkt in der DB an und setzt das signierte Cookie `__Secure-malerhub.session_token` (der E2E-Server läuft mit `next start`, also im Produktionsmodus; Geheimnis `E2E_AUTH_SECRET` aus `e2e/phones.ts`). Das ist reine Testvorbereitung, die App hat keinen solchen Zugang. Den Passkey-Ablauf selbst prüft nur `android` (`auth.spec.ts`, `operator.spec.ts`).
+- **Kamera:** Das simulierte Testbild (`--use-fake-device-for-media-stream`) gibt es nur in Chromium. Tests mit Kamera tragen den Tag `@kamera` und laufen nicht im Projekt `iphone` (`grepInvert`).
+- **Service Worker in WebKit:** Playwright-WebKit unterstützt Service Worker, Cache und IndexedDB; Offline-Seite und Kaltstart ohne Netz laufen deshalb auch im Projekt `iphone` (lokal unter Windows und in der CI unter Linux). Das ist WebKit, nicht Safari auf iOS: Speicherlöschung nach Tagen, Home-Bildschirm-Modus und Push bleiben Gerätetests.
+- **Emulator:** `reactivecircus/android-emulator-runner` startet den Emulator, `adb reverse tcp:3100 tcp:3100` macht die App im Emulator unter `localhost` erreichbar. Playwright startet Chrome im Emulator neu (echter Kaltstart mit gleichem Profil). „Ohne Netz“ kommt aus der Netzwerk-Emulation von Chrome, denn ein Flugmodus würde den adb-Tunnel nicht trennen. Der Workflow läuft nicht bei Pull Requests: ein Fehler macht nur den nächtlichen Lauf rot. GitHub schaltet geplante Workflows nach 60 Tagen ohne Aktivität im Repo ab; dann unter „Actions“ wieder einschalten. Lokal nur mit Android-SDK und laufendem Emulator: `E2E_ANDROID_EMULATOR=1 pnpm e2e --project=android-emulator`.
+- **Nur auf echten Geräten** ([geraetetests.md](geraetetests.md)): Push-Zustellung, Kamera-Erlaubnis, Installation auf Home-Bildschirm/Startbildschirm, App wegwischen und Handy-Neustart, Speicherverhalten von iOS über Tage, echter Flugmodus.
 
 ## Seed
 
@@ -56,7 +71,7 @@ Zwei Mandanten (`a`, `b`), alle Rollen, feste UUIDs (`SEED`). Nur erfundene Date
 
 ## E2E lokal
 
-Playwright installiert Browser über `pnpm --filter @malerhub/web exec playwright install chromium`. Ist ein Chromium schon vorhanden: `PLAYWRIGHT_CHROMIUM_PATH=/pfad/zu/chrome pnpm e2e`.
+Playwright installiert Browser über `pnpm --filter @malerhub/web exec playwright install chromium webkit`. Ist ein Chromium schon vorhanden: `PLAYWRIGHT_CHROMIUM_PATH=/pfad/zu/chrome pnpm e2e` (gilt nur für das Projekt `android`). E2E über `pnpm e2e` starten (nicht `pnpm exec playwright`): Die Helfer rufen pnpm-Skripte auf und brauchen unter Windows den Aufruf über ein pnpm-Skript.
 
 ## Jobs und Module
 
