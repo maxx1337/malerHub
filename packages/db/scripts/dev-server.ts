@@ -23,10 +23,20 @@ const server = new PGLiteSocketServer({ db: pg, port, host: "127.0.0.1", maxConn
 await server.start();
 console.log(`PGlite läuft: postgres://postgres:postgres@127.0.0.1:${port}/postgres (Daten: ${dataDir})`);
 
+// Sauber schließen ist Pflicht: ohne pg.close() fehlt in .pgdata der Checkpoint und PGlite startet nicht mehr.
+let stopping = false;
 const shutdown = async () => {
+  if (stopping) return;
+  stopping = true;
   await server.stop();
   await pg.close();
   process.exit(0);
 };
 process.on("SIGINT", shutdown);
 process.on("SIGTERM", shutdown);
+// `pnpm dev` (scripts/dev.ts) beendet den Server über das Schließen von stdin. Unter Windows gibt es
+// kein SIGTERM an Kindprozesse. Nur auf Anforderung, sonst würde ein Start ohne stdin sofort enden.
+if (process.env.PGLITE_STOP_ON_STDIN_END === "1") {
+  process.stdin.on("end", shutdown);
+  process.stdin.resume();
+}
