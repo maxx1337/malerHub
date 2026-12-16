@@ -1,7 +1,8 @@
 import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { LinkButton, Notice, Page } from "@/components/ui";
+import { Page } from "@/components/page";
+import { LinkButton, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { formatDay, MODULE_ID, STATE_LABEL } from "@/modules/license-check/domain";
 import { type OverviewRow, overview } from "@/modules/license-check/service";

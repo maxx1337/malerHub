@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Page } from "@/components/ui";
+import { Page } from "@/components/page";
 import { InviteSetup } from "./invite-setup";
 
 export const metadata: Metadata = {
@@ -10,7 +10,7 @@ export const metadata: Metadata = {
 
 export default function InvitePage() {
   return (
-    <Page title="Zugang einrichten">
+    <Page title="Zugang einrichten" shell={false}>
       <InviteSetup />
     </Page>
   );

@@ -4,7 +4,8 @@ import { desc, eq, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/pg-core";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Notice, Page } from "@/components/ui";
+import { Page } from "@/components/page";
+import { Notice } from "@/components/ui";
 import { db } from "@/server/db";
 import { requireUser } from "@/server/session";
 

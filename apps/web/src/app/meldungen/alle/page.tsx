@@ -1,7 +1,8 @@
 import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Notice, Page } from "@/components/ui";
+import { Page } from "@/components/page";
+import { Notice } from "@/components/ui";
 import { ReportCard } from "@/modules/reports/components/report-card";
 import { StatusButton } from "@/modules/reports/components/status-button";
 import { DONE_RETENTION_DAYS, MODULE_ID } from "@/modules/reports/domain";

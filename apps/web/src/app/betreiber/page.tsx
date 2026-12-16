@@ -1,6 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Page } from "@/components/ui";
+import { Page } from "@/components/page";
 import { requireOperator } from "@/server/operator";
 import { createTenantAction } from "./actions";
 import { Field, OperatorForm } from "./operator-form";
@@ -12,7 +12,7 @@ export default async function OperatorHome() {
   const operator = await requireOperator();
   const tenants = await operator.db.listTenants(operator.id);
   return (
-    <Page title="Betriebe">
+    <Page title="Betriebe" shell={false}>
       <p className="text-base text-neutral-700">Angemeldet als Betreiber: {operator.displayName}</p>
       <ul className="flex flex-col gap-3">
         {tenants.map((t) => (
