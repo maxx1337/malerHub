@@ -4,6 +4,10 @@ import { addVirtualAuthenticator, ownerSql, runPnpm } from "./helpers";
 
 const dbPort = Number(process.env.E2E_DB_PORT ?? 54330);
 
+// Eigene Test-IP: Better Auth zählt das Einladungs-Limit (10 je 5 min und IP) über alle Adressen
+// gemeinsam (App, Betreiber, eigene Domain). So bleibt es für die übrigen E2E-Tests frei.
+test.use({ extraHTTPHeaders: { "x-forwarded-for": "192.0.2.40" } });
+
 /** Betreiber per Kommandozeile anlegen (wie in Produktion), Einladungslink zurück. */
 function newOperator(operatorUrl: string): string {
   const out = runPnpm(["--silent", "--filter", "@malerhub/auth", "operator", "--new", "E2E Betreiber"], {
