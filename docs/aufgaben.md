@@ -21,7 +21,7 @@ Abarbeitbare Aufgaben aus der Architektur-Analyse vom 2026-12-15. Grundsatzentsc
 ## Phase 1 – vor/im Pilotbetrieb
 
 ### A1 · ADR: Offline-Erfassung von Meldungen 🔒
-**Status:** offen
+**Status:** erledigt (PR #25): [ADR 0026](adr/0026-offline-erfassung.md) angenommen
 **Warum:** Der Service Worker cacht keine Seiten ([sw.js](../apps/web/public/sw.js), Navigation → `offline.html`). Wer die App ohne Netz öffnet, kann keine Meldung erfassen. Die Lösung weicht von [ADR 0017](adr/0017-pwa-offline-push.md) („keine Seiten/Daten im Cache“) ab.
 **Umfang:** ADR 0026 schreiben und freigeben lassen. Inhalt:
 - Statische Erfassungsseite (z. B. `/meldungen/neu`) ohne Serverdaten, vom Service Worker vorab gespeichert; ohne Netz wird sie statt `offline.html` gezeigt.
@@ -30,7 +30,7 @@ Abarbeitbare Aufgaben aus der Architektur-Analyse vom 2026-12-15. Grundsatzentsc
 **Fertig, wenn:** ADR angenommen, [ADR 0017](adr/0017-pwa-offline-push.md) und [privacy.md](privacy.md) verweisen darauf.
 
 ### A2 · Offline-Erfassung umsetzen
-**Status:** offen · **Voraussetzung:** A1
+**Status:** erledigt (PR #27) · **Voraussetzung:** A1
 **Umfang:**
 - Erfassungsseite als Client-Komponente, die nur aus IndexedDB liest; vorhandenes `ReportForm` wiederverwenden ([report-form.tsx](../apps/web/src/modules/reports/components/report-form.tsx)).
 - Baustellenliste + `ownerId` beim Online-Aufruf von `/meldungen` lokal ablegen; `clearOutbox`-Pfad beim Abmelden erweitern.
@@ -47,7 +47,7 @@ Abarbeitbare Aufgaben aus der Architektur-Analyse vom 2026-12-15. Grundsatzentsc
 **Fertig, wenn:** RLS-Test (App darf nicht löschen, Job nur Alte, nur im eigenen Betrieb), Job-Test, `pnpm db:generate` ohne weitere Migration. Frist mit Datenschutzbeauftragtem bestätigt.
 
 ### A4 · Outbox: fremde Einträge (409) nicht endlos wiederholen
-**Status:** offen
+**Status:** erledigt (PR folgt)
 **Warum:** 409 („Foto gehört zu anderer Anmeldung“) steht in `RETRY_STATUS` ([outbox.ts](../apps/web/src/lib/outbox/outbox.ts)). Läuft die Sitzung ab und meldet sich jemand anderes an, bleiben fremde Einträge für immer „wartend“; das Banner in [pwa-client.tsx](../apps/web/src/components/pwa-client.tsx) zählt sie mit.
 **Umfang:** Einträge anderer Personen beim Senden überspringen (nicht senden, nicht zählen); nach Rückkehr der ursprünglichen Person weiter senden. Banner zählt nur eigene Einträge.
 **Fertig, wenn:** Unit-Test für Personenwechsel auf einem Gerät schlägt vorher fehl, danach grün.

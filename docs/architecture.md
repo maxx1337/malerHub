@@ -40,7 +40,7 @@ Feature-Ordner `apps/web/src/modules/<modul>`, eingetragen in der Registry `apps
 
 - **Führerscheinkontrolle** (`license-check`, Route `/fuehrerschein`): Büro legt Fahrer und Klassen fest; je Prüfzeitraum (Standard 6 Monate) Aufgabe + Push; Fahrer fotografiert Vorder-/Rückseite (Outbox, offline); Büro prüft über signierte URLs und bestätigt (Klassen, Ablaufdatum, Prüfdatum, Prüfer) oder lehnt mit Grund ab. **Nach Bestätigung werden die Fotos gelöscht.** Erinnerung nach 3/7 Tagen, danach Mail an die zuständige Büro-Person; Warnung vor Ablauf; Übersicht mit Status und PDF-Nachweis.
 - **Baustellen** (kein Modul, immer an; Route `/baustellen`, Recht `sites.view`): Liste mit Suche aus den WinWorker-Stammdaten ([ADR 0024](adr/0024-stammdaten-uebernahme.md)); Baustelle sieht nur aktive, ohne Kunden und ohne Straße/PLZ.
-- **Meldungen** (`reports`, Route `/meldungen`, [ADR 0025](adr/0025-meldungen.md)): jede Person meldet Mangel, Schaden, fehlendes Material oder Sonstiges, optional zu einer (aktiven) Baustelle und mit einem Foto; offline über die Outbox (`POST /api/meldungen`, Foto optional). Baustelle sieht eigene Meldungen, Admin/Büro/Geschäftsführung alle (`/meldungen/alle`), Admin/Büro erledigen. Push an Admin/Büro per Job, erledigte werden nach 90 Tagen samt Foto gelöscht.
+- **Meldungen** (`reports`, Route `/meldungen`, [ADR 0025](adr/0025-meldungen.md)): jede Person meldet Mangel, Schaden, fehlendes Material oder Sonstiges, optional zu einer (aktiven) Baustelle und mit einem Foto; offline über die Outbox (`POST /api/meldungen`, Foto optional). Baustelle sieht eigene Meldungen, Admin/Büro/Geschäftsführung alle (`/meldungen/alle`), Admin/Büro erledigen. Push an Admin/Büro per Job, erledigte werden nach 90 Tagen samt Foto gelöscht. Ohne Netz nach Kaltstart: statische Seite `/meldungen/neu` aus dem Cache des Service Workers, Daten nur aus IndexedDB `malerhub-offline` (`modules/reports/offline-store.ts`, [ADR 0026](adr/0026-offline-erfassung.md)).
 - Geplant: Sicherheitsunterweisung (H5P), Wissensdatenbank (pgvector/RAG), Maschinen und Material.
 
 ## Hintergrund-Jobs ([ADR 0019](adr/0019-hintergrund-jobs.md))
@@ -101,9 +101,10 @@ Jede Seite/Server Action: `requireUser()`/`requirePermission()` → `TenantConte
 | Teil | Ort |
 |---|---|
 | Manifest, Icons | `apps/web/src/app/manifest.ts`, `public/icons/`, `src/app/apple-icon.png`, `src/app/icon.svg` |
-| Service Worker | `apps/web/public/sw.js` (nur statische Dateien + `public/offline.html`; Push-Anzeige) |
+| Service Worker | `apps/web/public/sw.js` (nur statische Dateien + `public/offline.html` + Erfassungsseite `/meldungen/neu` nach ADR 0026; Push-Anzeige) |
 | Registrierung, Outbox senden, Offline-Hinweis | `src/components/pwa-client.tsx` (im Root-Layout) |
 | Upload-Outbox (IndexedDB/Dexie) | `src/lib/outbox/outbox.ts`; Vertrag `src/lib/outbox/protocol.ts`, Prüfung für Upload-Endpunkte `src/lib/outbox/server.ts` |
+| Offline-Erfassung von Meldungen | Seite `src/app/meldungen/neu`, lokale Daten `src/modules/reports/offline-store.ts` (abgelegt auf `/meldungen`, gelöscht beim Abmelden und wenn eine andere Person angemeldet ist) |
 | Kamera (ohne Galerie, ohne EXIF) | `src/components/camera-capture.tsx` |
 | Web Push | Client `src/app/geraet/push-settings.tsx`, Server `src/server/push.ts` + `push-actions.ts`, Prüfung `src/lib/push/subscription.ts` |
 | Seite „Dieses Handy“ | `/geraet`: installieren, Benachrichtigungen, Kamera prüfen, wartende Uploads |

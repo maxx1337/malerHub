@@ -1,0 +1,20 @@
+Hinweise zu Drittinhalten
+
+Dieser Skill ist eine eigene, auf MalerHub zugeschnittene Fassung. Ideen, Ablauf und
+Prüfpunkte sind angelehnt an frei verfügbare Inhalte von UIZZE (objective.company):
+
+- Skill "anti-ui-slop" v1.4.0, github.com/uizze/uizze, skills/anti-ui-slop,
+  Commit 63e3b0903250dcbefbd13dbcd212afadafc52850, Lizenz Apache-2.0 (siehe LICENSE).
+  Die SKILL.md ist eine deutsche Neufassung, keine Übersetzung. scripts/count-finish.mjs
+  ist übernommen und geändert (deutsche Beschriftungen ergänzt, siehe Kopfkommentar).
+- Öffentliche Seiten uizze.com/coding-agent-ui-checklist und uizze.com/claude-code-ui-design
+  (Prüfpunkte sinngemäß zusammengefasst).
+
+anti-ui-slop enthält seinerseits angepasste Inhalte aus:
+- Impeccable, Copyright 2025 Paul Bakaus, github.com/pbakaus/impeccable, Apache-2.0.
+- Appllama Skills, Copyright (c) 2026 Antmind Ventures Private Limited (appllama.io),
+  github.com/Appllama/appllama-skills, MIT.
+
+Keine Billigung durch die genannten Urheber. Kostenpflichtige UIZZE-Dienste (MCP,
+Full Access) und Katalog-Screenshots sind nicht Teil dieses Skills; für sie gelten die
+Nutzungsbedingungen unter uizze.com/terms.

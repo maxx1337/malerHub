@@ -2,15 +2,18 @@ import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   backoffMs,
+  bannerPendingCount,
   clearOutbox,
   createOutboxDb,
   discardFailed,
   enqueueUpload,
+  fetchOutboxOwner,
   type OutboxDb,
   outboxCounts,
+  ownPendingCount,
   processOutbox,
 } from "./outbox";
-import { IDEMPOTENCY_HEADER, OUTBOX_CHANGED, OUTBOX_OWNER_HEADER } from "./protocol";
+import { IDEMPOTENCY_HEADER, OUTBOX_CHANGED, OUTBOX_OWNER_HEADER, OUTBOX_OWNER_URL } from "./protocol";
 
 let db: OutboxDb;
 let clock: number;
@@ -47,7 +50,7 @@ describe("Outbox", () => {
     const dispatch = vi.fn((e: Event) => events.push(e.type));
     vi.stubGlobal("dispatchEvent", dispatch);
     try {
-      expect(await processOutbox({ db, fetchImpl: respond(400), now })).toBe(0);
+      expect(await processOutbox({ db, fetchImpl: respond(400), now, ownerId: owner })).toBe(0);
     } finally {
       vi.unstubAllGlobals();
     }
@@ -58,7 +61,7 @@ describe("Outbox", () => {
   it("sendet Uploads ohne Datei nur mit Feldern (z. B. Meldung ohne Foto)", async () => {
     await enqueueUpload({ ownerId: owner, url: "/api/test/meldungen", fields: { text: "Farbe fehlt" } }, db);
     const fetchImpl = respond(201);
-    expect(await processOutbox({ db, fetchImpl, now })).toBe(1);
+    expect(await processOutbox({ db, fetchImpl, now, ownerId: owner })).toBe(1);
     const body = fetchImpl.mock.calls[0]?.[1]?.body as FormData;
     expect(body.get("text")).toBe("Farbe fehlt");
     expect(body.get("file")).toBeNull();
@@ -68,7 +71,7 @@ describe("Outbox", () => {
   it("sendet Foto + Felder mit Idempotency-Key und Besitzer, löscht nach Erfolg", async () => {
     const id = await enqueue();
     const fetchImpl = respond(201);
-    expect(await processOutbox({ db, fetchImpl, now })).toBe(1);
+    expect(await processOutbox({ db, fetchImpl, now, ownerId: owner })).toBe(1);
 
     const [url, init] = fetchImpl.mock.calls[0] ?? [];
     expect(url).toBe("/api/test/fotos");
@@ -86,36 +89,37 @@ describe("Outbox", () => {
 
   it("ohne Netz bleibt der Upload liegen und wird nach Wartezeit wiederholt", async () => {
     await enqueue();
-    await processOutbox({ db, fetchImpl: respond(new TypeError("offline")), now });
+    await processOutbox({ db, fetchImpl: respond(new TypeError("offline")), now, ownerId: owner });
     expect(await outboxCounts(db)).toEqual({ pending: 1, failed: 0 });
 
     // Vor Ablauf der Wartezeit kein neuer Versuch.
     const early = respond(201);
-    await processOutbox({ db, fetchImpl: early, now });
+    await processOutbox({ db, fetchImpl: early, now, ownerId: owner });
     expect(early).not.toHaveBeenCalled();
 
     clock += backoffMs(0);
-    expect(await processOutbox({ db, fetchImpl: respond(201), now })).toBe(1);
+    expect(await processOutbox({ db, fetchImpl: respond(201), now, ownerId: owner })).toBe(1);
   });
 
-  it.each([500, 503, 409, 429])("Status %i: später erneut versuchen", async (status) => {
-    await enqueue();
-    await processOutbox({ db, fetchImpl: respond(status), now });
+  it.each([500, 503, 429])("Status %i: später erneut versuchen", async (status) => {
+    const id = await enqueue();
+    await processOutbox({ db, fetchImpl: respond(status), now, ownerId: owner });
     expect(await outboxCounts(db)).toEqual({ pending: 1, failed: 0 });
+    expect(await db.entries.get(id)).toMatchObject({ attempts: 1 });
   });
 
   it("401 pausiert das Senden, ohne den Eintrag zu verändern", async () => {
     await enqueue();
     await enqueue();
     const fetchImpl = respond(401);
-    expect(await processOutbox({ db, fetchImpl, now })).toBe(0);
+    expect(await processOutbox({ db, fetchImpl, now, ownerId: owner })).toBe(0);
     expect(fetchImpl).toHaveBeenCalledTimes(1);
     expect(await outboxCounts(db)).toEqual({ pending: 2, failed: 0 });
   });
 
   it("dauerhafte Fehler werden markiert und können verworfen werden", async () => {
     await enqueue();
-    await processOutbox({ db, fetchImpl: respond(413), now });
+    await processOutbox({ db, fetchImpl: respond(413), now, ownerId: owner });
     expect(await outboxCounts(db)).toEqual({ pending: 0, failed: 1 });
     await discardFailed(db);
     expect(await outboxCounts(db)).toEqual({ pending: 0, failed: 0 });
@@ -131,6 +135,109 @@ describe("Outbox", () => {
     expect(backoffMs(0)).toBe(5_000);
     expect(backoffMs(1)).toBe(10_000);
     expect(backoffMs(20)).toBe(15 * 60_000);
+  });
+
+  it("Personenwechsel: fremde Einträge werden übersprungen und nach Rückkehr gesendet", async () => {
+    const other = "00000000-0000-4000-8000-000000000105";
+    const firstId = await enqueue();
+    await enqueueUpload({ ownerId: other, url: "/api/test/meldungen", fields: { text: "Leiter" } }, db);
+    expect(await ownPendingCount(owner, db)).toBe(1);
+    expect(await ownPendingCount(other, db)).toBe(1);
+
+    // Sitzung abgelaufen, jemand anderes meldet sich an: nur dessen Eintrag wird gesendet.
+    const asOther = respond(201);
+    expect(await processOutbox({ db, fetchImpl: asOther, now, ownerId: other })).toBe(1);
+    expect(asOther).toHaveBeenCalledTimes(1);
+    expect(asOther.mock.calls[0]?.[0]).toBe("/api/test/meldungen");
+    expect(await ownPendingCount(other, db)).toBe(0);
+
+    // Der fremde Eintrag bleibt unverändert (keine Wartezeit, kein Fehler).
+    expect(await db.entries.get(firstId)).toMatchObject({ status: "pending", attempts: 0, nextAttemptAt: 0 });
+
+    // Die ursprüngliche Person ist zurück: sofort weiter senden.
+    const asOwner = respond(201);
+    expect(await processOutbox({ db, fetchImpl: asOwner, now, ownerId: owner })).toBe(1);
+    expect(asOwner.mock.calls[0]?.[0]).toBe("/api/test/fotos");
+    expect(await outboxCounts(db)).toEqual({ pending: 0, failed: 0 });
+  });
+
+  it("fremde Einträge älter als 30 Tage werden als fehlgeschlagen markiert (nicht gesendet, nicht gelöscht)", async () => {
+    const other = "00000000-0000-4000-8000-000000000105";
+    const oldId = await enqueue();
+    await db.entries.update(oldId, { createdAt: clock });
+    clock += 30 * 24 * 60 * 60_000; // genau 30 Tage: noch nicht verwaist
+    const youngId = await enqueue();
+    await db.entries.update(youngId, { createdAt: clock });
+    const asOther = respond();
+    await processOutbox({ db, fetchImpl: asOther, now, ownerId: other });
+    expect(await db.entries.get(oldId)).toMatchObject({ status: "pending" });
+
+    clock += 1;
+    await processOutbox({ db, fetchImpl: asOther, now, ownerId: other });
+    expect(asOther).not.toHaveBeenCalled();
+    expect(await db.entries.get(oldId)).toMatchObject({ status: "failed", attempts: 0 });
+    expect(await db.entries.get(youngId)).toMatchObject({ status: "pending", attempts: 0 });
+    expect(await outboxCounts(db)).toEqual({ pending: 1, failed: 1 });
+
+    // In „Dieses Handy“ verwerfbar; der jüngere fremde Eintrag bleibt.
+    await discardFailed(db);
+    expect(await outboxCounts(db)).toEqual({ pending: 1, failed: 0 });
+  });
+
+  it("fremde Einträge werden bei wiederholten Durchläufen und Zählungen nur einmal gelesen", async () => {
+    const other = "00000000-0000-4000-8000-000000000105";
+    const foreignId = await enqueue();
+    const get = vi.spyOn(db.entries, "get");
+    const readsOfForeign = () => get.mock.calls.filter(([key]) => Object.is(key, foreignId)).length;
+
+    for (let i = 0; i < 3; i++) {
+      await processOutbox({ db, fetchImpl: respond(), now, ownerId: other });
+      expect(await ownPendingCount(other, db)).toBe(0);
+    }
+    expect(readsOfForeign()).toBe(1);
+    expect(await ownPendingCount(owner, db)).toBe(1);
+    expect(readsOfForeign()).toBe(1);
+
+    // Gesendeter Eintrag zählt nicht mehr.
+    await processOutbox({ db, fetchImpl: respond(201), now, ownerId: owner });
+    expect(await ownPendingCount(owner, db)).toBe(0);
+  });
+
+  it("Banner: eigene wartende Einträge; Person unbekannt alle; abgemeldet keine", async () => {
+    const other = "00000000-0000-4000-8000-000000000105";
+    await enqueue();
+    await enqueueUpload({ ownerId: other, url: "/api/test/meldungen", fields: { text: "Leiter" } }, db);
+    expect(await bannerPendingCount(owner, db)).toBe(1);
+    expect(await bannerPendingCount(undefined, db)).toBe(2);
+    expect(await bannerPendingCount(null, db)).toBe(0);
+  });
+
+  it("ownPendingCount: nach clearOutbox und Neuanlage stimmt die Zählung", async () => {
+    await enqueue();
+    expect(await ownPendingCount(owner, db)).toBe(1);
+    await clearOutbox(db);
+    expect(await ownPendingCount(owner, db)).toBe(0);
+    await enqueue();
+    await enqueue();
+    expect(await ownPendingCount(owner, db)).toBe(2);
+  });
+
+  it("409 (Anmeldung hat gewechselt) pausiert das Senden, ohne Wartezeit", async () => {
+    const id = await enqueue();
+    await enqueue();
+    const fetchImpl = respond(409);
+    expect(await processOutbox({ db, fetchImpl, now, ownerId: owner })).toBe(0);
+    expect(fetchImpl).toHaveBeenCalledTimes(1);
+    expect(await db.entries.get(id)).toMatchObject({ status: "pending", attempts: 0, nextAttemptAt: 0 });
+  });
+
+  it("fetchOutboxOwner: angemeldete Person, abgemeldet oder unbekannt", async () => {
+    const ok = vi.fn<typeof fetch>().mockResolvedValueOnce(Response.json({ ownerId: owner }));
+    expect(await fetchOutboxOwner(ok)).toBe(owner);
+    expect(ok.mock.calls[0]?.[0]).toBe(OUTBOX_OWNER_URL);
+    expect(await fetchOutboxOwner(respond(401))).toBeNull();
+    expect(await fetchOutboxOwner(respond(new TypeError("offline")))).toBeUndefined();
+    expect(await fetchOutboxOwner(respond(503))).toBeUndefined();
   });
 
   it("clearOutbox löscht alles (Abmelden)", async () => {
