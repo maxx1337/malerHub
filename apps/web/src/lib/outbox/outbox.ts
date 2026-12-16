@@ -1,5 +1,5 @@
 import { Dexie, type EntityTable } from "dexie";
-import { IDEMPOTENCY_HEADER, OUTBOX_CHANGED, OUTBOX_OWNER_HEADER } from "./protocol";
+import { IDEMPOTENCY_HEADER, OUTBOX_CHANGED, OUTBOX_OWNER_HEADER, OUTBOX_OWNER_URL } from "./protocol";
 
 /**
  * Outbox für Uploads (Fotos) auf dem Handy. Ein Upload wird zuerst in IndexedDB gespeichert
@@ -72,35 +72,92 @@ export async function enqueueUpload(input: EnqueueInput, db = outboxDb()): Promi
 /** Wartezeit bis zum nächsten Versuch: 5 s, 10 s, 20 s … höchstens 15 min. */
 export const backoffMs = (attempts: number) => Math.min(5_000 * 2 ** attempts, 15 * 60_000);
 
-/** Vorübergehende Fehler: später erneut versuchen. 409 = Foto gehört zu einer anderen Anmeldung. */
-const RETRY_STATUS = new Set([408, 409, 425, 429]);
+/** Vorübergehende Fehler: später erneut versuchen. */
+const RETRY_STATUS = new Set([408, 425, 429]);
 
-/** Fällige Uploads nacheinander senden. Gibt die Zahl erfolgreicher Uploads zurück. */
+/** Ab diesem Alter gilt ein wartender Eintrag einer anderen Person als verwaist. */
+export const ORPHAN_AFTER_MS = 30 * 24 * 60 * 60_000;
+
+/**
+ * Besitzer und Alter je Eintrag (ändern sich nie). So werden fremde Einträge samt Foto nur
+ * einmal aus IndexedDB gelesen, nicht bei jedem Durchlauf und jeder Zählung erneut.
+ * Nur im Speicher (Dexie-Schema bleibt unverändert, das Format auf den Geräten ist Vertrag).
+ */
+interface EntryMeta {
+  ownerId: string;
+  createdAt: number;
+}
+const metaCache = new WeakMap<OutboxDb, Map<string, EntryMeta>>();
+function metaOf(db: OutboxDb): Map<string, EntryMeta> {
+  let meta = metaCache.get(db);
+  if (!meta) {
+    meta = new Map();
+    metaCache.set(db, meta);
+  }
+  return meta;
+}
+
+/** Eintrag lesen und Besitzer merken; `undefined`, wenn es ihn nicht mehr gibt. */
+async function readEntry(db: OutboxDb, id: string): Promise<OutboxEntry | undefined> {
+  const entry = await db.entries.get(id);
+  if (entry) metaOf(db).set(id, { ownerId: entry.ownerId, createdAt: entry.createdAt });
+  else metaOf(db).delete(id);
+  return entry;
+}
+
+/**
+ * Fällige Uploads der angemeldeten Person (`ownerId`) nacheinander senden. Einträge anderer
+ * Personen (z. B. nach abgelaufener Sitzung und Anmeldung einer Kollegin auf demselben Handy)
+ * bleiben unverändert liegen und werden gesendet, sobald ihre Person wieder angemeldet ist.
+ * Sind sie älter als 30 Tage, gelten sie als verwaist und werden als fehlgeschlagen markiert
+ * (nicht gesendet, nicht gelöscht): Dann zeigt „Dieses Handy“ sie an und sie können verworfen werden.
+ * Gibt die Zahl erfolgreicher Uploads zurück.
+ */
 export async function processOutbox({
   db = outboxDb(),
   fetchImpl = fetch,
   now = Date.now,
+  ownerId,
 }: {
   db?: OutboxDb;
   fetchImpl?: typeof fetch;
   now?: () => number;
-} = {}): Promise<number> {
+  ownerId: string;
+}): Promise<number> {
   // Nur IDs laden; Fotos einzeln lesen, damit nie mehrere gleichzeitig im Speicher liegen.
   const dueIds = await db.entries
     .where("[status+nextAttemptAt]")
     .between(["pending", Dexie.minKey], ["pending", now()], true, true)
     .primaryKeys();
+  const meta = metaOf(db);
   let uploaded = 0;
   let failed = 0;
   for (const id of dueIds) {
-    const entry = await db.entries.get(id);
+    let loaded: OutboxEntry | undefined;
+    let known = meta.get(id);
+    if (!known) {
+      loaded = await readEntry(db, id);
+      if (!loaded) continue;
+      known = { ownerId: loaded.ownerId, createdAt: loaded.createdAt };
+    }
+    if (known.ownerId !== ownerId) {
+      // Fremder Eintrag: ohne erneutes Lesen überspringen, verwaist als fehlgeschlagen markieren.
+      if (now() - known.createdAt > ORPHAN_AFTER_MS) {
+        if (await db.entries.update(id, { status: "failed" })) failed++;
+        meta.delete(id);
+      }
+      continue;
+    }
+    const entry = loaded ?? (await readEntry(db, id));
     if (!entry) continue;
     const status = await send(entry, fetchImpl);
     if (status !== undefined && status >= 200 && status < 300) {
       await db.entries.delete(id);
+      meta.delete(id);
       uploaded++;
-    } else if (status === 401) {
-      break; // Nicht angemeldet: nach der Anmeldung geht es weiter.
+    } else if (status === 401 || status === 409) {
+      // Nicht (mehr) bzw. anders angemeldet: Eintrag unverändert lassen, nach erneuter Abfrage geht es weiter.
+      break;
     } else if (status === undefined || status >= 500 || RETRY_STATUS.has(status)) {
       await db.entries.update(id, {
         attempts: entry.attempts + 1,
@@ -145,6 +202,51 @@ export async function outboxCounts(db = outboxDb()): Promise<{ pending: number; 
   return { pending, failed };
 }
 
+/**
+ * Wartende Uploads einer Person (Hinweis-Banner zählt nur eigene Einträge). Lädt nur die IDs
+ * und liest nur noch unbekannte Einträge einmal; der Rest wird aus dem Speicher gezählt.
+ */
+export async function ownPendingCount(ownerId: string, db = outboxDb()): Promise<number> {
+  const ids = await db.entries.where("status").equals("pending").primaryKeys();
+  const meta = metaOf(db);
+  const waiting = new Set(ids);
+  // Gesendete, verworfene oder fehlgeschlagene Einträge vergessen.
+  for (const id of meta.keys()) if (!waiting.has(id)) meta.delete(id);
+  let count = 0;
+  for (const id of ids) {
+    const owner = meta.get(id)?.ownerId ?? (await readEntry(db, id))?.ownerId;
+    if (owner === ownerId) count++;
+  }
+  return count;
+}
+
+/**
+ * Zahl im Hinweis-Banner: eigene wartende Einträge. Ist die Person noch unbekannt
+ * (`undefined`, z. B. App ohne Netz geöffnet), alle wartenden; ohne Anmeldung (`null`) keine.
+ */
+export async function bannerPendingCount(owner: string | null | undefined, db = outboxDb()): Promise<number> {
+  if (owner === null) return 0;
+  if (owner === undefined) return db.entries.where("status").equals("pending").count();
+  return ownPendingCount(owner, db);
+}
+
+/**
+ * Angemeldete Person laut Server: ID, `null` ohne Anmeldung, `undefined` wenn unbekannt
+ * (kein Netz, Serverfehler). Dann gilt das zuletzt bekannte Ergebnis weiter.
+ */
+export async function fetchOutboxOwner(fetchImpl: typeof fetch = fetch): Promise<string | null | undefined> {
+  try {
+    const res = await fetchImpl(OUTBOX_OWNER_URL, { credentials: "same-origin", cache: "no-store" });
+    if (res.status === 401) return null;
+    if (!res.ok) return undefined;
+    const body: unknown = await res.json();
+    const ownerId = typeof body === "object" && body !== null && "ownerId" in body ? body.ownerId : undefined;
+    return typeof ownerId === "string" && ownerId !== "" ? ownerId : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
 /** Fehlgeschlagene Uploads verwerfen (Nutzer entscheidet in der Geräte-Ansicht). */
 export async function discardFailed(db = outboxDb()): Promise<void> {
   await db.entries.where("status").equals("failed").delete();
@@ -154,5 +256,6 @@ export async function discardFailed(db = outboxDb()): Promise<void> {
 /** Alles löschen, z. B. beim Abmelden (Fotos sollen nicht auf geteilten Handys bleiben). */
 export async function clearOutbox(db = outboxDb()): Promise<void> {
   await db.entries.clear();
+  metaOf(db).clear();
   notify();
 }

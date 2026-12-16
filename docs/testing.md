@@ -44,7 +44,7 @@ Der Strukturtest in `packages/db/test/rls.test.ts` schlägt fehl, wenn eine neue
 
 ## PWA testen
 
-- Vitest (`apps/web/src/**/*.test.ts`): Outbox mit `fake-indexeddb` und gemocktem `fetch` (Wiederholung, 401/409/4xx, Idempotency-Key), Push-Prüfung und -Versand (gemocktes `web-push`).
+- Vitest (`apps/web/src/**/*.test.ts`): Outbox mit `fake-indexeddb` und gemocktem `fetch` (Wiederholung, 401/409/4xx, Idempotency-Key, Personenwechsel auf einem Gerät), Push-Prüfung und -Versand (gemocktes `web-push`).
 - RLS: `packages/db/test/push-subscriptions.rls.test.ts`.
 - E2E `apps/web/e2e/pwa.spec.ts`: Manifest/Icons/`sw.js`, Offline-Seite und Hinweis (`context.setOffline`), Kamera mit simuliertem Testbild (Chromium `--use-fake-device-for-media-stream`, in `playwright.config.ts`), Angebot „Benachrichtigungen einschalten“ (VAPID-Schlüssel werden pro Lauf erzeugt; E2E nutzt `channel: "chromium"`, weil die Headless-Shell Benachrichtigungen immer als blockiert meldet). Echte Zustellung von Push ist im Headless-Browser nicht testbar → manuell auf Android/iPhone prüfen.
 - Login-Helfer für E2E: `e2e/helpers.ts` (`signInWithInvite`).
