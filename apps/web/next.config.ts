@@ -10,9 +10,14 @@ const securityHeaders = [
   { key: "Permissions-Policy", value: "camera=(self), geolocation=(), microphone=()" },
 ];
 
+// Dev über einen Tunnel (z. B. Cloudflare): Next lässt HMR-WebSocket und interne Dateien sonst nur
+// von localhost zu, die Seite würde nie hydrieren. Host kommt aus APP_URL, nicht aus dem Code.
+const appUrlHost = process.env.APP_URL ? URL.parse(process.env.APP_URL)?.hostname : undefined;
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  ...(isDev && appUrlHost ? { allowedDevOrigins: [appUrlHost] } : {}),
   // Docker-Image (infra/web/Dockerfile) enthält nur den Server und die verfolgten Dateien.
   // `next start` (E2E) funktioniert weiter, warnt aber; im Image läuft `node server.js`.
   output: "standalone",
