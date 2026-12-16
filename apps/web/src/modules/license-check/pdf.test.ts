@@ -55,7 +55,7 @@ describe("PDF-Nachweis", () => {
       for (const char of "Nachweis Führerscheinkontrolle Łukasz 16.12.2026") {
         if (char === " ") continue;
         // Wirft bei kaputter Teilmenge (fehlende cmap/glyf) oder liefert leere Umrisse.
-        expect(font.layout(char).glyphs[0]?.path.commands.length ?? 0).toBeGreaterThan(0);
+        expect(font.layout(char).glyphs[0]?.path.toSVG() ?? "").not.toBe("");
       }
     }
   });
