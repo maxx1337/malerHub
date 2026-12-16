@@ -34,10 +34,13 @@ export function Page({
   title,
   children,
   shell = true,
+  wide = false,
 }: {
   title: string;
   children: React.ReactNode;
   shell?: boolean;
+  /** Breiterer Inhalt am Rechner, für Tabellen. */
+  wide?: boolean;
 }) {
   return (
     <div className="lg:flex">
@@ -45,7 +48,8 @@ export function Page({
       <main
         className={cn(
           "mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-5 py-8",
-          shell && "lg:max-w-5xl lg:flex-1 lg:px-10 lg:py-10",
+          shell && (wide ? "lg:max-w-7xl" : "lg:max-w-5xl"),
+          shell && "lg:flex-1 lg:px-10 lg:py-10",
         )}
       >
         <h1 className="text-3xl font-bold tracking-tight">{title}</h1>

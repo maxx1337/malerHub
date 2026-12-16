@@ -1,6 +1,6 @@
 import { authorize } from "@malerhub/auth";
 import { type AppDatabase, customers, sites, type TenantContext, writeAudit } from "@malerhub/db";
-import { and, asc, desc, eq, ilike, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, ilike, or, type SQL, sql } from "drizzle-orm";
 
 export type SiteListItem = {
   id: string;
@@ -18,6 +18,11 @@ export type SiteListItem = {
 
 export const SITE_LIST_LIMIT = 200;
 
+/** Spalten, nach denen die Büro-Tabelle sortiert werden kann. */
+export const SITE_SORTS = ["number", "name", "city", "period"] as const;
+export type SiteSort = (typeof SITE_SORTS)[number];
+export const isSiteSort = (v: unknown): v is SiteSort => SITE_SORTS.includes(v as SiteSort);
+
 /** `%` und `_` in Suchtexten wörtlich nehmen. */
 const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
@@ -32,11 +37,23 @@ const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 export async function listSites(
   db: AppDatabase,
   ctx: TenantContext,
-  opts: { query?: string; includeInactive?: boolean } = {},
+  opts: { query?: string; includeInactive?: boolean; sort?: SiteSort; descending?: boolean } = {},
 ): Promise<SiteListItem[]> {
   authorize(ctx, "sites.view");
   const q = opts.query?.trim().slice(0, 100) ?? "";
   const withAddress = ctx.role !== "worker";
+  const dir = opts.descending ? desc : asc;
+  // Nummern sind Text, aber meist fortlaufend: erst nach Länge, dann nach Text sortieren.
+  const sortOrder: SQL[] =
+    opts.sort === "name"
+      ? [dir(sql`lower(${sites.name})`)]
+      : opts.sort === "city"
+        ? [sql`${dir(sql`lower(${sites.city})`)} nulls last`]
+        : opts.sort === "period"
+          ? [sql`${dir(sites.startDate)} nulls last`]
+          : opts.sort === "number"
+            ? [dir(sql`length(${sites.number})`), dir(sites.number)]
+            : [];
   return db.withTenant(ctx, async (tx) => {
     const rows = await tx
       .select({
@@ -69,8 +86,12 @@ export async function listSites(
               ),
         ),
       )
-      // Aktive zuerst, neueste Nummern oben (Nummern sind meist fortlaufend).
-      .orderBy(desc(sites.active), desc(sql`length(${sites.number})`), desc(sites.number), asc(sites.name))
+      // Aktive zuerst. Ohne Wunsch: neueste Nummern oben (Nummern sind meist fortlaufend).
+      .orderBy(
+        desc(sites.active),
+        ...(sortOrder.length > 0 ? sortOrder : [desc(sql`length(${sites.number})`), desc(sites.number)]),
+        asc(sites.name),
+      )
       .limit(SITE_LIST_LIMIT);
     const customerNames = rows.filter((r) => r.customerName !== null).length;
     if (customerNames > 0) {
