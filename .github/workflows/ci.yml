@@ -77,11 +77,12 @@ jobs:
         uses: actions/cache@v4
         with:
           path: ~/.cache/ms-playwright
-          key: playwright-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+          key: playwright-chromium-webkit-${{ runner.os }}-${{ hashFiles('pnpm-lock.yaml') }}
+      # Chromium für das Projekt „android“, WebKit für „iphone“ (playwright.config.ts).
       - if: steps.pw-cache.outputs.cache-hit != 'true'
-        run: pnpm --filter @malerhub/web exec playwright install --with-deps chromium
+        run: pnpm --filter @malerhub/web exec playwright install --with-deps chromium webkit
       - if: steps.pw-cache.outputs.cache-hit == 'true'
-        run: pnpm --filter @malerhub/web exec playwright install-deps chromium
+        run: pnpm --filter @malerhub/web exec playwright install-deps chromium webkit
       - name: Next.js-Build-Cache
         uses: actions/cache@v4
         with:
