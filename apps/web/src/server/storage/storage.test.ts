@@ -22,19 +22,30 @@ describe("Speicherschlüssel", () => {
 });
 
 describe("lokaler Speicher", () => {
-  it("speichert, listet und löscht Dateien (nur für den Besitzer lesbar)", async () => {
+  async function newStorage() {
     const dir = await mkdtemp(join(tmpdir(), "malerhub-storage-"));
     dirs.push(dir);
-    const storage = createLocalStorage(dir);
+    return { dir, storage: createLocalStorage(dir) };
+  }
+
+  it("speichert, listet und löscht Dateien", async () => {
+    const { storage } = await newStorage();
     const key = "license-check/t1/c1/foto.jpg";
     await storage.put(key, new Uint8Array([1, 2, 3]), "image/jpeg");
     expect(Array.from((await storage.get(key)) ?? [])).toEqual([1, 2, 3]);
-    expect(((await stat(join(dir, key))).mode & 0o777).toString(8)).toBe("600");
     expect((await storage.list("license-check/t1/")).map((o) => o.key)).toEqual([key]);
     expect(await storage.list("license-check/t2/")).toEqual([]);
     await storage.delete(key);
     await storage.delete(key); // schon weg: kein Fehler
     expect(await storage.get(key)).toBeNull();
+  });
+
+  // Windows kennt keine Unix-Dateirechte (Node meldet dort immer 666). Geprüft wird unter Linux (CI, Produktion).
+  it.skipIf(process.platform === "win32")("legt Dateien nur für den Besitzer lesbar an (0600)", async () => {
+    const { dir, storage } = await newStorage();
+    const key = "license-check/t1/c1/foto.jpg";
+    await storage.put(key, new Uint8Array([1, 2, 3]), "image/jpeg");
+    expect(((await stat(join(dir, key))).mode & 0o777).toString(8)).toBe("600");
   });
 });
 
