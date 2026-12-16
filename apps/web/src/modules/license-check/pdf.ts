@@ -1,11 +1,11 @@
 import fontkit from "@pdf-lib/fontkit";
 import { PDFDocument, type PDFFont, rgb } from "pdf-lib";
-import { formatDay, STATE_LABEL } from "./domain";
+import { formatDay, intervalLabel, STATE_LABEL } from "./domain";
 import type { OverviewRow } from "./service";
 
 /**
  * PDF-Nachweis der Führerscheinkontrollen (Halterhaftung). Enthält nur die gespeicherten
- * Nachweisdaten (keine Fotos). Schrift: Noto Sans (SIL OFL), eingebettet als Teilmenge, damit
+ * Nachweisdaten (keine Fotos). Schrift: Noto Sans (SIL OFL), vollständig eingebettet, damit
  * alle Namen (z. B. ł, ş, ć) korrekt erscheinen.
  */
 export interface ReportFonts {
@@ -58,8 +58,10 @@ export async function buildReportPdf(input: {
   doc.setTitle("Nachweis Führerscheinkontrolle");
   doc.setCreator("MalerHub");
   doc.setProducer("MalerHub");
-  const regular = await doc.embedFont(input.fonts.regular, { subset: true });
-  const bold = await doc.embedFont(input.fonts.bold, { subset: true });
+  // Ohne Teilmenge: das Subsetting von @pdf-lib/fontkit erzeugt mit Noto Sans eine kaputte
+  // Schriftdatei (fehlende cmap, falsche glyf-Offsets), Viewer zeigen dann nur einzelne Buchstaben.
+  const regular = await doc.embedFont(input.fonts.regular, { subset: false });
+  const bold = await doc.embedFont(input.fonts.bold, { subset: false });
   const grey = rgb(0.35, 0.35, 0.35);
 
   let page = doc.addPage(A4_LANDSCAPE);
@@ -83,7 +85,7 @@ export async function buildReportPdf(input: {
   page.drawText("Nachweis Führerscheinkontrolle", { x: MARGIN, y, size: 18, font: bold });
   y -= 22;
   page.drawText(
-    `${input.tenantName} · Stand ${formatDay(input.generatedOn)} · Prüfung alle ${input.intervalMonths} Monate`,
+    `${input.tenantName} · Stand ${formatDay(input.generatedOn)} · ${intervalLabel(input.intervalMonths)}`,
     { x: MARGIN, y, size: 10, font: regular, color: grey },
   );
   y -= 26;

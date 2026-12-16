@@ -1,5 +1,6 @@
 import { readFile } from "node:fs/promises";
-import { PDFDocument } from "pdf-lib";
+import fontkit from "@pdf-lib/fontkit";
+import { decodePDFRawStream, PDFDict, PDFDocument, PDFName, PDFRawStream } from "pdf-lib";
 import { describe, expect, it } from "vitest";
 import { buildReportPdf } from "./pdf";
 import type { OverviewRow } from "./service";
@@ -8,10 +9,7 @@ const fontDir = new URL("../../../assets/fonts/", import.meta.url);
 
 describe("PDF-Nachweis", () => {
   it("erzeugt ein PDF mit allen Fahrern, auch mit Sonderzeichen und über mehrere Seiten", async () => {
-    const fonts = {
-      regular: await readFile(new URL("NotoSans-Regular.ttf", fontDir)),
-      bold: await readFile(new URL("NotoSans-Bold.ttf", fontDir)),
-    };
+    const fonts = await loadFonts();
     const row: OverviewRow = {
       userId: "u",
       displayName: "Łukasz Şahin-Müller",
@@ -41,4 +39,43 @@ describe("PDF-Nachweis", () => {
     expect(doc.getPageCount()).toBe(2);
     expect(doc.getTitle()).toBe("Nachweis Führerscheinkontrolle");
   });
+
+  it("bettet lesbare Schriften ein (alle Zeichen haben Umrisse)", async () => {
+    const pdf = await buildReportPdf({
+      tenantName: "Muster Malerbetrieb GmbH (Test)",
+      generatedOn: "2026-03-02",
+      intervalMonths: 6,
+      rows: [],
+      fonts: await loadFonts(),
+    });
+    const doc = await PDFDocument.load(pdf);
+    const fonts = embeddedFonts(doc);
+    expect(fonts).toHaveLength(2);
+    for (const font of fonts) {
+      for (const char of "Nachweis Führerscheinkontrolle Łukasz 16.12.2026") {
+        if (char === " ") continue;
+        // Wirft bei kaputter Teilmenge (fehlende cmap/glyf) oder liefert leere Umrisse.
+        expect(font.layout(char).glyphs[0]?.path.commands.length ?? 0).toBeGreaterThan(0);
+      }
+    }
+  });
 });
+
+async function loadFonts() {
+  return {
+    regular: await readFile(new URL("NotoSans-Regular.ttf", fontDir)),
+    bold: await readFile(new URL("NotoSans-Bold.ttf", fontDir)),
+  };
+}
+
+function embeddedFonts(doc: PDFDocument) {
+  const fonts = [];
+  for (const [, obj] of doc.context.enumerateIndirectObjects()) {
+    if (!(obj instanceof PDFDict)) continue;
+    if (obj.get(PDFName.of("Type")) !== PDFName.of("FontDescriptor")) continue;
+    const file = doc.context.lookup(obj.get(PDFName.of("FontFile2")));
+    if (!(file instanceof PDFRawStream)) continue;
+    fonts.push(fontkit.create(decodePDFRawStream(file).decode()));
+  }
+  return fonts;
+}

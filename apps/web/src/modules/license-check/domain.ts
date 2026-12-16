@@ -78,6 +78,10 @@ export function formatDay(day: string | null | undefined): string {
   return `${d}.${m}.${y}`;
 }
 
+/** Prüfzeitraum als Text: 1 → „Prüfung jeden Monat“, 6 → „Prüfung alle 6 Monate“. */
+export const intervalLabel = (months: number) =>
+  months === 1 ? "Prüfung jeden Monat" : `Prüfung alle ${months} Monate`;
+
 export type CheckState = "open" | "rejected" | "submitted" | "approved" | "overdue";
 
 export const STATE_LABEL: Record<CheckState, string> = {
