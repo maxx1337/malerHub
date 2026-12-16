@@ -1,23 +1,16 @@
-import { execFileSync } from "node:child_process";
 import { randomBytes } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { addVirtualAuthenticator, ownerSql } from "./helpers";
+import { addVirtualAuthenticator, ownerSql, runPnpm } from "./helpers";
 
 const dbPort = Number(process.env.E2E_DB_PORT ?? 54330);
 
 /** Betreiber per Kommandozeile anlegen (wie in Produktion), Einladungslink zurück. */
 function newOperator(operatorUrl: string): string {
-  const out = execFileSync(
-    "pnpm",
-    ["--silent", "--filter", "@malerhub/auth", "operator", "--new", "E2E Betreiber"],
-    {
-      env: {
-        ...process.env,
-        MIGRATION_DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`,
-        OPERATOR_URL: operatorUrl,
-      },
-    },
-  );
+  const out = runPnpm(["--silent", "--filter", "@malerhub/auth", "operator", "--new", "E2E Betreiber"], {
+    ...process.env,
+    MIGRATION_DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`,
+    OPERATOR_URL: operatorUrl,
+  });
   const link = out.toString().trim().split("\n").pop() ?? "";
   expect(link).toMatch(/\/betreiber\/einladung#[A-Za-z0-9_-]{43}$/);
   return link;

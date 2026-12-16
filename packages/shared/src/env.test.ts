@@ -80,6 +80,44 @@ describe("parseServerEnv", () => {
   });
 });
 
+describe("Job-Überwachung", () => {
+  const url = "postgres://u:p@127.0.0.1:5432/db";
+  const kuma = "https://kuma.example.test/api/push/geheim1?status=up&msg=OK";
+
+  it("ist optional; JOB_PING_URLS ergibt eine URL je Job", () => {
+    const env = parseServerEnv({ DATABASE_URL: url });
+    expect(env.JOB_PING_URLS).toBeUndefined();
+    expect(env.ALERT_WEBHOOK_URL).toBeUndefined();
+    expect(
+      parseServerEnv({
+        DATABASE_URL: url,
+        JOB_PING_URLS: `cleanup-daily=${kuma},\n reports-tick=http://localhost:3001/ping/x`,
+        ALERT_WEBHOOK_URL: "https://ntfy.example.test/malerhub",
+      }),
+    ).toMatchObject({
+      JOB_PING_URLS: { "cleanup-daily": kuma, "reports-tick": "http://localhost:3001/ping/x" },
+      ALERT_WEBHOOK_URL: "https://ntfy.example.test/malerhub",
+    });
+  });
+
+  it("lehnt kaputte Einträge ab, ohne Werte preiszugeben", () => {
+    for (const value of [
+      kuma,
+      "cleanup-daily=kein-url-geheim1",
+      "cleanup-daily=http://kuma.example.test/geheim1",
+      `Cleanup=${kuma}`,
+      `cleanup-daily=${kuma},cleanup-daily=${kuma}`,
+    ]) {
+      expect(() => parseServerEnv({ DATABASE_URL: url, JOB_PING_URLS: value })).toThrowError(
+        /^Ungültige oder fehlende Umgebungsvariablen: JOB_PING_URLS$/,
+      );
+    }
+    expect(() => parseServerEnv({ DATABASE_URL: url, ALERT_WEBHOOK_URL: "geheim1" })).toThrowError(
+      /^Ungültige oder fehlende Umgebungsvariablen: ALERT_WEBHOOK_URL$/,
+    );
+  });
+});
+
 describe("VAPID (Web Push)", () => {
   const url = "postgres://u:p@127.0.0.1:5432/db";
   const keys = {

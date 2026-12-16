@@ -81,6 +81,33 @@ const baseSchema = z.object({
    * Standard: in Produktion an, sonst aus.
    */
   JOBS_ENABLED: z.stringbool().optional(),
+  /**
+   * Job-Pings (docs/operations.md): Push-URL je Job, nach jedem erfolgreichen Lauf aufgerufen (GET),
+   * z. B. Uptime-Kuma-Push oder Healthchecks. Format `queue-name=https://…`, mehrere durch Komma oder
+   * Leerzeichen getrennt. Ohne Wert: keine Pings. URLs enthalten Tokens: niemals loggen.
+   */
+  JOB_PING_URLS: z
+    .string()
+    .transform((value, ctx) => {
+      const urls: Record<string, string> = {};
+      for (const entry of value.split(/[\s,]+/).filter(Boolean)) {
+        const at = entry.indexOf("=");
+        const name = entry.slice(0, at);
+        const url = entry.slice(at + 1);
+        if (at < 1 || !/^[a-z0-9-]+$/.test(name) || !isHttpsOrLocal(url) || name in urls) {
+          ctx.addIssue({ code: "custom", message: "Format: queue-name=https://…" });
+          return z.NEVER;
+        }
+        urls[name] = url;
+      }
+      return urls;
+    })
+    .optional(),
+  /**
+   * Alarm bei fehlgeschlagenen Jobs (POST, Klartext ohne Personendaten). Dieselbe Variable wie der
+   * Backup-Alarm in infra/.env (infra/scripts/alert.sh), z. B. ntfy-Topic oder Uptime-Kuma-Webhook.
+   */
+  ALERT_WEBHOOK_URL: z.url().optional(),
 });
 
 export const serverEnvSchema = baseSchema
@@ -147,6 +174,10 @@ export type ServerEnv = z.infer<typeof serverEnvSchema>;
 const isLocalUrl = (value: string) => {
   const host = URL.parse(value)?.hostname ?? "";
   return ["localhost", "127.0.0.1", "[::1]"].includes(host) || host.endsWith(".localhost");
+};
+const isHttpsOrLocal = (value: string) => {
+  const url = URL.parse(value);
+  return url !== null && (url.protocol === "https:" || (url.protocol === "http:" && isLocalUrl(value)));
 };
 // Zod 4 führt refine auch nach gescheitertem z.url() aus – daher URL.parse (wirft nicht).
 const importUrl = z

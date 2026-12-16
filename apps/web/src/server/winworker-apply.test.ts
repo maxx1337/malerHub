@@ -101,6 +101,7 @@ describe("WinWorker-Übernahme", () => {
       deleted: 0,
       invalid: 1,
       failed: [],
+      failedTenants: 0,
     });
     expect(await customersOf(A)).toEqual([
       { externalId: "K1", name: "Kunde Eins" },
@@ -204,6 +205,8 @@ describe("WinWorker-Übernahme", () => {
       runs: 1,
       changed: 1,
       failed: ["TypeError", "TypeError"],
+      // Kunden und Baustellen desselben Betriebs: ein betroffener Betrieb (für den Alarm).
+      failedTenants: 1,
     });
     expect(await customersOf(B)).toEqual([{ externalId: "K1", name: "Kunde in B" }]);
     expect(await customersOf(A)).toEqual([]);

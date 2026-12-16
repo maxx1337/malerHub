@@ -11,7 +11,7 @@ import { PushSettings } from "./push-settings";
 
 /** Einstellungen für dieses Handy: App installieren, Benachrichtigungen, Kamera, wartende Uploads. */
 export default async function DevicePage() {
-  await requireUser();
+  const user = await requireUser();
   const platform = detectPlatform((await headers()).get("user-agent") ?? "");
   return (
     <Page title="Dieses Handy">
@@ -29,7 +29,7 @@ export default async function DevicePage() {
         <CameraCheck />
       </Section>
       <Section title="Uploads">
-        <OutboxStatus />
+        <OutboxStatus ownerId={user.ctx.userId} />
       </Section>
     </Page>
   );

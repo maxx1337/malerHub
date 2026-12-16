@@ -44,10 +44,11 @@ Der Strukturtest in `packages/db/test/rls.test.ts` schlägt fehl, wenn eine neue
 
 ## PWA testen
 
-- Vitest (`apps/web/src/**/*.test.ts`): Outbox mit `fake-indexeddb` und gemocktem `fetch` (Wiederholung, 401/409/4xx, Idempotency-Key), Push-Prüfung und -Versand (gemocktes `web-push`).
+- Vitest (`apps/web/src/**/*.test.ts`): Outbox mit `fake-indexeddb` und gemocktem `fetch` (Wiederholung, 401/409/4xx, Idempotency-Key, Personenwechsel auf einem Gerät), Push-Prüfung und -Versand (gemocktes `web-push`).
 - RLS: `packages/db/test/push-subscriptions.rls.test.ts`.
 - E2E `apps/web/e2e/pwa.spec.ts`: Manifest/Icons/`sw.js`, Offline-Seite und Hinweis (`context.setOffline`), Kamera mit simuliertem Testbild (Chromium `--use-fake-device-for-media-stream`, in `playwright.config.ts`), Angebot „Benachrichtigungen einschalten“ (VAPID-Schlüssel werden pro Lauf erzeugt; E2E nutzt `channel: "chromium"`, weil die Headless-Shell Benachrichtigungen immer als blockiert meldet). Echte Zustellung von Push ist im Headless-Browser nicht testbar → manuell auf Android/iPhone prüfen, Protokoll: [geraetetests.md](geraetetests.md).
-- Login-Helfer für E2E: `e2e/helpers.ts` (`signInWithInvite`).
+- E2E `apps/web/e2e/offline-erfassung.spec.ts` ([ADR 0026](adr/0026-offline-erfassung.md)): einmal online „Meldungen“ öffnen, App ohne Netz neu starten, Meldung erfassen, online → genau eine Meldung; Abmelden löscht die lokalen Daten. **Pflicht bei Änderungen an `sw.js` und der Erfassungsseite.** Unit-Tests der lokalen Daten: `src/modules/reports/offline-store.test.ts`.
+- Login-Helfer für E2E: `e2e/helpers.ts` (`signInWithInvite`). Betreiber-Skripte starten die Helfer über `scripts/pnpm-command.ts` (auch unter Windows).
 
 ## Seed
 

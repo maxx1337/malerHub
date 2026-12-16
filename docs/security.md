@@ -73,13 +73,13 @@ Regeln:
 - HSTS (2 Jahre, `includeSubDomains`, ohne `preload`) setzt Caddy (`infra/caddy/Caddyfile`); der Smoke-Test prüft HSTS, CSP und HTTP→HTTPS.
 - TODO: nonce-basierte CSP ohne `'unsafe-inline'`.
 - Rate Limiting auf Auth-Endpunkten: Better Auth (Speicher, in Produktion an; Einladung starten: 10 pro 5 min). Import-API (`/api/import/winworker/v1`): 120/min je IP, 60/min je Schlüssel, Body max. 1 MB (Speicher, pro Instanz).
-- Service Worker (`/sw.js`): `Cache-Control: no-cache`, speichert keine Seiten/API-Antworten; Push-Klicks öffnen nur Pfade der eigenen App.
+- Service Worker (`/sw.js`): `Cache-Control: no-cache`, speichert keine Seiten/API-Antworten; einzige Ausnahme ist die statische Erfassungsseite `/meldungen/neu` ohne Serverdaten ([ADR 0026](adr/0026-offline-erfassung.md)). Push-Klicks öffnen nur Pfade der eigenen App.
 
 ## PWA und Push ([ADR 0017](adr/0017-pwa-offline-push.md))
 
 - Push-Abos: Server sendet nur an bekannte Push-Dienste (`isAllowedPushEndpoint`, HTTPS, ohne Port/Benutzerinfo) – verhindert, dass ein manipuliertes Abo den Server interne Adressen aufrufen lässt (SSRF). Fehler werden nur mit Statuscode geloggt (Endpunkt = Gerätekennung).
 - VAPID-Schlüssel nur per Env (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`), alle drei oder keiner. Schlüsselwechsel macht alle Abos ungültig (Nutzer müssen neu einschalten).
-- Outbox-Uploads: `Idempotency-Key` (UUID) + `X-Outbox-Owner`; Endpunkte prüfen mit `checkOutboxRequest`, dass das Foto zur angemeldeten Person gehört (409 sonst), und speichern den Key eindeutig.
+- Outbox-Uploads: `Idempotency-Key` (UUID) + `X-Outbox-Owner`; Endpunkte prüfen mit `checkOutboxRequest`, dass das Foto zur angemeldeten Person gehört (409 sonst), und speichern den Key eindeutig. Die Outbox fragt die angemeldete Person über `GET /api/outbox/owner` ab (nur die eigene ID, `no-store`) und sendet und zählt nur deren Einträge; Einträge anderer Personen auf demselben Handy bleiben liegen, bis diese wieder angemeldet ist; nach 30 Tagen gelten sie als verwaist, werden als fehlgeschlagen markiert (nicht gesendet) und können unter „Dieses Handy“ gelöscht werden. Abmelden löscht bewusst alle wartenden Einträge des Handys, auch die anderer Anmeldungen (Datensparsamkeit auf geteilten Handys); die Warnung davor sagt das ausdrücklich. Upload-Endpunkte verwenden 409 nur für „gehört zu einer anderen Anmeldung“, weil die Outbox bei 409 pausiert.
 
 ## Fotos ([ADR 0019](adr/0019-hintergrund-jobs.md))
 
