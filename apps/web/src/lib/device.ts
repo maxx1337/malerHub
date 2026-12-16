@@ -9,6 +9,23 @@ export function detectPlatform(userAgent: string): Platform {
   return "other";
 }
 
+/**
+ * Safari-Layout für die Installationsanleitung auf dem iPhone.
+ * - `compact`: ab iOS 26 (Standard „Kompakt“): kein Teilen-Symbol in der Leiste, sondern „•••“ neben der
+ *   Adressleiste, darin „Teilen“.
+ * - `classic`: bis iOS 18 (und iOS 26 mit Tab-Layout „Unten“/„Oben“): Teilen-Symbol direkt in der Leiste.
+ * Safari meldet ab iOS 26 die Systemversion eingefroren (`OS 18_6`), die echte steht in `Version/26`.
+ * Ohne `Version/` (z. B. Chrome auf dem iPhone) zählt nur eine eindeutig alte Systemversion.
+ */
+export type IosLayout = "compact" | "classic";
+
+export function iosLayout(userAgent: string): IosLayout {
+  const safari = /Version\/(\d+)/.exec(userAgent);
+  if (safari) return Number(safari[1]) >= 26 ? "compact" : "classic";
+  const os = /OS (\d+)_/.exec(userAgent);
+  return os && Number(os[1]) < 18 ? "classic" : "compact";
+}
+
 /** Meldet Browser-Fehler von WebAuthn in einfacher Sprache. */
 export function passkeyErrorMessage(
   error: { code?: string; message?: string; name?: string } | null,
