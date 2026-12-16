@@ -48,9 +48,9 @@ export async function listSites(
     opts.sort === "name"
       ? [dir(sql`lower(${sites.name})`)]
       : opts.sort === "city"
-        ? [dir(sql`lower(${sites.city})`)]
+        ? [sql`${dir(sql`lower(${sites.city})`)} nulls last`]
         : opts.sort === "period"
-          ? [dir(sites.startDate)]
+          ? [sql`${dir(sites.startDate)} nulls last`]
           : opts.sort === "number"
             ? [dir(sql`length(${sites.number})`), dir(sites.number)]
             : [];

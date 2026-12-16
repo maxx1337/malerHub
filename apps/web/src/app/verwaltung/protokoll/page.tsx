@@ -42,8 +42,9 @@ const ENTITIES: Record<string, string> = {
 const PERSON_ENTITIES = ["user", "login"];
 
 type Action = (typeof auditLog.$inferSelect)["action"];
-const isAction = (v: unknown): v is Action => typeof v === "string" && v in ACTIONS;
-const isEntity = (v: unknown): v is string => typeof v === "string" && v in ENTITIES;
+// `Object.hasOwn`, nicht `in`: sonst gelten "constructor" oder "toString" als gültig (Enum-Fehler in Postgres).
+const isAction = (v: unknown): v is Action => typeof v === "string" && Object.hasOwn(ACTIONS, v);
+const isEntity = (v: unknown): v is string => typeof v === "string" && Object.hasOwn(ENTITIES, v);
 
 const formatTime = (d: Date) =>
   `${d.toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" })} Uhr`;

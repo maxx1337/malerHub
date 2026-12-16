@@ -59,6 +59,8 @@ describe("Baustellen-Liste", () => {
     expect(await numbers({ sort: "name" })).toEqual(["10", "9", "8"]);
     expect(await numbers({ sort: "name", descending: true })).toEqual(["9", "10", "8"]);
     expect(await numbers({ sort: "city" })).toEqual(["10", "9", "8"]);
+    // Ohne Wert (hier: kein Startdatum) bleibt am Ende, auch absteigend.
+    expect(await numbers({ sort: "period", descending: true })).toEqual(["10", "9", "8"]);
   });
 
   it("Baustelle: nur aktive, nie Kundennamen – auch wenn inaktive verlangt werden", async () => {

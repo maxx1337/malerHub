@@ -69,4 +69,9 @@ test("Büro am Rechner: Baustellen und Protokoll als Tabelle, am Handy nur Karte
   await expect(page).toHaveURL(/aktion=view/);
   await expect(audit.getByRole("cell", { name: "angesehen" }).first()).toBeVisible();
   await expect(audit.getByRole("cell", { name: "gelöscht" })).toHaveCount(0);
+
+  // Ungültige Filterwerte (auch Namen aus dem Objekt-Prototyp) werden ignoriert, kein Fehler.
+  const bad = await page.goto("/verwaltung/protokoll?aktion=constructor&bereich=toString");
+  expect(bad?.status()).toBe(200);
+  await expect(audit).toBeVisible();
 });
