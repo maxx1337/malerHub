@@ -14,6 +14,8 @@ Voraussetzungen: Docker Desktop, `pnpm install`. Die DDL-Exporte (DBeaver, eine 
 | `build-anonymize.mjs` | baut `../anonymisieren-testkopie.sql` aus Vorlage, Regeln und DDL |
 | `test-anonymize.mjs` | Ende-zu-Ende-Test: Schema aus DDL, erfundene Daten, Anonymisieren, Scan aller Textspalten |
 | `ddl.mjs`, `seed.mjs`, `mssql-run.mjs` | DDL lesen, Testdaten erzeugen, SQL-Dateien ausführen |
+| `beziehungen.mjs` | von Hand gepflegte Liste: welche Spalte auf welche Tabelle zeigt |
+| `datenmodell.mjs` | prüft die Beziehungen gegen die Daten und schreibt den erzeugten Teil von [docs/winworker-datenmodell.md](../../../../docs/winworker-datenmodell.md) (nur Lese-Login) |
 
 ## Ablauf mit echten Backups
 
