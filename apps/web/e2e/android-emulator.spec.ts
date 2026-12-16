@@ -35,6 +35,10 @@ test("Chrome im Emulator: Meldung nach Kaltstart ohne Netz kommt online genau ei
   await first.goto("/meldungen");
   await expect(first.getByRole("heading", { name: "Meldungen", exact: true })).toBeVisible();
   await waitForOfflineData(first);
+  // Wie am Handy: App in den Hintergrund, dabei schreibt Chrome die Cookies auf die Platte. Sonst geht
+  // das Sitzungscookie beim harten Beenden durch launchBrowser verloren (Chrome sichert sie verzögert).
+  await phone.shell("input keyevent KEYCODE_HOME");
+  await first.waitForTimeout(5_000);
   await online.close();
 
   // 2. Kaltstart ohne Netz: launchBrowser beendet Chrome und startet es neu (gleiches Profil).
@@ -56,7 +60,20 @@ test("Chrome im Emulator: Meldung nach Kaltstart ohne Netz kommt online genau ei
   // 3. Wieder online: genau einmal gesendet.
   await offline.setOffline(false);
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
-  await expect(page.getByText("1 Meldung wartet")).toHaveCount(0, { timeout: 60_000 });
+  try {
+    await expect(page.getByText("1 Meldung wartet")).toHaveCount(0, { timeout: 60_000 });
+  } catch (error) {
+    // Im Emulator gibt es keinen Trace: Zustand für die Fehlersuche anhängen (Cookie nur mit Namen).
+    const info = test.info();
+    await info.attach("seite.png", { body: await page.screenshot(), contentType: "image/png" });
+    await info.attach("seite.txt", {
+      body: await page.locator("body").innerText(),
+      contentType: "text/plain",
+    });
+    const cookies = (await offline.cookies()).map((c) => c.name).join(", ") || "(keine)";
+    await info.attach("cookies.txt", { body: cookies, contentType: "text/plain" });
+    throw error;
+  }
   await page.goto("/meldungen");
   const mine = page
     .getByRole("list", { name: "Meine Meldungen" })
