@@ -38,8 +38,8 @@ Abarbeitbare Aufgaben aus der Architektur-Analyse vom 2026-12-15. Grundsatzentsc
 **Fertig, wenn:** E2E-Test (Playwright, offline): App kalt starten → Meldung erfassen → online → Meldung kommt genau einmal an. Unit-Tests für Ablage/Löschen der lokalen Daten.
 
 ### A3 · Löschfrist für das Audit-Log (12 Monate) 🔒
-**Status:** offen
-**Warum:** `audit_log` wird nie gelöscht (nur `SELECT, INSERT` für `app_user`, kein Job). Die DSGVO nennt keine feste Frist, verlangt aber eine festgelegte und begründete (Art. 5 Abs. 1 lit. e, Abs. 2). Orientierung: Aufsichtsbehörden empfehlen höchstens ein Jahr; § 76 Abs. 4 BDSG (Ende des Folgejahres) gilt nur für Behörden im Strafverfolgungsbereich.
+**Status:** in Arbeit (PR folgt, DSB-Bestätigung offen)
+**Warum:** `audit_log` wird nie gelöscht (nur `SELECT, INSERT` für `app_user`, kein Job). Die DSGVO nennt keine feste Frist, verlangt aber eine festgelegte und begründete (Art. 5 Abs. 1 lit. e, Abs. 2). Orientierung: verbreitete Praxis und Empfehlungen, Protokolldaten nicht länger als etwa ein Jahr aufzubewahren (Fundstelle bestätigt der DSB); § 76 Abs. 4 BDSG (Ende des Folgejahres) gilt nur für Behörden im Strafverfolgungsbereich.
 **Umfang (Skill `db-migration`):**
 - DELETE-Policy + Grant nur für `job_service`, nur Einträge älter als 12 Monate.
 - Löschung im täglichen Job [cleanup-job.ts](../apps/web/src/server/cleanup-job.ts) (Anzahl ins Log, keine Inhalte).
