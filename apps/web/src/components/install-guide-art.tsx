@@ -1,0 +1,239 @@
+/**
+ * Bilder für die Installationsanleitung: einfache Handy-Ausschnitte als Inline-SVG.
+ * Animationen sind reines CSS (globals.css, `guide-*`), damit sie ohne Skript, ohne Zusatzpaket und
+ * mit der nonce-basierten CSP laufen. Bei „weniger Bewegung“ stehen sie still.
+ */
+
+const BRAND = "#075985";
+const HIGHLIGHT = "#f59e0b";
+
+/** Rahmen: Handy-Ausschnitt mit Inhalt, `label` ist die Bildbeschreibung für Screenreader. */
+function Scene({ label, children }: { label: string; children: React.ReactNode }) {
+  return (
+    <svg
+      viewBox="0 0 240 150"
+      role="img"
+      aria-label={label}
+      className="h-auto w-full max-w-xs rounded-xl border-2 border-neutral-200 bg-neutral-100"
+    >
+      <title>{label}</title>
+      {children}
+    </svg>
+  );
+}
+
+/** Pulsierender Ring um die Stelle, auf die getippt werden soll. */
+function Target({ cx, cy, r, rx = r }: { cx: number; cy: number; r: number; rx?: number }) {
+  return (
+    <g>
+      <ellipse
+        cx={cx}
+        cy={cy}
+        rx={rx}
+        ry={r}
+        fill="none"
+        stroke={HIGHLIGHT}
+        strokeWidth="3"
+        className="guide-pulse"
+      />
+      <ellipse cx={cx} cy={cy} rx={rx} ry={r} fill="none" stroke={HIGHLIGHT} strokeWidth="3" />
+    </g>
+  );
+}
+
+function Lines({ y }: { y: number }) {
+  return (
+    <g fill="#d4d4d4">
+      <rect x="20" y={y} width="150" height="8" rx="4" />
+      <rect x="20" y={y + 16} width="200" height="8" rx="4" />
+      <rect x="20" y={y + 32} width="120" height="8" rx="4" />
+    </g>
+  );
+}
+
+function ShareIcon({ x, y }: { x: number; y: number }) {
+  return (
+    <g transform={`translate(${x} ${y})`} fill="none" stroke={BRAND} strokeWidth="2" strokeLinecap="round">
+      <path d="M-6 -1v9h12v-9M0 5v-13M-4 -5l4 -4l4 4" />
+    </g>
+  );
+}
+
+export function IosShare() {
+  return (
+    <Scene label="Safari auf dem iPhone. Unten in der Leiste ist das Teilen-Symbol, ein Quadrat mit Pfeil nach oben.">
+      <Lines y={20} />
+      <rect x="0" y="104" width="240" height="46" fill="#fafafa" />
+      <rect x="0" y="104" width="240" height="1" fill="#d4d4d4" />
+      <g fill="none" stroke="#737373" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
+        <path d="M32 120l-6 6l6 6" />
+        <path d="M68 120l6 6l-6 6" />
+        <path d="M150 122h14v10h-14zM156 122v-3h14v10h-3" />
+        <rect x="198" y="120" width="14" height="12" rx="2" />
+      </g>
+      <ShareIcon x={120} y={126} />
+      <Target cx={120} cy={126} r={17} />
+    </Scene>
+  );
+}
+
+export function IosAddToHome() {
+  return (
+    <Scene label="Das Teilen-Menü auf dem iPhone. Die Zeile „Zum Home-Bildschirm“ ist markiert.">
+      <Lines y={14} />
+      <g className="guide-sheet">
+        <rect x="14" y="44" width="212" height="112" rx="14" fill="#ffffff" stroke="#d4d4d4" />
+        <rect x="26" y="54" width="188" height="12" rx="6" fill="#e5e5e5" />
+        <rect
+          x="26"
+          y="76"
+          width="188"
+          height="26"
+          rx="6"
+          fill="#fef3c7"
+          stroke={HIGHLIGHT}
+          strokeWidth="2"
+        />
+        <rect x="34" y="82" width="14" height="14" rx="3" fill="none" stroke={BRAND} strokeWidth="2" />
+        <path d="M41 85v8M37 89h8" stroke={BRAND} strokeWidth="2" strokeLinecap="round" />
+        <text x="58" y="94" fontSize="12" fontWeight="700" fill="#1a1a1a">
+          Zum Home-Bildschirm
+        </text>
+        <rect x="26" y="110" width="188" height="12" rx="6" fill="#e5e5e5" />
+        <rect x="26" y="130" width="188" height="12" rx="6" fill="#e5e5e5" />
+        <Target cx={120} cy={89} r={18} rx={96} />
+      </g>
+    </Scene>
+  );
+}
+
+export function IosConfirm() {
+  return (
+    <Scene label="Auf dem iPhone oben rechts „Hinzufügen“ antippen. Daneben steht das Symbol und der Name MalerHub.">
+      <rect x="14" y="10" width="212" height="130" rx="14" fill="#ffffff" stroke="#d4d4d4" />
+      <text x="28" y="34" fontSize="11" fill="#525252">
+        Abbrechen
+      </text>
+      <text x="206" y="34" fontSize="12" fontWeight="700" fill={BRAND} textAnchor="end">
+        Hinzufügen
+      </text>
+      <Target cx={179} cy={30} r={17} rx={42} />
+      <AppIcon x={30} y={60} size={44} />
+      <text x="88" y="80" fontSize="13" fontWeight="700" fill="#1a1a1a">
+        MalerHub
+      </text>
+      <rect x="88" y="90" width="110" height="8" rx="4" fill="#e5e5e5" />
+    </Scene>
+  );
+}
+
+function AppIcon({ x, y, size }: { x: number; y: number; size: number }) {
+  return (
+    <g>
+      <rect x={x} y={y} width={size} height={size} rx={size * 0.22} fill={BRAND} />
+      <text
+        x={x + size / 2}
+        y={y + size * 0.68}
+        fontSize={size * 0.55}
+        fontWeight="700"
+        fill="#ffffff"
+        textAnchor="middle"
+      >
+        M
+      </text>
+    </g>
+  );
+}
+
+/** Letzter Schritt (beide Systeme): die App über das neue Symbol öffnen. */
+export function HomeScreen() {
+  const grey = [14, 70, 126];
+  return (
+    <Scene label="Der Startbildschirm des Handys. Neben den anderen Apps liegt jetzt das blaue Symbol MalerHub.">
+      {grey.map((x) => (
+        <rect key={`a${x}`} x={x + 8} y="18" width="38" height="38" rx="9" fill="#d4d4d4" />
+      ))}
+      <rect x="22" y="76" width="38" height="38" rx="9" fill="#d4d4d4" />
+      <rect x="134" y="76" width="38" height="38" rx="9" fill="#d4d4d4" />
+      <g className="guide-pop">
+        <AppIcon x={78} y={76} size={38} />
+        <text x="97" y="130" fontSize="10" fontWeight="700" textAnchor="middle" fill="#1a1a1a">
+          MalerHub
+        </text>
+      </g>
+      <Target cx={97} cy={95} r={26} />
+    </Scene>
+  );
+}
+
+export function AndroidMenu() {
+  return (
+    <Scene label="Chrome auf dem Android-Handy. Oben rechts sind die drei Punkte für das Menü.">
+      <rect x="0" y="0" width="240" height="34" fill="#fafafa" />
+      <rect x="0" y="34" width="240" height="1" fill="#d4d4d4" />
+      <rect x="12" y="7" width="170" height="20" rx="10" fill="#e5e5e5" />
+      <g fill="#525252">
+        <circle cx="216" cy="11" r="2.5" />
+        <circle cx="216" cy="18" r="2.5" />
+        <circle cx="216" cy="25" r="2.5" />
+      </g>
+      <Target cx={216} cy={18} r={17} />
+      <Lines y={56} />
+    </Scene>
+  );
+}
+
+export function AndroidInstallItem() {
+  return (
+    <Scene label="Das Chrome-Menü. Der Eintrag „App installieren“ oder „Zum Startbildschirm hinzufügen“ ist markiert.">
+      <Lines y={56} />
+      <g className="guide-sheet">
+        <rect x="40" y="6" width="190" height="128" rx="10" fill="#ffffff" stroke="#d4d4d4" />
+        <rect x="52" y="16" width="120" height="10" rx="5" fill="#e5e5e5" />
+        <rect
+          x="46"
+          y="36"
+          width="178"
+          height="38"
+          rx="6"
+          fill="#fef3c7"
+          stroke={HIGHLIGHT}
+          strokeWidth="2"
+        />
+        <text x="56" y="52" fontSize="11" fontWeight="700" fill="#1a1a1a">
+          App installieren
+        </text>
+        <text x="56" y="66" fontSize="9" fill="#525252">
+          oder: Zum Startbildschirm …
+        </text>
+        <rect x="52" y="86" width="140" height="10" rx="5" fill="#e5e5e5" />
+        <rect x="52" y="108" width="100" height="10" rx="5" fill="#e5e5e5" />
+        <Target cx={135} cy={55} r={26} rx={94} />
+      </g>
+    </Scene>
+  );
+}
+
+export function AndroidConfirm() {
+  return (
+    <Scene label="Auf dem Android-Handy erscheint eine Frage. Auf „Installieren“ oder „Hinzufügen“ tippen.">
+      <Lines y={14} />
+      <rect x="24" y="40" width="192" height="100" rx="14" fill="#ffffff" stroke="#d4d4d4" />
+      <AppIcon x={36} y={52} size={34} />
+      <text x="78" y="68" fontSize="12" fontWeight="700" fill="#1a1a1a">
+        MalerHub
+      </text>
+      <text x="78" y="82" fontSize="9" fill="#525252">
+        App installieren?
+      </text>
+      <text x="40" y="123" fontSize="11" fill="#525252">
+        Abbrechen
+      </text>
+      <rect x="140" y="106" width="68" height="26" rx="13" fill={BRAND} />
+      <text x="174" y="123" fontSize="10" fontWeight="700" fill="#ffffff" textAnchor="middle">
+        Installieren
+      </text>
+      <Target cx={174} cy={119} r={20} rx={42} />
+    </Scene>
+  );
+}

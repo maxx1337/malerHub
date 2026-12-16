@@ -4,7 +4,7 @@ Protokoll zum Abhaken auf echten Handys (Aufgabe A5 in [aufgaben.md](aufgaben.md
 
 ## Was schon automatisch läuft
 
-Diese Abläufe prüft die CI bei jedem Pull Request auf simuliertem Android (Chromium) und iPhone (WebKit), nachts zusätzlich mit echtem Chrome im Android-Emulator. Die Gerätetests unten ersetzen sie nicht: Simulation ist kein iOS, kein Home-Bildschirm und kein echter Flugmodus.
+Diese Abläufe prüft die CI bei jedem Pull Request auf simuliertem Android (Chromium); iPhone (WebKit) läuft nach dem Merge auf main, nachts und in PRs mit dem Label `ios-test`. Nachts zusätzlich mit echtem Chrome im Android-Emulator. Die Gerätetests unten ersetzen sie nicht: Simulation ist kein iOS, kein Home-Bildschirm und kein echter Flugmodus.
 
 | Ablauf | Android simuliert | iPhone simuliert | Chrome im Emulator (nachts) | Gerätetest bleibt nötig für |
 |---|---|---|---|---|

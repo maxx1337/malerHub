@@ -16,7 +16,9 @@ test("Büro: Einladung → Passkey → Team → Mitarbeiter einladen → ab- und
   await expect(page.getByText("Fingerabdruck, Gesicht oder Displaysperre")).toBeVisible();
   await page.getByRole("button", { name: "Zugang einrichten" }).click();
   await expect(page.getByText("Fertig!")).toBeVisible();
-  await expect(page.getByText("Zum Startbildschirm hinzufügen")).toBeVisible();
+  await expect(page.getByText("Bitte die App auf Ihr Handy legen")).toBeVisible();
+  await expect(page.getByRole("heading", { name: /Schritt 2: .*App installieren/ })).toBeVisible();
+  await expect(page.getByRole("img", { name: /Chrome-Menü/ })).toBeVisible();
 
   await page.getByRole("link", { name: "Zur App" }).click();
   await expect(page.getByText("Hallo")).toContainText("Bea Büro");

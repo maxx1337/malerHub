@@ -1,7 +1,7 @@
 "use client";
 import { authClient } from "@malerhub/auth/client";
 import { useEffect, useState } from "react";
-import { InstallHint } from "@/components/install-hint";
+import { InstallGuide } from "@/components/install-guide";
 import { Button, LinkButton, Notice } from "@/components/ui";
 import { detectPlatform, type Platform, passkeyErrorMessage } from "@/lib/device";
 
@@ -75,8 +75,10 @@ export function InviteSetup() {
     return (
       <div className="flex flex-col gap-5">
         <Notice tone="success">Fertig! Ihr Zugang ist eingerichtet und Sie sind angemeldet.</Notice>
-        <InstallHint platform={platform} />
-        <LinkButton href="/">Zur App</LinkButton>
+        <InstallGuide platform={platform} />
+        <LinkButton href="/" variant={platform === "other" ? "primary" : "secondary"}>
+          Zur App
+        </LinkButton>
       </div>
     );
   }
