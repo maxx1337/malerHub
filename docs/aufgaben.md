@@ -53,7 +53,7 @@ Abarbeitbare Aufgaben aus der Architektur-Analyse vom 2026-12-15. Grundsatzentsc
 **Fertig, wenn:** Unit-Test für Personenwechsel auf einem Gerät schlägt vorher fehl, danach grün.
 
 ### A5 · Gerätetests Android und iOS 26
-**Status:** offen
+**Status:** in Arbeit (Protokoll angelegt, Gerätetests offen): [geraetetests.md](geraetetests.md)
 **Umfang:** Testprotokoll `docs/geraetetests.md` anlegen und auf echten Geräten durchgehen:
 - Android Chrome: App beenden/Neustart mit wartenden Meldungen; Kamera-Erlaubnis; Push.
 - iPhone (iOS 26, Home-Bildschirm): Push, Kamera-Erlaubnis in der Web-App (wird sie wiederholt abgefragt?), Outbox nach mehreren Tagen ohne Nutzung, Kaltstart offline (nach A2).
