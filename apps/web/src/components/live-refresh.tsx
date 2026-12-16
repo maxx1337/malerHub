@@ -17,7 +17,10 @@ export function LiveRefresh({ topics }: { topics: readonly string[] }) {
     let timer: ReturnType<typeof setTimeout> | undefined;
     const refresh = () => {
       clearTimeout(timer);
-      timer = setTimeout(() => router.refresh(), DEBOUNCE_MS);
+      // Ohne Netz würde `router.refresh` die ganze Seite neu laden und Eingaben (z. B. Kamera) verwerfen.
+      timer = setTimeout(() => {
+        if (navigator.onLine) router.refresh();
+      }, DEBOUNCE_MS);
     };
     const source = new EventSource(`/api/live?topics=${encodeURIComponent(key)}`);
     let opened = false;
@@ -31,7 +34,9 @@ export function LiveRefresh({ topics }: { topics: readonly string[] }) {
       if (document.visibilityState === "visible") refresh();
     };
     document.addEventListener("visibilitychange", onVisible);
+    window.addEventListener("online", refresh);
     return () => {
+      window.removeEventListener("online", refresh);
       clearTimeout(timer);
       source.close();
       document.removeEventListener("visibilitychange", onVisible);

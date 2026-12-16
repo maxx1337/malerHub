@@ -1,4 +1,5 @@
 import "server-only";
+import { after } from "next/server";
 
 /**
  * Live-Aktualisierung (Server-Sent Events): Wer etwas speichert, meldet nur "Thema im Betrieb
@@ -53,3 +54,10 @@ export const liveBus = (): LiveBus => (globalForLive.__malerhubLive ??= createLi
 
 /** Nach dem Speichern aufrufen: alle offenen Seiten des Betriebs laden neu. */
 export const publishChange = (tenantId: string, topic: LiveTopic) => liveBus().publish(tenantId, topic);
+
+/**
+ * Wie `publishChange`, aber erst nach dem Senden der Antwort. Sonst lädt die Seite des Absenders
+ * mitten in der laufenden Server Action neu und verliert deren Ergebnis (Formular wird zurückgesetzt).
+ */
+export const publishAfterResponse = (tenantId: string, topic: LiveTopic) =>
+  after(() => publishChange(tenantId, topic));

@@ -21,7 +21,7 @@ import {
 } from "@/modules/license-check/service";
 import { db } from "@/server/db";
 import { triggerLicenseCheckRun } from "@/server/jobs";
-import { publishChange } from "@/server/live";
+import { publishAfterResponse } from "@/server/live";
 import { requireModule } from "@/server/modules";
 import { requirePermission } from "@/server/session";
 import { fileStorage } from "@/server/storage";
@@ -50,7 +50,7 @@ async function purge(ctx: TenantContext, keys: string[]) {
 /** Seiten neu rendern und alle offenen Seiten des Betriebs live aktualisieren. */
 function changed(ctx: TenantContext) {
   revalidatePath("/fuehrerschein", "layout");
-  publishChange(ctx.tenantId, "license-check");
+  publishAfterResponse(ctx.tenantId, "license-check");
 }
 
 export async function saveDriverAction(_prev: ActionState, form: FormData): Promise<ActionState> {

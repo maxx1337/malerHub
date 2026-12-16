@@ -58,7 +58,7 @@ Fotospeicher: `src/server/storage` (`local`/`s3`, signierte URLs). Mail: `src/se
 
 ## Live-Aktualisierung
 
-Seiten mit Fremdänderungen (Meldungen, Führerschein) enthalten `LiveRefresh`: öffnet `GET /api/live?topics=…` (Server-Sent Events, nur mit Anmeldung) und ruft bei einem Ereignis `router.refresh()` auf. Speichernde Stellen (Upload-Endpunkte, Server Actions) rufen `publishChange(tenantId, topic)` (`server/live.ts`). Ereignisse enthalten nur das Thema, nie Daten; Rechte prüft die Seite beim Neuladen. Verteiler im Speicher des Prozesses: gilt nur für eine App-Instanz, bei mehreren Instanzen auf Postgres LISTEN/NOTIFY umstellen. Neue Seiten: `LiveRefresh` einbauen; neue Themen in `LIVE_TOPICS`. Nicht in der statischen Erfassungsseite `/meldungen/neu`.
+Seiten mit Fremdänderungen (Meldungen, Führerschein) enthalten `LiveRefresh`: öffnet `GET /api/live?topics=…` (Server-Sent Events, nur mit Anmeldung) und ruft bei einem Ereignis `router.refresh()` auf. Speichernde Stellen (Upload-Endpunkte, Server Actions) rufen `publishAfterResponse(tenantId, topic)` (`server/live.ts`, erst nach der Antwort, sonst lädt die Seite mitten in der Server Action neu). Ereignisse enthalten nur das Thema, nie Daten; Rechte prüft die Seite beim Neuladen. Verteiler im Speicher des Prozesses: gilt nur für eine App-Instanz, bei mehreren Instanzen auf Postgres LISTEN/NOTIFY umstellen. Neue Seiten: `LiveRefresh` einbauen; neue Themen in `LIVE_TOPICS`. Nicht in der statischen Erfassungsseite `/meldungen/neu`.
 
 ## Datenbank-Basisschema
 

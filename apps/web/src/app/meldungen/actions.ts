@@ -4,7 +4,7 @@ import { revalidatePath } from "next/cache";
 import { MODULE_ID, statusInput } from "@/modules/reports/domain";
 import { type Result, setReportStatus } from "@/modules/reports/service";
 import { db } from "@/server/db";
-import { publishChange } from "@/server/live";
+import { publishAfterResponse } from "@/server/live";
 import { requireModule } from "@/server/modules";
 import { requirePermission } from "@/server/session";
 
@@ -25,7 +25,7 @@ export async function setStatusAction(_prev: ActionState, form: FormData): Promi
   const result = await setReportStatus(db(), ctx, parsed.data);
   if (result.ok) {
     revalidatePath("/meldungen", "layout");
-    publishChange(ctx.tenantId, "reports");
+    publishAfterResponse(ctx.tenantId, "reports");
   }
   return result;
 }
