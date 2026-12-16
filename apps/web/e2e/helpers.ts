@@ -68,15 +68,16 @@ export async function signInWithSession(context: BrowserContext, page: Page, ema
       `from users where lower(email) = '${email}' and status = 'active'`,
   );
   const signature = createHmac("sha256", E2E_AUTH_SECRET).update(token).digest("base64");
+  // Chrome im Android-Emulator lehnt ein `__Secure-`-Cookie mit http-`url` ab („Invalid cookie fields“),
+  // mit `domain`/`path` gilt es als von https gesetzt. WebKit sendet es nur mit `url`.
+  const webkit = context.browser()?.browserType().name() === "webkit";
+  const target = webkit ? { url: baseURL } : { domain: new URL(baseURL).hostname, path: "/" };
   await context.addCookies([
     {
       // Der E2E-Server läuft im Produktionsmodus (`next start`): Cookie mit `__Secure-`-Präfix.
       name: "__Secure-malerhub.session_token",
       value: encodeURIComponent(`${token}.${signature}`),
-      // `domain`/`path` statt `url`: Mit einer http-Adresse lehnt Chrome im Android-Emulator ein
-      // `__Secure-`-Cookie beim Setzen ab („Invalid cookie fields“). Ohne `url` gilt es als von https gesetzt.
-      domain: new URL(baseURL).hostname,
-      path: "/",
+      ...target,
       // Dauerhaft wie nach echter Anmeldung (übersteht auch einen Neustart des Browsers).
       expires: Math.floor(Date.now() / 1000) + 24 * 60 * 60,
       httpOnly: true,
