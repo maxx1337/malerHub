@@ -1,7 +1,8 @@
 import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { Notice, Page } from "@/components/ui";
+import { Page } from "@/components/page";
+import { Notice } from "@/components/ui";
 import { db } from "@/server/db";
 import { requireUser } from "@/server/session";
 import { listSites, SITE_LIST_LIMIT, type SiteListItem } from "@/server/sites";

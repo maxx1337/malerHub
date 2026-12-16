@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Page } from "@/components/ui";
+import { Page } from "@/components/page";
 import { OfflineReportForm } from "@/modules/reports/components/offline-report-form";
 
 export const metadata: Metadata = { title: "Meldung erfassen – MalerHub" };
@@ -13,7 +13,7 @@ export const dynamic = "force-static";
 
 export default function NewReportPage() {
   return (
-    <Page title="Meldung erfassen">
+    <Page title="Meldung erfassen" shell={false}>
       <OfflineReportForm />
     </Page>
   );

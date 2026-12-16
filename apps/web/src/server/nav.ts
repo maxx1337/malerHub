@@ -1,0 +1,40 @@
+import "server-only";
+import { can } from "@malerhub/auth";
+import type { TenantContext } from "@malerhub/db";
+import { MODULES } from "@/modules/registry";
+import { tenantModules } from "./modules";
+
+export interface NavItem {
+  href: string;
+  /** Text auf der Startseite (Handy). */
+  label: string;
+  /** Kürzerer Text für die Seitenleiste am großen Bildschirm. */
+  short?: string;
+}
+
+/** Bereiche, die diese Person sehen darf (Startseite und Seitenleiste). */
+export async function navItems(ctx: TenantContext): Promise<NavItem[]> {
+  const enabled = await tenantModules(ctx);
+  const items: NavItem[] = [];
+  if (can(ctx, "sites.view")) items.push({ href: "/baustellen", label: "Baustellen" });
+  for (const m of MODULES) {
+    if (enabled.includes(m.id) && (!m.permission || can(ctx, m.permission))) {
+      items.push({ href: m.href, label: m.name });
+    }
+  }
+  if (can(ctx, "users.view")) items.push({ href: "/team", label: "Team und Einladungen", short: "Team" });
+  if (can(ctx, "imports.manage")) items.push({ href: "/verwaltung/importe", label: "WinWorker-Importe" });
+  if (can(ctx, "audit.view")) {
+    items.push({
+      href: "/verwaltung/protokoll",
+      label: "Protokoll (wer hat was geändert)",
+      short: "Protokoll",
+    });
+  }
+  items.push({
+    href: "/geraet",
+    label: "Dieses Handy (App, Benachrichtigungen, Kamera)",
+    short: "Dieses Gerät",
+  });
+  return items;
+}
