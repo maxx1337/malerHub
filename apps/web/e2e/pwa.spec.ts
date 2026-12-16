@@ -55,12 +55,10 @@ test("Dieses Handy: Kamera prüfen und Benachrichtigungen anbieten", { tag: "@ka
   await expect(page.getByText("Alle Fotos sind hochgeladen.")).toBeVisible();
 });
 
-test("Installationsanleitung: Hinweis auf der Startseite, Schritte je nach Handy", async ({
-  browser,
-  page,
-  context,
-  baseURL,
-}) => {
+// Passkey-Anmeldung nur in Chromium (Projekt android), daher gleiches Tag wie der Test oben.
+test("Installationsanleitung: Hinweis auf der Startseite, Schritte je nach Handy", {
+  tag: "@kamera",
+}, async ({ browser, page, context, baseURL }) => {
   await signInWithInvite(context, page, "aworker2@example.test", baseURL ?? "");
   // Startseite (Browser, nicht installiert): Hinweis führt zur Anleitung.
   await page.getByRole("link", { name: /Noch nicht als App installiert/ }).click();
