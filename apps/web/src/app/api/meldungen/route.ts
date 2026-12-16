@@ -3,6 +3,7 @@ import { MODULE_ID, reportInput } from "@/modules/reports/domain";
 import { createReport, isDuplicate, storagePrefix } from "@/modules/reports/service";
 import { db } from "@/server/db";
 import { triggerReportsRun } from "@/server/jobs";
+import { publishAfterResponse } from "@/server/live";
 import { tenantModules } from "@/server/modules";
 import { getCurrentUser } from "@/server/session";
 import { fileStorage } from "@/server/storage";
@@ -43,6 +44,7 @@ export async function POST(request: Request) {
     if (photo) await storage.delete(photo.key).catch(() => {});
     return Response.json({ stored: false });
   }
+  publishAfterResponse(ctx.tenantId, "reports");
   await triggerReportsRun();
   return Response.json({ stored: true, withoutSite: result.withoutSite }, { status: 201 });
 }

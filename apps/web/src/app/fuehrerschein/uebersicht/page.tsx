@@ -1,6 +1,7 @@
 import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
 import { LinkButton, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
@@ -33,6 +34,7 @@ export default async function OverviewPage({
 
   return (
     <Page title="Führerscheine">
+      <LiveRefresh topics={["license-check"]} />
       <Link href="/fuehrerschein" className="-mt-4 text-base text-sky-800 underline">
         ← Zurück
       </Link>

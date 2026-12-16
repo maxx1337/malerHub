@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import Link from "next/link";
+import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
 import {
   DriverForm,
@@ -23,6 +24,7 @@ export default async function DriversPage() {
 
   return (
     <Page title="Fahrer und Einstellungen">
+      <LiveRefresh topics={["license-check"]} />
       <Link href="/fuehrerschein" className="-mt-4 text-base text-sky-800 underline">
         ← Zurück
       </Link>

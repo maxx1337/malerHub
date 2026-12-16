@@ -3,6 +3,7 @@ import { MODULE_ID, photoInput } from "@/modules/license-check/domain";
 import { storagePrefix } from "@/modules/license-check/jobs";
 import { photoUploadTarget, purgeDiscardedPhotos, recordPhoto } from "@/modules/license-check/service";
 import { db } from "@/server/db";
+import { publishAfterResponse } from "@/server/live";
 import { tenantModules } from "@/server/modules";
 import { getCurrentUser } from "@/server/session";
 import { fileStorage } from "@/server/storage";
@@ -49,5 +50,6 @@ export async function POST(request: Request) {
     return Response.json({ stored: false, reason: result.target });
   }
   await purgeDiscardedPhotos(db(), ctx, storage, result.discardedKeys);
+  publishAfterResponse(ctx.tenantId, "license-check");
   return Response.json({ stored: true }, { status: 201 });
 }

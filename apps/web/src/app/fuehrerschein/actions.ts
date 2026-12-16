@@ -21,6 +21,7 @@ import {
 } from "@/modules/license-check/service";
 import { db } from "@/server/db";
 import { triggerLicenseCheckRun } from "@/server/jobs";
+import { publishAfterResponse } from "@/server/live";
 import { requireModule } from "@/server/modules";
 import { requirePermission } from "@/server/session";
 import { fileStorage } from "@/server/storage";
@@ -46,6 +47,12 @@ async function purge(ctx: TenantContext, keys: string[]) {
   if (keys.length > 0) await purgeDiscardedPhotos(db(), ctx, fileStorage(), keys);
 }
 
+/** Seiten neu rendern und alle offenen Seiten des Betriebs live aktualisieren. */
+function changed(ctx: TenantContext) {
+  revalidatePath("/fuehrerschein", "layout");
+  publishAfterResponse(ctx.tenantId, "license-check");
+}
+
 export async function saveDriverAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await guard("license.manage");
   if (!ctx) return NO_PERMISSION;
@@ -56,8 +63,8 @@ export async function saveDriverAction(_prev: ActionState, form: FormData): Prom
   if (!parsed.success) return { ok: false, message: "Bitte Person und mindestens eine Klasse wählen." };
   const result = await saveDriver(db(), ctx, parsed.data);
   if (result.ok) {
+    changed(ctx);
     await triggerLicenseCheckRun();
-    revalidatePath("/fuehrerschein", "layout");
   }
   return result;
 }
@@ -68,7 +75,7 @@ export async function removeDriverAction(userId: string): Promise<ActionState> {
   const result = await removeDriver(db(), ctx, userId);
   if (!result.ok) return result;
   await purge(ctx, result.data.discardedKeys);
-  revalidatePath("/fuehrerschein", "layout");
+  changed(ctx);
   return { ok: true, data: undefined };
 }
 
@@ -81,7 +88,7 @@ export async function saveSettingsAction(_prev: ActionState, form: FormData): Pr
   });
   if (!parsed.success) return INVALID;
   const result = await saveSettings(db(), ctx, parsed.data);
-  if (result.ok) revalidatePath("/fuehrerschein", "layout");
+  if (result.ok) changed(ctx);
   return result;
 }
 
@@ -100,7 +107,7 @@ export async function approveAction(_prev: ActionState, form: FormData): Promise
   const result = await approveCheck(db(), ctx, parsed.data);
   if (!result.ok) return result;
   await purge(ctx, result.data.discardedKeys);
-  revalidatePath("/fuehrerschein", "layout");
+  changed(ctx);
   redirect("/fuehrerschein/uebersicht?geprueft=1");
 }
 
@@ -112,7 +119,7 @@ export async function rejectAction(_prev: ActionState, form: FormData): Promise<
   const result = await rejectCheck(db(), ctx, parsed.data);
   if (!result.ok) return result;
   await purge(ctx, result.data.discardedKeys);
+  changed(ctx);
   await triggerLicenseCheckRun();
-  revalidatePath("/fuehrerschein", "layout");
   redirect("/fuehrerschein/uebersicht?abgelehnt=1");
 }

@@ -36,6 +36,8 @@
 	reverse_proxy web:3000 {
 		health_uri /api/health
 		health_interval 30s
+		# Live-Aktualisierung (Server-Sent Events, /api/live): Ereignisse sofort durchreichen.
+		flush_interval -1
 	}
 }
 
