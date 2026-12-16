@@ -33,11 +33,12 @@ export function Notice({
   tone = "info",
   children,
 }: {
-  tone?: "info" | "error" | "success";
+  tone?: "info" | "error" | "success" | "warning";
   children: React.ReactNode;
 }) {
   const tones = {
     info: "border-sky-200 bg-sky-50 text-sky-950",
+    warning: "border-amber-300 bg-amber-50 text-amber-950",
     error: "border-red-200 bg-red-50 text-red-900",
     success: "border-green-200 bg-green-50 text-green-900",
   };

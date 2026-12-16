@@ -1,3 +1,4 @@
+import { InstallBanner } from "@/components/install-guide";
 import { Page } from "@/components/page";
 import { navItems } from "@/server/nav";
 import { requireUser } from "@/server/session";
@@ -12,6 +13,7 @@ export default async function Home() {
       <p className="text-xl">
         Hallo <strong>{displayName}</strong>!
       </p>
+      <InstallBanner />
       <nav className="flex flex-col gap-3 lg:grid lg:grid-cols-2 xl:grid-cols-3" aria-label="Bereiche">
         {items.map((i) => (
           <NavLink key={i.href} href={i.href}>

@@ -1,6 +1,6 @@
 import { headers } from "next/headers";
 import Link from "next/link";
-import { InstallHint } from "@/components/install-hint";
+import { InstallGuide } from "@/components/install-guide";
 import { Page } from "@/components/page";
 import { detectPlatform } from "@/lib/device";
 import { vapidPublicKey } from "@/server/push";
@@ -19,8 +19,7 @@ export default async function DevicePage() {
         ← Zurück
       </Link>
       <Section title="Als App nutzen">
-        <InstallHint platform={platform} />
-        {platform === "other" && <p>Im Browser-Menü „App installieren“ wählen.</p>}
+        <InstallGuide platform={platform} />
       </Section>
       <Section title="Benachrichtigungen">
         <PushSettings vapidPublicKey={vapidPublicKey()} />
