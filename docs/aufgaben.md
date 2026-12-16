@@ -38,7 +38,7 @@ Abarbeitbare Aufgaben aus der Architektur-Analyse vom 2026-12-15. Grundsatzentsc
 **Fertig, wenn:** E2E-Test (Playwright, offline): App kalt starten → Meldung erfassen → online → Meldung kommt genau einmal an. Unit-Tests für Ablage/Löschen der lokalen Daten.
 
 ### A3 · Löschfrist für das Audit-Log (12 Monate) 🔒
-**Status:** in Arbeit (PR folgt, DSB-Bestätigung offen)
+**Status:** Code erledigt (PR #23), Bestätigung der Frist durch den Datenschutzbeauftragten offen
 **Warum:** `audit_log` wird nie gelöscht (nur `SELECT, INSERT` für `app_user`, kein Job). Die DSGVO nennt keine feste Frist, verlangt aber eine festgelegte und begründete (Art. 5 Abs. 1 lit. e, Abs. 2). Orientierung: verbreitete Praxis und Empfehlungen, Protokolldaten nicht länger als etwa ein Jahr aufzubewahren (Fundstelle bestätigt der DSB); § 76 Abs. 4 BDSG (Ende des Folgejahres) gilt nur für Behörden im Strafverfolgungsbereich.
 **Umfang (Skill `db-migration`):**
 - DELETE-Policy + Grant nur für `job_service`, nur Einträge älter als 12 Monate.
@@ -47,20 +47,20 @@ Abarbeitbare Aufgaben aus der Architektur-Analyse vom 2026-12-15. Grundsatzentsc
 **Fertig, wenn:** RLS-Test (App darf nicht löschen, Job nur Alte, nur im eigenen Betrieb), Job-Test, `pnpm db:generate` ohne weitere Migration. Frist mit Datenschutzbeauftragtem bestätigt.
 
 ### A4 · Outbox: fremde Einträge (409) nicht endlos wiederholen
-**Status:** erledigt (PR folgt)
+**Status:** erledigt (PR #22)
 **Warum:** 409 („Foto gehört zu anderer Anmeldung“) steht in `RETRY_STATUS` ([outbox.ts](../apps/web/src/lib/outbox/outbox.ts)). Läuft die Sitzung ab und meldet sich jemand anderes an, bleiben fremde Einträge für immer „wartend“; das Banner in [pwa-client.tsx](../apps/web/src/components/pwa-client.tsx) zählt sie mit.
 **Umfang:** Einträge anderer Personen beim Senden überspringen (nicht senden, nicht zählen); nach Rückkehr der ursprünglichen Person weiter senden. Banner zählt nur eigene Einträge.
 **Fertig, wenn:** Unit-Test für Personenwechsel auf einem Gerät schlägt vorher fehl, danach grün.
 
 ### A5 · Gerätetests Android und iOS 26
-**Status:** in Arbeit (Protokoll angelegt, Gerätetests offen): [geraetetests.md](geraetetests.md)
+**Status:** in Arbeit (Protokoll angelegt mit PR #26, Gerätetests offen): [geraetetests.md](geraetetests.md)
 **Umfang:** Testprotokoll `docs/geraetetests.md` anlegen und auf echten Geräten durchgehen:
 - Android Chrome: App beenden/Neustart mit wartenden Meldungen; Kamera-Erlaubnis; Push.
 - iPhone (iOS 26, Home-Bildschirm): Push, Kamera-Erlaubnis in der Web-App (wird sie wiederholt abgefragt?), Outbox nach mehreren Tagen ohne Nutzung, Kaltstart offline (nach A2).
 **Fertig, wenn:** Ergebnisse mit Datum und Geräteversion dokumentiert, gefundene Fehler als eigene Aufgaben eingetragen.
 
 ### A6 · Monitoring und Alarm für den Pilot 🔒
-**Status:** in Arbeit (Code-Teil PR folgt; Monitoring-Server braucht Freigabe)
+**Status:** in Arbeit (Code erledigt mit PR #24; Monitoring-Server braucht Freigabe)
 **Warum:** Ohne Alarm fällt nicht auf, wenn Löschjobs oder die App ausfallen. Job-Fehler landen heute nur in `console.error` ([jobs.ts](../apps/web/src/server/jobs.ts)).
 **Umfang:**
 - **Uptime Kuma** selbst betrieben auf einem **eigenen kleinen Server** (nicht dem App-Server), Prüfung von `/api/health`, Alarm per ntfy oder Mail. (Neuer Server = Kosten → Freigabe.)
