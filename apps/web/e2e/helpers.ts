@@ -1,7 +1,9 @@
 import { execFileSync } from "node:child_process";
+import { createHmac, randomBytes } from "node:crypto";
 import { IMPORT_KEY_RE } from "@malerhub/shared/import-key";
 import { type BrowserContext, expect, type Page } from "@playwright/test";
 import { pnpmCommand } from "../../../scripts/pnpm-command";
+import { E2E_AUTH_SECRET } from "./phones";
 
 const dbPort = Number(process.env.E2E_DB_PORT ?? 54330);
 
@@ -49,6 +51,73 @@ export async function signInWithInvite(context: BrowserContext, page: Page, emai
   await page.getByRole("button", { name: "Zugang einrichten" }).click();
   await page.getByRole("link", { name: "Zur App" }).click();
   await expect(page.getByText("Hallo")).toBeVisible();
+}
+
+/**
+ * Anmeldung für Browser ohne virtuellen Passkey (WebKit, Chrome im Android-Emulator): Sitzung wie nach
+ * einer Passkey-Anmeldung direkt in der DB anlegen und als signiertes Cookie setzen (Format von
+ * Better Auth: `<token>.<HMAC-SHA256, Base64>`). Nur im Test, die App selbst hat keinen solchen Zugang.
+ */
+export async function signInWithSession(context: BrowserContext, page: Page, email: string, baseURL: string) {
+  // Nur erfundene Seed-Adressen (auch Schutz vor SQL im String).
+  expect(email).toMatch(/^[a-z0-9]+@example\.test$/);
+  const token = randomBytes(24).toString("base64url");
+  // Eine Zeile: ohne pnpm-Skript läuft ownerSql unter Windows über die Shell.
+  ownerSql(
+    `insert into sessions (user_id, token, expires_at) select id, '${token}', now() + interval '1 day' ` +
+      `from users where lower(email) = '${email}' and status = 'active'`,
+  );
+  const signature = createHmac("sha256", E2E_AUTH_SECRET).update(token).digest("base64");
+  await context.addCookies([
+    {
+      // Der E2E-Server läuft im Produktionsmodus (`next start`): Cookie mit `__Secure-`-Präfix.
+      name: "__Secure-malerhub.session_token",
+      value: encodeURIComponent(`${token}.${signature}`),
+      url: baseURL,
+      // Dauerhaft wie nach echter Anmeldung (übersteht auch einen Neustart des Browsers).
+      expires: Math.floor(Date.now() / 1000) + 24 * 60 * 60,
+      httpOnly: true,
+      secure: true,
+      sameSite: "Lax",
+    },
+  ]);
+  await page.goto("/");
+  await expect(page.getByText("Hallo")).toBeVisible();
+}
+
+/** Anmelden: in Chromium echt per Passkey, sonst über eine Test-Sitzung (`signInWithSession`). */
+export async function signIn(context: BrowserContext, page: Page, email: string, baseURL: string) {
+  if (context.browser()?.browserType().name() === "chromium") {
+    await signInWithInvite(context, page, email, baseURL);
+  } else {
+    await signInWithSession(context, page, email, baseURL);
+  }
+}
+
+/** Warten, bis die Daten für die Erfassung ohne Netz auf dem Gerät liegen (Seite im Service Worker, IndexedDB). */
+export async function waitForOfflineData(page: Page) {
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await expect
+    .poll(() => page.evaluate(async () => Boolean(await caches.match("/meldungen/neu"))), { timeout: 30_000 })
+    .toBe(true);
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise<boolean>((resolve) => {
+            const req = indexedDB.open("malerhub-offline");
+            req.onsuccess = () => {
+              const db = req.result;
+              if (!db.objectStoreNames.contains("snapshots")) return resolve(false);
+              const get = db.transaction("snapshots").objectStore("snapshots").get("reports");
+              get.onsuccess = () => resolve(get.result !== undefined);
+              get.onerror = () => resolve(false);
+            };
+            req.onerror = () => resolve(false);
+          }),
+      ),
+    )
+    .toBe(true);
 }
 
 /** API-Schlüssel über das Betreiber-Skript erzeugen (wie bei der Einrichtung eines Betriebs). */

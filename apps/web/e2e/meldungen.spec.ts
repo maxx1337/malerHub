@@ -1,28 +1,29 @@
-import { type Browser, devices, expect, type Page, test } from "@playwright/test";
-import { signInWithInvite } from "./helpers";
+import { type Browser, expect, type Page, test } from "@playwright/test";
+import { signIn } from "./helpers";
+import { currentPhone } from "./phones";
 
 /**
- * Meldungen auf dem Android-Viewport: Baustelle meldet mit Foto und ohne Netz (Outbox) →
- * Büro sieht die Meldung mit Foto (signierte URL) und erledigt sie. Nur erfundene Seed-Personen.
+ * Meldungen auf Android und iPhone (simuliert): Baustelle meldet mit Foto und ohne Netz (Outbox) →
+ * Büro sieht die Meldung mit Foto (signierte URL) und erledigt sie. Fotos nur auf Android (simulierte
+ * Kamera gibt es nur in Chromium), ohne Foto auf beiden. Nur erfundene Seed-Personen.
  */
 async function newPhone(browser: Browser, baseURL: string, email: string, ip: string): Promise<Page> {
   // Eigene Test-IP je Handy (wie hinter Caddy): Das Anmelde-Limit je IP (10 Einladungen in 5 min)
   // bleibt so für die übrigen E2E-Tests frei.
   const context = await browser.newContext({
-    ...devices["Pixel 7"],
+    ...currentPhone(),
     baseURL,
     extraHTTPHeaders: { "x-forwarded-for": ip },
   });
-  await context.grantPermissions(["camera"]);
+  if (context.browser()?.browserType().name() === "chromium") await context.grantPermissions(["camera"]);
   const page = await context.newPage();
-  await signInWithInvite(context, page, email, baseURL);
+  await signIn(context, page, email, baseURL);
   return page;
 }
 
-test("Meldungen: Baustelle meldet (mit Foto, auch offline), Büro sieht und erledigt", async ({
-  browser,
-  baseURL,
-}) => {
+test("Meldungen: Baustelle meldet (mit Foto, auch offline), Büro sieht und erledigt", {
+  tag: "@kamera",
+}, async ({ browser, baseURL }) => {
   test.setTimeout(180_000);
   const base = baseURL ?? "";
 
@@ -89,4 +90,45 @@ test("Meldungen: Baustelle meldet (mit Foto, auch offline), Büro sieht und erle
   ).toBeVisible();
   await worker.reload();
   await expect(mine.getByRole("listitem").filter({ hasText: "Wand im 2. OG" })).toContainText("Erledigt am");
+});
+
+test("Meldungen ohne Foto: Baustelle meldet (auch offline), Büro sieht jede genau einmal", async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  const base = baseURL ?? "";
+  const run = `${test.info().project.name} ${Date.now()}`;
+
+  // 1. Online ohne Foto, mit Baustelle.
+  const worker = await newPhone(browser, base, "aworker1@example.test", "192.0.2.12");
+  await worker.getByRole("link", { name: "Meldungen" }).click();
+  await worker.getByRole("radio", { name: /Mangel/ }).check();
+  await worker.getByLabel("Baustelle").selectOption({ label: "2026-041 – Treppenhaus streichen" });
+  await worker.getByLabel("Was ist los?").fill(`Fensterbank beschädigt (${run})`);
+  await worker.getByRole("button", { name: "Meldung abschicken" }).click();
+  const mine = worker.getByRole("list", { name: "Meine Meldungen" });
+  await expect(mine.getByRole("listitem").filter({ hasText: "Fensterbank beschädigt" })).toContainText(
+    "Baustelle 2026-041",
+    { timeout: 30_000 },
+  );
+
+  // 2. Ohne Netz: wartet in der Outbox und kommt online genau einmal an.
+  await worker.context().setOffline(true);
+  await worker.getByRole("radio", { name: /Material fehlt/ }).check();
+  await worker.getByLabel("Was ist los?").fill(`Spachtel fehlt (${run})`);
+  await worker.getByRole("button", { name: "Meldung abschicken" }).click();
+  await expect(worker.getByText("1 Meldung wartet")).toBeVisible();
+  await worker.context().setOffline(false);
+  await worker.evaluate(() => window.dispatchEvent(new Event("online")));
+  await expect(worker.getByText("1 Meldung wartet")).toHaveCount(0, { timeout: 30_000 });
+  await worker.reload();
+  await expect(mine.getByRole("listitem").filter({ hasText: `Spachtel fehlt (${run})` })).toHaveCount(1);
+
+  // 3. Büro sieht beide Meldungen genau einmal.
+  const office = await newPhone(browser, base, "aoffice@example.test", "192.0.2.13");
+  await office.goto("/meldungen/alle");
+  const open = office.getByRole("list", { name: "Offene Meldungen" }).getByRole("listitem");
+  await expect(open.filter({ hasText: `Fensterbank beschädigt (${run})` })).toHaveCount(1);
+  await expect(open.filter({ hasText: `Spachtel fehlt (${run})` })).toHaveCount(1);
 });
