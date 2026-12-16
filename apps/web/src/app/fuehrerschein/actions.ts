@@ -108,7 +108,7 @@ export async function approveAction(_prev: ActionState, form: FormData): Promise
   if (!result.ok) return result;
   await purge(ctx, result.data.discardedKeys);
   changed(ctx);
-  redirect("/fuehrerschein/uebersicht?geprueft=1");
+  redirect("/fuehrerschein?geprueft=1");
 }
 
 export async function rejectAction(_prev: ActionState, form: FormData): Promise<ActionState> {
@@ -121,5 +121,5 @@ export async function rejectAction(_prev: ActionState, form: FormData): Promise<
   await purge(ctx, result.data.discardedKeys);
   changed(ctx);
   await triggerLicenseCheckRun();
-  redirect("/fuehrerschein/uebersicht?abgelehnt=1");
+  redirect("/fuehrerschein?abgelehnt=1");
 }

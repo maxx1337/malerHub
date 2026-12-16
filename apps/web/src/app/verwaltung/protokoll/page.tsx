@@ -57,7 +57,7 @@ export default async function AuditPage({
   const { ctx } = await requireUser();
   if (!can(ctx, "audit.view")) {
     return (
-      <Page title="Protokoll">
+      <Page title="Protokoll" back={{ href: "/", label: "Start" }}>
         <Notice tone="error">Dafür haben Sie keine Berechtigung.</Notice>
       </Page>
     );
@@ -112,10 +112,7 @@ export default async function AuditPage({
   const hasMore = rows.length > PAGE_SIZE;
 
   return (
-    <Page title="Protokoll" wide>
-      <Link href="/" className="-mt-4 text-base text-sky-800 underline">
-        ← Zurück
-      </Link>
+    <Page title="Protokoll" back={{ href: "/", label: "Start" }} wide>
       <p className="text-base text-neutral-700">
         Wer hat wann sensible Daten angesehen oder geändert. Nur für Admins sichtbar, ohne Inhalte.
       </p>

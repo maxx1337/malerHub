@@ -2,15 +2,15 @@ import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { LiveRefresh } from "@/components/live-refresh";
-import { Page } from "@/components/page";
-import { Notice } from "@/components/ui";
+import { NoAccess, Page } from "@/components/page";
+import { LinkButton, Notice } from "@/components/ui";
 import { ReportCard } from "@/modules/reports/components/report-card";
 import { StatusButton } from "@/modules/reports/components/status-button";
 import { DONE_RETENTION_DAYS, MODULE_ID } from "@/modules/reports/domain";
 import { listReports, REPORT_LIST_LIMIT } from "@/modules/reports/service";
 import { db } from "@/server/db";
 import { requireModule } from "@/server/modules";
-import { requirePermission } from "@/server/session";
+import { requireUser } from "@/server/session";
 import { signedUrlKey } from "@/server/storage";
 import { signPath } from "@/server/storage/signed-url";
 
@@ -24,7 +24,8 @@ export default async function AllReportsPage({
 }: {
   searchParams: Promise<{ erledigt?: string | string[] }>;
 }) {
-  const { ctx } = await requirePermission("reports.view");
+  const { ctx } = await requireUser();
+  if (!can(ctx, "reports.view")) return <NoAccess title="Meldungen" />;
   await requireModule(ctx, MODULE_ID);
   const done = (await searchParams).erledigt === "1";
   const list = await listReports(db(), ctx, { status: done ? "done" : "open" });
@@ -32,11 +33,11 @@ export default async function AllReportsPage({
   const key = signedUrlKey();
 
   return (
-    <Page title="Alle Meldungen">
+    <Page title="Meldungen" back={{ href: "/", label: "Start" }}>
       <LiveRefresh topics={["reports"]} />
-      <Link href="/meldungen" className="-mt-4 text-base text-sky-800 underline">
-        ← Zurück
-      </Link>
+      <LinkButton href="/meldungen" variant="secondary" className="lg:w-auto lg:self-start">
+        Neue Meldung
+      </LinkButton>
       <nav className="flex gap-3" aria-label="Filter">
         <Link href="/meldungen/alle" className={tab(!done)} aria-current={done ? undefined : "page"}>
           Offen

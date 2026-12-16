@@ -31,7 +31,9 @@ test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, 
   // 1. Büro trägt eine Person als Fahrer ein.
   const office = await newPhone(browser, base, "aoffice@example.test");
   await office.getByRole("link", { name: "Führerscheinkontrolle" }).click();
-  await office.getByRole("link", { name: "Fahrer, Klassen und Einstellungen" }).click();
+  // Büro sieht sofort die Fahrerliste (noch leer) und den Weg zum Eintragen.
+  await expect(office.getByRole("heading", { name: "Fahrer", exact: true })).toBeVisible();
+  await office.getByRole("link", { name: "Fahrer eintragen und Einstellungen" }).click();
   await office.getByLabel("Person").selectOption({ label: "Willi Werker" });
   await office.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(office.getByText("Gespeichert. Die Person bekommt die Aufgabe in der App.")).toBeVisible();
@@ -55,7 +57,9 @@ test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, 
   expect((await worker.request.get("/fuehrerschein/nachweis")).status()).toBe(403);
 
   // 3. Büro prüft: Fotos über kurzlebige signierte URLs.
+  // Alte Adresse der Übersicht (Lesezeichen) führt zur Liste.
   await office.goto("/fuehrerschein/uebersicht");
+  await expect(office).toHaveURL(/\/fuehrerschein$/);
   const row = office.getByRole("listitem").filter({ hasText: "Willi Werker" });
   await expect(row).toContainText("Eingereicht");
   await row.getByRole("link", { name: "Fotos prüfen" }).click();

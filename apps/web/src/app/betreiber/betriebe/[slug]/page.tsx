@@ -1,6 +1,5 @@
 import { customDomainUrl, domainVerificationRecord } from "@malerhub/shared/custom-domain";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { Page } from "@/components/page";
 import { Button } from "@/components/ui";
@@ -46,10 +45,7 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
   const appUrl = domain?.verifiedAt ? customDomainUrl(defaultUrl, domain.hostname) : defaultUrl;
 
   return (
-    <Page title={tenant.name} shell={false}>
-      <Link href="/betreiber" className="-mt-4 text-base text-sky-800 underline">
-        ← Alle Betriebe
-      </Link>
+    <Page title={tenant.name} shell={false} back={{ href: "/betreiber", label: "Alle Betriebe" }}>
       <p className="text-base text-neutral-700">
         Kürzel: {tenant.slug} · angelegt {date(tenant.createdAt)}
       </p>

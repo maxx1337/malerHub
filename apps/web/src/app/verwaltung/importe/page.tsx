@@ -2,7 +2,6 @@ import { can } from "@malerhub/auth";
 import { importRuns } from "@malerhub/db";
 import { desc, ne } from "drizzle-orm";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Page } from "@/components/page";
 import { Notice } from "@/components/ui";
 import { db } from "@/server/db";
@@ -25,7 +24,7 @@ export default async function ImportsPage() {
   const { ctx } = await requireUser();
   if (!can(ctx, "imports.manage")) {
     return (
-      <Page title="WinWorker-Importe">
+      <Page title="WinWorker-Importe" back={{ href: "/", label: "Start" }}>
         <Notice tone="error">Dafür haben Sie keine Berechtigung.</Notice>
       </Page>
     );
@@ -48,10 +47,7 @@ export default async function ImportsPage() {
   const entities = Object.keys(ENTITY_LABELS) as (keyof typeof ENTITY_LABELS)[];
 
   return (
-    <Page title="WinWorker-Importe">
-      <Link href="/" className="-mt-4 text-base text-sky-800 underline">
-        ← Zurück
-      </Link>
+    <Page title="WinWorker-Importe" back={{ href: "/", label: "Start" }}>
       <p className="text-base text-neutral-700">
         Ist ein neuer Stand aus WinWorker viel kleiner als der bisherige, wird er zurückgehalten. Bitte prüfen
         Sie im Büro, ob das stimmt (z. B. viele Kunden gelöscht), und entscheiden Sie dann.

@@ -1,5 +1,4 @@
 import { headers } from "next/headers";
-import Link from "next/link";
 import { InstallGuide } from "@/components/install-guide";
 import { Page } from "@/components/page";
 import { detectPlatform } from "@/lib/device";
@@ -14,10 +13,7 @@ export default async function DevicePage() {
   const user = await requireUser();
   const platform = detectPlatform((await headers()).get("user-agent") ?? "");
   return (
-    <Page title="Dieses Handy">
-      <Link href="/" className="-mt-4 text-lg text-sky-800 underline">
-        ← Zurück
-      </Link>
+    <Page title="Dieses Handy" back={{ href: "/", label: "Start" }}>
       <Section title="Als App nutzen">
         <InstallGuide platform={platform} />
       </Section>

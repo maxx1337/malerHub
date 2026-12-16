@@ -50,3 +50,19 @@ test("Fehler aus der Microsoft-Rückleitung wird verständlich angezeigt", async
   await page.goto("/anmelden?fehler=kein-zugang");
   await expect(page.getByText("keinem Zugang zugeordnet")).toBeVisible();
 });
+
+test("unbekannte Seite: deutscher Hinweis mit Weg zur Startseite", async ({ page }) => {
+  const res = await page.goto("/gibt-es-nicht");
+  expect(res?.status()).toBe(404);
+  await expect(page.getByRole("heading", { name: "Seite nicht gefunden" })).toBeVisible();
+  await page.getByRole("link", { name: "Zur Startseite" }).click();
+  await expect(page).toHaveURL(/\/anmelden$/);
+});
+
+test("ungültiger Einladungslink führt zur Anmeldung", async ({ page }) => {
+  // Ohne Token: keine Anfrage an die Einladungs-Schnittstelle (deren Limit brauchen andere Tests).
+  await page.goto("/einladung");
+  await expect(page.getByText("ungültig oder abgelaufen")).toBeVisible();
+  await page.getByRole("link", { name: "Zur Anmeldung" }).click();
+  await expect(page.getByRole("heading", { name: "Anmelden" })).toBeVisible();
+});

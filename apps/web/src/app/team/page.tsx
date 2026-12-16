@@ -2,7 +2,6 @@ import { assignableRoles, can } from "@malerhub/auth";
 import { passkeys, roles, users } from "@malerhub/db";
 import { asc, count, eq } from "drizzle-orm";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { Page } from "@/components/page";
 import { Notice } from "@/components/ui";
 import { db } from "@/server/db";
@@ -17,7 +16,7 @@ export default async function TeamPage() {
   const { ctx } = await requireUser();
   if (!can(ctx, "users.view")) {
     return (
-      <Page title="Team">
+      <Page title="Team" back={{ href: "/", label: "Start" }}>
         <Notice tone="error">Dafür haben Sie keine Berechtigung.</Notice>
       </Page>
     );
@@ -54,10 +53,7 @@ export default async function TeamPage() {
   const mayDelete = can(ctx, "users.delete");
 
   return (
-    <Page title="Team">
-      <Link href="/" className="-mt-4 text-base text-sky-800 underline">
-        ← Zurück
-      </Link>
+    <Page title="Team" back={{ href: "/", label: "Start" }}>
       <ul className="flex flex-col gap-3">
         {members.map((m) => (
           <li key={m.id} className="rounded-xl border-2 border-neutral-200 p-4">
