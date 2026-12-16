@@ -16,3 +16,6 @@ next-env.d.ts
 .storage/
 infra/app.env
 .codegraph/
+# WinWorker: DDL-Exporte (Hersteller-Schema) und Backups (echte Daten) nie ins Repo
+packages/sync-winworker/sql/winworker_database_ddl/
+WWSQLBackup_*.dat
