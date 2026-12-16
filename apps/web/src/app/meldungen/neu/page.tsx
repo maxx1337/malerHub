@@ -5,11 +5,12 @@ import { OfflineReportForm } from "@/modules/reports/components/offline-report-f
 export const metadata: Metadata = { title: "Meldung erfassen – MalerHub" };
 
 /**
- * Erfassungsseite für Meldungen ohne Netz (ADR 0026). Statisch: keine Serverdaten, keine
- * Anmeldung auf dem Server, daher darf der Service Worker sie speichern. Daten kommen nur aus
- * IndexedDB; Anmeldung, Modul und Person prüft der Upload-Endpunkt beim Senden.
+ * Erfassungsseite für Meldungen ohne Netz (ADR 0026). Ohne Serverdaten und ohne Anmeldung auf dem
+ * Server, daher darf der Service Worker sie speichern. Daten kommen nur aus IndexedDB; Anmeldung,
+ * Modul und Person prüft der Upload-Endpunkt beim Senden. Wie alle Seiten wird sie pro Anfrage
+ * gerendert (Nonce der CSP, siehe Root-Layout); der Service Worker speichert Antwort samt CSP-Header,
+ * der Nonce passt also zur gespeicherten Seite.
  */
-export const dynamic = "force-static";
 
 export default function NewReportPage() {
   return (

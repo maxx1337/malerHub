@@ -69,11 +69,11 @@ Regeln:
 
 ## HTTP
 
-- Sicherheits-Header und CSP in `apps/web/next.config.ts` (CSP, `nosniff`, `frame-ancestors 'none'`, Referrer-Policy, Permissions-Policy: Kamera ja, Standort nein). E2E prüft die Header.
+- Sicherheits-Header in `apps/web/next.config.ts`, CSP im Proxy (CSP, `nosniff`, `frame-ancestors 'none'`, Referrer-Policy, Permissions-Policy: Kamera ja, Standort nein). E2E prüft die Header.
 - HSTS (2 Jahre, `includeSubDomains`, ohne `preload`) setzt Caddy (`infra/caddy/Caddyfile`); der Smoke-Test prüft HSTS, CSP und HTTP→HTTPS.
-- TODO: nonce-basierte CSP ohne `'unsafe-inline'`.
+- CSP mit Nonce pro Anfrage (`apps/web/src/proxy.ts`, `lib/csp.ts`): Skripte ohne `'unsafe-inline'`. Alle Seiten werden pro Anfrage gerendert (`connection()` im Root-Layout). `style-src` behält `'unsafe-inline'` (React-`style`-Attribute, `offline.html`). Die gespeicherte Offline-Erfassungsseite behält ihren Nonce samt Header.
 - Rate Limiting auf Auth-Endpunkten: Better Auth (Speicher, in Produktion an; Einladung starten: 10 pro 5 min). Import-API (`/api/import/winworker/v1`): 120/min je IP, 60/min je Schlüssel, Body max. 1 MB (Speicher, pro Instanz).
-- Service Worker (`/sw.js`): `Cache-Control: no-cache`, speichert keine Seiten/API-Antworten; einzige Ausnahme ist die statische Erfassungsseite `/meldungen/neu` ohne Serverdaten ([ADR 0026](adr/0026-offline-erfassung.md)). Push-Klicks öffnen nur Pfade der eigenen App.
+- Service Worker (`/sw.js`): `Cache-Control: no-cache`, speichert keine Seiten/API-Antworten; einzige Ausnahme ist die Erfassungsseite `/meldungen/neu` ohne Serverdaten ([ADR 0026](adr/0026-offline-erfassung.md)). Push-Klicks öffnen nur Pfade der eigenen App.
 
 ## PWA und Push ([ADR 0017](adr/0017-pwa-offline-push.md))
 

@@ -1,5 +1,5 @@
 # Reverse Proxy mit automatischem HTTPS (Let's Encrypt/ZeroSSL) für MalerHub.
-# Weitere Sicherheits-Header (CSP usw.) setzt die App selbst (apps/web/next.config.ts).
+# Weitere Sicherheits-Header (CSP usw.) setzt die App selbst (apps/web/src/proxy.ts).
 {
 	email {$ACME_EMAIL}
 	# Keine Zugriffsprotokolle: IP-Adressen und URLs sind personenbezogen (Datensparsamkeit).
