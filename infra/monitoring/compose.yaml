@@ -1,0 +1,86 @@
+# Monitoring-Server (eigener kleiner Server, NICHT der App-Server): Uptime Kuma + ntfy hinter Caddy.
+# Start im Ordner infra/monitoring/ mit Variablen aus infra/monitoring/.env.
+# Anleitung: docs/operations.md, Abschnitt „Monitoring-Server einrichten“ · Entscheidung: ADR 0027
+name: malerhub-monitoring
+
+x-hardening: &hardening
+  restart: unless-stopped
+  security_opt: ["no-new-privileges:true"]
+  logging:
+    driver: json-file
+    options: { max-size: "10m", max-file: "5" }
+
+services:
+  caddy:
+    <<: *hardening
+    # Feste Version (Tag + Digest). Aktualisieren: neuen Tag prüfen, Digest per
+    # `docker buildx imagetools inspect caddy:<tag>` übernehmen.
+    image: caddy:2.11.9@sha256:ba5419d52b77fc3e52d78418342ed27f009d9d36dbae790d12a5dfbbde1b4ab7
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      MONITOR_DOMAIN: ${MONITOR_DOMAIN:?}
+      NTFY_DOMAIN: ${NTFY_DOMAIN:?}
+      ACME_EMAIL: ${ACME_EMAIL:?}
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    cap_drop: [ALL]
+    cap_add: [NET_BIND_SERVICE]
+    networks: [edge]
+    depends_on: [uptime-kuma, ntfy]
+
+  uptime-kuma:
+    <<: *hardening
+    # 2.x stabil; "slim" = ohne eingebautes MariaDB/Chromium (SQLite reicht), "rootless" = läuft als node (1000).
+    image: louislam/uptime-kuma:2.5.13-slim-rootless@sha256:fcd08ebd043fbd3ab05a5d58d908d64fe72d05afab67aa0616aa7e623c4bd227
+    # Kein "ports:": nur über Caddy erreichbar.
+    environment:
+      UPTIME_KUMA_DB_TYPE: sqlite
+      TZ: Europe/Berlin
+    volumes:
+      - kuma_data:/app/data
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    # edge: Caddy davor und ausgehende Prüfungen (HTTPS zur App, Mail/ntfy).
+    networks: [edge]
+
+  ntfy:
+    <<: *hardening
+    # Ziel für ALERT_WEBHOOK_URL (Klartext-POST) und Benachrichtigung aus Uptime Kuma.
+    image: binwiederhier/ntfy:v2.38.4@sha256:921f9adcb8687d2e72904519b572f7dafdcba51fc37984d0df5466c88ec15559
+    command: ["serve"]
+    # Läuft als root (Image ohne eigenen Benutzer, Volume gehört root), aber ohne jede Capability.
+    environment:
+      NTFY_BASE_URL: https://${NTFY_DOMAIN:?}
+      NTFY_LISTEN_HTTP: ":8080"
+      NTFY_BEHIND_PROXY: "true"
+      # Zugriff nur mit Konto/Token (Konten per `docker compose exec ntfy ntfy user add …`).
+      NTFY_AUTH_FILE: /var/lib/ntfy/user.db
+      NTFY_AUTH_DEFAULT_ACCESS: deny-all
+      NTFY_ENABLE_SIGNUP: "false"
+      NTFY_ENABLE_LOGIN: "true"
+      NTFY_CACHE_FILE: /var/lib/ntfy/cache.db
+      NTFY_CACHE_DURATION: 72h
+      NTFY_ATTACHMENT_CACHE_DIR: ""
+      NTFY_LOG_LEVEL: warn
+      TZ: Europe/Berlin
+    volumes:
+      - ntfy_data:/var/lib/ntfy
+    read_only: true
+    tmpfs: [/tmp]
+    cap_drop: [ALL]
+    networks: [edge]
+
+networks:
+  edge: {}
+
+volumes:
+  caddy_data: {}
+  caddy_config: {}
+  kuma_data: {}
+  ntfy_data: {}

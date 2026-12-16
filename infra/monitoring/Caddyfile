@@ -1,0 +1,31 @@
+# Reverse Proxy mit automatischem HTTPS für den Monitoring-Server (Uptime Kuma, ntfy).
+{
+	email {$ACME_EMAIL}
+	# Keine Zugriffsprotokolle: IP-Adressen und URLs (enthalten Push-Tokens) sind schützenswert.
+}
+
+(common) {
+	encode zstd gzip
+	header {
+		# Wie im App-Stack: 2 Jahre HSTS, ohne "preload".
+		Strict-Transport-Security "max-age=63072000; includeSubDomains"
+		X-Content-Type-Options "nosniff"
+		Referrer-Policy "no-referrer"
+		-Server
+		-X-Powered-By
+	}
+}
+
+{$MONITOR_DOMAIN} {
+	import common
+	header X-Frame-Options "DENY"
+	reverse_proxy uptime-kuma:3001
+}
+
+{$NTFY_DOMAIN} {
+	import common
+	request_body {
+		max_size 1MB
+	}
+	reverse_proxy ntfy:8080
+}
