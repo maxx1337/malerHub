@@ -1,6 +1,7 @@
 /**
  * Lokaler Postgres ohne Docker: PGlite mit Daten in ./.pgdata (Repo-Root),
- * erreichbar über das Postgres-Protokoll. Migriert und seedet beim Start.
+ * erreichbar über das Postgres-Protokoll. Migriert und seedet beim Start (mit `PGLITE_DEMO=1` zusätzlich
+ * Demo-Daten, siehe `src/demo.ts`).
  * Mehrere Verbindungen sind möglich (z. B. App + `pnpm auth:invite`); der Socket-Server
  * reiht Abfragen ein und hält offene Transaktionen einer Verbindung zusammen.
  * Die App nutzt trotzdem Pool-Größe 1.
@@ -9,7 +10,9 @@ import { mkdirSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { PGLiteSocketServer } from "@electric-sql/pglite-socket";
 import { migratePgliteDb, openPglite } from "../src/admin";
+import { loadDemo } from "../src/demo";
 import { seed } from "../src/seed";
+import { localPhotoWriter } from "./demo-storage";
 
 const dataDir = process.env.PGLITE_DATA_DIR ?? fileURLToPath(new URL("../../../.pgdata", import.meta.url));
 const port = Number(process.env.PGLITE_PORT ?? 54329);
@@ -18,6 +21,11 @@ mkdirSync(dataDir, { recursive: true });
 const { pg, db } = await openPglite(dataDir);
 await migratePgliteDb(db);
 if (process.env.PGLITE_SEED !== "0") await seed(db);
+// `pnpm dev --demo`: Demo-Daten zum Durchklicken (idempotent).
+if (process.env.PGLITE_DEMO === "1") {
+  const summary = await loadDemo(db, { putPhoto: localPhotoWriter() });
+  console.log(`Demo-Daten geladen (neu: ${summary.users} Personen, ${summary.reports} Meldungen).`);
+}
 
 const server = new PGLiteSocketServer({ db: pg, port, host: "127.0.0.1", maxConnections: 4 });
 await server.start();

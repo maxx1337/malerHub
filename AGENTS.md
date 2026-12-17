@@ -5,7 +5,7 @@ Regeln für alle, die hier entwickeln – Menschen und KI-Agenten ([AGENTS.md](h
 Mobile Web-App (PWA) für Handwerksbetriebe: Büro und Baustelle. Erster Pilot ist ein Malerbetrieb (~20 Mitarbeitende); später Lizenzierung an weitere Betriebe.
 **Mandantenfähig von Anfang an** (ein Tenant pro Betrieb). Keine betriebsspezifische Logik im Code – das gehört in Konfiguration/Daten, nie ins Repo.
 
-Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/security.md), [docs/operations.md](docs/operations.md), [docs/backup.md](docs/backup.md), [docs/privacy.md](docs/privacy.md), [docs/testing.md](docs/testing.md), [docs/design.md](docs/design.md), offene Aufgaben in [docs/aufgaben.md](docs/aufgaben.md), Entscheidungen in [docs/adr/](docs/adr/README.md).
+Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/security.md), [docs/operations.md](docs/operations.md), [docs/backup.md](docs/backup.md), [docs/privacy.md](docs/privacy.md), [docs/testing.md](docs/testing.md), [docs/design.md](docs/design.md), [docs/winworker-sync.md](docs/winworker-sync.md), offene Aufgaben in [docs/aufgaben.md](docs/aufgaben.md), Entscheidungen in [docs/adr/](docs/adr/README.md).
 
 ## Nicht verhandelbar
 
@@ -46,7 +46,7 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/s
 | Zweck | Befehl |
 |---|---|
 | Setup | `pnpm install` (Node ≥ 22, pnpm 10) |
-| Dev (PGlite + Next.js, Port 3000, DB 54329) | `pnpm dev` |
+| Dev (PGlite + Next.js, Port 3000, DB 54329) | `pnpm dev` (`--demo`: Demo-Daten, `--sync`: WinWorker-Sync mit Mock + Jobs) |
 | Nur DB-Server (PGlite, `./.pgdata`) | `pnpm db:dev` |
 | Tests Unit/Integration (PGlite) | `pnpm test` |
 | Einzelne Tests (während der Arbeit) | `pnpm test <pfad> -t "<Testname>"` |
@@ -57,6 +57,7 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/s
 | Migration erzeugen | `pnpm db:generate` (Custom: `pnpm --filter @malerhub/db exec drizzle-kit generate --custom --name=x`) |
 | Migration anwenden | `MIGRATION_DATABASE_URL=… pnpm db:migrate` |
 | Seed (nie in Produktion) | `MIGRATION_DATABASE_URL=… pnpm db:seed` |
+| Demo-Daten zum Durchklicken (nie in Produktion, Seed bleibt für Tests) | `pnpm db:demo` (bei laufendem `pnpm dev`) |
 | Build | `pnpm build` |
 | Einladungslink (Betreiber, z. B. erster Admin) | `MIGRATION_DATABASE_URL=… APP_URL=… pnpm auth:invite --tenant <slug> --email <mail>` bzw. `--new-admin "Name"` |
 | VAPID-Schlüssel für Web Push (optional) | `pnpm --filter @malerhub/web exec web-push generate-vapid-keys` |
@@ -65,6 +66,7 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/s
 | Microsoft-Anmeldung für Betrieb einrichten | `ENTRA_CLIENT_SECRET=… MIGRATION_DATABASE_URL=… pnpm auth:entra --tenant <slug> --directory-id <uuid> --client-id <id>` (`--disable` schaltet ab) |
 | Betreiber-Konto (Betreiber-Oberfläche) | `MIGRATION_DATABASE_URL=… OPERATOR_URL=… pnpm auth:operator --new "Name"` (`--invite <id>`, `--disable <id>`, `--list`) |
 | WinWorker-Sync (Mock, nichts senden) | `pnpm --filter @malerhub/sync-winworker start --dry-run` |
+| WinWorker-Sync (Mock) gegen laufendes `pnpm dev` | `pnpm dev:sync` (`--watch` alle 5 min) |
 | Infra-Smoke-Test (Docker: Stack, Backup, Restore) | `infra/test/smoke.sh` |
 | Deployment (auf dem Server) | `infra/scripts/deploy.sh` – siehe docs/operations.md |
 
