@@ -27,7 +27,7 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 
 - Service Worker speichert nur App-Dateien (Code, Icons), die Offline-Seite und die Erfassungsseite für Meldungen (ohne Daten, siehe unten) – keine Seiten mit Daten.
 - Fotos ohne Netz liegen nur bis zum erfolgreichen Upload in IndexedDB auf dem Handy und werden danach sofort gelöscht. Abmelden löscht sie (mit Warnung). Fehlgeschlagene Uploads löscht die Person selbst unter „Dieses Handy“.
-- Kamera: nur Live-Aufnahme, keine Galerie. Fotos werden neu erzeugt, ohne EXIF-Daten (kein Aufnahmeort, kein Gerätemodell).
+- Kamera: Führerscheinfotos nur als Live-Aufnahme, keine Galerie. Andere Fotos (Meldungen) dürfen auch aus Galerie oder Kamera-App kommen (heute noch nur Kamera, Aufgabe A8). Alle Fotos werden auf dem Handy neu erzeugt, ohne EXIF-Daten (kein Aufnahmeort, kein Gerätemodell).
 - Push: Erlaubnis nur nach Tipp. Gespeichert werden nur Endpunkt und Schlüssel (keine Gerätekennung, kein Browser). Löschen beim Ausschalten, Abmelden, wenn der Push-Dienst das Abo ablehnt, und mit der Person. **Benachrichtigungstexte ohne Namen oder andere Personendaten** (laufen über Google/Apple/Mozilla/Microsoft, verschlüsselt). Abos gesperrter Personen löscht der tägliche Job.
 - Zähler am App-Symbol: gespeichert wird je Person und Eingang nur **ein** Zeitpunkt „zuletzt angesehen“ (`inbox_reads`), überschrieben bei jedem Ansehen, keine Historie. Lesbar nur für die Person selbst (auch Admin sieht ihn nicht) und für den Job-Dienst zum Berechnen der Zahl im Push. Keine Auswertung, wer wann etwas gelesen hat. Gelöscht mit der Person. Der Push trägt nur die Zahl.
 - Benachrichtigungen je Thema abschaltbar unter „Mein Konto“ (neue Meldungen, eigene Meldung erledigt, neue Aushänge). Gespeichert wird nur, welches Thema aus ist (`push_mutes`, ohne Historie), lesbar nur für die Person selbst und den Job-Dienst beim Senden; gelöscht mit der Person. Hinweise zur Führerscheinkontrolle sind Pflicht und nicht abschaltbar.
@@ -46,7 +46,7 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 
 ## Meldungen
 
-- Gespeichert werden Art, Text, optional Baustelle und ein Foto (nur Kamera, ohne EXIF) sowie die meldende Person. Das Formular bittet, keine Namen von Kunden oder Kollegen einzutragen.
+- Gespeichert werden Art, Text, optional Baustelle und ein Foto (heute nur Kamera, künftig auch Galerie; immer ohne EXIF) sowie die meldende Person. Das Formular bittet, keine Namen von Kunden oder Kollegen einzutragen.
 - Baustelle sieht nur eigene Meldungen; Admin, Büro und Geschäftsführung sehen alle mit Namen der meldenden Person (für Rückfragen). **Keine Auswertung je Person** (keine Zählung, kein Filter nach Person). Wer erledigt hat, steht nur im Audit-Log. Das Ansehen der Liste fremder Meldungen wird protokolliert (nur Anzahl).
 - Fotos nur über signierte URLs (120 s) mit Anmeldung; Ansehen fremder Meldungsfotos wird protokolliert (nur ID).
 - Push an Admin/Büro nur mit Anzahl, ohne Inhalt und ohne Namen.
@@ -58,9 +58,9 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 Nach [ADR 0026](adr/0026-offline-erfassung.md) (Umsetzung Aufgabe A2):
 
 - Eine Erfassungsseite ohne Daten liegt im Cache des Service Workers, damit die Baustelle auch ohne Netz melden kann.
-- Zusätzlich auf dem Handy (IndexedDB `malerhub-offline`): ID und Vorname der angemeldeten Person (Anzeige „Wird gesendet als …“ für geteilte Handys), aktive Baustellen, die die Person sehen darf, **nur ID, Nummer und Name** (der Name vollständig, er kann einen Kundennamen enthalten; keine Adressen, keine Kundendatensätze), Zeitpunkt der letzten Aktualisierung. Büro und Admin bekommen die volle Liste.
+- Zusätzlich auf dem Handy (IndexedDB `malerhub-offline`): ID und Vorname der angemeldeten Person (Anzeige „Wird gesendet als …“, falls das Handy die Person gewechselt hat), aktive Baustellen, die die Person sehen darf, **nur ID, Nummer und Name** (der Name vollständig, er kann einen Kundennamen enthalten; keine Adressen, keine Kundendatensätze), Zeitpunkt der letzten Aktualisierung. Büro und Admin bekommen die volle Liste.
 - Wird bei jedem Online-Aufruf der Meldungen vollständig ersetzt und beim Abmelden zusammen mit der Outbox gelöscht, ebenso sobald eine andere Person auf dem Handy angemeldet ist. Listen älter als 14 Tage werden nicht mehr angezeigt und gelöscht.
-- Nicht zusätzlich verschlüsselt. Schutz: Geräteverschlüsselung und Bildschirmsperre (Betriebsregel für Diensthandys), kurze Höchstdauer, Löschen beim Abmelden.
+- Nicht zusätzlich verschlüsselt. Schutz: Geräteverschlüsselung und Bildschirmsperre (Betriebsregel für Firmenhandys; private Handys kann der Betrieb nicht aus der Ferne löschen), kurze Höchstdauer, Löschen beim Abmelden.
 - Gesendet wird nur unter der Person, die erfasst hat, und erst, wenn sie angemeldet ist.
 
 ## Aushänge

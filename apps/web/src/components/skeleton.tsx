@@ -1,0 +1,125 @@
+import { Page } from "@/components/page";
+import { cn } from "@/lib/utils";
+
+/**
+ * Ladezustand (Muster „Laden“, docs/qualitaet.md): Skelett in der Form des Ergebnisses, damit beim
+ * Seitenwechsel sofort etwas zu sehen ist und nichts springt. Seiten nutzen es über `loading.tsx`
+ * (Strukturtest `app/loading.test.ts`). Bei „weniger Bewegung“ ohne Pulsieren.
+ */
+export function Skeleton({ className }: { className?: string }) {
+  return (
+    <div
+      aria-hidden="true"
+      className={cn("animate-pulse rounded-lg bg-surface-2 motion-reduce:animate-none", className)}
+    />
+  );
+}
+
+/** Form des Inhalts: Kartenliste, Tabelle (Rechner) mit Karten (Handy), Formular oder Detailseite. */
+export type SkeletonShape = "list" | "table" | "form" | "detail";
+
+function CardSkeleton() {
+  return (
+    <div className="flex flex-col gap-2 rounded-xl border-2 border-line p-4">
+      <Skeleton className="h-6 w-2/3" />
+      <Skeleton className="h-5 w-1/2" />
+    </div>
+  );
+}
+
+/** Feste Schlüssel für Platzhalter (sie haben keine eigene Identität). */
+const slots = (count: number) => ["a", "b", "c", "d", "e", "f", "g", "h"].slice(0, count);
+
+function Cards({ count, className }: { count: number; className?: string }) {
+  return (
+    <div className={cn("flex flex-col gap-3", className)}>
+      {slots(count).map((key) => (
+        <CardSkeleton key={key} />
+      ))}
+    </div>
+  );
+}
+
+function TableSkeleton({ rows = 8, columns = 5 }: { rows?: number; columns?: number }) {
+  return (
+    <div className="hidden overflow-hidden rounded-xl border-2 border-line lg:block">
+      <div className="flex gap-6 border-b-2 border-line bg-surface-2 px-4 py-4">
+        {slots(columns).map((key) => (
+          <Skeleton key={key} className="h-5 flex-1 bg-line" />
+        ))}
+      </div>
+      {slots(rows).map((row, r) => (
+        <div
+          key={row}
+          className={cn("flex gap-6 border-b border-line px-4 py-4", r % 2 === 1 && "bg-surface-2/60")}
+        >
+          {slots(columns).map((key) => (
+            <Skeleton key={key} className="h-5 flex-1" />
+          ))}
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function FormSkeleton() {
+  return (
+    <div className="flex flex-col gap-5">
+      {[0, 1, 2].map((i) => (
+        <div key={i} className="flex flex-col gap-2">
+          <Skeleton className="h-6 w-40" />
+          <Skeleton className="h-14 w-full rounded-xl" />
+        </div>
+      ))}
+      <Skeleton className="h-14 w-full rounded-xl" />
+    </div>
+  );
+}
+
+function DetailSkeleton() {
+  return (
+    <div className="flex flex-col gap-4">
+      <Skeleton className="h-6 w-1/2" />
+      <Skeleton className="h-5 w-full" />
+      <Skeleton className="h-5 w-5/6" />
+      <Skeleton className="h-48 w-full rounded-xl" />
+      <Skeleton className="h-14 w-full rounded-xl" />
+    </div>
+  );
+}
+
+/**
+ * Ganze Seite im Ladezustand, mit gleichem Rahmen, Titel und Zurück-Weg wie die fertige Seite.
+ * `shell={false}` für Seiten ohne Rahmen (dann ohne Serverdaten, z. B. die Offline-Erfassung).
+ */
+export function PageSkeleton({
+  title,
+  back,
+  wide = false,
+  shell = true,
+  shape,
+}: {
+  title: string;
+  back?: { href: string; label: string };
+  wide?: boolean;
+  shell?: boolean;
+  shape: SkeletonShape;
+}) {
+  return (
+    <Page title={title} back={back} wide={wide} shell={shell}>
+      <div role="status" aria-live="polite" className="flex flex-col gap-4">
+        <span className="sr-only">Wird geladen …</span>
+        {shape === "list" && <Cards count={4} />}
+        {shape === "table" && (
+          <>
+            <Skeleton className="h-12 w-full max-w-2xl rounded-xl" />
+            <Cards count={4} className="lg:hidden" />
+            <TableSkeleton />
+          </>
+        )}
+        {shape === "form" && <FormSkeleton />}
+        {shape === "detail" && <DetailSkeleton />}
+      </div>
+    </Page>
+  );
+}

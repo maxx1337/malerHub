@@ -1,11 +1,12 @@
 import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
-import { DataTable, SortTh, Td, Th } from "@/components/data-table";
+import { DataTable, SortTh, Td } from "@/components/data-table";
 import { Page } from "@/components/page";
 import { Notice } from "@/components/ui";
+import { readSort, sortLink } from "@/lib/table-sort";
 import { db } from "@/server/db";
 import { requireUser } from "@/server/session";
-import { isSiteSort, listSites, SITE_LIST_LIMIT, type SiteListItem, type SiteSort } from "@/server/sites";
+import { listSites, SITE_LIST_LIMIT, SITE_SORTS, type SiteListItem, type SiteSort } from "@/server/sites";
 
 export const metadata: Metadata = { title: "Baustellen – MalerHub" };
 
@@ -43,20 +44,14 @@ export default async function SitesPage({
   // Büro: auch abgeschlossene und Straße; Baustelle nur aktive, ohne Straße/PLZ (Wohnadressen von Privatkunden).
   const mayShowInactive = ctx.role !== "worker";
   const includeInactive = mayShowInactive && params.alle === "1";
-  const sort = isSiteSort(params.sort) ? params.sort : undefined;
-  const descending = params.ab === "1";
-  const list = await listSites(db(), ctx, { query, includeInactive, sort, descending });
+  const sorting = readSort(params, SITE_SORTS);
+  const list = await listSites(db(), ctx, { query, includeInactive, ...sorting });
 
   // Kopf-Links der Tabelle: gleiche Spalte erneut = Richtung wechseln; Suche und Filter bleiben.
-  const sortHref = (column: SiteSort) => {
-    const next = new URLSearchParams();
-    if (query) next.set("q", query);
-    if (includeInactive) next.set("alle", "1");
-    next.set("sort", column);
-    if (sort === column && !descending) next.set("ab", "1");
-    return `/baustellen?${next}`;
-  };
-  const dirOf = (column: SiteSort) => (sort === column ? (descending ? "desc" : "asc") : null);
+  const keep = { q: query || undefined, alle: includeInactive ? "1" : undefined };
+  const col = (label: string, column: SiteSort) => (
+    <SortTh label={label} {...sortLink("/baustellen", keep, sorting, column)} />
+  );
 
   return (
     <Page title="Baustellen" back={{ href: "/", label: "Start" }} wide>
@@ -127,12 +122,12 @@ export default async function SitesPage({
           <DataTable label="Baustellen (Tabelle)">
             <thead>
               <tr>
-                <SortTh label="Nr." href={sortHref("number")} direction={dirOf("number")} />
-                <SortTh label="Bezeichnung" href={sortHref("name")} direction={dirOf("name")} />
-                <SortTh label="Ort" href={sortHref("city")} direction={dirOf("city")} />
-                {mayShowInactive && <Th>Kunde</Th>}
-                <SortTh label="Zeitraum" href={sortHref("period")} direction={dirOf("period")} />
-                {mayShowInactive && <Th>Status</Th>}
+                {col("Nr.", "number")}
+                {col("Bezeichnung", "name")}
+                {col("Ort", "city")}
+                {mayShowInactive && col("Kunde", "customer")}
+                {col("Zeitraum", "period")}
+                {mayShowInactive && col("Status", "status")}
               </tr>
             </thead>
             <tbody>

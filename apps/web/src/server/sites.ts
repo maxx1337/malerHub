@@ -20,7 +20,7 @@ export type SiteListItem = {
 export const SITE_LIST_LIMIT = 200;
 
 /** Spalten, nach denen die Büro-Tabelle sortiert werden kann. */
-export const SITE_SORTS = ["number", "name", "city", "period"] as const;
+export const SITE_SORTS = ["number", "name", "city", "customer", "period", "status"] as const;
 export type SiteSort = (typeof SITE_SORTS)[number];
 export const isSiteSort = (v: unknown): v is SiteSort => SITE_SORTS.includes(v as SiteSort);
 
@@ -47,11 +47,13 @@ export async function listSites(
       ? [dir(sql`lower(${sites.name})`)]
       : opts.sort === "city"
         ? [sql`${dir(sql`lower(${sites.city})`)} nulls last`]
-        : opts.sort === "period"
-          ? [sql`${dir(sites.startDate)} nulls last`]
-          : opts.sort === "number"
-            ? [dir(sql`length(${sites.number})`), dir(sites.number)]
-            : [];
+        : opts.sort === "customer"
+          ? [sql`${dir(sql`lower(${customers.name})`)} nulls last`]
+          : opts.sort === "period"
+            ? [sql`${dir(sites.startDate)} nulls last`]
+            : opts.sort === "number"
+              ? [dir(sql`length(${sites.number})`), dir(sites.number)]
+              : [];
   return db.withTenant(ctx, async (tx) => {
     const rows = await tx
       .select({
@@ -84,9 +86,10 @@ export async function listSites(
               ),
         ),
       )
-      // Aktive zuerst. Ohne Wunsch: neueste Nummern oben (Nummern sind meist fortlaufend).
+      // Aktive zuerst (Spalte „Status“ absteigend: Abgeschlossene zuerst). Ohne Wunsch: neueste
+      // Nummern oben (Nummern sind meist fortlaufend).
       .orderBy(
-        desc(sites.active),
+        opts.sort === "status" && opts.descending ? asc(sites.active) : desc(sites.active),
         ...(sortOrder.length > 0 ? sortOrder : [desc(sql`length(${sites.number})`), desc(sites.number)]),
         asc(sites.name),
       )

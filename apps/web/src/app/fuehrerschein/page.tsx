@@ -6,15 +6,11 @@ import { DataTable, SortTh, Td, Th } from "@/components/data-table";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
 import { LinkButton, Notice } from "@/components/ui";
+import { readSort, sortLink } from "@/lib/table-sort";
 import { cn } from "@/lib/utils";
 import { MyCheck } from "@/modules/license-check/components/my-check";
 import { formatDay, MODULE_ID, STATE_LABEL } from "@/modules/license-check/domain";
-import {
-  isOverviewFilter,
-  isOverviewSort,
-  type OverviewSort,
-  viewOverview,
-} from "@/modules/license-check/overview-view";
+import { isOverviewFilter, OVERVIEW_SORTS, viewOverview } from "@/modules/license-check/overview-view";
 import { myCheck, type OverviewRow, overview } from "@/modules/license-check/service";
 import { db } from "@/server/db";
 import { requireModule } from "@/server/modules";
@@ -110,25 +106,27 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
   const mayReview = can(ctx, "license.review");
   const mayManage = can(ctx, "license.manage");
   const filter = isOverviewFilter(params.zeigen) ? params.zeigen : "alle";
-  const sort = isOverviewSort(params.sort) ? params.sort : undefined;
-  const descending = params.ab === "1";
-  const rows = viewOverview(allRows, { filter, sort, descending });
+  const sorting = readSort(params, OVERVIEW_SORTS, { sort: "name", descending: false });
+  const rows = viewOverview(allRows, { filter, ...sorting });
   const needing = viewOverview(allRows, { filter: "handeln" }).length;
   const reviewable = (row: OverviewRow) =>
     mayReview && row.state === "submitted" && row.openCheckId !== null && row.userId !== ctx.userId;
 
-  const href = (next: { zeigen?: string; sort?: OverviewSort }) => {
+  // Filter behalten die Sortierung, Spaltenköpfe den Filter.
+  const filterHref = (zeigen: string) => {
     const q = new URLSearchParams();
-    const z = next.zeigen ?? filter;
-    if (z !== "alle") q.set("zeigen", z);
-    const col = next.sort ?? sort;
-    if (col) q.set("sort", col);
-    if (next.sort && sort === next.sort && !descending) q.set("ab", "1");
-    else if (!next.sort && descending) q.set("ab", "1");
+    if (zeigen !== "alle") q.set("zeigen", zeigen);
+    if (params.sort && sorting.sort) q.set("sort", sorting.sort);
+    if (sorting.descending) q.set("ab", "1");
     const qs = q.toString();
     return `/fuehrerschein${qs ? `?${qs}` : ""}`;
   };
-  const dirOf = (c: OverviewSort) => (sort === c ? (descending ? "desc" : "asc") : null);
+  const col = (label: string, column: (typeof OVERVIEW_SORTS)[number]) => (
+    <SortTh
+      label={label}
+      {...sortLink("/fuehrerschein", { zeigen: filter === "alle" ? undefined : filter }, sorting, column)}
+    />
+  );
 
   return (
     <section className="flex flex-col gap-4" aria-labelledby="fahrer">
@@ -166,7 +164,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
             ).map(([value, label]) => (
               <Link
                 key={value}
-                href={href({ zeigen: value })}
+                href={filterHref(value)}
                 aria-current={filter === value ? "page" : undefined}
                 className={cn(
                   "flex min-h-12 items-center rounded-xl border-2 px-4 text-base font-semibold",
@@ -224,16 +222,12 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
           <DataTable label="Fahrer (Tabelle)">
             <thead>
               <tr>
-                <SortTh label="Person" href={href({ sort: "name" })} direction={dirOf("name")} />
-                <Th>Nötige Klassen</Th>
-                <Th>Stand</Th>
-                <SortTh
-                  label="Zuletzt geprüft"
-                  href={href({ sort: "geprueft" })}
-                  direction={dirOf("geprueft")}
-                />
-                <SortTh label="Gültig bis" href={href({ sort: "gueltig" })} direction={dirOf("gueltig")} />
-                <Th>
+                {col("Person", "name")}
+                {col("Nötige Klassen", "klassen")}
+                {col("Stand", "stand")}
+                {col("Zuletzt geprüft", "geprueft")}
+                {col("Gültig bis", "gueltig")}
+                <Th unsortable="Aktionsspalte">
                   <span className="sr-only">Aktion</span>
                 </Th>
               </tr>

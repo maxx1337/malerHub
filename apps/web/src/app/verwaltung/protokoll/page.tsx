@@ -1,54 +1,24 @@
 import { can } from "@malerhub/auth";
-import { auditLog, users, writeAudit } from "@malerhub/db";
-import { and, desc, eq, sql } from "drizzle-orm";
-import { alias } from "drizzle-orm/pg-core";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DataTable, Td, Th } from "@/components/data-table";
+import { DataTable, SortTh, Td } from "@/components/data-table";
 import { Page } from "@/components/page";
 import { Notice } from "@/components/ui";
+import { readSort, sortLink } from "@/lib/table-sort";
+import {
+  AUDIT_ACTIONS as ACTIONS,
+  AUDIT_SORTS,
+  type AuditSort,
+  AUDIT_ENTITIES as ENTITIES,
+  isAuditAction,
+  isAuditEntity,
+  listAuditLog,
+  AUDIT_PERSON_ENTITIES as PERSON_ENTITIES,
+} from "@/server/audit-view";
 import { db } from "@/server/db";
 import { requireUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Protokoll – MalerHub" };
-
-const PAGE_SIZE = 50;
-
-const ACTIONS: Record<(typeof auditLog.$inferSelect)["action"], string> = {
-  view: "angesehen",
-  create: "angelegt",
-  update: "geändert",
-  delete: "gelöscht",
-  export: "exportiert",
-};
-
-/** Bekannte Bereiche; Unbekanntes erscheint mit dem technischen Namen. */
-const ENTITIES: Record<string, string> = {
-  user: "Person",
-  login: "Zugang (Passkeys, Sitzungen)",
-  invitation: "Einladungslink",
-  tenant: "Betrieb (Name, Status, Module)",
-  entra_config: "Microsoft-Anmeldung",
-  import_api_key: "Import-Schlüssel",
-  import_run: "WinWorker-Import",
-  audit_log: "Protokoll",
-  license_check: "Führerscheinkontrolle",
-  license_check_photos: "Führerscheinfotos",
-  license_check_report: "Führerschein-Nachweis (PDF)",
-  license_check_settings: "Einstellungen Führerscheinkontrolle",
-  license_driver: "Fahrer",
-  report: "Meldungen",
-  report_photo: "Meldungsfoto",
-  announcement: "Aushang",
-  session: "Anmeldungen (andere Geräte abgemeldet)",
-};
-
-const PERSON_ENTITIES = ["user", "login"];
-
-type Action = (typeof auditLog.$inferSelect)["action"];
-// `Object.hasOwn`, nicht `in`: sonst gelten "constructor" oder "toString" als gültig (Enum-Fehler in Postgres).
-const isAction = (v: unknown): v is Action => typeof v === "string" && Object.hasOwn(ACTIONS, v);
-const isEntity = (v: unknown): v is string => typeof v === "string" && Object.hasOwn(ENTITIES, v);
 
 const formatTime = (d: Date) =>
   `${d.toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" })} Uhr`;
@@ -56,7 +26,7 @@ const formatTime = (d: Date) =>
 export default async function AuditPage({
   searchParams,
 }: {
-  searchParams: Promise<{ seite?: string; aktion?: string; bereich?: string }>;
+  searchParams: Promise<{ seite?: string; aktion?: string; bereich?: string; sort?: string; ab?: string }>;
 }) {
   const { ctx } = await requireUser();
   if (!can(ctx, "audit.view")) {
@@ -68,52 +38,32 @@ export default async function AuditPage({
   }
   const params = await searchParams;
   const page = Math.max(1, Math.min(1000, Number.parseInt(params.seite ?? "1", 10) || 1));
-  const action = isAction(params.aktion) ? params.aktion : undefined;
-  const entity = isEntity(params.bereich) ? params.bereich : undefined;
+  const action = isAuditAction(params.aktion) ? params.aktion : undefined;
+  const entity = isAuditEntity(params.bereich) ? params.bereich : undefined;
+  // Ohne Wunsch neueste zuerst; die Spalte „Zeitpunkt“ zeigt das an.
+  const sorting = readSort(params, AUDIT_SORTS, { sort: "zeit", descending: true });
+  const sortParams = params.sort ? { sort: sorting.sort, ab: sorting.descending ? "1" : undefined } : {};
   const pageHref = (n: number) => {
     const q = new URLSearchParams();
     if (action) q.set("aktion", action);
     if (entity) q.set("bereich", entity);
+    for (const [k, v] of Object.entries(sortParams)) if (v) q.set(k, v);
     q.set("seite", String(n));
     return `/verwaltung/protokoll?${q}`;
   };
-  const actor = alias(users, "actor");
-  const subject = alias(users, "subject");
-
-  const rows = await db().withTenant(ctx, async (tx) => {
-    // Auch das Ansehen des Protokolls wird protokolliert.
-    await writeAudit(tx, {
-      action: "view",
-      entityType: "audit_log",
-      details: { page, ...(action && { filterAction: action }), ...(entity && { filterEntity: entity }) },
-    });
-    return tx
-      .select({
-        id: auditLog.id,
-        action: auditLog.action,
-        entityType: auditLog.entityType,
-        occurredAt: auditLog.occurredAt,
-        actorName: actor.displayName,
-        byOperator: sql<boolean>`${auditLog.details}->>'by' = 'operator'`,
-        subjectName: subject.displayName,
-      })
-      .from(auditLog)
-      .leftJoin(actor, eq(actor.id, auditLog.actorUserId))
-      .leftJoin(
-        subject,
-        sql`${auditLog.entityType} in ('user', 'login') and ${subject.id}::text = ${auditLog.entityId}`,
-      )
-      .where(
-        and(
-          action ? eq(auditLog.action, action) : undefined,
-          entity ? eq(auditLog.entityType, entity) : undefined,
-        ),
-      )
-      .orderBy(desc(auditLog.occurredAt), desc(auditLog.id))
-      .limit(PAGE_SIZE + 1)
-      .offset((page - 1) * PAGE_SIZE);
+  // Neue Sortierung beginnt wieder auf Seite 1; Filter bleiben.
+  const col = (label: string, column: AuditSort) => (
+    <SortTh
+      label={label}
+      {...sortLink("/verwaltung/protokoll", { aktion: action, bereich: entity }, sorting, column)}
+    />
+  );
+  const { rows, hasMore } = await listAuditLog(db(), ctx, {
+    page,
+    action,
+    entity,
+    ...(params.sort ? sorting : {}),
   });
-  const hasMore = rows.length > PAGE_SIZE;
 
   return (
     <Page title="Protokoll" back={{ href: "/", label: "Start" }} wide>
@@ -170,7 +120,7 @@ export default async function AuditPage({
       </search>
       {rows.length === 0 && <Notice>Keine Einträge.</Notice>}
       <ol className="flex flex-col gap-2 lg:hidden">
-        {rows.slice(0, PAGE_SIZE).map((r) => (
+        {rows.map((r) => (
           <li key={r.id} className="rounded-xl border-2 border-line p-3">
             <p className="text-base text-muted">{formatTime(r.occurredAt)}</p>
             <p className="text-lg">
@@ -186,14 +136,14 @@ export default async function AuditPage({
         <DataTable label="Protokoll (Tabelle)">
           <thead>
             <tr>
-              <Th>Zeitpunkt</Th>
-              <Th>Wer</Th>
-              <Th>Bereich</Th>
-              <Th>Aktion</Th>
+              {col("Zeitpunkt", "zeit")}
+              {col("Wer", "wer")}
+              {col("Bereich", "bereich")}
+              {col("Aktion", "aktion")}
             </tr>
           </thead>
           <tbody>
-            {rows.slice(0, PAGE_SIZE).map((r) => (
+            {rows.map((r) => (
               <tr key={r.id}>
                 <Td className="whitespace-nowrap">{formatTime(r.occurredAt)}</Td>
                 <Td className="font-semibold">

@@ -1,23 +1,12 @@
-import { readFile } from "node:fs/promises";
-import { join } from "node:path";
 import { can } from "@malerhub/auth";
 import { tenants } from "@malerhub/db";
 import { MODULE_ID, today } from "@/modules/license-check/domain";
-import { buildReportPdf, type ReportFonts } from "@/modules/license-check/pdf";
+import { buildReportPdf } from "@/modules/license-check/pdf";
 import { exportOverview } from "@/modules/license-check/service";
 import { db } from "@/server/db";
 import { tenantModules } from "@/server/modules";
+import { loadReportFonts, reportFileName } from "@/server/report-pdf";
 import { getCurrentUser } from "@/server/session";
-
-let fonts: Promise<ReportFonts> | undefined;
-const loadFonts = () => {
-  const dir = join(process.cwd(), "assets", "fonts");
-  fonts ??= Promise.all([
-    readFile(join(dir, "NotoSans-Regular.ttf")),
-    readFile(join(dir, "NotoSans-Bold.ttf")),
-  ]).then(([regular, bold]) => ({ regular, bold }));
-  return fonts;
-};
 
 /** PDF-Nachweis (Admin, Büro, Geschäftsführung). Der Export wird protokolliert. */
 export async function GET() {
@@ -34,12 +23,12 @@ export async function GET() {
     generatedOn: day,
     intervalMonths: settings.intervalMonths,
     rows,
-    fonts: await loadFonts(),
+    fonts: await loadReportFonts(),
   });
   return new Response(pdf as BodyInit, {
     headers: {
       "Content-Type": "application/pdf",
-      "Content-Disposition": `attachment; filename="fuehrerscheinkontrolle-${day}.pdf"`,
+      "Content-Disposition": `attachment; filename="${reportFileName("fuehrerscheinkontrolle", day)}"`,
       "Cache-Control": "private, no-store",
     },
   });

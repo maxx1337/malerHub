@@ -2,7 +2,7 @@
 
 Abarbeitbare Aufgaben aus der Architektur-Analyse vom 2026-12-15. Grundsatzentscheidung: **integrierter Next.js-Ansatz bleibt**; die Fachlogik wird innerhalb des Repos in eine einheitliche Use-Case-Schicht gezogen. Eine Aufteilung in zwei Apps erst bei den Auslösern unten.
 
-**So arbeiten:** Eine Aufgabe = ein Branch/PR. Status hier pflegen (`offen` → `in Arbeit` → `erledigt (PR #…)`). Für jede Aufgabe gilt die Definition of Done aus [AGENTS.md](../AGENTS.md). 🔒 = vorher den Menschen fragen (Schema mit Datenverlust, neue Dienste mit Kosten, Personendaten, RLS-Grundprinzipien, Abweichung von Regeln).
+**So arbeiten:** Eine Aufgabe = ein Issue = ein Branch/PR ([arbeitsablauf.md](arbeitsablauf.md)). Status hier pflegen (`offen` → `in Arbeit` → `erledigt (PR #…)`). Für jede Aufgabe gilt die Definition of Done aus [AGENTS.md](../AGENTS.md). 🔒 = vorher den Menschen fragen (Schema mit Datenverlust, neue Dienste mit Kosten, Personendaten, RLS-Grundprinzipien, Abweichung von Regeln).
 
 ## Festgelegte Rahmenbedingungen
 
@@ -69,6 +69,22 @@ Abarbeitbare Aufgaben aus der Architektur-Analyse vom 2026-12-15. Grundsatzentsc
 - Keine Personendaten in Alarmen.
 **Fertig, wenn:** Test für Ping/Alarm-Aufruf (gemockt), [operations.md](operations.md) beschreibt Einrichtung und Reaktion.
 
+### A7 · Sync-Zustand je Eintrag zeigen
+**Status:** offen
+**Warum:** Heute zeigt die App nur die Anzahl wartender Uploads (Banner, Formular) und fehlgeschlagene unter „Dieses Handy“. Wer ohne Netz drei Meldungen abschickt, sieht in „Meine Meldungen“ nicht, welche schon im Büro sind ([offline-und-dateien.md](offline-und-dateien.md)).
+**Umfang:** Wartende und fehlgeschlagene eigene Einträge aus der Outbox in „Meine Meldungen“ (und beim Führerscheinfoto) als eigene Zeile mit Zustand zeigen: „Auf dem Handy, wird gesendet“, „Nicht gesendet“ mit nächstem Schritt. Nur Text und Baustellennummer aus dem Eintrag, kein Foto in der Liste. Dafür `useLiveQuery` (`dexie-react-hooks`) prüfen. Outbox-Format bleibt unverändert (Vertrag).
+**Fertig, wenn:** Unit-Test für die Zuordnung der Zustände, E2E offline: Meldung erfassen → Zeile „wird gesendet“ → online → Zeile verschwindet, Meldung erscheint genau einmal.
+
+### A8 · Bessere Fotos: Galerie für Meldungen, Vorschaubild, schärfere Live-Aufnahme
+**Status:** offen · am 2026-12-17 freigegeben: neue Spalte für das Vorschaubild (Migration ohne Datenverlust) und `sharp` als Laufzeit-Abhängigkeit
+**Warum:** `CameraCapture` nimmt ein Standbild aus dem Videobild (1920×1080, etwa 2 Megapixel, ohne Fokus per Tipp und HDR). Schäden und kleine Schrift (Typenschild, Aufkleber, Führerschein) sind dann schlecht zu erkennen. „Nur Kamera, keine Galerie“ gilt nur für den Führerschein (ADR 0017, Ergänzung 2026-12-17).
+**Umfang:**
+- Meldungen: Foto wahlweise mit der Kamera-App oder aus der Galerie (`<input type="file" accept="image/*">`). Auf dem Handy dekodieren (`createImageBitmap`, Drehung aus EXIF beachten), auf höchstens 4096 px neu als JPEG erzeugen, dabei fallen EXIF/GPS weg (Test mit Bild mit GPS-Daten). iPhone-HEIC prüfen.
+- Vorschaubild (z. B. 480 px) im Hintergrund-Job auf dem Server erzeugen; Listen laden das Vorschaubild, die Detailansicht das Original mit Zoom. Neue Spalte für den Schlüssel des Vorschaubilds (Skill `db-migration`, ohne Datenverlust), `sharp` wird Laufzeit-Abhängigkeit. Löschfristen löschen beide Dateien.
+- Führerschein: Live-Aufnahme bleibt, Videobild in 4K anfordern (fällt auf die beste verfügbare Auflösung zurück); Lesbarkeit im Gerätetest (A5) prüfen.
+- Outbox-Format bleibt unverändert (eine Datei je Eintrag, Vertrag). Grenze 10 MB je Foto prüfen.
+**Fertig, wenn:** Unit-Tests für Neu-Erzeugung ohne EXIF und für Vorschaubild-Job, E2E Meldung mit Galeriefoto, Gerätetest auf Android und iPhone, [privacy.md](privacy.md) aktualisiert.
+
 ---
 
 ## Phase 2 – vor dem zweiten Betrieb / Lizenzbetrieb
@@ -92,10 +108,10 @@ Abarbeitbare Aufgaben aus der Architektur-Analyse vom 2026-12-15. Grundsatzentsc
 **Fertig, wenn:** Tests: jede Service-Funktion lehnt bei ausgeschaltetem Modul ab.
 
 ### B3 · Inline-Datenbankzugriffe aus Seiten und Actions herauslösen
-**Status:** offen
+**Status:** in Arbeit (Protokoll erledigt: [server/audit-view.ts](../apps/web/src/server/audit-view.ts))
 **Umfang:** Abfragen und `writeAudit` in Server-Module verschieben:
 - [team/page.tsx](../apps/web/src/app/team/page.tsx), [team/actions.ts](../apps/web/src/app/team/actions.ts) (`createUser`, `createInvite`, `resetLogin`) → [server/team.ts](../apps/web/src/server/team.ts)
-- [verwaltung/importe/page.tsx](../apps/web/src/app/verwaltung/importe/page.tsx), [verwaltung/protokoll/page.tsx](../apps/web/src/app/verwaltung/protokoll/page.tsx) → neue Server-Module
+- [verwaltung/importe/page.tsx](../apps/web/src/app/verwaltung/importe/page.tsx) → neues Server-Modul
 - [server/push-actions.ts](../apps/web/src/server/push-actions.ts) → Service-Funktionen, Action nur noch Adapter
 Signatur wie bisher `(db, ctx, input)`; Berechtigung (`authorize`) innerhalb der Funktion.
 **Fertig, wenn:** Verhalten unverändert (bestehende Tests grün), neue Service-Tests für Rechte.

@@ -1,6 +1,6 @@
 # Design-System
 
-Verbindlich für alle Oberflächen. Abnahme mit Skill `ui-feinschliff`. Ziel: ruhig, klar, eigenständig; Baustelle (Android, Handschuhe, Sonne), Büro (Rechner, viel Information), Geschäftsführung (iPhone).
+Verbindlich für alle Oberflächen. Was jedes Muster (Tabelle, Formular, PDF, Laden …) können muss und welche Bausteine es dafür gibt: [qualitaet.md](qualitaet.md). Abnahme mit Skill `ui-feinschliff`. Ziel: ruhig, klar, eigenständig; Baustelle (Android, Handschuhe, Sonne), Büro (Rechner, viel Information), Geschäftsführung (iPhone).
 
 ## Tokens
 
