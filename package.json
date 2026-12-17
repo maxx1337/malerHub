@@ -19,6 +19,7 @@
     "db:generate": "pnpm --filter @malerhub/db generate",
     "db:migrate": "pnpm --filter @malerhub/db migrate",
     "db:seed": "pnpm --filter @malerhub/db seed",
+    "db:demo": "pnpm --filter @malerhub/db demo",
     "db:dev": "pnpm --filter @malerhub/db dev-server",
     "auth:invite": "pnpm --filter @malerhub/auth invite",
     "db:import-key": "pnpm --filter @malerhub/db import-key",
