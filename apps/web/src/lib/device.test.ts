@@ -17,6 +17,11 @@ describe("iosLayout", () => {
       version ? ` Version/${version}` : ""
     } Mobile/15E148 Safari/604.1`;
 
+  it("ab iOS 27: Seitenmenü in der Adressleiste", () => {
+    expect(iosLayout(ua("18_6", "27.0"))).toBe("menu");
+    expect(iosLayout(ua("18_6", "27.1"))).toBe("menu");
+  });
+
   it("iOS 26: Safari meldet OS 18_6, die echte Version steht in Version/26", () => {
     expect(iosLayout(ua("18_6", "26.0"))).toBe("compact");
     expect(iosLayout(ua("18_6", "26.2"))).toBe("compact");

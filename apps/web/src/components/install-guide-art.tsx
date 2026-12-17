@@ -106,10 +106,27 @@ export function IosMoreButton() {
   );
 }
 
-/** iOS 26: Menü hinter „•••“, Eintrag „Teilen“. */
+/** Ab iOS 27: unten die Adressleiste, links darin das Symbol „Seitenmenü“ (drei Striche). */
+export function IosPageMenuButton() {
+  return (
+    <Scene label="Safari ab iOS 27. Unten ist die Adressleiste, links darin das Symbol mit drei Strichen.">
+      <Lines y={20} />
+      <rect x="0" y="104" width="240" height="46" fill="#fafafa" />
+      <rect x="0" y="104" width="240" height="1" fill="#d4d4d4" />
+      <rect x="14" y="113" width="212" height="28" rx="14" fill="#ffffff" stroke="#d4d4d4" />
+      <g stroke={BRAND} strokeWidth="2.2" strokeLinecap="round">
+        <path d="M28 121h14M28 127h14M28 133h14" />
+      </g>
+      <rect x="84" y="123" width="80" height="8" rx="4" fill="#a3a3a3" />
+      <Target cx={35} cy={127} r={18} />
+    </Scene>
+  );
+}
+
+/** Ab iOS 26: Menü hinter „•••“ bzw. „Seitenmenü“, Eintrag „Teilen“. */
 export function IosMenuShare() {
   return (
-    <Scene label="Das Menü in Safari ab iOS 26. Der Eintrag „Teilen“ mit dem Quadrat-Pfeil-Symbol ist markiert.">
+    <Scene label="Das Menü in Safari. Der Eintrag „Teilen“ mit dem Quadrat-Pfeil-Symbol ist markiert.">
       <Lines y={14} />
       <g className="guide-sheet">
         <rect x="70" y="8" width="160" height="132" rx="14" fill="#ffffff" stroke="#d4d4d4" />
@@ -136,9 +153,10 @@ export function IosMenuShare() {
   );
 }
 
-export function IosAddToHome() {
+/** Teilen-Menü; der Eintrag heißt ab iOS 27 „Zu Home-Bildschirm hinzufügen“. */
+export function IosAddToHome({ label = "Zum Home-Bildschirm" }: { label?: string }) {
   return (
-    <Scene label="Das Teilen-Menü auf dem iPhone. Die Zeile „Zum Home-Bildschirm“ ist markiert.">
+    <Scene label={`Das Teilen-Menü auf dem iPhone. Die Zeile „${label}“ ist markiert.`}>
       <Lines y={14} />
       <g className="guide-sheet">
         <rect x="14" y="44" width="212" height="112" rx="14" fill="#ffffff" stroke="#d4d4d4" />
@@ -156,7 +174,7 @@ export function IosAddToHome() {
         <rect x="34" y="82" width="14" height="14" rx="3" fill="none" stroke={BRAND} strokeWidth="2" />
         <path d="M41 85v8M37 89h8" stroke={BRAND} strokeWidth="2" strokeLinecap="round" />
         <text x="58" y="94" fontSize="12" fontWeight="700" fill="#1a1a1a">
-          Zum Home-Bildschirm
+          {label}
         </text>
         <rect x="26" y="110" width="188" height="12" rx="6" fill="#e5e5e5" />
         <rect x="26" y="130" width="188" height="12" rx="6" fill="#e5e5e5" />

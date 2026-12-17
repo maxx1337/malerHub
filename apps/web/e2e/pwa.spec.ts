@@ -86,6 +86,20 @@ test("Installationsanleitung: Hinweis auf der Startseite, Schritte je nach Handy
   await expect(iphonePage.getByRole("heading", { name: /Schritt 1: Teilen antippen/ })).toBeVisible();
   await iphone.close();
 
+  // iPhone ab iOS 27: „Seitenmenü“ (drei Striche) in der Adressleiste.
+  const ios27 = await browser.newContext({ userAgent: ios("18_6", "27.0") });
+  const ios27Page = await ios27.newPage();
+  await signInWithSession(ios27, ios27Page, "aworker2@example.test", baseURL ?? "");
+  await ios27Page.goto("/geraet");
+  await expect(ios27Page.getByText(/auf das Symbol mit den drei Strichen/)).toBeVisible();
+  await expect(
+    ios27Page.getByRole("heading", { name: /Schritt 3: .*Zu Home-Bildschirm hinzufügen/ }),
+  ).toBeVisible();
+  // Die beiden anderen Ansichten sind aufklappbar.
+  await expect(ios27Page.getByText(/drei Punkte \(•••\)\? Dann diese Schritte/)).toBeVisible();
+  await expect(ios27Page.getByText(/direkt ein Teilen-Symbol/)).toBeVisible();
+  await ios27.close();
+
   // iPhone bis iOS 18: Teilen-Symbol direkt in der Leiste.
   const old = await browser.newContext({ userAgent: ios("18_5", "18.5") });
   const oldPage = await old.newPage();

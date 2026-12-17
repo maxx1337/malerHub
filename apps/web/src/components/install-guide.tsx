@@ -12,6 +12,7 @@ import {
   IosConfirm,
   IosMenuShare,
   IosMoreButton,
+  IosPageMenuButton,
   IosShare,
 } from "./install-guide-art";
 import { Notice } from "./ui";
@@ -29,7 +30,51 @@ const OPEN_FROM_ICON: Step = {
   art: <HomeScreen />,
 };
 
-/** Ab iOS 26 (Safari-Layout „Kompakt“): Teilen steckt im Menü „•••“ neben der Adressleiste. */
+/** Ab iOS 27: „Seitenmenü“ (drei Striche) in der Adressleiste, laut Apple-Anleitung für iOS 27. */
+const IOS_STEPS_MENU: Step[] = [
+  {
+    title: "Menü öffnen",
+    text: (
+      <>
+        Öffnen Sie MalerHub in <strong>Safari</strong>. Tippen Sie unten in der Adressleiste auf das Symbol
+        mit den <strong>drei Strichen</strong> (Seitenmenü).
+      </>
+    ),
+    art: <IosPageMenuButton />,
+  },
+  {
+    title: "„Teilen“ antippen",
+    text: (
+      <>
+        Im Menü auf <strong>„Teilen“</strong> tippen (Quadrat mit Pfeil nach oben).
+      </>
+    ),
+    art: <IosMenuShare />,
+  },
+  {
+    title: "„Zu Home-Bildschirm hinzufügen“ wählen",
+    text: (
+      <>
+        In der Liste nach unten scrollen und <strong>„Zu Home-Bildschirm hinzufügen“</strong> antippen. Fehlt
+        der Eintrag: ganz unten „Aktionen bearbeiten“ antippen und ihn dort hinzufügen.
+      </>
+    ),
+    art: <IosAddToHome label="Zu Home-Bildschirm hinzufügen" />,
+  },
+  {
+    title: "Hinzufügen",
+    text: (
+      <>
+        <strong>„Als Web-App öffnen“</strong> einschalten (grün) und oben rechts auf{" "}
+        <strong>„Hinzufügen“</strong> tippen.
+      </>
+    ),
+    art: <IosConfirm webAppSwitch />,
+  },
+  OPEN_FROM_ICON,
+];
+
+/** iOS 26 (Safari-Layout „Kompakt“): Teilen steckt im Menü „•••“ neben der Adressleiste. */
 const IOS_STEPS_COMPACT: Step[] = [
   {
     title: "Menü öffnen",
@@ -73,7 +118,7 @@ const IOS_STEPS_COMPACT: Step[] = [
   OPEN_FROM_ICON,
 ];
 
-/** Bis iOS 18 (und iOS 26 mit Tab-Layout „Unten“ oder „Oben“): Teilen-Symbol direkt in der Leiste. */
+/** Bis iOS 18 (und ab iOS 26 mit Tab-Layout „Unten“ oder „Oben“): Teilen-Symbol direkt in der Leiste. */
 const IOS_STEPS_CLASSIC: Step[] = [
   {
     title: "Teilen antippen",
@@ -106,12 +151,19 @@ const IOS_STEPS_CLASSIC: Step[] = [
   OPEN_FROM_ICON,
 ];
 
-const IOS_STEPS: Record<IosLayout, Step[]> = { compact: IOS_STEPS_COMPACT, classic: IOS_STEPS_CLASSIC };
+const IOS_STEPS: Record<IosLayout, Step[]> = {
+  menu: IOS_STEPS_MENU,
+  compact: IOS_STEPS_COMPACT,
+  classic: IOS_STEPS_CLASSIC,
+};
 
-/** Hinweis zur jeweils anderen Safari-Ansicht (aufklappbar). */
+const IOS_LAYOUTS: IosLayout[] = ["menu", "compact", "classic"];
+
+/** Frage zu einer anderen Safari-Ansicht (aufklappbar), falls die Erkennung danebenliegt. */
 const IOS_OTHER: Record<IosLayout, string> = {
-  compact: "Sehen Sie unten in der Leiste direkt ein Teilen-Symbol? Dann diese Schritte",
-  classic: "Sehen Sie neben der Adressleiste drei Punkte (•••)? Dann diese Schritte (ab iOS 26)",
+  menu: "Sehen Sie in der Adressleiste drei Striche? Dann diese Schritte (ab iOS 27)",
+  compact: "Sehen Sie neben der Adressleiste drei Punkte (•••)? Dann diese Schritte (iOS 26)",
+  classic: "Sehen Sie unten in der Leiste direkt ein Teilen-Symbol? Dann diese Schritte",
 };
 
 const ANDROID_STEPS: Step[] = [
@@ -178,7 +230,6 @@ export function InstallGuide({ platform }: { platform: Platform }) {
   }
 
   const steps = platform === "ios" ? IOS_STEPS[layout] : ANDROID_STEPS;
-  const other: IosLayout = layout === "compact" ? "classic" : "compact";
   return (
     <div className="flex flex-col gap-5">
       <Notice tone="warning">
@@ -190,16 +241,17 @@ export function InstallGuide({ platform }: { platform: Platform }) {
         </p>
       </Notice>
       <StepList steps={steps} />
-      {platform === "ios" && (
-        <details className="rounded-xl border-2 border-neutral-200 p-4">
-          <summary className="min-h-12 cursor-pointer py-2 text-lg font-semibold">
-            {IOS_OTHER[layout]}
-          </summary>
-          <div className="mt-4">
-            <StepList steps={IOS_STEPS[other]} />
-          </div>
-        </details>
-      )}
+      {platform === "ios" &&
+        IOS_LAYOUTS.filter((other) => other !== layout).map((other) => (
+          <details key={other} className="rounded-xl border-2 border-neutral-200 p-4">
+            <summary className="min-h-12 cursor-pointer py-2 text-lg font-semibold">
+              {IOS_OTHER[other]}
+            </summary>
+            <div className="mt-4">
+              <StepList steps={IOS_STEPS[other]} />
+            </div>
+          </details>
+        ))}
     </div>
   );
 }
