@@ -10,7 +10,7 @@ import { clearOfflineSnapshot } from "@/modules/reports/offline-store";
 /**
  * Abmelden räumt das Handy auf: Push-Abo dieses Geräts, die Daten für Meldungen ohne Netz
  * (ADR 0026) und bewusst alle wartenden Fotos und Meldungen werden gelöscht, auch die anderer
- * Anmeldungen (Datensparsamkeit auf geteilten Handys).
+ * Anmeldungen (Datensparsamkeit, z. B. vor Weitergabe eines Firmenhandys).
  * Liegt noch etwas, wird vorher gewarnt.
  */
 export function SignOutButton() {

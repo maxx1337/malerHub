@@ -108,7 +108,7 @@ export async function clearOfflineSnapshot({
 
 /**
  * Ist eine andere Person angemeldet, gehören die Daten nicht mehr zu ihr: löschen, damit auf
- * geteilten Handys weder Vorname noch Baustellenliste der vorigen Person angezeigt werden.
+ * weitergegebenen Handys weder Vorname noch Baustellenliste der vorigen Person angezeigt werden.
  */
 export async function dropOfflineSnapshotOfOthers(
   ownerId: string,

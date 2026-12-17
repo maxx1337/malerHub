@@ -253,7 +253,7 @@ export async function discardFailed(db = outboxDb()): Promise<void> {
   notify();
 }
 
-/** Alles löschen, z. B. beim Abmelden (Fotos sollen nicht auf geteilten Handys bleiben). */
+/** Alles löschen, z. B. beim Abmelden (Fotos sollen nicht auf dem Handy bleiben, z. B. vor Weitergabe eines Firmenhandys). */
 export async function clearOutbox(db = outboxDb()): Promise<void> {
   await db.entries.clear();
   metaOf(db).clear();
