@@ -197,12 +197,19 @@ Mit `db_datareader` darf der Sync-Login **alle** Spalten lesen, auch diese (Spal
 | `Personal.MandantenMitarbeiterIDs` | `sAwsAccessKeyID`, `sAwsSecretAccessKey` |
 | `Adressen.Kunden_Portalzugang` | `sAwsAccessKeyID`, `sAwsSecretKey` |
 | `Adressen.IdsLogins` | `sIdsPasswort` |
+| `Sperrungen.Sperrungen` | `sToken` (ergänzt 2026-12-17, in der Testkopie leer) |
 | `Einstellungen.Einstellungen` | `sValue` (Key/Value, kann Zugangsdaten enthalten) → ganze Tabelle |
 
 [`readonly-geheimnisse-sperren.sql`](../packages/sync-winworker/sql/readonly-geheimnisse-sperren.sql) verbietet
 das per Spalten-`DENY` (Vorrang vor `db_datareader`, getestet). Folge: `SELECT *` auf diese Tabellen schlägt
-fehl, ausdrücklich genannte Spalten gehen. Ziel bleibt: für den Produktivbetrieb statt `db_datareader` nur
-`GRANT SELECT` auf die wirklich genutzten Tabellen/Spalten.
+fehl, ausdrücklich genannte Spalten gehen. Die Liste muss zu den Geheimnissen in `tools/rules.mjs` passen
+(Test `src/geheimnisse.test.ts`). Suche nach Spaltennamen mit Passwort, Token, Secret, Key, Hash in allen DBs
+der Testkopie (2026-12-17): sonst nur Schlüssel-IDs, Dateinamen und ein öffentlicher Schlüssel lesbar.
+
+**Offen (Sicherheitsbefund):** `readonly-alle-dbs.sql` gibt `db_datareader` in **allen** DBs des Mandanten (für
+Analyse und `datenmodell.mjs`). Der Sync braucht nur Adressen, Projekte, Personal, Positionen, Stammdaten und dort
+nur wenige Tabellen. Für den Produktivbetrieb: Lese-Login nur mit `GRANT SELECT` auf die genutzten Tabellen bzw.
+Spalten, Analyse mit einem eigenen, befristeten Login.
 
 ## 7. Folgen für den Sync-Dienst
 

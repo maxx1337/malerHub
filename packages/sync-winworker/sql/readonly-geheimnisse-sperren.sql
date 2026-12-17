@@ -6,7 +6,8 @@
 -- malerHub-sync fehl (Fehler 230), Abfragen mit ausdrücklich genannten anderen Spalten funktionieren.
 -- Die Tabelle Einstellungen.Einstellungen wird ganz gesperrt (sValue kann Zugangsdaten enthalten).
 --
--- Gefunden in den DDL-Exporten vom 2026-12-16 (docs/winworker-analyse.md, Abschnitt Geheimnisse).
+-- Gefunden in den DDL-Exporten vom 2026-12-16 (docs/winworker-analyse.md, Abschnitt Geheimnisse), ergänzt
+-- 2026-12-17 nach Suche in der Testkopie. Muss zur Liste "Geheimnisse" in tools/rules.mjs passen.
 -- Fehlende Tabellen/Spalten (andere WinWorker-Version) werden übersprungen und gemeldet.
 -- Erst mit @apply = 0 laufen lassen (zeigt nur an), dann mit @apply = 1. Wiederholbar.
 
@@ -28,6 +29,7 @@ INSERT @ziele VALUES
   (N'Adressen',     N'Kunden_Portalzugang',     N'sAwsAccessKeyID'),
   (N'Adressen',     N'Kunden_Portalzugang',     N'sAwsSecretKey'),
   (N'Adressen',     N'IdsLogins',               N'sIdsPasswort'),
+  (N'Sperrungen',   N'Sperrungen',              N'sToken'),
   (N'Einstellungen', N'Einstellungen',          NULL);
 
 DECLARE @db sysname, @tab sysname, @col sysname, @proc nvarchar(300), @obj nvarchar(600), @sql nvarchar(max);
