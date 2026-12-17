@@ -1,3 +1,4 @@
+import { readFile } from "node:fs/promises";
 import { expect, test } from "@playwright/test";
 import { signInWithSession } from "./helpers";
 
@@ -48,6 +49,17 @@ test("Mein Konto: Darstellung wählen, eigene Daten sehen, andere Geräte abmeld
   await expect(page.getByText(/andere Anmeldung(en)? beendet/)).toBeVisible();
   await page.reload();
   await expect(sessions.getByRole("listitem")).toHaveCount(1);
+
+  // Meine Daten als Datei: nur eigene, ohne Namen im Dateinamen.
+  const [download] = await Promise.all([
+    page.waitForEvent("download"),
+    page.getByRole("link", { name: "Meine Daten herunterladen" }).click(),
+  ]);
+  expect(download.suggestedFilename()).toBe("malerhub-meine-daten.json");
+  const file = await download.path();
+  const data = JSON.parse(await readFile(file, "utf8"));
+  expect(data.person.name).toBe("Wanda Werkerin");
+  expect(data.anmeldung.angemeldeteGeraete).toBe(1);
 
   // Das andere Gerät ist abgemeldet, dieses nicht.
   await otherPage.goto(`${base}/konto`);
