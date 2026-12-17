@@ -33,6 +33,7 @@ export async function navItems(ctx: TenantContext): Promise<NavItem[]> {
       short: "Protokoll",
     });
   }
+  items.push({ href: "/suche", label: "Suchen" });
   items.push({ href: "/konto", label: "Mein Konto (Darstellung, Daten, Anmeldungen)", short: "Mein Konto" });
   items.push({
     href: "/geraet",

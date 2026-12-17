@@ -16,7 +16,8 @@ export function ReportCard({
 }) {
   return (
     <li
-      className={`flex flex-col gap-2 rounded-xl border-2 p-4 ${report.status === "open" ? "border-line" : "border-line bg-surface-2"}`}
+      id={`meldung-${report.id}`}
+      className={`flex scroll-mt-4 flex-col gap-2 rounded-xl border-2 p-4 ${report.status === "open" ? "border-line" : "border-line bg-surface-2"}`}
     >
       <p className="flex flex-wrap items-center justify-between gap-2">
         <span className="rounded-lg bg-accent-subtle px-2 py-1 text-base font-semibold text-fg">

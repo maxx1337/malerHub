@@ -70,6 +70,12 @@ Nach [ADR 0028](adr/0028-aushaenge.md):
 - Push an alle ohne Inhalt („Es gibt einen neuen Aushang vom Büro.“).
 - **Löschfrist:** mit „gilt bis“ am Folgetag (Job, auch bei ausgeschaltetem Modul). Ohne Datum bis zum Löschen durch Büro/Admin.
 
+## Suche
+
+- Sucht nur in dem, was die Person ohnehin sehen darf (App-Rechte und RLS): Bereiche, Baustellen (Nummer, Bezeichnung, Ort; ohne Straße und Kunde), Meldungen (Text, Antwort, Baustelle), gültige Aushänge.
+- **Nicht nach Personen:** Name der meldenden Person ist kein Suchfeld (kein Filter nach Person).
+- Der Suchtext wird nicht gespeichert, nicht protokolliert und nicht geloggt. Werden fremde Meldungen angezeigt, steht das wie bei der Liste im Audit-Log (nur Anzahl).
+
 ## WinWorker-Import
 
 - Nur Felder aus dem Vertrag `@malerhub/shared/winworker-import` (unbekannte Felder werden abgelehnt). Mitarbeitende: externe ID, Personalnummer, Vor-/Nachname, aktiv – keine Kontakt-, Geburts- oder Lohndaten. Kunden: nur ID + Name und nur mit aktiver Baustelle.
