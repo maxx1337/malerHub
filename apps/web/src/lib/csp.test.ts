@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { buildCsp, newNonce } from "./csp";
+import { buildCsp, newNonce, nonceFromCsp } from "./csp";
 
 describe("buildCsp", () => {
   it("erlaubt Skripte nur mit Nonce, ohne unsafe-inline und unsafe-eval", () => {
@@ -22,5 +22,14 @@ describe("newNonce", () => {
     const a = newNonce();
     expect(a).toMatch(/^[A-Za-z0-9+/]{22}==$/);
     expect(newNonce()).not.toBe(a);
+  });
+});
+
+describe("nonceFromCsp", () => {
+  it("liest den Nonce aus der eigenen CSP, sonst nichts", () => {
+    const nonce = newNonce();
+    expect(nonceFromCsp(buildCsp(nonce, false))).toBe(nonce);
+    expect(nonceFromCsp(null)).toBeUndefined();
+    expect(nonceFromCsp("default-src 'self'")).toBeUndefined();
   });
 });

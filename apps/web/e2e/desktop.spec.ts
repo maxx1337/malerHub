@@ -1,33 +1,59 @@
 import { expect, test } from "@playwright/test";
 import { signInWithSession } from "./helpers";
 
-test("Büro am Rechner: Seitenleiste, breiter Inhalt; am Handy keine Seitenleiste", async ({
+test("App-Rahmen: Handy Bottom-Navigation mit Mehr, Tablet Rail, Rechner Seitenleiste", async ({
   page,
   context,
   baseURL,
 }) => {
   // Test-Sitzung statt Einladung: die Einladungs-Schnittstelle hat eine Grenze von 10 je 5 Minuten.
-  await signInWithSession(context, page, "aoffice@example.test", baseURL ?? "");
+  await signInWithSession(context, page, "aadmin@example.test", baseURL ?? "");
 
-  // Handy: keine Seitenleiste, schmale Spalte.
-  await expect(page.getByRole("navigation", { name: "Bereiche" })).toHaveCount(1);
+  // Handy: Bottom-Navigation (höchstens 5 Ziele), keine Seitenleiste, schmale Spalte.
+  const bottom = page.getByRole("navigation", { name: "Hauptnavigation" });
+  const sidebar = page.getByRole("complementary");
+  await expect(bottom).toBeVisible();
+  await expect(sidebar).toBeHidden();
+  await expect(bottom.getByRole("listitem")).toHaveCount(5);
+  await expect(bottom.getByRole("link", { name: "Start" })).toHaveAttribute("aria-current", "page");
   const phoneWidth = (await page.locator("main").boundingBox())?.width ?? 0;
   expect(phoneWidth).toBeLessThanOrEqual(448);
 
-  // Desktop: Seitenleiste mit allen Bereichen, Inhalt breiter.
-  await page.setViewportSize({ width: 1280, height: 800 });
-  const sidebar = page.getByRole("complementary");
+  // Weitere Bereiche im Bottom-Sheet „Mehr“; Auswahl schließt es und navigiert.
+  await bottom.getByRole("button", { name: "Mehr" }).click();
+  const sheet = page.getByRole("dialog", { name: "Mehr" });
+  await expect(sheet).toBeVisible();
+  await sheet.getByRole("link", { name: "Protokoll" }).click();
+  await expect(page).toHaveURL(/\/verwaltung\/protokoll$/);
+  await expect(sheet).toBeHidden();
+
+  // Tablet: Rail statt Bottom-Navigation.
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await expect(bottom).toBeHidden();
   await expect(sidebar).toBeVisible();
+  const railWidth = (await sidebar.boundingBox())?.width ?? 0;
+  expect(railWidth).toBeLessThan(120);
+
+  // Rechner: Seitenleiste mit Text, Inhalt breiter.
+  await page.setViewportSize({ width: 1280, height: 800 });
   await sidebar.getByRole("link", { name: "Baustellen" }).click();
   await expect(page).toHaveURL(/\/baustellen$/);
   await expect(sidebar.getByRole("link", { name: "Baustellen" })).toHaveAttribute("aria-current", "page");
   await expect(sidebar.getByRole("link", { name: "Start" })).not.toHaveAttribute("aria-current", "page");
+  expect((await sidebar.boundingBox())?.width ?? 0).toBeGreaterThan(200);
   const deskWidth = (await page.locator("main").boundingBox())?.width ?? 0;
   expect(deskWidth).toBeGreaterThan(600);
 
-  // Zurück auf Handy-Breite: Seitenleiste weg.
+  // Einklappen bleibt nach dem Neuladen erhalten (Cookie, Server rendert gleich richtig).
+  await sidebar.getByRole("button", { name: "Seitenleiste einklappen" }).click();
+  await page.reload();
+  expect((await sidebar.boundingBox())?.width ?? 0).toBeLessThan(120);
+  await sidebar.getByRole("button", { name: "Seitenleiste ausklappen" }).click();
+
+  // Zurück auf Handy-Breite: Seitenleiste weg, Bottom-Navigation da.
   await page.setViewportSize({ width: 412, height: 800 });
   await expect(sidebar).toBeHidden();
+  await expect(bottom).toBeVisible();
 });
 
 test("Büro am Rechner: Baustellen und Protokoll als Tabelle, am Handy nur Karten", async ({

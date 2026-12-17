@@ -1,0 +1,264 @@
+"use client";
+import { Drawer } from "@base-ui/react/drawer";
+import {
+  Building2,
+  Ellipsis,
+  FileDown,
+  History,
+  House,
+  IdCard,
+  type LucideIcon,
+  MessageSquareWarning,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Smartphone,
+  Users,
+} from "lucide-react";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useState } from "react";
+import { cn } from "@/lib/utils";
+
+export interface ShellItem {
+  href: string;
+  /** Text in Seitenleiste und „Mehr“. */
+  label: string;
+  /** Pfad, unter dem der Eintrag als aktuelle Seite gilt (Standard: `href`). */
+  match?: string;
+}
+
+/** Icon und sehr kurzer Text (Bottom-Navigation, Rail) je Bereich. Unbekannte Bereiche: Punkte. */
+const META: { prefix: string; icon: LucideIcon; tab: string }[] = [
+  { prefix: "/baustellen", icon: Building2, tab: "Baustellen" },
+  { prefix: "/meldungen", icon: MessageSquareWarning, tab: "Meldungen" },
+  { prefix: "/fuehrerschein", icon: IdCard, tab: "Führerschein" },
+  { prefix: "/team", icon: Users, tab: "Team" },
+  { prefix: "/verwaltung/importe", icon: FileDown, tab: "Importe" },
+  { prefix: "/verwaltung/protokoll", icon: History, tab: "Protokoll" },
+  { prefix: "/geraet", icon: Smartphone, tab: "Gerät" },
+];
+const START = { href: "/", label: "Start", match: "/" };
+
+function meta(item: ShellItem): { icon: LucideIcon; tab: string } {
+  if (item.href === "/") return { icon: House, tab: "Start" };
+  const base = item.match ?? item.href;
+  return (
+    META.find((m) => base === m.prefix || base.startsWith(`${m.prefix}/`)) ?? {
+      icon: Ellipsis,
+      tab: item.label,
+    }
+  );
+}
+
+function isActive(pathname: string, item: ShellItem): boolean {
+  const base = item.match ?? item.href;
+  if (base === "/") return pathname === "/";
+  return pathname === base || pathname.startsWith(`${base}/`);
+}
+
+/** Höchstens so viele Ziele in der Bottom-Navigation (inkl. „Mehr“). */
+const MAX_TABS = 5;
+
+/**
+ * App-Rahmen in drei Stufen (docs/design.md), gesteuert nur über CSS-Breakpoints:
+ * Handy: Bottom-Navigation (Daumenzone) mit „Mehr“ als Bottom-Sheet. Tablet (ab 768 px): Navigation
+ * Rail mit Icon und kurzem Text. Desktop (ab 1280 px): Sidebar, einklappbar zur Rail (Cookie, damit
+ * der Server gleich richtig rendert). Feste Leisten halten Abstand zu Notch und Home-Indikator.
+ */
+export function AppShell({
+  items,
+  displayName,
+  collapsed: initialCollapsed,
+  footer,
+  children,
+}: {
+  items: ShellItem[];
+  displayName: string;
+  collapsed: boolean;
+  /** Unten in Sidebar und „Mehr“ (Abmelden). */
+  footer: React.ReactNode;
+  children: React.ReactNode;
+}) {
+  const pathname = usePathname();
+  const [collapsed, setCollapsed] = useState(initialCollapsed);
+  const all = [START, ...items];
+  const tabs = all.length <= MAX_TABS ? all : all.slice(0, MAX_TABS - 1);
+  const more = all.length <= MAX_TABS ? [] : all.slice(MAX_TABS - 1);
+
+  const toggle = () => {
+    const next = !collapsed;
+    setCollapsed(next);
+    // biome-ignore lint/suspicious/noDocumentCookie: einfaches UI-Cookie ohne Personenbezug, ein Jahr
+    document.cookie = `sidebar=${next ? "collapsed" : "open"}; path=/; max-age=31536000; samesite=lax`;
+  };
+
+  return (
+    <div className="min-h-dvh md:flex" data-sidebar={collapsed ? "collapsed" : "open"}>
+      <aside
+        className={cn(
+          "sticky top-0 hidden h-dvh shrink-0 flex-col gap-2 overflow-y-auto border-r border-line bg-surface-2 py-4 md:flex",
+          "w-26 px-2 pt-[max(1rem,env(safe-area-inset-top))] pl-[max(0.5rem,env(safe-area-inset-left))]",
+          !collapsed && "xl:w-64 xl:px-3",
+        )}
+      >
+        <div
+          className={cn(
+            "flex items-center justify-center gap-2 px-1 pb-2",
+            !collapsed && "xl:justify-between xl:px-2",
+          )}
+        >
+          <div className={cn("hidden min-w-0", !collapsed && "xl:block")}>
+            <p className="text-xl font-bold">MalerHub</p>
+            <p className="truncate text-base text-muted">{displayName}</p>
+          </div>
+          <button
+            type="button"
+            onClick={toggle}
+            aria-label={collapsed ? "Seitenleiste ausklappen" : "Seitenleiste einklappen"}
+            aria-expanded={!collapsed}
+            className="hidden size-11 items-center justify-center rounded-lg text-muted hover:bg-line focus-visible:outline-3 focus-visible:outline-accent xl:flex"
+          >
+            {collapsed ? (
+              <PanelLeftOpen aria-hidden="true" className="size-6" />
+            ) : (
+              <PanelLeftClose aria-hidden="true" className="size-6" />
+            )}
+          </button>
+        </div>
+        <nav aria-label="Bereiche">
+          <ul className="flex flex-col gap-1">
+            {all.map((item) => {
+              const { icon: Icon, tab } = meta(item);
+              const active = isActive(pathname, item);
+              return (
+                <li key={item.href}>
+                  <Link
+                    href={item.href}
+                    aria-current={active ? "page" : undefined}
+                    className={cn(
+                      "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-xs font-semibold focus-visible:outline-3 focus-visible:outline-accent",
+                      !collapsed && "xl:min-h-12 xl:flex-row xl:justify-start xl:gap-3 xl:px-3 xl:text-base",
+                      active ? "bg-accent text-on-accent" : "text-fg hover:bg-line",
+                    )}
+                  >
+                    <Icon aria-hidden="true" className="size-6 shrink-0" strokeWidth={2} />
+                    <span className={cn("max-w-full truncate", !collapsed && "xl:hidden")}>{tab}</span>
+                    <span className={cn("hidden truncate", !collapsed && "xl:inline")}>{item.label}</span>
+                  </Link>
+                </li>
+              );
+            })}
+          </ul>
+        </nav>
+        <div className={cn("mt-auto hidden", !collapsed && "xl:block")}>{footer}</div>
+      </aside>
+
+      <div className="min-w-0 flex-1 pb-[calc(4.5rem+env(safe-area-inset-bottom))] md:pb-0">{children}</div>
+
+      <nav
+        aria-label="Hauptnavigation"
+        className="fixed inset-x-0 bottom-0 z-20 border-t border-line bg-surface pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)] md:hidden"
+      >
+        <ul className="flex">
+          {tabs.map((item) => {
+            const { icon: Icon, tab } = meta(item);
+            const active = isActive(pathname, item);
+            return (
+              <li key={item.href} className="flex-1">
+                <Link
+                  href={item.href}
+                  aria-current={active ? "page" : undefined}
+                  className={cn(
+                    "flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-xs font-semibold focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-accent",
+                    active ? "text-accent" : "text-muted",
+                  )}
+                >
+                  <span
+                    className={cn(
+                      "flex h-8 w-14 items-center justify-center rounded-full",
+                      active && "bg-accent-subtle",
+                    )}
+                  >
+                    <Icon aria-hidden="true" className="size-6" strokeWidth={active ? 2.5 : 2} />
+                  </span>
+                  <span className="max-w-full truncate">{tab}</span>
+                </Link>
+              </li>
+            );
+          })}
+          {more.length > 0 && (
+            <li className="flex-1">
+              <MoreSheet items={more} pathname={pathname} footer={footer} />
+            </li>
+          )}
+        </ul>
+      </nav>
+    </div>
+  );
+}
+
+function MoreSheet({
+  items,
+  pathname,
+  footer,
+}: {
+  items: ShellItem[];
+  pathname: string;
+  footer: React.ReactNode;
+}) {
+  const active = items.some((i) => isActive(pathname, i));
+  const [open, setOpen] = useState(false);
+  return (
+    <Drawer.Root open={open} onOpenChange={setOpen}>
+      <Drawer.Trigger
+        className={cn(
+          "flex min-h-16 w-full flex-col items-center justify-center gap-1 px-1 text-xs font-semibold focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-accent",
+          active ? "text-accent" : "text-muted",
+        )}
+      >
+        <span
+          className={cn(
+            "flex h-8 w-14 items-center justify-center rounded-full",
+            active && "bg-accent-subtle",
+          )}
+        >
+          <Ellipsis aria-hidden="true" className="size-6" />
+        </span>
+        Mehr
+      </Drawer.Trigger>
+      <Drawer.Portal>
+        <Drawer.Backdrop className="fixed inset-0 z-30 min-h-dvh bg-black opacity-[calc(0.4*(1-var(--drawer-swipe-progress)))] transition-opacity duration-[240ms] data-ending-style:opacity-0 data-starting-style:opacity-0 data-swiping:duration-0 motion-reduce:transition-none" />
+        <Drawer.Viewport className="fixed inset-0 z-30 flex items-end justify-center">
+          <Drawer.Popup className="max-h-[85svh] w-full overflow-y-auto overscroll-contain rounded-t-xl bg-surface px-4 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-float outline-none [transform:translateY(var(--drawer-swipe-movement-y))] transition-transform duration-[240ms] ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:[transform:translateY(100%)] data-starting-style:[transform:translateY(100%)] data-swiping:select-none motion-reduce:transition-none">
+            <div aria-hidden="true" className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line" />
+            <Drawer.Title className="px-2 pb-2 text-xl font-bold">Mehr</Drawer.Title>
+            <ul className="flex flex-col gap-1">
+              {items.map((item) => {
+                const { icon: Icon } = meta(item);
+                const current = isActive(pathname, item);
+                return (
+                  <li key={item.href}>
+                    {/* Echter Link (nicht Drawer.Close), damit er als Link vorgelesen wird. */}
+                    <Link
+                      href={item.href}
+                      onClick={() => setOpen(false)}
+                      aria-current={current ? "page" : undefined}
+                      className={cn(
+                        "flex min-h-14 w-full items-center gap-3 rounded-xl px-3 text-lg font-semibold focus-visible:outline-3 focus-visible:outline-accent",
+                        current ? "bg-accent-subtle text-accent" : "hover:bg-surface-2",
+                      )}
+                    >
+                      <Icon aria-hidden="true" className="size-6 shrink-0" />
+                      {item.label}
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+            <div className="mt-4">{footer}</div>
+          </Drawer.Popup>
+        </Drawer.Viewport>
+      </Drawer.Portal>
+    </Drawer.Root>
+  );
+}
