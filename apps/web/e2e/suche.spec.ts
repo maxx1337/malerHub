@@ -49,4 +49,11 @@ test("Suche: Strg+K öffnet die Suche, Treffer führen zur Baustelle; Baustelle 
   await worker.getByRole("button", { name: "Suchen" }).click();
   await expect(worker.getByRole("list", { name: "Baustellen" }).getByRole("link")).toHaveCount(1);
   await expect(worker.getByText("Büroräume tapezieren")).toHaveCount(0);
+
+  // Hilfe: nur passende Themen, aufklappbar.
+  await worker.goto("/hilfe");
+  const topics = worker.getByRole("list", { name: "Hilfethemen" });
+  await expect(topics.getByText("Meldungen bearbeiten")).toHaveCount(0);
+  await topics.getByText("Kein Netz auf der Baustelle?").click();
+  await expect(topics.getByText(/wird automatisch gesendet/)).toBeVisible();
 });

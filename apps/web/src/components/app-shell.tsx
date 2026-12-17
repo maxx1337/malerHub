@@ -2,6 +2,7 @@
 import { Drawer } from "@base-ui/react/drawer";
 import {
   Building2,
+  CircleHelp,
   Ellipsis,
   FileDown,
   History,
@@ -40,6 +41,7 @@ const META: { prefix: string; icon: LucideIcon; tab: string }[] = [
   { prefix: "/verwaltung/importe", icon: FileDown, tab: "Importe" },
   { prefix: "/verwaltung/protokoll", icon: History, tab: "Protokoll" },
   { prefix: "/suche", icon: Search, tab: "Suchen" },
+  { prefix: "/hilfe", icon: CircleHelp, tab: "Hilfe" },
   { prefix: "/konto", icon: UserRound, tab: "Konto" },
   { prefix: "/geraet", icon: Smartphone, tab: "Gerät" },
 ];
