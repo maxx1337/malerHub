@@ -2,6 +2,7 @@ import "server-only";
 import { errorName } from "@/lib/error-name";
 import { runAnnouncementsTick } from "@/modules/announcements/jobs";
 import { runLicenseCheckTick } from "@/modules/license-check/jobs";
+import { runQuietRelease } from "@/modules/quiet-release-job";
 import { runReportsTick } from "@/modules/reports/jobs";
 import { runCleanup } from "./cleanup-job";
 import { jobsDb, newJobQueue, type PgBoss } from "./db";
@@ -23,6 +24,7 @@ export const QUEUES = {
   winworkerApply: "winworker-apply",
   reports: "reports-tick",
   announcements: "announcements-tick",
+  quietRelease: "quiet-hours-release",
 } as const;
 
 const TZ = "Europe/Berlin";
@@ -72,6 +74,13 @@ async function start(): Promise<PgBoss> {
     retryDelay: 60,
   });
   await boss.schedule(QUEUES.announcements, "*/15 * * * *", null, { tz: TZ });
+  // Ruhezeiten (ADR 0029): zurückgehaltene Hinweise nach der Ruhezeit als Sammel-Hinweis.
+  await boss.createQueue(QUEUES.quietRelease, {
+    policy: "singleton",
+    retryLimit: RETRY_LIMIT,
+    retryDelay: 60,
+  });
+  await boss.schedule(QUEUES.quietRelease, "*/15 * * * *", null, { tz: TZ });
 
   await work(QUEUES.licenseCheck, async () => {
     const summary = await runLicenseCheckTick({
@@ -127,6 +136,14 @@ async function start(): Promise<PgBoss> {
     // Nur Anzahlen, keine Personen oder Inhalte.
     console.info(
       `Jobs: Aushänge – ${summary.tenants} Betrieb(e), ${summary.notified} neu, ${summary.pushed} Push, ${summary.deleted} abgelaufen gelöscht`,
+    );
+  });
+  await work(QUEUES.quietRelease, async () => {
+    const summary = await runQuietRelease({ jobs: jobsDb(), push: webPushSender() });
+    if (summary.released === 0) return;
+    // Nur Anzahlen, keine Personen.
+    console.info(
+      `Jobs: Ruhezeiten – ${summary.tenants} Betrieb(e), ${summary.released} Person(en) freigegeben, ${summary.pushed} Push`,
     );
   });
   console.info("Jobs: gestartet");

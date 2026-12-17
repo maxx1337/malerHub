@@ -9,6 +9,7 @@ import {
 } from "@malerhub/db";
 import {
   createTestDatabase,
+  disableQuietHours,
   SEED,
   type SeedUserKey,
   seedContext,
@@ -140,6 +141,7 @@ async function openCheckId(key: SeedUserKey): Promise<string> {
 
 beforeAll(async () => {
   t = await createTestDatabase();
+  await disableQuietHours(t);
 });
 afterAll(async () => {
   await t?.close();

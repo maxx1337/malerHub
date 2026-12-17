@@ -11,6 +11,7 @@ import {
 } from "@malerhub/db";
 import {
   createTestDatabase,
+  disableQuietHours,
   SEED,
   type SeedUserKey,
   seedContext,
@@ -69,6 +70,7 @@ function pushFake() {
 
 beforeAll(async () => {
   t = await createTestDatabase();
+  await disableQuietHours(t);
   const site = async (externalId: string) => {
     const [row] = await t.owner
       .select({ id: sites.id })
