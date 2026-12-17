@@ -109,10 +109,16 @@ async function start(): Promise<PgBoss> {
   });
   await work(QUEUES.reports, async () => {
     const summary = await runReportsTick({ jobs: jobsDb(), storage: fileStorage(), push: webPushSender() });
-    if (summary.notified === 0 && summary.deleted === 0 && summary.photosDeleted === 0) return;
+    if (
+      summary.notified === 0 &&
+      summary.doneNotified === 0 &&
+      summary.deleted === 0 &&
+      summary.photosDeleted === 0
+    )
+      return;
     // Nur Anzahlen, keine Personen oder Inhalte.
     console.info(
-      `Jobs: Meldungen – ${summary.tenants} Betrieb(e), ${summary.notified} neu, ${summary.pushed} Push, ${summary.deleted} gelöscht, ${summary.photosDeleted} Foto(s) gelöscht`,
+      `Jobs: Meldungen – ${summary.tenants} Betrieb(e), ${summary.notified} neu, ${summary.doneNotified} erledigt gemeldet, ${summary.pushed} Push, ${summary.deleted} gelöscht, ${summary.photosDeleted} Foto(s) gelöscht`,
     );
   });
   await work(QUEUES.announcements, async () => {

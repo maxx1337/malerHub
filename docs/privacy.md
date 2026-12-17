@@ -48,6 +48,7 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - Baustelle sieht nur eigene Meldungen; Admin, Büro und Geschäftsführung sehen alle mit Namen der meldenden Person (für Rückfragen). **Keine Auswertung je Person** (keine Zählung, kein Filter nach Person). Wer erledigt hat, steht nur im Audit-Log. Das Ansehen der Liste fremder Meldungen wird protokolliert (nur Anzahl).
 - Fotos nur über signierte URLs (120 s) mit Anmeldung; Ansehen fremder Meldungsfotos wird protokolliert (nur ID).
 - Push an Admin/Büro nur mit Anzahl, ohne Inhalt und ohne Namen.
+- Beim Erledigen kann das Büro eine freiwillige Antwort (max. 500 Zeichen) an die meldende Person schreiben; sie sieht sie nur in der App, gelöscht wird sie mit der Meldung (oder beim Wieder öffnen). Die meldende Person bekommt einen Push „Das Büro hat Ihre Meldung erledigt.“ ohne Inhalt, ohne Antworttext und ohne Namen.
 - **Löschfrist:** erledigte Meldungen 90 Tage nach dem Erledigen samt Foto (Job, auch bei gesperrtem Betrieb oder ausgeschaltetem Modul). Wird die meldende Person gelöscht, bleibt die Meldung ohne Personenbezug.
 
 ### Offline-Erfassung

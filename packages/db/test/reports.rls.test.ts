@@ -83,6 +83,41 @@ describe("reports", () => {
     await expectDbError(report("aWorker1", { tenantId: B }), DENIED);
     await expectDbError(report("aWorker1", { status: "done", doneAt: new Date() }), DENIED);
     await expectDbError(report("aWorker1", { notifiedAt: new Date() }), DENIED);
+    // Antwort und Erledigt-Vermerk kommen nur vom Büro bzw. Job.
+    await expectDbError(report("aWorker1", { reply: "selbst" }), DENIED);
+    await expectDbError(report("aWorker1", { doneNotifiedAt: new Date() }), DENIED);
+  });
+
+  it("Antwort schreiben nur Admin und Büro; Erledigt-Vermerk nur der Job", async () => {
+    const reply = (key: SeedUserKey) =>
+      t.app.withTenant(seedContext(key), (tx) =>
+        tx
+          .update(reports)
+          .set({ reply: "Kommt morgen" })
+          .where(eq(reports.text, "Worker 2"))
+          .returning({ id: reports.id }),
+      );
+    expect(await reply("aWorker2")).toEqual([]);
+    expect(await reply("aManagement")).toEqual([]);
+    expect(await reply("bOffice")).toEqual([]);
+    expect(await reply("aOffice")).toHaveLength(1);
+    await expectDbError(
+      t.app.withTenant(seedContext("aAdmin"), (tx) => tx.update(reports).set({ doneNotifiedAt: new Date() })),
+      DENIED,
+    );
+    const marked = await t.jobs.withTenant(A, (tx) =>
+      tx
+        .update(reports)
+        .set({ doneNotifiedAt: new Date() })
+        .where(eq(reports.text, "Worker 2"))
+        .returning({ id: reports.id }),
+    );
+    expect(marked).toHaveLength(1);
+    // Die meldende Person sieht die Antwort.
+    const [mine] = await t.app.withTenant(seedContext("aWorker2"), (tx) =>
+      tx.select({ reply: reports.reply }).from(reports).where(eq(reports.text, "Worker 2")),
+    );
+    expect(mine?.reply).toBe("Kommt morgen");
   });
 
   it("Baustelle meldet nur zu Baustellen, die sie sehen darf (aktiv, eigener Betrieb)", async () => {

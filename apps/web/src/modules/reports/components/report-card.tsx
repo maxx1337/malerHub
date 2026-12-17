@@ -45,6 +45,12 @@ export function ReportCard({
           ? "Offen"
           : `Erledigt${report.doneAt ? ` am ${formatDateTime(report.doneAt)}` : ""}`}
       </p>
+      {report.reply && (
+        <div className="rounded-xl border-2 border-line-strong bg-surface p-3">
+          <p className="text-base font-semibold text-muted">Antwort vom Büro</p>
+          <p className="whitespace-pre-line text-lg">{report.reply}</p>
+        </div>
+      )}
       {children}
     </li>
   );

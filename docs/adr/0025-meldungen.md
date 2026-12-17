@@ -17,4 +17,9 @@
 - Migrationen 0027/0028, Rechte `reports.view`, `reports.manage`, Modul in Seed und `pnpm db:module`.
 - Fotos liegen wie die Führerscheinfotos im Fotospeicher (nicht im Backup); Löschfrist ist vorerst fest im Code, nicht je Betrieb einstellbar.
 - Endgültig abgelehnte Uploads (z. B. Modul inzwischen aus) zeigt das Formular als „nicht gesendet“; die Person meldet neu oder ruft an.
-- Offen: Hinweis an die Baustelle, wenn eine Meldung ohne Baustelle gespeichert wurde, weil diese inzwischen abgeschlossen war; Zuständigkeit/Weiterleitung (z. B. Material an Lager), Kommentar des Büros an die Baustelle, mehrere Fotos, Benachrichtigung der meldenden Person beim Erledigen.
+- Offen: Hinweis an die Baustelle, wenn eine Meldung ohne Baustelle gespeichert wurde, weil diese inzwischen abgeschlossen war; Zuständigkeit/Weiterleitung (z. B. Material an Lager), mehrere Fotos.
+
+**Ergänzung (2026-12-17): Rückmeldung an die Baustelle.**
+- Beim Erledigen kann das Büro eine kurze **Antwort** (`reply`, max. 500 Zeichen, freiwillig) mitgeben. Die meldende Person sieht sie bei „Meine Meldungen“, das Büro in der Liste. Wieder öffnen löscht die Antwort. Die Antwort wird mit der Meldung gelöscht (90 Tage nach dem Erledigen). Recht: `reports.manage`, Spalte `reply` (Grant), beim Anlegen muss sie leer sein (Policy).
+- Die meldende Person bekommt per Job `reports-tick` einen Push „Das Büro hat Ihre Meldung erledigt.“ (bzw. „N Ihrer Meldungen“), **ohne Inhalt und ohne Antworttext**, einmal je Erledigung (`done_notified_at`, nur `job_service` darf es setzen), nur für Erledigungen der letzten 24 h, nur an aktive Personen.
+- Wer erledigt hat, steht weiterhin nur im Audit-Log. Migrationen 0035/0036.

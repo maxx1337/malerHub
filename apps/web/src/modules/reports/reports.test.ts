@@ -23,7 +23,7 @@ import type { PushSender } from "@/server/push-delivery";
 import { createMemoryStorage } from "@/server/storage/types";
 import { markReportsSeen, unseenReportCounts } from "./badge";
 import { DONE_RETENTION_DAYS, REPORT_KINDS, reportInput } from "./domain";
-import { NEW_REPORTS_MESSAGE, runReportsTick } from "./jobs";
+import { NEW_REPORTS_MESSAGE, REPORT_DONE_MESSAGE, runReportsTick } from "./jobs";
 import {
   createReport,
   isDuplicate,
@@ -51,6 +51,12 @@ const create = (key: SeedUserKey, values: Partial<Parameters<typeof createReport
     photo: null,
     ...values,
   });
+
+async function idOf(text: string): Promise<string> {
+  const [row] = await t.owner.select({ id: reports.id }).from(reports).where(eq(reports.text, text));
+  if (!row) throw new Error("keine Meldung");
+  return row.id;
+}
 
 function pushFake() {
   const sent: { endpoint: string; message: PushMessage }[] = [];
@@ -231,6 +237,58 @@ describe("Job", () => {
     const again = await runReportsTick({ jobs: t.jobs, storage, push });
     expect(again.notified).toBe(0);
     expect(sent).toHaveLength(2);
+  });
+
+  it("informiert die meldende Person einmal je Erledigung, mit Antwort nur in der App", async () => {
+    for (const key of ["aOffice", "aWorker1", "aWorker2"] as const) await subscribe(key);
+    await create("aWorker1", { text: "Farbe fehlt" });
+    await create("aWorker1", { text: "Rolle fehlt" });
+    await create("aWorker2", { text: "bleibt offen" });
+    const first = { data: { id: await idOf("Farbe fehlt") } };
+    const second = { data: { id: await idOf("Rolle fehlt") } };
+    const storage = createMemoryStorage();
+    await runReportsTick({ jobs: t.jobs, storage, push: null }); // Büro über neue informiert (ohne Push)
+
+    const done = (id: string, reply?: string) =>
+      setReportStatus(t.app, ctx("aOffice"), { reportId: id, done: true, reply });
+    expect(await done(first.data.id, "Kommt morgen mit der Lieferung")).toEqual({
+      ok: true,
+      data: undefined,
+    });
+    await done(second.data.id);
+    const { sent, push } = pushFake();
+    const summary = await runReportsTick({ jobs: t.jobs, storage, push });
+    expect(summary.doneNotified).toBe(2);
+    expect(sent.map((s) => [s.endpoint, s.message])).toEqual([
+      ["https://push.example.test/aWorker1", REPORT_DONE_MESSAGE(2, 0)],
+    ]);
+    expect(JSON.stringify(sent)).not.toMatch(/Kommt morgen|Farbe/);
+    // Antwort sieht die meldende Person in „Meine Meldungen“.
+    const mine = await myReports(t.app, ctx("aWorker1"));
+    expect(mine.find((r) => r.id === first.data.id)?.reply).toBe("Kommt morgen mit der Lieferung");
+    expect(mine.find((r) => r.id === second.data.id)?.reply).toBeNull();
+    // Kein zweites Mal; nach Wieder öffnen und Erledigen wieder, Antwort dabei neu.
+    expect((await runReportsTick({ jobs: t.jobs, storage, push })).doneNotified).toBe(0);
+    await setReportStatus(t.app, ctx("aOffice"), { reportId: first.data.id, done: false });
+    expect((await myReports(t.app, ctx("aWorker1"))).find((r) => r.id === first.data.id)?.reply).toBeNull();
+    await done(first.data.id);
+    expect((await runReportsTick({ jobs: t.jobs, storage, push })).doneNotified).toBe(1);
+    expect(sent.at(-1)?.message).toEqual(REPORT_DONE_MESSAGE(1, 0));
+  });
+
+  it("alte Erledigungen lösen keinen Push aus (z. B. vor der Einführung)", async () => {
+    await subscribe("aWorker1");
+    await create("aWorker1", { text: "alt erledigt" });
+    const created = { data: { id: await idOf("alt erledigt") } };
+    await t.owner
+      .update(reports)
+      .set({ status: "done", doneAt: new Date(Date.now() - 2 * DAY), notifiedAt: new Date() })
+      .where(eq(reports.id, created.data.id));
+    const { sent, push } = pushFake();
+    expect((await runReportsTick({ jobs: t.jobs, storage: createMemoryStorage(), push })).doneNotified).toBe(
+      0,
+    );
+    expect(sent).toEqual([]);
   });
 
   it("löscht erledigte Meldungen nach der Frist samt Foto, offene und frische bleiben", async () => {

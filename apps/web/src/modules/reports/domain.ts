@@ -55,9 +55,18 @@ export const reportInput = z.object({
 });
 export type ReportInput = z.infer<typeof reportInput>;
 
+export const MAX_REPLY_LENGTH = 500;
+
 export const statusInput = z.object({
   reportId: z.uuid(),
   done: z.boolean(),
+  /** Antwort an die meldende Person beim Erledigen (freiwillig, leer = keine). */
+  reply: z
+    .string()
+    .trim()
+    .max(MAX_REPLY_LENGTH, `Antwort höchstens ${MAX_REPLY_LENGTH} Zeichen.`)
+    .optional()
+    .transform((v) => (v ? v : null)),
 });
 
 export function formatDateTime(date: Date): string {
