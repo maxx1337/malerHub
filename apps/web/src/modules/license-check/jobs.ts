@@ -14,6 +14,7 @@ import type { JobsDatabase } from "@/server/db";
 import type { Mailer } from "@/server/mail";
 import type { PushSender } from "@/server/push-delivery";
 import type { FileStorage } from "@/server/storage/types";
+import { holdQuiet } from "../quiet-hours";
 import {
   daysSince,
   deadlineStart,
@@ -127,18 +128,31 @@ async function tickTenant(deps: LicenseJobDeps, tenantId: string, summary: TickS
   summary.created += claims.created;
 
   if (deps.push && claims.messages.size > 0) {
-    const userIds = [...claims.messages.keys()];
-    const subs = await deps.jobs.withTenant(tenantId, (tx) =>
-      tx
-        .select({
-          userId: pushSubscriptions.userId,
-          endpoint: pushSubscriptions.endpoint,
-          p256dh: pushSubscriptions.p256dh,
-          auth: pushSubscriptions.auth,
-        })
-        .from(pushSubscriptions)
-        .where(inArray(pushSubscriptions.userId, userIds)),
-    );
+    // Pflicht-Hinweise sind nicht abschaltbar, warten aber die Ruhezeit ab (ADR 0029).
+    const userIds = (
+      await deps.jobs.withTenant(tenantId, (tx) =>
+        holdQuiet(
+          tx,
+          tenantId,
+          [...claims.messages.keys()].map((id) => ({ id })),
+          now,
+        ),
+      )
+    ).map((p) => p.id);
+    const subs =
+      userIds.length === 0
+        ? []
+        : await deps.jobs.withTenant(tenantId, (tx) =>
+            tx
+              .select({
+                userId: pushSubscriptions.userId,
+                endpoint: pushSubscriptions.endpoint,
+                p256dh: pushSubscriptions.p256dh,
+                auth: pushSubscriptions.auth,
+              })
+              .from(pushSubscriptions)
+              .where(inArray(pushSubscriptions.userId, userIds)),
+          );
     const expired: string[] = [];
     for (const kind of PRIORITY) {
       const targets = subs.filter((s) => claims.messages.get(s.userId) === kind);

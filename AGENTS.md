@@ -128,6 +128,7 @@ Schritt-für-Schritt-Anleitungen; andere Agents als Claude Code lesen die Datei 
 | `neues-modul` | neues Fachmodul / Feature-Bereich anlegen |
 | `db-migration` | jede Schema-/Migrations-/Policy-Änderung |
 | `release-check` | vor Release/Deployment |
+| `codex-imagegen` | Bilder über Codex CLI und deren eingebautes ImageGen erzeugen oder bearbeiten |
 | `ui-feinschliff` | UI-Abnahme: Design-Vertrag, alle Zustände, Zählskript, gerenderte Prüfung (412/390 px, Desktop), Kritik im getrennten Kontext |
 | `frontend-design` (Anthropic) | UI gestalten (Rahmen: einfache Sprache, große Touch-Ziele, Deutsch) |
 | `ui-ux-pro-max` (nextlevelbuilder) | Farben, Schriften, Stile, UX-Regeln nachschlagen (lokale Datenbank) |

@@ -16,7 +16,8 @@ import { type AuthDatabase, toAuthDatabase } from "../auth-db";
 import { type ImportDatabase, toImportDatabase } from "../import-db";
 import { type JobsDatabase, toJobsDatabase } from "../jobs-db";
 import { type OperatorDatabase, toOperatorDatabase } from "../operator-db";
-import { seed } from "../seed";
+import { pushQuietHours } from "../schema";
+import { SEED, seed } from "../seed";
 import { type AppDatabase, toAppDatabase } from "../tenant";
 import type { AnyDatabase } from "../types";
 
@@ -138,4 +139,21 @@ export async function expectDbError(p: Promise<unknown>, pattern: RegExp): Promi
   if (err === null) throw new Error("Erwartet: Datenbankfehler, aber die Abfrage war erfolgreich");
   const msg = `${String((err as Error).message)} ${String((err as { cause?: Error }).cause?.message ?? "")}`;
   if (!pattern.test(msg)) throw new Error(`Datenbankfehler passt nicht zu ${pattern}: ${msg}`);
+}
+
+/**
+ * Ruhezeiten für alle Seed-Personen ausschalten (Standard ist an, ADR 0029): Push-Tests sollen nicht
+ * von der Uhrzeit des Testlaufs abhängen. Ruhezeiten selbst haben eigene Tests mit fester Zeit.
+ */
+export async function disableQuietHours(t: Pick<TestDatabase, "owner">): Promise<void> {
+  await t.owner
+    .insert(pushQuietHours)
+    .values(
+      Object.values(SEED.users).map((u) => ({
+        tenantId: SEED.tenants[u.tenant].id,
+        userId: u.id,
+        enabled: false,
+      })),
+    )
+    .onConflictDoUpdate({ target: pushQuietHours.userId, set: { enabled: false } });
 }

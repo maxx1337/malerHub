@@ -12,7 +12,7 @@
 | `ui-ux-pro-max` | github.com/nextlevelbuilder/ui-ux-pro-max-skill (`.claude/skills/ui-ux-pro-max`) | 2fb3173ce9dced5df78755fd71c1bbee421c6701 | MIT (LICENSE) |
 | `gdpr-dsgvo-expert` | github.com/borghei/claude-skills (`ra-qm-team/gdpr-dsgvo-expert`) | 8af464db1719d78007b18bb60079f805ab857739 | MIT + Commons Clause (LICENSE): nutzen und weitergeben ja, verkaufen nein |
 
-Projekteigene Skills: `neues-modul`, `db-migration`, `release-check`, `ui-feinschliff`.
+Projekteigene Skills: `neues-modul`, `db-migration`, `release-check`, `ui-feinschliff`, `codex-imagegen`.
 
 `ui-feinschliff` ist eine eigene Fassung, angelehnt an UIZZE `anti-ui-slop` (github.com/uizze/uizze @ 63e3b0903250dcbefbd13dbcd212afadafc52850, Apache-2.0); `scripts/count-finish.mjs` ist übernommen und geändert. Herkunft und Drittlizenzen in `ui-feinschliff/NOTICE`. Kostenpflichtige UIZZE-Dienste sind nicht enthalten.
 

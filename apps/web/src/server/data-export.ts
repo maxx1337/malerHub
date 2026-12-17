@@ -4,6 +4,7 @@ import {
   licenseChecks,
   licenseDrivers,
   pushMutes,
+  pushQuietHours,
   pushSubscriptions,
   reports,
   sites,
@@ -11,6 +12,7 @@ import {
   writeAudit,
 } from "@malerhub/db";
 import { and, asc, count, eq, isNull } from "drizzle-orm";
+import { formatMinute } from "@/modules/quiet-hours";
 import { KIND_LABEL } from "@/modules/reports/domain";
 import { myAccount } from "./account";
 
@@ -39,6 +41,15 @@ export async function myDataExport(db: AppDatabase, ctx: TenantContext, sessionI
       .from(pushMutes)
       .where(eq(pushMutes.userId, ctx.userId))
       .orderBy(asc(pushMutes.topic));
+    const [quiet] = await tx
+      .select({
+        enabled: pushQuietHours.enabled,
+        startMinute: pushQuietHours.startMinute,
+        endMinute: pushQuietHours.endMinute,
+        weekends: pushQuietHours.weekends,
+      })
+      .from(pushQuietHours)
+      .where(eq(pushQuietHours.userId, ctx.userId));
     const [driver] = await tx
       .select({ requiredClasses: licenseDrivers.requiredClasses, createdAt: licenseDrivers.createdAt })
       .from(licenseDrivers)
@@ -98,6 +109,14 @@ export async function myDataExport(db: AppDatabase, ctx: TenantContext, sessionI
         })),
         geraeteMitBenachrichtigungen: devices?.n ?? 0,
         benachrichtigungenAus: mutes.map((m) => m.topic),
+        ruhezeit: quiet
+          ? {
+              an: quiet.enabled,
+              von: formatMinute(quiet.startMinute),
+              bis: formatMinute(quiet.endMinute),
+              wochenende: quiet.weekends,
+            }
+          : "Standard (20:00 bis 06:00 Uhr und Wochenende)",
       },
       fuehrerscheinkontrolle: driver
         ? {

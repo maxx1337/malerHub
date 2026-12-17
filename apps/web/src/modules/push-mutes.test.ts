@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { announcements, pushMutes, pushSubscriptions, reports } from "@malerhub/db";
 import {
   createTestDatabase,
+  disableQuietHours,
   SEED,
   type SeedUserKey,
   seedContext,
@@ -42,6 +43,7 @@ const receivers = (sent: { endpoint: string }[]) => sent.map((s) => s.endpoint.s
 
 beforeAll(async () => {
   t = await createTestDatabase();
+  await disableQuietHours(t);
 });
 afterAll(async () => {
   await t?.close();

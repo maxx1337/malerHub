@@ -8,6 +8,7 @@ import type { FileStorage } from "@/server/storage/types";
 import { MODULE_ID as ANNOUNCEMENTS_MODULE } from "../announcements/domain";
 import { badgeCounts } from "../badge-counts";
 import { withoutMuted } from "../push-mutes";
+import { holdQuiet } from "../quiet-hours";
 import { deleteDoneBefore, MODULE_ID } from "./domain";
 import { storagePrefix } from "./service";
 
@@ -126,7 +127,7 @@ async function notifyTenant(
 
   if (!deps.push || claimed.length === 0 || recipients.length === 0) return;
   try {
-    summary.pushed += await sendPush(deps.push, deps.jobs, tenantId, modules, claimed, recipients);
+    summary.pushed += await sendPush(deps.push, deps.jobs, tenantId, modules, claimed, recipients, now);
   } catch (error) {
     // Vermerkt ist schon: nicht erneut senden, die Löschfrist läuft trotzdem.
     console.warn(`Meldungen: Push für Betrieb ${tenantId} fehlgeschlagen (${errorName(error)})`);
@@ -140,6 +141,7 @@ async function sendPush(
   modules: readonly string[],
   claimed: { createdBy: string | null }[],
   recipients: { id: string; role: RoleKey }[],
+  now: Date,
 ): Promise<number> {
   let pushed = 0;
   const countFor = (userId: string) => claimed.filter((r) => r.createdBy !== userId).length;
@@ -148,7 +150,12 @@ async function sendPush(
     candidates.length === 0
       ? { subs: [], badges: new Map<string, number>() }
       : await jobs.withTenant(tenantId, async (tx) => {
-          const targetPeople = await withoutMuted(tx, candidates, "reports-new");
+          const targetPeople = await holdQuiet(
+            tx,
+            tenantId,
+            await withoutMuted(tx, candidates, "reports-new"),
+            now,
+          );
           if (targetPeople.length === 0) return { subs: [], badges: new Map<string, number>() };
           return {
             subs: await tx
@@ -264,7 +271,7 @@ async function notifyDone(
         .from(users)
         .where(and(inArray(users.id, ids), eq(users.status, "active")))
     ).flatMap((p) => (isRoleKey(p.role) ? [{ id: p.id, role: p.role }] : []));
-    const people = await withoutMuted(tx, active, "reports-done");
+    const people = await holdQuiet(tx, tenantId, await withoutMuted(tx, active, "reports-done"), now);
     if (people.length === 0) return { claimed, subs: [], badges: new Map<string, number>() };
     const subs = await tx
       .select({
