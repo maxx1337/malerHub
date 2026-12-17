@@ -1,3 +1,5 @@
+import { NavLink } from "@/app/nav-link";
+import { SignOutButton } from "@/app/sign-out-button";
 import { InstallBanner } from "@/components/install-guide";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
@@ -9,8 +11,6 @@ import { tenantModules } from "@/server/modules";
 import { navItems } from "@/server/nav";
 import { requireUser } from "@/server/session";
 import { todayTasks } from "@/server/today";
-import { NavLink } from "./nav-link";
-import { SignOutButton } from "./sign-out-button";
 
 const dayFormat = new Intl.DateTimeFormat("de-DE", {
   weekday: "long",

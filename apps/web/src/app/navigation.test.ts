@@ -18,7 +18,7 @@ function pages(dir: string): string[] {
   });
 }
 
-const START = "page.tsx";
+const START = join("(start)", "page.tsx");
 
 describe("Navigation", () => {
   it("jede Seite mit Seitenrahmen hat einen Zurück-Weg (`back`)", () => {
