@@ -1,0 +1,90 @@
+import type { Metadata } from "next";
+import { cookies } from "next/headers";
+import { Page } from "@/components/page";
+import { parseTheme, THEME_COOKIE } from "@/lib/theme";
+import { myAccount } from "@/server/account";
+import { db } from "@/server/db";
+import { requireUser } from "@/server/session";
+import { SignOutOthers } from "./sign-out-others";
+import { ThemePicker } from "./theme-picker";
+
+export const metadata: Metadata = { title: "Mein Konto – MalerHub" };
+
+const day = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeZone: "Europe/Berlin" });
+
+/**
+ * Mein Konto: Darstellung, was MalerHub über mich speichert, wo ich angemeldet bin. Ändern von Name
+ * oder E-Mail macht das Büro (Team), damit Einladungen und Zuständigkeiten stimmen.
+ */
+export default async function AccountPage() {
+  const { ctx, sessionId } = await requireUser();
+  const [account, jar] = await Promise.all([myAccount(db(), ctx, sessionId), cookies()]);
+  if (!account) return null;
+  const others = account.sessions.filter((s) => !s.current).length;
+  return (
+    <Page title="Mein Konto" back={{ href: "/", label: "Start" }}>
+      <Section title="Darstellung">
+        <ThemePicker initial={parseTheme(jar.get(THEME_COOKIE)?.value)} />
+      </Section>
+
+      <Section title="Meine Daten">
+        <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-lg">
+          <dt className="text-muted">Name</dt>
+          <dd>{account.displayName}</dd>
+          <dt className="text-muted">E-Mail</dt>
+          <dd className="break-all">{account.email ?? "keine"}</dd>
+          <dt className="text-muted">Rolle</dt>
+          <dd>{account.roleLabel}</dd>
+          <dt className="text-muted">Betrieb</dt>
+          <dd>{account.tenantName}</dd>
+        </dl>
+        <p className="text-base text-muted">Stimmt etwas nicht? Das Büro kann es ändern.</p>
+      </Section>
+
+      <Section title="Angemeldet">
+        <ul aria-label="Anmeldungen" className="flex flex-col gap-2">
+          {account.sessions.map((s) => (
+            <li key={s.id} className="rounded-xl border-2 border-line p-4">
+              <p className="text-lg font-semibold">
+                {s.current ? "Dieses Gerät" : "Anderes Gerät oder Browser"}
+              </p>
+            </li>
+          ))}
+        </ul>
+        <SignOutOthers others={others} />
+        <p className="text-base text-muted">
+          MalerHub speichert zu Anmeldungen keine IP-Adresse, keinen Gerätenamen und zeigt keine Zeiten, damit
+          niemand Anmeldungen auswerten kann.
+        </p>
+      </Section>
+
+      <Section title="Passkeys">
+        {account.passkeys.length === 0 ? (
+          <p className="text-lg">Kein Passkey eingerichtet (Anmeldung über Microsoft oder Einladungslink).</p>
+        ) : (
+          <ul aria-label="Passkeys" className="flex flex-col gap-2">
+            {account.passkeys.map((p) => (
+              <li key={p.id} className="rounded-xl border-2 border-line p-4">
+                <p className="text-lg font-semibold">{p.name ?? "Passkey"}</p>
+                <p className="text-base text-muted">
+                  {p.synced ? "Auf mehreren Geräten (synchronisiert)" : "Nur auf einem Gerät"}
+                  {p.createdAt && `, eingerichtet am ${day.format(p.createdAt)}`}
+                </p>
+              </li>
+            ))}
+          </ul>
+        )}
+        <p className="text-base text-muted">Neues Handy? Das Büro schickt einen neuen Einladungslink.</p>
+      </Section>
+    </Page>
+  );
+}
+
+function Section({ title, children }: { title: string; children: React.ReactNode }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-xl font-bold">{title}</h2>
+      {children}
+    </section>
+  );
+}

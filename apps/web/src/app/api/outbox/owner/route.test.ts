@@ -23,6 +23,7 @@ describe("GET /api/outbox/owner", () => {
     const user: CurrentUser = {
       ctx: { tenantId: "00000000-0000-4000-8000-000000000001", userId, role: "worker" },
       displayName: "Test",
+      sessionId: "s1",
     };
     currentUser.mockResolvedValueOnce(user);
     const res = await GET();
