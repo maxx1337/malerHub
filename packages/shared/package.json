@@ -8,7 +8,8 @@
     "./winworker-import": "./src/winworker-import.ts",
     "./import-key": "./src/import-key.ts",
     "./tenant-slug": "./src/tenant-slug.ts",
-    "./custom-domain": "./src/custom-domain.ts"
+    "./custom-domain": "./src/custom-domain.ts",
+    "./demo-data": "./src/demo-data.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

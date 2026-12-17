@@ -1,3 +1,4 @@
+import { DEMO_CUSTOMERS, DEMO_EMPLOYEES, demoSites } from "@malerhub/shared/demo-data";
 import { IMPORT_ENTITIES } from "@malerhub/shared/winworker-import";
 import { describe, expect, it } from "vitest";
 import { mapRows } from "./mapping";
@@ -82,5 +83,13 @@ describe("mapRows", () => {
       expect(raw.length).toBeGreaterThan(0);
       expect(mapRows(entity, raw).rejected).toEqual([]);
     }
+  });
+
+  it("Mock-Daten entsprechen nach dem Mapping den Demo-Stammdaten (ein Mock-Lauf ändert die Demo nicht)", async () => {
+    // 23:30 UTC ist in Berlin schon der nächste Tag.
+    const source = createMockSource(() => new Date("2026-12-16T23:30:00Z"));
+    expect(mapRows("customers", await source.read("customers")).rows).toEqual(DEMO_CUSTOMERS);
+    expect(mapRows("sites", await source.read("sites")).rows).toEqual(demoSites("2026-12-17"));
+    expect(mapRows("employees", await source.read("employees")).rows).toEqual(DEMO_EMPLOYEES);
   });
 });
