@@ -1,7 +1,10 @@
+import { CSPProvider } from "@base-ui/react/csp-provider";
 import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible_Next } from "next/font/google";
+import { headers } from "next/headers";
 import { connection } from "next/server";
 import { PwaClient } from "@/components/pwa-client";
+import { nonceFromCsp } from "@/lib/csp";
 import "./globals.css";
 
 // Gut lesbar auch bei Sonne und kleinem Display (Braille Institute, OFL). Wird beim Bauen geladen und
@@ -37,11 +40,15 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // Alle Seiten pro Anfrage rendern: nur so setzt Next den Nonce der Content-Security-Policy
   // (src/proxy.ts) an seine Skripte. Vorab erzeugte Seiten hätten keinen Nonce und würden blockiert.
   await connection();
+  // Base UI rendert einzelne Inline-Skripte/-Styles: mit dem Nonce der Anfrage (CSP ohne 'unsafe-inline').
+  const nonce = nonceFromCsp((await headers()).get("content-security-policy"));
   return (
     <html lang="de" className={atkinson.variable}>
       <body className="min-h-dvh font-sans antialiased">
-        <PwaClient />
-        {children}
+        <CSPProvider nonce={nonce}>
+          <PwaClient />
+          {children}
+        </CSPProvider>
       </body>
     </html>
   );

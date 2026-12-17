@@ -26,3 +26,8 @@ export function buildCsp(nonce: string, isDev: boolean): string {
 export function newNonce(): string {
   return btoa(String.fromCharCode(...crypto.getRandomValues(new Uint8Array(16))));
 }
+
+/** Nonce aus der CSP der Anfrage (vom Proxy gesetzt), für Bibliotheken mit eigenen Inline-Skripten. */
+export function nonceFromCsp(csp: string | null): string | undefined {
+  return csp?.match(/'nonce-([A-Za-z0-9+/=]+)'/)?.[1];
+}

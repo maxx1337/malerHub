@@ -12,6 +12,7 @@
     "assets:icons": "node scripts/generate-icons.mjs"
   },
   "dependencies": {
+    "@base-ui/react": "^1.9.0",
     "@malerhub/auth": "workspace:*",
     "@malerhub/db": "workspace:*",
     "@malerhub/shared": "workspace:*",

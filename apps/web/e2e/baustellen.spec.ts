@@ -8,7 +8,10 @@ test("Baustelle sieht aktive Baustellen ohne Kunden, Büro sucht mit Kunden und 
   const worker = await browser.newContext();
   const workerPage = await worker.newPage();
   await signInWithInvite(worker, workerPage, "aworker1@example.test", baseURL ?? "");
-  await workerPage.getByRole("link", { name: "Baustellen" }).click();
+  await workerPage
+    .getByRole("navigation", { name: "Hauptnavigation" })
+    .getByRole("link", { name: "Baustellen" })
+    .click();
   const workerList = workerPage.getByRole("list", { name: "Baustellen" });
   await expect(workerList.getByRole("listitem")).toHaveCount(2);
   await expect(workerList).toContainText("Treppenhaus streichen");

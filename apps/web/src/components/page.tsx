@@ -1,33 +1,29 @@
+import { cookies } from "next/headers";
 import Link from "next/link";
 import { SignOutButton } from "@/app/sign-out-button";
 import { LinkButton, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { navItems } from "@/server/nav";
 import { getCurrentUser } from "@/server/session";
-import { SidebarLinks } from "./sidebar-links";
+import { AppShell } from "./app-shell";
 
-/** Seitenleiste für Büro und Verwaltung: nur ab Desktop-Breite sichtbar, sonst nichts (Handy bleibt wie es ist). */
-async function Sidebar() {
+/**
+ * App-Rahmen für angemeldete Seiten: Bottom-Navigation (Handy), Rail (Tablet), Sidebar (Desktop),
+ * siehe `AppShell`. Ohne Anmeldung nur der Inhalt.
+ */
+async function Shell({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
-  if (!user) return null;
+  if (!user) return <>{children}</>;
   const items = (await navItems(user.ctx)).map((i) => ({
     href: i.href,
     label: i.short ?? i.label,
     match: i.match,
   }));
+  const collapsed = (await cookies()).get("sidebar")?.value === "collapsed";
   return (
-    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-4 overflow-y-auto border-r-2 border-line bg-surface-2 p-4 lg:flex">
-      <div>
-        <p className="text-xl font-bold">MalerHub</p>
-        <p className="text-base text-muted">{user.displayName}</p>
-      </div>
-      <nav aria-label="Bereiche" className="flex flex-col gap-1">
-        <SidebarLinks items={[{ href: "/", label: "Start" }, ...items]} />
-      </nav>
-      <div className="mt-auto">
-        <SignOutButton />
-      </div>
-    </aside>
+    <AppShell items={items} displayName={user.displayName} collapsed={collapsed} footer={<SignOutButton />}>
+      {children}
+    </AppShell>
   );
 }
 
@@ -54,8 +50,8 @@ export function BackLink({ href, children }: { href: string; children: React.Rea
 }
 
 /**
- * Seitenrahmen. Handy: eine schmale Spalte. Ab `lg` (Büro am Rechner): Seitenleiste links und
- * breiter Inhalt. `shell={false}` für Seiten ohne Anmeldung und die statische Offline-Seite
+ * Seitenrahmen. Handy: eine schmale Spalte über der Bottom-Navigation. Ab `md`: Rail bzw. Sidebar
+ * links, Inhalt breiter. `shell={false}` für Seiten ohne Anmeldung und die statische Offline-Seite
  * (ADR 0026: darf keine Serverdaten lesen).
  */
 export function Page({
@@ -73,35 +69,34 @@ export function Page({
   /** Weg eine Ebene höher, mit Ziel im Text („Start“, „Führerscheine“). */
   back?: { href: string; label: string };
 }) {
-  return (
-    <div className="lg:flex">
-      {shell && <Sidebar />}
-      <main
+  const content = (
+    <main
+      className={cn(
+        "mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-8",
+        shell && "md:max-w-2xl md:px-8",
+        shell && (wide ? "lg:max-w-7xl" : "lg:max-w-5xl"),
+        shell && "lg:px-10 lg:pt-10",
+      )}
+    >
+      {back && (
+        // Ab Tablet führt die Navigation zum Start, dort wäre „Start“ doppelt.
+        <div className={cn(shell && back.href === "/" && "md:hidden")}>
+          <BackLink href={back.href}>{back.label}</BackLink>
+        </div>
+      )}
+      <h1
         className={cn(
-          "mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-5 py-8",
-          shell && (wide ? "lg:max-w-7xl" : "lg:max-w-5xl"),
-          shell && "lg:flex-1 lg:px-10 lg:py-10",
+          "text-3xl font-bold tracking-tight",
+          back && "-mt-4",
+          back && shell && back.href === "/" && "md:mt-0",
         )}
       >
-        {back && (
-          // Am Rechner führt die Seitenleiste zum Start, dort wäre „Start“ doppelt.
-          <div className={cn(shell && back.href === "/" && "lg:hidden")}>
-            <BackLink href={back.href}>{back.label}</BackLink>
-          </div>
-        )}
-        <h1
-          className={cn(
-            "text-3xl font-bold tracking-tight",
-            back && "-mt-4",
-            back && shell && back.href === "/" && "lg:mt-0",
-          )}
-        >
-          {title}
-        </h1>
-        {children}
-      </main>
-    </div>
+        {title}
+      </h1>
+      {children}
+    </main>
   );
+  return shell ? <Shell>{content}</Shell> : content;
 }
 
 /** Seite ohne passendes Recht (z. B. Baustelle öffnet einen Büro-Link): klare Meldung, Weg zum Start. */

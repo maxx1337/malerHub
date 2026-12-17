@@ -29,7 +29,10 @@ test("Meldungen: Baustelle meldet (mit Foto, auch offline), Büro sieht und erle
 
   // 1. Baustelle meldet einen Mangel mit Foto zur Baustelle.
   const worker = await newPhone(browser, base, "aworker2@example.test", "192.0.2.10");
-  await worker.getByRole("link", { name: "Meldungen" }).click();
+  await worker
+    .getByRole("navigation", { name: "Hauptnavigation" })
+    .getByRole("link", { name: "Meldungen" })
+    .click();
   // Baustelle landet im Formular, nicht in der Büro-Liste.
   await expect(worker).toHaveURL(/\/meldungen$/);
   await expect(worker.locator('input[type="file"]')).toHaveCount(0); // keine Galerie
@@ -74,7 +77,10 @@ test("Meldungen: Baustelle meldet (mit Foto, auch offline), Büro sieht und erle
   // 3. Büro sieht beide Meldungen, das Foto nur über eine signierte URL.
   const office = await newPhone(browser, base, "aoffice@example.test", "192.0.2.11");
   // Büro landet von der Startseite direkt in der Liste.
-  await office.getByRole("link", { name: /Meldungen/ }).click();
+  await office
+    .getByRole("main")
+    .getByRole("link", { name: /Meldungen/ })
+    .click();
   await expect(office).toHaveURL(/\/meldungen\/alle$/);
   const card = office
     .getByRole("list", { name: "Offene Meldungen" })
@@ -111,7 +117,10 @@ test("Meldungen ohne Foto: Baustelle meldet (auch offline), Büro sieht jede gen
 
   // 1. Online ohne Foto, mit Baustelle.
   const worker = await newPhone(browser, base, "aworker1@example.test", "192.0.2.12");
-  await worker.getByRole("link", { name: "Meldungen" }).click();
+  await worker
+    .getByRole("navigation", { name: "Hauptnavigation" })
+    .getByRole("link", { name: "Meldungen" })
+    .click();
   await worker.getByRole("radio", { name: /Mangel/ }).check();
   await worker.getByLabel("Baustelle").selectOption({ label: "2026-041 – Treppenhaus streichen" });
   await worker.getByLabel("Was ist los?").fill(`Fensterbank beschädigt (${run})`);
