@@ -8,6 +8,7 @@
   },
   "scripts": {
     "dev": "tsx scripts/dev.ts",
+    "dev:sync": "pnpm --filter @malerhub/db dev-sync",
     "build": "pnpm -r --filter ./apps/* build",
     "lint": "biome check .",
     "lint:fix": "biome check --write .",

@@ -18,6 +18,7 @@
     "seed": "tsx scripts/seed.ts",
     "demo": "tsx scripts/demo.ts",
     "dev-server": "tsx scripts/dev-server.ts",
+    "dev-sync": "tsx scripts/dev-sync.ts",
     "typecheck": "tsc -p tsconfig.json",
     "import-key": "tsx scripts/import-key.ts",
     "module": "tsx scripts/module.ts"

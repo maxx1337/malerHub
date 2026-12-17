@@ -1,11 +1,22 @@
 /**
  * `pnpm dev`: startet PGlite (Postgres-Protokoll, Daten in ./.pgdata) und den
- * Next.js-Dev-Server. Kein Docker nötig. Strg+C beendet beides.
+ * Next.js-Dev-Server. Kein Docker nötig. Strg+C beendet alles.
+ *
+ *   pnpm dev --demo   # zusätzlich Demo-Daten laden (packages/db/src/demo.ts)
+ *   pnpm dev --sync   # zusätzlich WinWorker-Sync mit Mock-Daten (alle 5 min), Jobs an
  */
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
-import { createConnection } from "node:net";
+import { devEnv, parseDevArgs } from "./dev-args";
 import { stopChildren } from "./kill-tree";
 import { pnpmCommand } from "./pnpm-command";
+import { waitForPort } from "./wait-for-port";
+
+const options = parseDevArgs(process.argv.slice(2));
+if ("error" in options) {
+  console.error(options.error);
+  process.exit(1);
+}
+const env = devEnv(options);
 
 const dbPort = Number(process.env.PGLITE_PORT ?? 54329);
 const databaseUrl = `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`;
@@ -16,6 +27,8 @@ function run(
   args: string[],
   env: NodeJS.ProcessEnv = {},
   stdin: "inherit" | "pipe" = "inherit",
+  /** Beendet sich ein nicht wesentlicher Prozess (Sync), laufen DB und App weiter. */
+  essential = true,
 ) {
   const pnpm = pnpmCommand(args);
   const child = spawn(pnpm.command, pnpm.args, {
@@ -25,32 +38,13 @@ function run(
   });
   child.on("error", (error) => {
     console.error(`[dev] ${name} konnte nicht starten: ${error.message}`);
-    void shutdown(1);
+    if (essential) void shutdown(1);
   });
   child.on("exit", (code) => {
     console.log(`[dev] ${name} beendet (${code ?? "signal"})`);
-    void shutdown(code ?? 0);
+    if (essential) void shutdown(code ?? 0);
   });
   children.push(child);
-}
-
-function waitForPort(port: number, timeoutMs = 60_000): Promise<void> {
-  const started = Date.now();
-  return new Promise((resolve, reject) => {
-    const attempt = () => {
-      const socket = createConnection({ port, host: "127.0.0.1" });
-      socket.once("connect", () => {
-        socket.end();
-        resolve();
-      });
-      socket.once("error", () => {
-        socket.destroy();
-        if (Date.now() - started > timeoutMs) reject(new Error(`Port ${port} nicht erreichbar`));
-        else setTimeout(attempt, 300);
-      });
-    };
-    attempt();
-  });
 }
 
 let stopping = false;
@@ -69,7 +63,7 @@ process.on("SIGTERM", () => void shutdown(0));
 run(
   "db",
   ["--filter", "@malerhub/db", "dev-server"],
-  { PGLITE_PORT: String(dbPort), PGLITE_STOP_ON_STDIN_END: "1" },
+  { PGLITE_PORT: String(dbPort), PGLITE_STOP_ON_STDIN_END: "1", ...env.db },
   "pipe",
 );
 await waitForPort(dbPort);
@@ -77,4 +71,15 @@ run("web", ["--filter", "@malerhub/web", "dev"], {
   DATABASE_URL: databaseUrl,
   DATABASE_POOL_MAX: "1",
   NEXT_TELEMETRY_DISABLED: "1",
+  ...env.web,
 });
+if (options.sync) {
+  // Legt einen frischen Dev-Schlüssel an und wartet selbst auf die App.
+  run(
+    "sync",
+    ["--filter", "@malerhub/db", "dev-sync", "--watch"],
+    { MIGRATION_DATABASE_URL: databaseUrl },
+    "inherit",
+    false,
+  );
+}
