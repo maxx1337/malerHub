@@ -1,3 +1,4 @@
+import { Download } from "lucide-react";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import { Page } from "@/components/page";
@@ -39,6 +40,19 @@ export default async function AccountPage() {
           <dd>{account.tenantName}</dd>
         </dl>
         <p className="text-base text-muted">Stimmt etwas nicht? Das Büro kann es ändern.</p>
+        {/* Normaler Link (kein next/link): Download einer Datei, keine Seite. */}
+        <a
+          href="/konto/daten"
+          download
+          className="flex min-h-14 items-center justify-center gap-2 rounded-xl border-2 border-line-strong px-5 text-lg font-semibold hover:bg-surface-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent sm:self-start"
+        >
+          <Download aria-hidden="true" className="size-6" />
+          Meine Daten herunterladen
+        </a>
+        <p className="text-base text-muted">
+          Alles, was MalerHub zu Ihrer Person gespeichert hat (Konto, Führerscheinkontrolle, eigene
+          Meldungen), als Datei.
+        </p>
       </Section>
 
       <Section title="Angemeldet">

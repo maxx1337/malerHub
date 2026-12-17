@@ -37,6 +37,10 @@ const ENTITIES: Record<string, string> = {
   license_check_report: "Führerschein-Nachweis (PDF)",
   license_check_settings: "Einstellungen Führerscheinkontrolle",
   license_driver: "Fahrer",
+  report: "Meldungen",
+  report_photo: "Meldungsfoto",
+  announcement: "Aushang",
+  session: "Anmeldungen (andere Geräte abgemeldet)",
 };
 
 const PERSON_ENTITIES = ["user", "login"];
