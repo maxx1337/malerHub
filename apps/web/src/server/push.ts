@@ -2,7 +2,7 @@ import "server-only";
 import { pushSubscriptions, type TenantContext } from "@malerhub/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { sendNotification } from "web-push";
-import type { PushMessage } from "@/lib/push/subscription";
+import { type PushMessage, pushSubscriptionSchema } from "@/lib/push/subscription";
 import { db } from "./db";
 import { serverEnv } from "./env";
 import { deliverPush, type PushSender } from "./push-delivery";
@@ -55,4 +55,30 @@ export async function sendPushToSelf(ctx: TenantContext, message: PushMessage): 
     );
   }
   return sent;
+}
+
+/**
+ * Abo dieses Geräts für die Person aus `ctx` speichern. `true`, wenn es danach ihr gehört
+ * (schon vorhanden zählt als Erfolg); ein fremdes Abo mit gleichem Endpunkt bleibt unsichtbar.
+ * `replaces`: altes Abo desselben Geräts (Push-Dienst hat es erneuert), wird gelöscht.
+ */
+export async function storePushSubscription(
+  ctx: TenantContext,
+  input: unknown,
+  replaces?: string | null,
+): Promise<boolean> {
+  const parsed = pushSubscriptionSchema.safeParse(input);
+  if (!parsed.success) return false;
+  const { endpoint, keys } = parsed.data;
+  const own = (value: string) =>
+    and(eq(pushSubscriptions.userId, ctx.userId), eq(pushSubscriptions.endpoint, value));
+  return db().withTenant(ctx, async (tx) => {
+    if (replaces && replaces !== endpoint) await tx.delete(pushSubscriptions).where(own(replaces));
+    await tx
+      .insert(pushSubscriptions)
+      .values({ tenantId: ctx.tenantId, userId: ctx.userId, endpoint, p256dh: keys.p256dh, auth: keys.auth })
+      .onConflictDoNothing({ target: pushSubscriptions.endpoint });
+    const rows = await tx.select({ id: pushSubscriptions.id }).from(pushSubscriptions).where(own(endpoint));
+    return rows.length > 0;
+  });
 }

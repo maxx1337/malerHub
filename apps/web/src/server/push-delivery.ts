@@ -1,4 +1,4 @@
-import type { PushMessage } from "@/lib/push/subscription";
+import { type PushMessage, toPushPayload } from "@/lib/push/subscription";
 
 /** Nur serverseitig verwenden (über `server/push.ts`). Rein, damit testbar. */
 export interface StoredSubscription {
@@ -29,7 +29,7 @@ export async function deliverPush(
   message: PushMessage,
   send: SendFn,
 ): Promise<{ sent: number; expired: string[] }> {
-  const payload = JSON.stringify(message);
+  const payload = toPushPayload(message);
   const results = await Promise.allSettled(
     subscriptions.map((s) =>
       send({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } }, payload),

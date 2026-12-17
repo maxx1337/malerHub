@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { base64UrlToBytes, isAllowedPushEndpoint, pushSubscriptionSchema } from "./subscription";
+import {
+  base64UrlToBytes,
+  isAllowedPushEndpoint,
+  pushSubscriptionSchema,
+  toPushPayload,
+} from "./subscription";
 
 describe("isAllowedPushEndpoint", () => {
   it.each([
@@ -39,4 +44,30 @@ describe("pushSubscriptionSchema", () => {
 
 it("base64UrlToBytes dekodiert Base64url ohne Padding", () => {
   expect([...base64UrlToBytes("AQID_-8")]).toEqual([1, 2, 3, 255, 239]);
+});
+
+describe("toPushPayload", () => {
+  it("erzeugt Declarative Web Push mit Pfad und Badge als Zeichenkette", () => {
+    expect(
+      JSON.parse(toPushPayload({ title: "Neue Meldung", body: "Text", url: "/meldungen/alle", badge: 3 })),
+    ).toEqual({
+      web_push: 8030,
+      notification: {
+        title: "Neue Meldung",
+        body: "Text",
+        navigate: "/meldungen/alle",
+        lang: "de",
+        dir: "ltr",
+        app_badge: "3",
+      },
+    });
+  });
+
+  it("ohne Badge kein app_badge, negative Werte werden 0", () => {
+    const plain = JSON.parse(toPushPayload({ title: "T", body: "", url: "/" }));
+    expect(plain.notification).not.toHaveProperty("app_badge");
+    expect(
+      JSON.parse(toPushPayload({ title: "T", body: "", url: "/", badge: -2 })).notification.app_badge,
+    ).toBe("0");
+  });
 });

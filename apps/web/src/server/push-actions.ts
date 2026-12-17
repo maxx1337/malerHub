@@ -3,8 +3,8 @@ import { pushSubscriptions, type TenantContext } from "@malerhub/db";
 import { and, eq } from "drizzle-orm";
 import { pushSubscriptionSchema } from "@/lib/push/subscription";
 import { db } from "./db";
-import { sendPushToSelf } from "./push";
-import { requireUser } from "./session";
+import { sendPushToSelf, storePushSubscription } from "./push";
+import { getCurrentUser, requireUser } from "./session";
 
 const endpointSchema = pushSubscriptionSchema.shape.endpoint;
 
@@ -25,22 +25,7 @@ export async function isPushRegistered(input: string): Promise<boolean> {
 
 export async function savePushSubscription(input: unknown): Promise<{ ok: boolean }> {
   const { ctx } = await requireUser();
-  const parsed = pushSubscriptionSchema.safeParse(input);
-  if (!parsed.success) return { ok: false };
-  const { endpoint, keys } = parsed.data;
-  const ok = await db().withTenant(ctx, async (tx) => {
-    await tx
-      .insert(pushSubscriptions)
-      .values({ tenantId: ctx.tenantId, userId: ctx.userId, endpoint, p256dh: keys.p256dh, auth: keys.auth })
-      .onConflictDoNothing({ target: pushSubscriptions.endpoint });
-    // Schon vorhanden (eigenes Abo) zählt als Erfolg; fremdes Abo bleibt unsichtbar → false.
-    const rows = await tx
-      .select({ id: pushSubscriptions.id })
-      .from(pushSubscriptions)
-      .where(ownSubscription(ctx, endpoint));
-    return rows.length > 0;
-  });
-  return { ok };
+  return { ok: await storePushSubscription(ctx, input) };
 }
 
 export async function deletePushSubscription(input: string): Promise<void> {
@@ -58,4 +43,14 @@ export async function sendTestPush(): Promise<number> {
     body: "Benachrichtigungen funktionieren auf diesem Handy.",
     url: "/geraet",
   });
+}
+
+/**
+ * Abgleich beim App-Start: Hat der Browser ein Abo, das dem Server fehlt (z. B. nach Erneuerung durch
+ * den Push-Dienst ohne Anmeldung), wird es für die angemeldete Person gespeichert. Ohne Anmeldung nichts.
+ */
+export async function syncPushSubscription(input: unknown): Promise<void> {
+  const user = await getCurrentUser();
+  if (!user) return;
+  await storePushSubscription(user.ctx, input);
 }

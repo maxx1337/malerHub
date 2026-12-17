@@ -1,4 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
+import { toPushPayload } from "@/lib/push/subscription";
 import { deliverPush, type SendFn } from "./push-delivery";
 
 const sub = (n: number) => ({ endpoint: `https://fcm.googleapis.com/fcm/send/${n}`, p256dh: "p", auth: "a" });
@@ -19,7 +20,7 @@ describe("deliverPush", () => {
     expect(result).toEqual({ sent: 1, expired: [sub(2).endpoint, sub(3).endpoint] });
     expect(send).toHaveBeenCalledWith(
       { endpoint: sub(1).endpoint, keys: { p256dh: "p", auth: "a" } },
-      JSON.stringify(message),
+      toPushPayload(message),
     );
     // Log ohne Gerätekennung.
     expect(warn).toHaveBeenCalledWith("Push fehlgeschlagen (Status 500)");
