@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { detectPlatform, type IosLayout, iosLayout, type Platform } from "@/lib/device";
 import { isStandalone } from "@/lib/pwa";
+import { Illustration } from "./illustration";
 import {
   AndroidConfirm,
   AndroidInstallItem,
@@ -232,6 +233,7 @@ export function InstallGuide({ platform }: { platform: Platform }) {
   const steps = platform === "ios" ? IOS_STEPS[layout] : ANDROID_STEPS;
   return (
     <div className="flex flex-col gap-5">
+      <Illustration name="onboarding-install" className="mx-auto h-60 w-auto rounded-xl sm:h-72" />
       <Notice tone="warning">
         <p className="text-xl font-bold">Wichtig: Bitte die App auf Ihr Handy legen</p>
         <p className="mt-1">

@@ -64,3 +64,31 @@ Master-Dateien in `apps/web/assets/brand/`, daraus `pnpm --filter @malerhub/web 
 | `onboarding-install.png` | 1200 × 1500, transparent |
 
 Stil für Bildgeneratoren: ruhige, flache Illustration, keine Verläufe, kein Text, keine Personen, Palette `#FAF9F7`, `#0B5C7A`, `#094A63`, `#5C574F`, `#E2DED7`, ein Hauch Ocker `#C8902E`.
+
+### Wo welches Bild eingesetzt ist
+
+| Bild | Einsatz |
+|---|---|
+| `icon-master.png` | `public/icons/icon-192.png`, `icon-512.png`, `public/favicon.ico`, `src/app/apple-icon.png` (per `assets:icons`) |
+| `icon-maskable-master.png` | `public/icons/icon-maskable-192.png`, `icon-maskable-512.png` |
+| `icon-monochrome-master.png` | `public/icons/badge-96.png` (Android-Statusleiste, nur die Form zählt) |
+| `empty-first-use.png` | leerer Start „Heute“ (`today-list.tsx`) über die Prop `illustration` von `EmptyState`. Nur bei erster Nutzung, nicht in Listen. WebP 800 und 1600 px breit |
+| `onboarding-install.png` | Kopfbild der Installationshilfe auf `/geraet` (`install-guide.tsx`), auf dem Handy 240 px hoch. WebP 600 und 1200 px breit |
+
+Die Illustrationen sind rein dekorativ (`alt=""`) und kommen nur über `components/illustration.tsx` ins Bild (feste Breite und Höhe, eigener Loader auf die vorbereiteten WebP-Dateien). Die WebP-Dateien entstehen aus den Mastern mit `pnpm --filter @malerhub/web assets:illustrations`. Die Schrittbilder der Installationshilfe bleiben Inline-SVG (`install-guide-art.tsx`). Strukturtest `src/lib/brand-assets.test.ts` prüft Existenz, Maße und Transparenz.
+
+### Erzeugung und Nachbearbeitung
+
+Erzeugt mit dem Skill `codex-imagegen` (Codex CLI, eingebautes ImageGen), je Bild ein Lauf, Laufordner `output/imagegen/<datei>/` (nicht im Repo). An jeden Prompt außer dem Monochrom-Bild hing dieser Stil-Block:
+
+> Style: calm, editorial flat illustration with subtle paper grain, no gradients, no glow, no glassmorphism, no 3D render, no text, no letters, no logos. Strict palette: warm off-white #FAF9F7, petrol blue #0B5C7A, deep petrol #094A63, warm gray #5C574F, light warm gray #E2DED7, one small touch of ochre #C8902E. Clean geometric shapes, confident line weight, generous negative space.
+
+Prompts (Motiv, ohne den Stil-Block):
+
+1. `icon-master`: App icon for a craft-business work app used by painters and decorators. A single bold, simple symbol: a flat paint roller seen from the side whose roller leaves one wide horizontal stroke that turns into a check mark at its end. Symbol in off-white #FAF9F7 on a solid petrol #0B5C7A square background, symbol centered and filling about 60% of the canvas. Pixel-perfect, readable at 48 px, no fine details, no shadows, no border, no rounded corners (the OS masks it). 1024x1024.
+2. `icon-maskable-master` (Bild 1 als Referenz): The exact same symbol and colors as the app icon, but the symbol is smaller: it must fit entirely inside a centered circle with a diameter of 70% of the canvas. Background petrol #0B5C7A fills the full square edge to edge. 1024x1024. Beim zweiten Versuch ergänzt: kein Kreis, keine Scheibe, einheitliche Vollfläche (der erste Lauf hatte eine dunklere Kreisscheibe hinter dem Symbol).
+3. `icon-monochrome-master` (Bild 1 als Referenz, ohne Stil-Block): The same roller-and-check symbol as a pure solid black silhouette (#000000) on a fully transparent background, no outlines, no inner details thinner than 6% of the canvas, centered, filling 70% of the canvas. It will be shown at 24 px in the Android status bar, so it must stay recognizable as a shape. 1024x1024, PNG with alpha. No background color.
+4. `empty-first-use`: Wide illustration for an empty start screen of a work app: a freshly primed, empty wall section with a folded ladder leaning against it, a closed paint bucket and a roller resting on the bucket. Seen straight from the front, slightly from below, calm and tidy, nothing happening yet. No people, no faces, no hands. Objects occupy the lower 60% of the canvas, plenty of empty space above. Transparent background. 1600x1200. Beim zweiten Versuch präzisiert: Wand als off-white Rechteckfläche, Boden-Streifen, Leiter schräg angelehnt, Rolle quer auf dem Deckel, Rest in einheitlichem Magenta-Schlüssel `#FF00FF`.
+5. `onboarding-install`: Portrait illustration: a modern smartphone lying flat on a wooden workbench next to a folded painter's cloth and a small brush. The phone screen shows only an abstract home screen grid of rounded squares in light warm gray, one square in petrol #0B5C7A highlighted with a thin ochre ring. No brand marks, no readable UI, no text, no hands, no people. Top-down view. Transparent background. 1200x1500.
+
+ImageGen liefert andere Maße (1254 × 1254, 1448 × 1086, 1122 × 1402) und teils keine echte Transparenz. Nachbearbeitet mit sharp, nie verzerrt: Icons auf 1024 × 1024 skaliert, Hintergrund per Tonwert-Abbildung auf exakt `#0B5C7A` gebracht (Papierkorn bleibt), Monochrom auf die Form zugeschnitten, auf 70 % der Fläche zentriert und auf reines Schwarz gesetzt, `empty-first-use` über den Magenta-Schlüssel freigestellt (Saum entfernt) und auf 1600 × 1200 gebracht, `onboarding-install` an den ausgefransten Rändern beschnitten und auf 1200 × 1500 gebracht. Erneutes Erzeugen: gleiche Prompts, danach dieselben Schritte; Ergebnis ansehen, nicht nur Exit-Code prüfen.

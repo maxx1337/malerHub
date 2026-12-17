@@ -19,3 +19,6 @@ infra/app.env
 # WinWorker: DDL-Exporte (Hersteller-Schema) und Backups (echte Daten) nie ins Repo
 packages/sync-winworker/sql/winworker_database_ddl/
 WWSQLBackup_*.dat
+
+# Laufordner des Skills codex-imagegen
+output/
