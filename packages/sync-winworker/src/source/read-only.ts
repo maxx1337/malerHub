@@ -19,20 +19,39 @@ export function assertReadOnlyQuery(query: string): void {
   if (match) throw new Error(`Verbotenes Schlüsselwort in Abfrage: ${match[0].toUpperCase()}`);
 }
 
-/** Rechte des angemeldeten Benutzers auf Datenbankebene. */
-export const MY_PERMISSIONS_QUERY = "SELECT permission_name FROM sys.fn_my_permissions(NULL, 'DATABASE')";
+/**
+ * Datenbankname als `[Name]`; nur Buchstaben (auch Umlaute), Ziffern, `_` und `-` (WinWorker-Schema mit frei
+ * vergebenem Mandantennamen), damit nichts eingeschleust wird.
+ */
+function quotedDatabase(database: string): string {
+  if (!/^[\p{L}\p{N}_-]+$/u.test(database)) throw new Error("Ungültiger Datenbankname.");
+  return `[${database}]`;
+}
+
+/**
+ * Rechte des angemeldeten Benutzers auf Datenbankebene. Mit dreiteiligem Namen wertet SQL Server die
+ * Funktion im Kontext der genannten Datenbank aus (getestet), so lässt sich jede genutzte DB prüfen.
+ */
+export const myPermissionsQuery = (database: string) =>
+  `SELECT permission_name FROM ${quotedDatabase(database)}.sys.fn_my_permissions(NULL, 'DATABASE')`;
 
 /**
  * Anzahl eigener Objekte, auf die der Benutzer schreiben/ausführen/ändern darf – erfasst auch
- * Rechte, die nur auf Tabellen oder Schemas vergeben sind (fehlen in MY_PERMISSIONS_QUERY).
+ * Rechte, die nur auf Tabellen oder Schemas vergeben sind (fehlen in `myPermissionsQuery`).
+ * Bewusst ohne Filter auf `is_ms_shipped`: WinWorker-DBs enthalten alte Hilfsprozeduren `dt_*`, die als
+ * System-Objekt markiert sind und früher oft für alle ausführbar waren.
  * Wird nicht durch `assertReadOnlyQuery` geprüft, weil sie Rechtenamen als Text enthält.
  */
-export const WRITABLE_OBJECTS_QUERY = `
+export function writableObjectsQuery(database: string): string {
+  const db = quotedDatabase(database);
+  return `
   SELECT COUNT(*) AS writable
-  FROM sys.objects AS o
+  FROM ${db}.sys.objects AS o
+  JOIN ${db}.sys.schemas AS s ON s.schema_id = o.schema_id
   CROSS APPLY (VALUES (N'INSERT'), (N'UPDATE'), (N'DELETE'), (N'ALTER'), (N'EXECUTE')) AS p(name)
-  WHERE o.is_ms_shipped = 0 AND o.type IN ('U', 'V', 'P', 'FN', 'IF', 'TF')
-    AND HAS_PERMS_BY_NAME(QUOTENAME(SCHEMA_NAME(o.schema_id)) + N'.' + QUOTENAME(o.name), N'OBJECT', p.name) = 1`;
+  WHERE s.name <> N'sys' AND o.type IN ('U', 'V', 'P', 'FN', 'IF', 'TF')
+    AND HAS_PERMS_BY_NAME(N'${db}.' + QUOTENAME(s.name) + N'.' + QUOTENAME(o.name), N'OBJECT', p.name) = 1`;
+}
 
 /** Leserechte können auch nur auf einzelnen Tabellen liegen – dann fehlt SELECT hier, das ist in Ordnung. */
 const ABORT_HINT = "Sync abgebrochen. Nur einen Benutzer mit Leserechten verwenden (sql/readonly-login.sql).";
