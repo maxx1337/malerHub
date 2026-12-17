@@ -2,6 +2,7 @@ import { ChevronRight, CircleAlert, Info } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
 import type { TodayTask } from "@/modules/today";
+import { Illustration } from "./illustration";
 import { EmptyState } from "./ui";
 
 /**
@@ -11,7 +12,10 @@ import { EmptyState } from "./ui";
 export function TodayList({ tasks }: { tasks: TodayTask[] }) {
   if (tasks.length === 0) {
     return (
-      <EmptyState title="Nichts zu tun">
+      <EmptyState
+        title="Nichts zu tun"
+        illustration={<Illustration name="empty-first-use" className="mx-auto h-auto w-full max-w-md" />}
+      >
         Neue Aufgaben erscheinen hier, zum Beispiel wenn eine Meldung eingeht oder eine Kontrolle fällig ist.
       </EmptyState>
     );

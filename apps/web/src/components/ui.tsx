@@ -55,20 +55,23 @@ export function Notice({
 }
 
 /**
- * Leerer Zustand: warum leer, wie es sich füllt, höchstens eine Aktion. Kein Bild, wo die Seite
- * sonst Inhalt hat (Anti-Einheitslook, docs/design.md).
+ * Leerer Zustand: warum leer, wie es sich füllt, höchstens eine Aktion. Ein Bild (`illustration`,
+ * dekorativ) nur beim leeren Start bei erster Nutzung, nie in Listen (Anti-Einheitslook, docs/design.md).
  */
 export function EmptyState({
   title,
   children,
   action,
+  illustration,
 }: {
   title: string;
   children?: React.ReactNode;
   action?: React.ReactNode;
+  illustration?: React.ReactNode;
 }) {
   return (
     <div className="flex flex-col items-start gap-2 rounded-xl border-2 border-dashed border-line p-6">
+      {illustration && <div className="mb-2 w-full">{illustration}</div>}
       <p className="text-xl font-semibold">{title}</p>
       {children && <div className="text-muted">{children}</div>}
       {action && <div className="mt-2 w-full sm:w-auto">{action}</div>}
