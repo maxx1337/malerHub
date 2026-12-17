@@ -5,6 +5,7 @@ import type { PushMessage } from "@/lib/push/subscription";
 import type { JobsDatabase } from "@/server/db";
 import type { PushSender } from "@/server/push-delivery";
 import type { FileStorage } from "@/server/storage/types";
+import { unseenReportCounts } from "./badge";
 import { deleteDoneBefore, MODULE_ID } from "./domain";
 import { storagePrefix } from "./service";
 
@@ -33,13 +34,15 @@ export interface ReportsTickSummary {
   photosDeleted: number;
 }
 
-export const NEW_REPORTS_MESSAGE = (count: number): PushMessage => ({
+/** `badge`: neue, noch nicht angesehene offene Meldungen dieser Person (Zähler am App-Symbol). */
+export const NEW_REPORTS_MESSAGE = (count: number, badge?: number): PushMessage => ({
   title: "Neue Meldung",
   body:
     count === 1
       ? "Es gibt eine neue Meldung von der Baustelle."
       : `Es gibt ${count} neue Meldungen von der Baustelle.`,
   url: "/meldungen/alle",
+  ...(badge === undefined ? {} : { badge }),
 });
 
 /** Uploads laufen nie so lange; jüngere Dateien ohne Zeile können gerade gespeichert werden. */
@@ -105,11 +108,11 @@ async function sendPush(
   let pushed = 0;
   const countFor = (userId: string) => claimed.filter((r) => r.createdBy !== userId).length;
   const targets = recipients.filter((r) => countFor(r.id) > 0).map((r) => r.id);
-  const subs =
+  const { subs, badges } =
     targets.length === 0
-      ? []
-      : await jobs.withTenant(tenantId, (tx) =>
-          tx
+      ? { subs: [], badges: new Map<string, number>() }
+      : await jobs.withTenant(tenantId, async (tx) => ({
+          subs: await tx
             .select({
               userId: pushSubscriptions.userId,
               endpoint: pushSubscriptions.endpoint,
@@ -118,16 +121,21 @@ async function sendPush(
             })
             .from(pushSubscriptions)
             .where(inArray(pushSubscriptions.userId, targets)),
-        );
-  // Je Anzahl eine Nachricht (meist alle gleich).
-  const byCount = new Map<number, typeof subs>();
+          badges: await unseenReportCounts(tx, targets),
+        }));
+  // Je Anzahl und Zählerstand eine Nachricht (meist alle gleich).
+  const groups = new Map<string, { count: number; badge: number; subs: typeof subs }>();
   for (const sub of subs) {
     const count = countFor(sub.userId);
-    byCount.set(count, [...(byCount.get(count) ?? []), sub]);
+    const badge = badges.get(sub.userId) ?? count;
+    const key = `${count}/${badge}`;
+    const group = groups.get(key) ?? { count, badge, subs: [] };
+    group.subs.push(sub);
+    groups.set(key, group);
   }
   const expired: string[] = [];
-  for (const [count, group] of byCount) {
-    const result = await push(group, NEW_REPORTS_MESSAGE(count));
+  for (const { count, badge, subs: group } of groups.values()) {
+    const result = await push(group, NEW_REPORTS_MESSAGE(count, badge));
     pushed += result.sent;
     expired.push(...result.expired);
   }

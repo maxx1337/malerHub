@@ -3,6 +3,7 @@ import { authClient } from "@malerhub/auth/client";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Notice } from "@/components/ui";
+import { applyBadge } from "@/lib/badge";
 import { unsubscribeThisDevice } from "@/lib/pwa";
 import { clearOfflineSnapshot } from "@/modules/reports/offline-store";
 
@@ -31,6 +32,7 @@ export function SignOutButton() {
       unsubscribeThisDevice().catch(() => {}),
       outbox?.clearOutbox().catch(() => {}),
       clearOfflineSnapshot().catch(() => {}),
+      applyBadge(0),
     ]);
     await authClient.signOut();
     router.replace("/anmelden");

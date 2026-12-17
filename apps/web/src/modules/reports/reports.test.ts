@@ -3,6 +3,7 @@ import { ForbiddenError } from "@malerhub/auth";
 import {
   auditLog,
   REPORT_KINDS as DB_REPORT_KINDS,
+  inboxReads,
   pushSubscriptions,
   reports,
   sites,
@@ -20,6 +21,7 @@ import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { PushMessage } from "@/lib/push/subscription";
 import type { PushSender } from "@/server/push-delivery";
 import { createMemoryStorage } from "@/server/storage/types";
+import { markReportsSeen, unseenReportCounts } from "./badge";
 import { DONE_RETENTION_DAYS, REPORT_KINDS, reportInput } from "./domain";
 import { NEW_REPORTS_MESSAGE, runReportsTick } from "./jobs";
 import {
@@ -78,6 +80,7 @@ afterAll(async () => {
 beforeEach(async () => {
   await t.owner.delete(reports);
   await t.owner.delete(pushSubscriptions);
+  await t.owner.delete(inboxReads);
 });
 
 describe("Eingaben", () => {
@@ -218,8 +221,8 @@ describe("Job", () => {
     ]);
     expect((first?.notified ?? 0) + (second?.notified ?? 0)).toBe(2);
     expect(sent.map((s) => [s.endpoint, s.message]).sort()).toEqual([
-      ["https://push.example.test/aAdmin", NEW_REPORTS_MESSAGE(2)],
-      ["https://push.example.test/aOffice", NEW_REPORTS_MESSAGE(1)],
+      ["https://push.example.test/aAdmin", NEW_REPORTS_MESSAGE(2, 2)],
+      ["https://push.example.test/aOffice", NEW_REPORTS_MESSAGE(1, 1)],
     ]);
     // Weder Inhalt der Meldung noch Namen in der Benachrichtigung.
     const payload = JSON.stringify(sent.map((s) => s.message));
@@ -311,5 +314,42 @@ describe("Job", () => {
     clock = new Date(clock.getTime() + 61 * 60 * 1000);
     await runReportsTick({ jobs: t.jobs, storage, push: null, now: () => clock });
     expect(storage.files.has(orphan)).toBe(false);
+  });
+});
+
+describe("Zähler am App-Symbol", () => {
+  const badgeOf = (key: SeedUserKey) =>
+    t.app
+      .withTenant(ctx(key), (tx) => unseenReportCounts(tx, [SEED.users[key].id]))
+      .then((m) => m.get(SEED.users[key].id));
+
+  it("zählt neue offene Meldungen anderer bis zum Ansehen der Liste, danach nur neuere", async () => {
+    await create("aWorker1");
+    await create("aOffice");
+    expect(await badgeOf("aOffice")).toBe(1);
+    expect(await badgeOf("aAdmin")).toBe(2);
+
+    await t.app.withTenant(ctx("aOffice"), (tx) => markReportsSeen(tx, ctx("aOffice")));
+    expect(await badgeOf("aOffice")).toBe(0);
+    await create("aWorker2");
+    expect(await badgeOf("aOffice")).toBe(1);
+    // Andere Personen behalten ihren eigenen Stand.
+    expect(await badgeOf("aAdmin")).toBe(3);
+  });
+
+  it("Push trägt den Zählerstand der Person, nicht nur die Zahl der neuen Meldungen", async () => {
+    await t.owner.insert(pushSubscriptions).values({
+      tenantId: A,
+      userId: SEED.users.aAdmin.id,
+      endpoint: "https://push.example.test/badge-aAdmin",
+      p256dh: "p",
+      auth: "a",
+    });
+    await create("aWorker1");
+    const { sent, push } = pushFake();
+    await runReportsTick({ jobs: t.jobs, storage: createMemoryStorage(), push });
+    await create("aWorker2");
+    await runReportsTick({ jobs: t.jobs, storage: createMemoryStorage(), push });
+    expect(sent.map((s) => s.message)).toEqual([NEW_REPORTS_MESSAGE(1, 1), NEW_REPORTS_MESSAGE(1, 2)]);
   });
 });

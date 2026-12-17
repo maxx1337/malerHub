@@ -1,6 +1,11 @@
 import type { MetadataRoute } from "next";
 
-/** Web-App-Manifest: installierbar auf Android (Chrome) und iPhone (Safari, „Zum Home-Bildschirm“). */
+/**
+ * Web-App-Manifest: installierbar auf Android (Chrome), iPhone (Safari, „Zum Home-Bildschirm“) und am
+ * Rechner (Chrome, Edge). Keine feste Ausrichtung: Tablets im Querformat und Desktop-Fenster nutzen
+ * die breiten Ansichten. `launch_handler`: ein Tipp auf eine Benachrichtigung oder das Symbol holt das
+ * offene App-Fenster nach vorn, statt ein zweites zu öffnen.
+ */
 export default function manifest(): MetadataRoute.Manifest {
   return {
     id: "/",
@@ -11,7 +16,8 @@ export default function manifest(): MetadataRoute.Manifest {
     start_url: "/",
     scope: "/",
     display: "standalone",
-    orientation: "portrait",
+    launch_handler: { client_mode: ["navigate-existing", "auto"] },
+    categories: ["business", "productivity"],
     background_color: "#ffffff",
     theme_color: "#ffffff",
     icons: [

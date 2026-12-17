@@ -35,6 +35,31 @@ export interface PushMessage {
   body: string;
   /** Pfad innerhalb der App, z. B. `/geraet`. */
   url: string;
+  /** Zähler am App-Symbol (absoluter Stand vom Server, nie „+1“). Fehlt: Badge bleibt unverändert. */
+  badge?: number;
+}
+
+/** Kennung des Declarative-Web-Push-Formats (W3C Push API, „Hommage an RFC 8030“). */
+export const DECLARATIVE_PUSH_MAGIC = 8030;
+
+/**
+ * Inhalt, wie er an den Push-Dienst geht: Declarative Web Push. Safari (ab 18.4, iPhone als
+ * Home-Bildschirm-App) zeigt ihn ohne Service Worker an und setzt `app_badge` selbst; alle anderen
+ * Browser geben ihn an `push` in `sw.js`, der dasselbe Format liest. `mutable: false`: Safari
+ * weckt den Service Worker dafür nicht auf. `navigate` ist ein Pfad, aufgelöst gegen den Scope.
+ */
+export function toPushPayload(message: PushMessage): string {
+  return JSON.stringify({
+    web_push: DECLARATIVE_PUSH_MAGIC,
+    notification: {
+      title: message.title,
+      body: message.body,
+      navigate: message.url,
+      lang: "de",
+      dir: "ltr",
+      ...(message.badge === undefined ? {} : { app_badge: String(Math.max(0, Math.trunc(message.badge))) }),
+    },
+  });
 }
 
 /** VAPID-Schlüssel (Base64url) in das Format für `pushManager.subscribe`. */
