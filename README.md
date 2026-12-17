@@ -43,9 +43,35 @@ Voraussetzungen: Node ≥ 22, pnpm 10. Kein Docker nötig.
 | | `bmanagement@example.test` | management |
 | | `bworker1@example.test` | worker |
 
+### Demo-Daten (zum Durchklicken)
+
+Der Seed enthält nur Konten und wenige Baustellen. Für echte Abläufe gibt es Demo-Daten im Betrieb `muster-maler`
+(alles erfunden): 15 weitere Mitarbeitende, 10 Kunden, 13 Baustellen (laufend, geplant, abgeschlossen),
+11 Meldungen (offen/erledigt, teils mit Foto und Antwort des Büros), 5 Aushänge, Führerscheinkontrollen in allen
+Zuständen (offen, erinnert, überfällig, abgelehnt, eingereicht mit Fotos, geprüft, läuft bald ab, Klasse fehlt)
+und einen zurückgehaltenen WinWorker-Import. Termine sind relativ zum Ladetag.
+
+```bash
+pnpm dev --demo   # beim Start laden (idempotent, auch bei vorhandener DB)
+pnpm db:demo      # in ein laufendes `pnpm dev` laden
+```
+
+Gut zum Ausprobieren: `aoffice@example.test` (Büro: Meldungen, Führerschein prüfen), `aadmin@example.test`
+(zurückgehaltener Import), `aworker1@example.test` (Baustelle: eigene Meldungen, Führerschein fotografieren).
+Die Demo-Mitarbeitenden heißen z. B. `jonas.becker@example.test`. Fotos liegen in `apps/web/.storage/`.
+
+### WinWorker-Sync lokal
+
+```bash
+pnpm dev --sync   # Sync mit Mock-Daten alle 5 Minuten, Hintergrund-Jobs an
+pnpm dev:sync     # ein Lauf gegen ein laufendes `pnpm dev`
+```
+
+Einrichtung für Testserver und Büro: [docs/winworker-sync.md](docs/winworker-sync.md).
+
 ### Neu anfangen
 
-`pnpm dev` beenden, `.pgdata/` löschen, `pnpm dev` erneut starten – DB wird frisch migriert und befüllt.
+`pnpm dev` beenden, `.pgdata/` (und für Fotos `apps/web/.storage/`) löschen, `pnpm dev` erneut starten – DB wird frisch migriert und befüllt.
 
 **Port 3000 oder 54329 belegt (`EADDRINUSE`)?** Dann läuft noch ein alter Dev-Server. Prozess finden und beenden, z. B. unter Windows:
 

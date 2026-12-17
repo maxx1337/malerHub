@@ -1,5 +1,7 @@
 # @malerhub/sync-winworker
 
+Einrichtung (lokal, Testserver, Büro): [docs/winworker-sync.md](../../docs/winworker-sync.md).
+
 Sync-Dienst, der im Büro läuft. Liest Stammdaten (Kunden, Baustellen, Mitarbeitende, Material)
 **nur lesend** aus der WinWorker-SQL-Server-Datenbank und schiebt sie per HTTPS an die Import-API
 der App. Nur ausgehende Verbindungen, keine offenen Ports im Büro. Entscheidungen: ADR 0010, 0013.
@@ -29,6 +31,8 @@ der App. Nur ausgehende Verbindungen, keine offenen Ports im Büro. Entscheidung
 Umgebungsvariablen oder Datei `packages/sync-winworker/.env` (geprüft in `packages/shared/src/env.ts`, Beispiel im Root-`.env.example`; leere Werte gelten als nicht gesetzt):
 `WINWORKER_SOURCE` (`mock`|`mssql`), `WINWORKER_SQL_*`, `MALERHUB_IMPORT_URL`, `MALERHUB_IMPORT_API_KEY`,
 `SYNC_INTERVAL_MINUTES` (Standard 30). Mock-Daten dürfen nur an `localhost` gesendet werden, sonst startet der Dienst nicht.
+Die Mock-Quelle liefert dieselben Kunden, Baustellen und Mitarbeitenden wie die Demo-Daten (`@malerhub/shared/demo-data`).
+Lokal mit Schlüssel und Jobs: `pnpm dev --sync` bzw. `pnpm dev:sync`.
 `WINWORKER_SQL_DATABASE` muss eine WinWorker-DB sein, z. B. `WinWorker_Projekte_Standard`; daraus kommt der WinWorker-Mandant.
 SQL-Fehler werden nur mit Art und Nummer geloggt, nie mit Text (kann Datenwerte enthalten).
 

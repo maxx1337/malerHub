@@ -69,6 +69,8 @@ Der Strukturtest in `packages/db/test/rls.test.ts` schlägt fehl, wenn eine neue
 
 Zwei Mandanten (`a`, `b`), alle Rollen, feste UUIDs (`SEED`). Nur erfundene Daten.
 
+Demo-Daten (`packages/db/src/demo.ts`, `pnpm db:demo`, `pnpm dev --demo`) sind nur zum Durchklicken und Vorführen, nicht für Tests: Tests und E2E bauen weiter auf dem kleinen Seed auf. Die Demo nutzt UUIDs ab `…10000`, ist idempotent und teilt Kunden, Baustellen und Mitarbeitende mit der Mock-Quelle des Sync-Dienstes (`packages/shared/src/demo-data.ts`); `mapping.test.ts` prüft, dass beide gleich bleiben. Test: `packages/db/test/demo.test.ts`.
+
 ## E2E lokal
 
 Playwright installiert Browser über `pnpm --filter @malerhub/web exec playwright install chromium webkit`. Ist ein Chromium schon vorhanden: `PLAYWRIGHT_CHROMIUM_PATH=/pfad/zu/chrome pnpm e2e` (gilt nur für das Projekt `android`). E2E über `pnpm e2e` starten (nicht `pnpm exec playwright`): Die Helfer rufen pnpm-Skripte auf und brauchen unter Windows den Aufruf über ein pnpm-Skript.
