@@ -4,19 +4,34 @@ import { MAX_PHOTO_BYTES } from "@/lib/photo-normalize";
 import { createRateLimiter } from "./rate-limit";
 
 /**
- * Kontingent je Person für alle Foto-Uploads zusammen (Meldungen, Führerschein): höchstens 60 in
- * 10 Minuten, bei Fotos bis 10 MB also begrenzter Speicher- und Datenverbrauch. Reicht für einen
- * Schwung wartender Meldungen nach einem Tag ohne Netz. Darüber 429; die Outbox wiederholt 429 später
- * (Wartezeit wächst bis 15 Minuten). Im Speicher je App-Instanz (ADR 0008, eine Instanz).
+ * Kontingent je Person für Uploads mit Foto (Meldungen und Führerschein zusammen): höchstens 60 in
+ * 10 Minuten, damit Speicher und Datenverbrauch begrenzt bleiben. Reicht für einen Schwung wartender
+ * Meldungen nach einem Tag ohne Netz. Gezählt wird erst, wenn ein Foto gespeichert werden soll: nicht
+ * bei Meldungen ohne Foto, nicht bei Wiederholungen schon gespeicherter Uploads (Route prüft vorher).
+ * Darüber 429 mit `Retry-After`; die Outbox pausiert dann und versucht es später erneut.
+ * Im Speicher je App-Instanz (ADR 0008, eine Instanz).
  */
 export const UPLOAD_LIMIT = { max: 60, windowMs: 10 * 60_000 };
-const uploadLimiter = createRateLimiter(UPLOAD_LIMIT);
+
+export function createUploadQuota(now?: () => number) {
+  const limiter = createRateLimiter({ ...UPLOAD_LIMIT, ...(now ? { now } : {}) });
+  /** `null` = erlaubt, sonst fertige 429-Antwort. */
+  return (userId: string): Response | null => {
+    const retryAfter = limiter.hit(userId);
+    return retryAfter === null
+      ? null
+      : new Response(null, { status: 429, headers: { "Retry-After": String(retryAfter) } });
+  };
+}
+
+/** Kontingent der App (ein Zähler je Person über alle Foto-Endpunkte). */
+export const checkUploadQuota = createUploadQuota();
 
 /**
  * Gemeinsamer Baustein für Foto-Uploads aus der Outbox (nach der Anmeldung aufrufen):
  * Idempotency-Key und Besitzer prüfen, Formular lesen, Datei auf Typ und Größe prüfen.
  * Fehler kommen als fertige Antwort zurück (Statuscodes passend zur Outbox, siehe outbox.ts).
- * Kontingent je Person: `UPLOAD_LIMIT`. Grenze je Foto: `MAX_PHOTO_BYTES` (gleiche Zahl wie beim Neu-Erzeugen auf dem Handy).
+ * Grenze je Foto: `MAX_PHOTO_BYTES` (gleiche Zahl wie beim Neu-Erzeugen auf dem Handy).
  */
 /** Ganzer Formular-Body: Foto plus etwas Platz für Textfelder und Multipart-Rahmen. */
 const MAX_BODY_BYTES = MAX_PHOTO_BYTES + 64 * 1024;
@@ -43,10 +58,6 @@ export async function readPhotoUpload(
 ): Promise<OutboxUpload<Uint8Array | null> | Response> {
   const checked = checkOutboxRequest(request.headers, userId);
   if ("status" in checked) return new Response(null, { status: checked.status });
-  const retryAfter = uploadLimiter.hit(userId);
-  if (retryAfter !== null) {
-    return new Response(null, { status: 429, headers: { "Retry-After": String(retryAfter) } });
-  }
   const length = Number(request.headers.get("content-length") ?? 0);
   if (length > MAX_BODY_BYTES) return new Response(null, { status: 413 });
   // Auch ohne (oder mit falschem) Content-Length nie mehr als die Grenze in den Speicher lesen.

@@ -7,7 +7,7 @@ import { publishAfterResponse } from "@/server/live";
 import { tenantModules } from "@/server/modules";
 import { getCurrentUser } from "@/server/session";
 import { fileStorage } from "@/server/storage";
-import { readPhotoUpload } from "@/server/uploads";
+import { checkUploadQuota, readPhotoUpload } from "@/server/uploads";
 
 /**
  * Führerscheinfoto aus der Outbox (Vorder- oder Rückseite der eigenen, offenen Kontrolle).
@@ -28,6 +28,8 @@ export async function POST(request: Request) {
 
   const target = await photoUploadTarget(db(), ctx, checkId, upload.idempotencyKey);
   if (target !== "ok") return Response.json({ stored: false, reason: target });
+  const limited = checkUploadQuota(ctx.userId);
+  if (limited) return limited;
 
   const storage = fileStorage();
   const storageKey = `${storagePrefix(ctx.tenantId)}${checkId}/${randomUUID()}.jpg`;

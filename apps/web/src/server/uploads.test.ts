@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { IDEMPOTENCY_HEADER, OUTBOX_OWNER_HEADER } from "@/lib/outbox/protocol";
 
 vi.mock("server-only", () => ({}));
-const { readPhotoUpload, UPLOAD_LIMIT } = await import("./uploads");
+const { createUploadQuota, readPhotoUpload, UPLOAD_LIMIT } = await import("./uploads");
 
 const user = "00000000-0000-4000-8000-000000000104";
 const key = "11111111-1111-4111-8111-111111111111";
@@ -66,26 +66,31 @@ describe("readPhotoUpload", () => {
     expect((result as Response).status).toBe(413);
     expect(sent).toBeLessThan(20);
   });
+});
 
-  it("Kontingent je Person: ab dem 61. Upload 429 mit Retry-After, andere Personen unberührt", async () => {
-    const busy = "00000000-0000-4000-8000-0000000000b1";
-    const calm = "00000000-0000-4000-8000-0000000000b2";
-    const as = (owner: string) =>
-      new Request("http://localhost/api/test", {
+describe("Kontingent", () => {
+  it("60 in 10 Minuten je Person, danach 429 mit Retry-After, dann wieder frei", () => {
+    let clock = 0;
+    const check = createUploadQuota(() => clock);
+    for (let i = 0; i < UPLOAD_LIMIT.max; i++) expect(check(user)).toBeNull();
+    const limited = check(user);
+    expect(limited?.status).toBe(429);
+    expect(Number(limited?.headers.get("Retry-After"))).toBe(600);
+    // Andere Person unberührt.
+    expect(check("00000000-0000-4000-8000-0000000000b2")).toBeNull();
+    clock += UPLOAD_LIMIT.windowMs;
+    expect(check(user)).toBeNull();
+  });
+
+  it("readPhotoUpload zählt nicht: Prüfungen und Ablehnungen verbrauchen kein Kontingent", async () => {
+    const other = "00000000-0000-4000-8000-0000000000b3";
+    for (let i = 0; i < UPLOAD_LIMIT.max + 5; i++) {
+      const req = new Request("http://localhost/api/test", {
         method: "POST",
-        body: (() => {
-          const body = new FormData();
-          body.append("file", new Blob([jpeg as BlobPart], { type: "image/jpeg" }), "foto.jpg");
-          return body;
-        })(),
-        headers: { [IDEMPOTENCY_HEADER]: key, [OUTBOX_OWNER_HEADER]: owner },
+        body: new FormData(),
+        headers: { [IDEMPOTENCY_HEADER]: key, [OUTBOX_OWNER_HEADER]: other },
       });
-    for (let i = 0; i < UPLOAD_LIMIT.max; i++) {
-      expect(await readPhotoUpload(as(busy), busy)).not.toBeInstanceOf(Response);
+      expect(((await readPhotoUpload(req, other)) as Response).status).toBe(400);
     }
-    const limited = await readPhotoUpload(as(busy), busy);
-    expect((limited as Response).status).toBe(429);
-    expect(Number((limited as Response).headers.get("Retry-After"))).toBeGreaterThan(0);
-    expect(await readPhotoUpload(as(calm), calm)).not.toBeInstanceOf(Response);
   });
 });
