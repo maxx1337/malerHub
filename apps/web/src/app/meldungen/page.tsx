@@ -48,7 +48,7 @@ export default async function ReportsPage() {
               <ReportCard
                 key={r.id}
                 report={r}
-                photoUrl={r.hasPhoto ? signPath(key, `/api/meldungen/fotos/${r.id}`) : null}
+                thumbUrl={r.hasPhoto ? signPath(key, `/api/meldungen/fotos/${r.id}/vorschau`) : null}
               />
             ))}
           </ul>

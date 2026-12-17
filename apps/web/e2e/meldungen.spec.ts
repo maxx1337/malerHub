@@ -1,4 +1,5 @@
 import { type Browser, expect, type Page, test } from "@playwright/test";
+import sharp from "sharp";
 import { signIn } from "./helpers";
 import { currentPhone } from "./phones";
 
@@ -35,7 +36,6 @@ test("Meldungen: Baustelle meldet (mit Foto, auch offline), Büro sieht und erle
     .click();
   // Baustelle landet im Formular, nicht in der Büro-Liste.
   await expect(worker).toHaveURL(/\/meldungen$/);
-  await expect(worker.locator('input[type="file"]')).toHaveCount(0); // keine Galerie
   // Nur aktive Baustellen zur Auswahl.
   const site = worker.getByLabel("Baustelle");
   await expect(site.locator("option", { hasText: "Büroräume tapezieren" })).toHaveCount(0);
@@ -89,7 +89,7 @@ test("Meldungen: Baustelle meldet (mit Foto, auch offline), Büro sieht und erle
   const img = card.getByRole("img", { name: "Foto zur Meldung: Mangel" });
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
   const photoUrl = (await img.getAttribute("src")) ?? "";
-  expect(photoUrl).toMatch(/^\/api\/meldungen\/fotos\/[0-9a-f-]{36}\?exp=\d+&sig=/);
+  expect(photoUrl).toMatch(/^\/api\/meldungen\/fotos\/[0-9a-f-]{36}\/vorschau\?exp=\d+&sig=/);
   expect((await office.request.get(photoUrl.split("?")[0] ?? "")).status()).toBe(403);
 
   // 4. Büro erledigt die Meldung; die Baustelle sieht den Stand.
@@ -161,4 +161,84 @@ test("Meldungen ohne Foto: Baustelle meldet (auch offline), Büro sieht jede gen
   await expect(
     mine.getByRole("listitem").filter({ hasText: `Fensterbank beschädigt (${run})` }),
   ).toContainText("Tischler kommt Donnerstag.");
+});
+
+test("Meldung mit Galeriefoto: Neu-Erzeugung ohne GPS, Vorschaubild in der Liste, Original mit Zoom", async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  const base = baseURL ?? "";
+  const run = `${test.info().project.name} ${Date.now()}`;
+
+  // Testbild 6000 x 3000 mit Gerätename, GPS-Daten und Drehung (EXIF), erfunden.
+  const original = await sharp({ create: { width: 6000, height: 3000, channels: 3, background: "#4a7" } })
+    .withMetadata({
+      orientation: 6,
+      exif: {
+        IFD0: { Make: "Testgeraet" },
+        IFD3: {
+          GPSLatitudeRef: "N",
+          GPSLatitude: "52/1 31/1 12/1",
+          GPSLongitudeRef: "E",
+          GPSLongitude: "13/1 24/1 18/1",
+        },
+      },
+    })
+    .jpeg()
+    .toBuffer();
+  expect(original.includes("Testgeraet")).toBe(true);
+
+  const worker = await newPhone(browser, base, "aworker2@example.test", "192.0.2.14");
+  await worker.goto("/meldungen");
+  await worker.getByRole("radio", { name: /Schaden/ }).check();
+  await worker.getByLabel("Was ist los?").fill(`Kratzer am Treppengeländer (${run})`);
+  // Erst nach dem Laden der Seite (Hydration) reagiert die Auswahl; bis dahin wiederholen.
+  await expect(async () => {
+    await worker
+      .locator('input[type="file"]')
+      .setInputFiles({ name: "IMG_0001.jpg", mimeType: "image/jpeg", buffer: original });
+    await expect(worker.getByRole("img", { name: "Foto zur Meldung", exact: true })).toBeVisible({
+      timeout: 3_000,
+    });
+  }).toPass({ timeout: 20_000 });
+  await worker.getByRole("button", { name: "Meldung abschicken" }).click();
+
+  const mine = worker.getByRole("list", { name: "Meine Meldungen" });
+  const card = mine.getByRole("listitem").filter({ hasText: `Kratzer am Treppengeländer (${run})` });
+  await expect(card).toBeVisible({ timeout: 30_000 });
+  const thumb = card.getByRole("img", { name: "Foto zur Meldung: Schaden" });
+  await expect.poll(() => thumb.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
+
+  // Der Job erzeugt das Vorschaubild kurz nach dem Upload; bis dahin liefert dieselbe Adresse das Original.
+  // Danach: höchstens 480 px, ohne EXIF.
+  const longestSide = async () => {
+    await worker.reload();
+    const src = await card.getByRole("img", { name: "Foto zur Meldung: Schaden" }).getAttribute("src");
+    const res = await worker.request.get(src ?? "");
+    expect(res.status()).toBe(200);
+    const bytes = await res.body();
+    expect(bytes.includes("Exif")).toBe(false);
+    expect(bytes.includes("Testgeraet")).toBe(false);
+    const size = await sharp(bytes).metadata();
+    return Math.max(size.width ?? 0, size.height ?? 0);
+  };
+  await expect.poll(longestSide, { timeout: 60_000, intervals: [2_000] }).toBeLessThanOrEqual(480);
+
+  // Detailansicht mit dem gespeicherten Original und Zoom: höchstens 4096 px, ohne EXIF/GPS, gedreht (hoch statt quer).
+  await card.getByRole("link", { name: /Foto zur Meldung vergrößern/ }).click();
+  await expect(worker).toHaveURL(/\/meldungen\/foto\/[0-9a-f-]{36}$/);
+  const full = worker.getByRole("img", { name: "Foto zur Meldung", exact: true });
+  await expect.poll(() => full.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(480);
+  const stored = await worker.request.get((await full.getAttribute("src")) ?? "");
+  expect(stored.status()).toBe(200);
+  const storedBytes = await stored.body();
+  const meta = await sharp(storedBytes).metadata();
+  expect(Math.max(meta.width ?? 0, meta.height ?? 0)).toBeLessThanOrEqual(4096);
+  expect(meta.height ?? 0).toBeGreaterThan(meta.width ?? 0);
+  expect(storedBytes.includes("Exif")).toBe(false);
+  expect(storedBytes.includes("Testgeraet")).toBe(false);
+  const before = (await full.boundingBox())?.width ?? 0;
+  await worker.getByRole("button", { name: "Vergrößern" }).click();
+  await expect.poll(async () => (await full.boundingBox())?.width ?? 0).toBeGreaterThan(before * 2);
 });

@@ -39,6 +39,8 @@ export const reports = pgTable(
     /** Speicherschlüssel des Fotos (optional, höchstens eins). */
     photoKey: text("photo_key").unique(),
     photoByteSize: integer("photo_byte_size"),
+    /** Speicherschlüssel des Vorschaubilds (Job erzeugt es nach dem Upload; leer = noch nicht da). */
+    thumbKey: text("thumb_key").unique(),
     /** Idempotency-Key aus der Outbox: Wiederholungen legen keine zweite Meldung an. */
     idempotencyKey: uuid("idempotency_key").notNull().unique(),
     /** Büro per Push benachrichtigt (vom Job gesetzt, genau einmal). */
@@ -58,6 +60,7 @@ export const reports = pgTable(
     check("reports_done_ck", sql`(${t.status} = 'done') = (${t.doneAt} is not null)`),
     check("reports_reply_ck", sql`char_length(${t.reply}) between 1 and 500`),
     check("reports_photo_ck", sql`(${t.photoKey} is null) = (${t.photoByteSize} is null)`),
+    check("reports_thumb_ck", sql`${t.thumbKey} is null or ${t.photoKey} is not null`),
     // Büro, Geschäftsführung, Admin: alle Meldungen des Betriebs; alle anderen nur eigene.
     pgPolicy("reports_select", {
       for: "select",

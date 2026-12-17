@@ -195,16 +195,18 @@ export async function setReportStatus(
 
 /**
  * Speicherschlüssel des Fotos, wenn die Person die Meldung sehen darf (RLS: eigene, Büro alle).
+ * `variant: "thumb"` liefert das Vorschaubild; solange der Job keines erzeugt hat, das Original.
  * Ansehen fremder Meldungsfotos wird protokolliert.
  */
 export async function reportPhotoKey(
   db: AppDatabase,
   ctx: TenantContext,
   reportId: string,
+  variant: "photo" | "thumb" = "photo",
 ): Promise<string | null> {
   return db.withTenant(ctx, async (tx) => {
     const [row] = await tx
-      .select({ key: reports.photoKey, createdBy: reports.createdBy })
+      .select({ key: reports.photoKey, thumbKey: reports.thumbKey, createdBy: reports.createdBy })
       .from(reports)
       .where(eq(reports.id, reportId));
     if (!row?.key) return null;
@@ -212,6 +214,6 @@ export async function reportPhotoKey(
       if (!can(ctx, "reports.view")) return null;
       await writeAudit(tx, { action: "view", entityType: "report_photo", entityId: reportId });
     }
-    return row.key;
+    return variant === "thumb" ? (row.thumbKey ?? row.key) : row.key;
   });
 }

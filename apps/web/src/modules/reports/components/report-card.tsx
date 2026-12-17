@@ -1,15 +1,19 @@
+import Link from "next/link";
 import { formatDateTime, KIND_LABEL } from "../domain";
 import type { ReportItem } from "../service";
 
-/** Eine Meldung als Karte (Server-Komponente). Foto nur über kurzlebige signierte URL. */
+/**
+ * Eine Meldung als Karte (Server-Komponente). Die Liste lädt nur das Vorschaubild (kurzlebige
+ * signierte URL); ein Tipp darauf öffnet die Detailansicht mit dem Original und Zoom.
+ */
 export function ReportCard({
   report,
-  photoUrl,
+  thumbUrl,
   reporterName,
   children,
 }: {
   report: ReportItem;
-  photoUrl: string | null;
+  thumbUrl: string | null;
   /** Nur in der Büro-Ansicht; `null` = Person gelöscht. */
   reporterName?: string | null;
   children?: React.ReactNode;
@@ -32,14 +36,21 @@ export function ReportCard({
       {reporterName !== undefined && (
         <p className="text-base text-muted">Gemeldet von: {reporterName ?? "(gelöscht)"}</p>
       )}
-      {photoUrl && (
-        // Bewusst nicht „lazy“: Die URL gilt nur 120 s, später nachgeladene Bilder wären abgelaufen.
-        // biome-ignore lint/performance/noImgElement: kurzlebige signierte URL, darf nicht optimiert/gecacht werden
-        <img
-          src={photoUrl}
-          alt={`Foto zur Meldung: ${KIND_LABEL[report.kind]}`}
-          className="w-full rounded-xl border-2 border-line"
-        />
+      {thumbUrl && (
+        <Link
+          href={`/meldungen/foto/${report.id}`}
+          className="flex min-h-14 flex-col gap-2 self-start rounded-xl"
+          aria-label={`Foto zur Meldung vergrößern: ${KIND_LABEL[report.kind]}`}
+        >
+          {/* Bewusst nicht „lazy“: Die URL gilt nur 120 s, später nachgeladene Bilder wären abgelaufen. */}
+          {/* biome-ignore lint/performance/noImgElement: kurzlebige signierte URL, darf nicht optimiert/gecacht werden */}
+          <img
+            src={thumbUrl}
+            alt={`Foto zur Meldung: ${KIND_LABEL[report.kind]}`}
+            className="max-h-72 w-auto max-w-full rounded-xl border-2 border-line"
+          />
+          <span className="text-base font-semibold text-accent underline">Foto vergrößern</span>
+        </Link>
       )}
       <p className="text-base font-semibold">
         {report.status === "open"

@@ -1,12 +1,13 @@
 import "server-only";
 import { checkOutboxRequest } from "@/lib/outbox/server";
+import { MAX_PHOTO_BYTES } from "@/lib/photo-normalize";
 
 /**
  * Gemeinsamer Baustein für Foto-Uploads aus der Outbox (nach der Anmeldung aufrufen):
  * Idempotency-Key und Besitzer prüfen, Formular lesen, Datei auf Typ und Größe prüfen.
  * Fehler kommen als fertige Antwort zurück (Statuscodes passend zur Outbox, siehe outbox.ts).
+ * Grenze je Foto: `MAX_PHOTO_BYTES` (gleiche Zahl wie beim Neu-Erzeugen auf dem Handy).
  */
-export const MAX_PHOTO_BYTES = 10 * 1024 * 1024;
 /** Ganzer Formular-Body: Foto plus etwas Platz für Textfelder und Multipart-Rahmen. */
 const MAX_BODY_BYTES = MAX_PHOTO_BYTES + 64 * 1024;
 

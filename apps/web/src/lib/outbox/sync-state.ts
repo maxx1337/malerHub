@@ -18,6 +18,6 @@ export const SYNC_LABEL: Record<SyncState, string> = {
 
 /** Nächster Schritt für die Person. */
 export const SYNC_NEXT_STEP: Record<SyncState, string> = {
-  sending: "Das passiert automatisch, sobald Netz da ist und die App offen ist.",
+  sending: "Das passiert automatisch, sobald Netz da ist.",
   failed: "Bitte im Büro melden und die Meldung unter „Dieses Handy“ löschen.",
 };

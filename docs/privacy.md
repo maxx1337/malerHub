@@ -27,7 +27,7 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 
 - Service Worker speichert nur App-Dateien (Code, Icons), die Offline-Seite und die Erfassungsseite für Meldungen (ohne Daten, siehe unten) – keine Seiten mit Daten.
 - Fotos ohne Netz liegen nur bis zum erfolgreichen Upload in IndexedDB auf dem Handy und werden danach sofort gelöscht. Abmelden löscht sie (mit Warnung). Fehlgeschlagene Uploads löscht die Person selbst unter „Dieses Handy“.
-- Kamera: Führerscheinfotos nur als Live-Aufnahme, keine Galerie. Andere Fotos (Meldungen) dürfen auch aus Galerie oder Kamera-App kommen (heute noch nur Kamera, Aufgabe A8). Alle Fotos werden auf dem Handy neu erzeugt, ohne EXIF-Daten (kein Aufnahmeort, kein Gerätemodell).
+- Kamera: Führerscheinfotos nur als Live-Aufnahme, keine Galerie. Andere Fotos (Meldungen) dürfen auch aus Galerie oder Kamera-App kommen (Live-Kamera, Kamera-App oder Galerie, höchstens 4096 px). Alle Fotos werden auf dem Handy neu erzeugt, ohne EXIF-Daten (kein Aufnahmeort, kein Gerätemodell).
 - Push: Erlaubnis nur nach Tipp. Gespeichert werden nur Endpunkt und Schlüssel (keine Gerätekennung, kein Browser). Löschen beim Ausschalten, Abmelden, wenn der Push-Dienst das Abo ablehnt, und mit der Person. **Benachrichtigungstexte ohne Namen oder andere Personendaten** (laufen über Google/Apple/Mozilla/Microsoft, verschlüsselt). Abos gesperrter Personen löscht der tägliche Job.
 - Zähler am App-Symbol: gespeichert wird je Person und Eingang nur **ein** Zeitpunkt „zuletzt angesehen“ (`inbox_reads`), überschrieben bei jedem Ansehen, keine Historie. Lesbar nur für die Person selbst (auch Admin sieht ihn nicht) und für den Job-Dienst zum Berechnen der Zahl im Push. Keine Auswertung, wer wann etwas gelesen hat. Gelöscht mit der Person. Der Push trägt nur die Zahl.
 - Benachrichtigungen je Thema abschaltbar unter „Mein Konto“ (neue Meldungen, eigene Meldung erledigt, neue Aushänge). Gespeichert wird nur, welches Thema aus ist (`push_mutes`, ohne Historie), lesbar nur für die Person selbst und den Job-Dienst beim Senden; gelöscht mit der Person. Hinweise zur Führerscheinkontrolle sind Pflicht und nicht abschaltbar.
@@ -46,12 +46,12 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 
 ## Meldungen
 
-- Gespeichert werden Art, Text, optional Baustelle und ein Foto (heute nur Kamera, künftig auch Galerie; immer ohne EXIF) sowie die meldende Person. Das Formular bittet, keine Namen von Kunden oder Kollegen einzutragen.
+- Gespeichert werden Art, Text, optional Baustelle und ein Foto (Live-Kamera, Kamera-App oder Galerie, immer neu erzeugt ohne EXIF/GPS) mit einem Vorschaubild (480 px, ohne Metadaten, vom Hintergrund-Job erzeugt) sowie die meldende Person. Das Formular bittet, keine Namen von Kunden oder Kollegen einzutragen.
 - Baustelle sieht nur eigene Meldungen; Admin, Büro und Geschäftsführung sehen alle mit Namen der meldenden Person (für Rückfragen). **Keine Auswertung je Person** (keine Zählung, kein Filter nach Person). Wer erledigt hat, steht nur im Audit-Log. Das Ansehen der Liste fremder Meldungen wird protokolliert (nur Anzahl).
-- Fotos nur über signierte URLs (120 s) mit Anmeldung; Ansehen fremder Meldungsfotos wird protokolliert (nur ID).
+- Fotos und Vorschaubilder nur über signierte URLs (120 s) mit Anmeldung; Ansehen fremder Meldungsfotos wird protokolliert (nur ID). Listen laden das Vorschaubild, die Detailansicht das Original.
 - Push an Admin/Büro nur mit Anzahl, ohne Inhalt und ohne Namen.
 - Beim Erledigen kann das Büro eine freiwillige Antwort (max. 500 Zeichen) an die meldende Person schreiben; sie sieht sie nur in der App, gelöscht wird sie mit der Meldung (oder beim Wieder öffnen). Die meldende Person bekommt einen Push „Das Büro hat Ihre Meldung erledigt.“ ohne Inhalt, ohne Antworttext und ohne Namen.
-- **Löschfrist:** erledigte Meldungen 90 Tage nach dem Erledigen samt Foto (Job, auch bei gesperrtem Betrieb oder ausgeschaltetem Modul). Wird die meldende Person gelöscht, bleibt die Meldung ohne Personenbezug.
+- **Löschfrist:** erledigte Meldungen 90 Tage nach dem Erledigen samt Foto und Vorschaubild (Job, auch bei gesperrtem Betrieb oder ausgeschaltetem Modul). Wird die meldende Person gelöscht, bleibt die Meldung ohne Personenbezug.
 
 ### Offline-Erfassung
 
