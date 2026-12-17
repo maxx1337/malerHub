@@ -70,7 +70,7 @@ Abarbeitbare Aufgaben aus der Architektur-Analyse vom 2026-12-15. Grundsatzentsc
 **Fertig, wenn:** Test für Ping/Alarm-Aufruf (gemockt), [operations.md](operations.md) beschreibt Einrichtung und Reaktion.
 
 ### A7 · Sync-Zustand je Eintrag zeigen
-**Status:** offen
+**Status:** erledigt (Anzeige ohne `dexie-react-hooks`: gleiche Ereignis-Aktualisierung wie bisher, keine neue Abhängigkeit)
 **Warum:** Heute zeigt die App nur die Anzahl wartender Uploads (Banner, Formular) und fehlgeschlagene unter „Dieses Handy“. Wer ohne Netz drei Meldungen abschickt, sieht in „Meine Meldungen“ nicht, welche schon im Büro sind ([offline-und-dateien.md](offline-und-dateien.md)).
 **Umfang:** Wartende und fehlgeschlagene eigene Einträge aus der Outbox in „Meine Meldungen“ (und beim Führerscheinfoto) als eigene Zeile mit Zustand zeigen: „Auf dem Handy, wird gesendet“, „Nicht gesendet“ mit nächstem Schritt. Nur Text und Baustellennummer aus dem Eintrag, kein Foto in der Liste. Dafür `useLiveQuery` (`dexie-react-hooks`) prüfen. Outbox-Format bleibt unverändert (Vertrag).
 **Fertig, wenn:** Unit-Test für die Zuordnung der Zustände, E2E offline: Meldung erfassen → Zeile „wird gesendet“ → online → Zeile verschwindet, Meldung erscheint genau einmal.

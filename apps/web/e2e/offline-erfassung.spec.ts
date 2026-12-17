@@ -43,6 +43,10 @@ test("Meldung nach Kaltstart ohne Netz erfassen, kommt online genau einmal an", 
   await phone.getByRole("button", { name: "Meldung abschicken" }).click();
   await expect(phone.getByText("sobald Netz da ist und die App offen ist")).toBeVisible();
   await expect(phone.getByText("1 Meldung wartet")).toBeVisible();
+  const waiting = phone.getByRole("list", { name: "Noch nicht im Büro angekommen" }).getByRole("listitem");
+  await expect(waiting).toHaveCount(1);
+  await expect(waiting).toContainText(text);
+  await expect(waiting).toContainText("Auf dem Handy, wird gesendet");
 
   // Auch andere Seiten unter /meldungen zeigen ohne Netz die Erfassung.
   await phone.goto("/meldungen");
@@ -63,6 +67,7 @@ test("Meldung nach Kaltstart ohne Netz erfassen, kommt online genau einmal an", 
   await context.addCookies(cookies);
   await phone.evaluate(() => window.dispatchEvent(new Event("online")));
   await expect(phone.getByText("1 Meldung wartet")).toHaveCount(0, { timeout: 30_000 });
+  await expect(waiting).toHaveCount(0);
   await phone.goto("/meldungen");
   const mine = phone
     .getByRole("list", { name: "Meine Meldungen" })

@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CameraCapture } from "@/components/camera-capture";
 import { Notice } from "@/components/ui";
 import { OUTBOX_CHANGED } from "@/lib/outbox/protocol";
+import { syncStateOf } from "@/lib/outbox/sync-state";
 import { type CheckState, formatDay } from "../domain";
 
 type Side = "front" | "back";
@@ -18,12 +19,12 @@ export interface MyCheckProps {
 }
 
 /** Fotos, die noch in der Outbox auf dem Handy liegen (ohne Netz aufgenommen). */
-async function pendingSides(checkId: string): Promise<Side[]> {
+async function pendingSides(checkId: string): Promise<{ side: Side; failed: boolean }[]> {
   const { outboxDb } = await import("@/lib/outbox/outbox");
   const entries = await outboxDb()
     .entries.filter((e) => e.url === UPLOAD_URL && e.fields.checkId === checkId)
     .toArray();
-  return entries.map((e) => e.fields.side as Side);
+  return entries.map((e) => ({ side: e.fields.side as Side, failed: syncStateOf(e) === "failed" }));
 }
 
 /**
@@ -32,7 +33,7 @@ async function pendingSides(checkId: string): Promise<Side[]> {
  */
 export function MyCheck({ ownerId, check, latestApproved, expiresSoon }: MyCheckProps) {
   const router = useRouter();
-  const [pending, setPending] = useState<Side[]>([]);
+  const [pending, setPending] = useState<{ side: Side; failed: boolean }[]>([]);
   const lastCount = useRef(0);
   const checkId = check?.id;
 
@@ -71,7 +72,7 @@ export function MyCheck({ ownerId, check, latestApproved, expiresSoon }: MyCheck
     );
   }
 
-  const done = new Set<Side>([...check.sides, ...pending]);
+  const done = new Set<Side>([...check.sides, ...pending.filter((p) => !p.failed).map((p) => p.side)]);
   const next = (["front", "back"] as const).find((s) => !done.has(s));
 
   if (check.state === "submitted") {
@@ -104,9 +105,11 @@ export function MyCheck({ ownerId, check, latestApproved, expiresSoon }: MyCheck
             <span>
               {check.sides.includes(side)
                 ? "✓ angekommen"
-                : pending.includes(side)
-                  ? "wird gesendet …"
-                  : "fehlt"}
+                : pending.some((p) => p.side === side && !p.failed)
+                  ? "auf dem Handy, wird gesendet"
+                  : pending.some((p) => p.side === side)
+                    ? "nicht gesendet, bitte noch einmal fotografieren"
+                    : "fehlt"}
             </span>
           </li>
         ))}

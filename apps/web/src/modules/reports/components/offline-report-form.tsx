@@ -2,6 +2,7 @@
 import { useEffect, useState } from "react";
 import { LinkButton, Notice } from "@/components/ui";
 import { readOfflineSnapshot } from "../offline-store";
+import { PendingReports } from "./pending-reports";
 import { ReportForm } from "./report-form";
 
 type State =
@@ -53,6 +54,7 @@ export function OfflineReportForm() {
         </Notice>
       )}
       <ReportForm ownerId={state.ownerId} sites={state.sites} refreshOnArrival={false} />
+      <PendingReports ownerId={state.ownerId} sites={state.sites} />
       <LinkButton href="/meldungen" variant="secondary">
         Meine Meldungen (nur mit Netz)
       </LinkButton>
