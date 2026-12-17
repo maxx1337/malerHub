@@ -26,6 +26,8 @@ export const PERMISSIONS = {
   "reports.view": ["admin", "office", "management"],
   /** Meldungen: als erledigt markieren oder wieder öffnen. */
   "reports.manage": ["admin", "office"],
+  /** Aushänge: anlegen, ändern, löschen (lesen dürfen alle im Betrieb). */
+  "announcements.manage": ["admin", "office"],
   /** Führerscheinkontrolle: Übersicht und PDF-Nachweis (Halterhaftung, ohne Fotos). */
   "license.view": ["admin", "office", "management"],
   /** Führerscheinkontrolle: Fahrer, Klassen, Zuständige Person und Prüfzeitraum festlegen. */

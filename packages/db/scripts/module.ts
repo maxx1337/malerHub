@@ -13,7 +13,7 @@ import { eq, sql } from "drizzle-orm";
 import { connectPostgres, requireOwnerUrl } from "../src/admin";
 import { tenants } from "../src/schema";
 
-const KNOWN_MODULES = ["license-check", "reports"];
+const KNOWN_MODULES = ["license-check", "reports", "announcements"];
 
 const { values } = parseArgs({
   options: {

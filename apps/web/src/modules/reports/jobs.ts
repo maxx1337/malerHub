@@ -1,11 +1,12 @@
-import { pushSubscriptions, reports, users } from "@malerhub/db";
+import { pushSubscriptions, ROLE_KEYS, type RoleKey, reports, users } from "@malerhub/db";
 import { and, eq, inArray, isNotNull, isNull, lt } from "drizzle-orm";
 import { errorName } from "@/lib/error-name";
 import type { PushMessage } from "@/lib/push/subscription";
 import type { JobsDatabase } from "@/server/db";
 import type { PushSender } from "@/server/push-delivery";
 import type { FileStorage } from "@/server/storage/types";
-import { unseenReportCounts } from "./badge";
+import { MODULE_ID as ANNOUNCEMENTS_MODULE } from "../announcements/domain";
+import { badgeCounts } from "../badge-counts";
 import { deleteDoneBefore, MODULE_ID } from "./domain";
 import { storagePrefix } from "./service";
 
@@ -45,6 +46,8 @@ export const NEW_REPORTS_MESSAGE = (count: number, badge?: number): PushMessage 
   ...(badge === undefined ? {} : { badge }),
 });
 
+const isRoleKey = (value: string): value is RoleKey => (ROLE_KEYS as readonly string[]).includes(value);
+
 /** Uploads laufen nie so lange; jüngere Dateien ohne Zeile können gerade gespeichert werden. */
 const ORPHAN_AFTER_MS = 60 * 60 * 1000;
 
@@ -52,10 +55,15 @@ export async function runReportsTick(deps: ReportsJobDeps): Promise<ReportsTickS
   const summary: ReportsTickSummary = { tenants: 0, notified: 0, pushed: 0, deleted: 0, photosDeleted: 0 };
   let failed = 0;
   const withModule = new Set(await deps.jobs.activeTenants(MODULE_ID));
+  // Zähler am App-Symbol zählt auch neue Aushänge mit (gleiche Zahl wie in der App).
+  const withAnnouncements = new Set(await deps.jobs.activeTenants(ANNOUNCEMENTS_MODULE));
   for (const tenantId of await deps.jobs.allTenants()) {
     try {
       const now = deps.now?.() ?? new Date();
-      if (withModule.has(tenantId)) await notifyTenant(deps, tenantId, now, summary);
+      if (withModule.has(tenantId)) {
+        const modules = withAnnouncements.has(tenantId) ? [MODULE_ID, ANNOUNCEMENTS_MODULE] : [MODULE_ID];
+        await notifyTenant(deps, tenantId, modules, now, summary);
+      }
       await purgeTenant(deps, tenantId, now, summary);
       summary.tenants++;
     } catch (error) {
@@ -70,6 +78,7 @@ export async function runReportsTick(deps: ReportsJobDeps): Promise<ReportsTickS
 async function notifyTenant(
   deps: ReportsJobDeps,
   tenantId: string,
+  modules: readonly string[],
   now: Date,
   summary: ReportsTickSummary,
 ): Promise<void> {
@@ -82,16 +91,19 @@ async function notifyTenant(
       .returning({ createdBy: reports.createdBy });
     if (claimed.length === 0) return { claimed, recipients: [] };
     const recipients = await tx
-      .select({ id: users.id })
+      .select({ id: users.id, role: users.roleKey })
       .from(users)
       .where(and(eq(users.status, "active"), inArray(users.roleKey, ["admin", "office"])));
-    return { claimed, recipients };
+    return {
+      claimed,
+      recipients: recipients.flatMap((r) => (isRoleKey(r.role) ? [{ ...r, role: r.role }] : [])),
+    };
   });
   summary.notified += claimed.length;
 
   if (!deps.push || claimed.length === 0 || recipients.length === 0) return;
   try {
-    summary.pushed += await sendPush(deps.push, deps.jobs, tenantId, claimed, recipients);
+    summary.pushed += await sendPush(deps.push, deps.jobs, tenantId, modules, claimed, recipients);
   } catch (error) {
     // Vermerkt ist schon: nicht erneut senden, die Löschfrist läuft trotzdem.
     console.warn(`Meldungen: Push für Betrieb ${tenantId} fehlgeschlagen (${errorName(error)})`);
@@ -102,12 +114,14 @@ async function sendPush(
   push: PushSender,
   jobs: JobsDatabase,
   tenantId: string,
+  modules: readonly string[],
   claimed: { createdBy: string | null }[],
-  recipients: { id: string }[],
+  recipients: { id: string; role: RoleKey }[],
 ): Promise<number> {
   let pushed = 0;
   const countFor = (userId: string) => claimed.filter((r) => r.createdBy !== userId).length;
-  const targets = recipients.filter((r) => countFor(r.id) > 0).map((r) => r.id);
+  const targetPeople = recipients.filter((r) => countFor(r.id) > 0);
+  const targets = targetPeople.map((r) => r.id);
   const { subs, badges } =
     targets.length === 0
       ? { subs: [], badges: new Map<string, number>() }
@@ -121,7 +135,7 @@ async function sendPush(
             })
             .from(pushSubscriptions)
             .where(inArray(pushSubscriptions.userId, targets)),
-          badges: await unseenReportCounts(tx, targets),
+          badges: await badgeCounts(tx, targetPeople, modules),
         }));
   // Je Anzahl und Zählerstand eine Nachricht (meist alle gleich).
   const groups = new Map<string, { count: number; badge: number; subs: typeof subs }>();
