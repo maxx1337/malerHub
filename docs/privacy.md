@@ -29,6 +29,7 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - Fotos ohne Netz liegen nur bis zum erfolgreichen Upload in IndexedDB auf dem Handy und werden danach sofort gelöscht. Abmelden löscht sie (mit Warnung). Fehlgeschlagene Uploads löscht die Person selbst unter „Dieses Handy“.
 - Kamera: nur Live-Aufnahme, keine Galerie. Fotos werden neu erzeugt, ohne EXIF-Daten (kein Aufnahmeort, kein Gerätemodell).
 - Push: Erlaubnis nur nach Tipp. Gespeichert werden nur Endpunkt und Schlüssel (keine Gerätekennung, kein Browser). Löschen beim Ausschalten, Abmelden, wenn der Push-Dienst das Abo ablehnt, und mit der Person. **Benachrichtigungstexte ohne Namen oder andere Personendaten** (laufen über Google/Apple/Mozilla/Microsoft, verschlüsselt). Abos gesperrter Personen löscht der tägliche Job.
+- Zähler am App-Symbol: gespeichert wird je Person und Eingang nur **ein** Zeitpunkt „zuletzt angesehen“ (`inbox_reads`), überschrieben bei jedem Ansehen, keine Historie. Lesbar nur für die Person selbst (auch Admin sieht ihn nicht) und für den Job-Dienst zum Berechnen der Zahl im Push. Keine Auswertung, wer wann etwas gelesen hat. Gelöscht mit der Person. Der Push trägt nur die Zahl.
 - Keine Auswertung, wer Benachrichtigungen erhält oder öffnet.
 
 ## Führerscheinkontrolle

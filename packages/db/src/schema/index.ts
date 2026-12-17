@@ -3,6 +3,7 @@ export { AUDIT_LOG_RETENTION, auditLog } from "./audit-log";
 export { accounts, passkeys, sessions, verifications } from "./auth";
 export { entraConfigs } from "./entra-configs";
 export { importApiKeys, importRuns, importStagingRows } from "./imports";
+export { inboxReads } from "./inbox-reads";
 export { invitations } from "./invitations";
 export { licenseCheckPhotos, licenseCheckSettings, licenseChecks, licenseDrivers } from "./license-check";
 export { operatorPasskeys, operatorSessions, operators } from "./operators";

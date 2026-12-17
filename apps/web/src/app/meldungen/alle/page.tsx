@@ -1,6 +1,7 @@
 import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { InboxSeen } from "@/components/inbox-seen";
 import { LiveRefresh } from "@/components/live-refresh";
 import { NoAccess, Page } from "@/components/page";
 import { LinkButton, Notice } from "@/components/ui";
@@ -35,6 +36,7 @@ export default async function AllReportsPage({
   return (
     <Page title="Meldungen" back={{ href: "/", label: "Start" }}>
       <LiveRefresh topics={["reports"]} />
+      {!done && mayManage && <InboxSeen inbox="reports" path="/meldungen/alle" />}
       <LinkButton href="/meldungen" variant="secondary" className="lg:w-auto lg:self-start">
         Neue Meldung
       </LinkButton>

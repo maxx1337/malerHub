@@ -218,6 +218,20 @@
       "when": 1797345679364,
       "tag": "0030_audit_log_loeschfrist_rechte",
       "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1797476087451,
+      "tag": "0031_inbox_reads",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1797476088016,
+      "tag": "0032_inbox_reads_rechte",
+      "breakpoints": true
     }
   ]
 }
