@@ -3,6 +3,7 @@ import Link from "next/link";
 import { useEffect, useState } from "react";
 import { detectPlatform, type IosLayout, iosLayout, type Platform } from "@/lib/device";
 import { isStandalone } from "@/lib/pwa";
+import { Illustration } from "./illustration";
 import {
   AndroidConfirm,
   AndroidInstallItem,
@@ -15,7 +16,6 @@ import {
   IosPageMenuButton,
   IosShare,
 } from "./install-guide-art";
-import { Illustration } from "./illustration";
 import { Notice } from "./ui";
 
 type Step = { title: string; text: React.ReactNode; art: React.ReactNode };
