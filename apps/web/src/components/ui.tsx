@@ -1,16 +1,17 @@
+import { CircleAlert, CircleCheck, Info, TriangleAlert } from "lucide-react";
 import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 /** Große Touch-Ziele (mind. 56 px hoch), gut lesbar auf der Baustelle. */
 const base =
   "inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-5 text-lg font-semibold " +
-  "transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sky-700 " +
+  "transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent " +
   "disabled:cursor-not-allowed disabled:opacity-60";
 
 const variants = {
-  primary: "bg-sky-800 text-white hover:bg-sky-900 active:bg-sky-950",
-  secondary: "border-2 border-neutral-300 bg-white text-neutral-900 hover:bg-neutral-100",
-  danger: "border-2 border-red-300 bg-white text-red-800 hover:bg-red-50",
+  primary: "bg-accent text-on-accent hover:bg-accent-hover active:bg-accent-hover",
+  secondary: "border-2 border-line-strong bg-surface text-fg hover:bg-surface-2",
+  danger: "border-2 border-danger/50 bg-surface text-danger hover:bg-danger-subtle",
 } as const;
 
 export function Button({
@@ -29,22 +30,48 @@ export function LinkButton({
   return <a className={cn(base, variants[variant], className)} {...props} />;
 }
 
+const tones = {
+  info: { box: "bg-accent-subtle text-fg", icon: "text-accent", Icon: Info },
+  warning: { box: "bg-warning-subtle text-fg", icon: "text-warning", Icon: TriangleAlert },
+  error: { box: "bg-danger-subtle text-fg", icon: "text-danger", Icon: CircleAlert },
+  success: { box: "bg-success-subtle text-fg", icon: "text-success", Icon: CircleCheck },
+} as const;
+
+/** Hinweis mit Icon und Text (Status nie nur über Farbe). Fläche statt Rahmen, ruhig. */
 export function Notice({
   tone = "info",
   children,
 }: {
-  tone?: "info" | "error" | "success" | "warning";
+  tone?: keyof typeof tones;
   children: React.ReactNode;
 }) {
-  const tones = {
-    info: "border-sky-200 bg-sky-50 text-sky-950",
-    warning: "border-amber-300 bg-amber-50 text-amber-950",
-    error: "border-red-200 bg-red-50 text-red-900",
-    success: "border-green-200 bg-green-50 text-green-900",
-  };
+  const t = tones[tone];
   return (
-    <div role={tone === "error" ? "alert" : "status"} className={cn("rounded-xl border-2 p-4", tones[tone])}>
-      {children}
+    <div role={tone === "error" ? "alert" : "status"} className={cn("flex gap-3 rounded-xl p-4", t.box)}>
+      <t.Icon aria-hidden="true" className={cn("mt-0.5 size-6 shrink-0", t.icon)} strokeWidth={2} />
+      <div className="min-w-0 flex-1">{children}</div>
+    </div>
+  );
+}
+
+/**
+ * Leerer Zustand: warum leer, wie es sich füllt, höchstens eine Aktion. Kein Bild, wo die Seite
+ * sonst Inhalt hat (Anti-Einheitslook, docs/design.md).
+ */
+export function EmptyState({
+  title,
+  children,
+  action,
+}: {
+  title: string;
+  children?: React.ReactNode;
+  action?: React.ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-start gap-2 rounded-xl border-2 border-dashed border-line p-6">
+      <p className="text-xl font-semibold">{title}</p>
+      {children && <div className="text-muted">{children}</div>}
+      {action && <div className="mt-2 w-full sm:w-auto">{action}</div>}
     </div>
   );
 }

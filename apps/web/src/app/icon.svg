@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" role="img" aria-label="MalerHub">
   <title>MalerHub</title>
-  <rect width="512" height="512" fill="#075985"/>
+  <rect width="512" height="512" fill="#0b5c7a"/>
   <g fill="none" stroke="#fff" stroke-linecap="round" stroke-linejoin="round">
     <rect x="128" y="120" width="232" height="84" rx="22" fill="#fff" stroke-width="0"/>
     <path d="M360 162h30v80H256v58" stroke-width="22"/>

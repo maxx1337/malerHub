@@ -72,7 +72,7 @@ export default async function SitesPage({
             defaultValue={query}
             maxLength={100}
             enterKeyHint="search"
-            className="min-h-14 rounded-xl border-2 border-neutral-300 px-4 text-lg"
+            className="min-h-14 rounded-xl border-2 border-line-strong px-4 text-lg"
           />
           {mayShowInactive && (
             <label className="flex min-h-14 items-center gap-3 text-lg">
@@ -81,14 +81,14 @@ export default async function SitesPage({
                 name="alle"
                 value="1"
                 defaultChecked={includeInactive}
-                className="size-6 accent-sky-800"
+                className="size-6 accent-accent"
               />
               Auch abgeschlossene zeigen
             </label>
           )}
           <button
             type="submit"
-            className="min-h-14 rounded-xl bg-sky-800 px-5 text-lg font-semibold text-white hover:bg-sky-900"
+            className="min-h-14 rounded-xl bg-accent px-5 text-lg font-semibold text-on-accent hover:bg-accent-hover"
           >
             Suchen
           </button>
@@ -112,15 +112,13 @@ export default async function SitesPage({
               return (
                 <li
                   key={site.id}
-                  className={`rounded-xl border-2 p-4 ${site.active ? "border-neutral-200" : "border-neutral-200 bg-neutral-100 text-neutral-600"}`}
+                  className={`rounded-xl border-2 p-4 ${site.active ? "border-line" : "border-line bg-surface-2 text-muted"}`}
                 >
-                  <p className="text-base font-semibold text-neutral-600">Nr. {site.number}</p>
+                  <p className="text-base font-semibold text-muted">Nr. {site.number}</p>
                   <h2 className="text-xl font-bold">{site.name}</h2>
                   {address && <p className="text-lg">{address}</p>}
-                  {site.customerName && (
-                    <p className="text-base text-neutral-700">Kunde: {site.customerName}</p>
-                  )}
-                  {when && <p className="text-base text-neutral-700">{when}</p>}
+                  {site.customerName && <p className="text-base text-muted">Kunde: {site.customerName}</p>}
+                  {when && <p className="text-base text-muted">{when}</p>}
                   {!site.active && <p className="text-base font-semibold">Abgeschlossen</p>}
                 </li>
               );
@@ -143,7 +141,7 @@ export default async function SitesPage({
                   .filter(Boolean)
                   .join(", ");
                 return (
-                  <tr key={site.id} className={site.active ? undefined : "bg-neutral-100 text-neutral-600"}>
+                  <tr key={site.id} className={site.active ? undefined : "bg-surface-2 text-muted"}>
                     <Td className="whitespace-nowrap font-semibold">{site.number}</Td>
                     <Td className="font-semibold">{site.name}</Td>
                     <Td>{address || "–"}</Td>

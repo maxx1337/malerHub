@@ -8,7 +8,7 @@ import {
 } from "@/app/fuehrerschein/actions";
 import { Button, Notice } from "@/components/ui";
 
-const field = "min-h-14 w-full rounded-xl border-2 border-neutral-300 px-4 text-lg";
+const field = "min-h-14 w-full rounded-xl border-2 border-line-strong px-4 text-lg";
 
 export function DriverForm({
   people,
@@ -37,10 +37,7 @@ export function DriverForm({
         <legend className="mb-1 font-semibold">Nötige Klassen</legend>
         <div className="grid grid-cols-4 gap-2">
           {classes.map((c) => (
-            <label
-              key={c}
-              className="flex min-h-12 items-center gap-2 rounded-lg border-2 border-neutral-200 px-2"
-            >
+            <label key={c} className="flex min-h-12 items-center gap-2 rounded-lg border-2 border-line px-2">
               <input
                 type="checkbox"
                 name="requiredClasses"

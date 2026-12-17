@@ -94,12 +94,12 @@ export default async function LicenseCheckPage({ searchParams }: { searchParams:
 }
 
 const TONE: Record<OverviewRow["state"], string> = {
-  open: "bg-neutral-100 text-neutral-900",
-  rejected: "bg-amber-100 text-amber-950",
-  submitted: "bg-sky-100 text-sky-950",
-  approved: "bg-green-100 text-green-900",
-  overdue: "bg-red-100 text-red-900",
-  none: "bg-neutral-100 text-neutral-900",
+  open: "bg-surface-2 text-fg",
+  rejected: "bg-warning-subtle text-fg",
+  submitted: "bg-accent-subtle text-fg",
+  approved: "bg-success-subtle text-success",
+  overdue: "bg-danger-subtle text-danger",
+  none: "bg-surface-2 text-fg",
 };
 
 const stateText = (row: OverviewRow) =>
@@ -171,8 +171,8 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                 className={cn(
                   "flex min-h-12 items-center rounded-xl border-2 px-4 text-base font-semibold",
                   filter === value
-                    ? "border-sky-800 bg-sky-800 text-white"
-                    : "border-neutral-300 hover:bg-neutral-100",
+                    ? "border-accent bg-accent text-on-accent"
+                    : "border-line-strong hover:bg-surface-2",
                 )}
               >
                 {label}
@@ -181,7 +181,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
           </nav>
           <ul className="flex flex-col gap-3 lg:hidden" aria-label="Fahrer">
             {rows.map((row) => (
-              <li key={row.userId} className="flex flex-col gap-2 rounded-xl border-2 border-neutral-200 p-4">
+              <li key={row.userId} className="flex flex-col gap-2 rounded-xl border-2 border-line p-4">
                 <div className="flex items-start justify-between gap-3">
                   <span className="text-lg font-semibold">
                     {row.displayName}
@@ -191,7 +191,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                     {stateText(row)}
                   </span>
                 </div>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-base text-neutral-800">
+                <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-base text-fg">
                   <dt>Nötige Klassen</dt>
                   <dd>{row.requiredClasses.join(", ")}</dd>
                   <dt>Zuletzt geprüft</dt>
@@ -203,7 +203,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                   {row.latestApproved && (
                     <>
                       <dt>Gültig bis</dt>
-                      <dd className={cn(row.expiresSoon && "font-semibold text-red-800")}>
+                      <dd className={cn(row.expiresSoon && "font-semibold text-danger")}>
                         {row.latestApproved.licenseExpiresOn
                           ? formatDay(row.latestApproved.licenseExpiresOn)
                           : "unbefristet"}
@@ -248,7 +248,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                   <Td>
                     {row.requiredClasses.join(", ")}
                     {row.missingClasses.length > 0 && (
-                      <span className="block font-semibold text-red-800">
+                      <span className="block font-semibold text-danger">
                         Es fehlen: {row.missingClasses.join(", ")}
                       </span>
                     )}
@@ -268,7 +268,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                       ? `${formatDay(row.latestApproved.checkedOn)} (${row.latestApproved.reviewerName})`
                       : "–"}
                   </Td>
-                  <Td className={cn("whitespace-nowrap", row.expiresSoon && "font-semibold text-red-800")}>
+                  <Td className={cn("whitespace-nowrap", row.expiresSoon && "font-semibold text-danger")}>
                     {row.latestApproved
                       ? row.latestApproved.licenseExpiresOn
                         ? formatDay(row.latestApproved.licenseExpiresOn)
@@ -280,7 +280,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                     {reviewable(row) && (
                       <Link
                         href={`/fuehrerschein/pruefen/${row.openCheckId}`}
-                        className="font-semibold text-sky-800 underline"
+                        className="font-semibold text-accent underline"
                       >
                         Fotos prüfen
                       </Link>

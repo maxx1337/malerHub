@@ -143,13 +143,13 @@ function AppPwaClient() {
   const updateBar = update.available && (
     <div
       role="status"
-      className="sticky top-0 z-10 flex items-center justify-center gap-3 bg-sky-900 px-5 py-2 text-base text-white"
+      className="sticky top-0 z-10 flex items-center justify-center gap-3 bg-accent-hover px-5 py-2 text-base text-on-accent"
     >
       Neue Version verfügbar.
       <button
         type="button"
         onClick={update.apply}
-        className="min-h-11 rounded-lg px-3 font-semibold underline focus-visible:outline-3 focus-visible:outline-white"
+        className="min-h-11 rounded-lg px-3 font-semibold underline focus-visible:outline-3 focus-visible:outline-on-accent"
       >
         Jetzt laden
       </button>
@@ -159,7 +159,7 @@ function AppPwaClient() {
   return (
     <div
       role="status"
-      className="sticky top-0 z-10 bg-amber-100 px-5 py-2 text-center text-base text-amber-950"
+      className="sticky top-0 z-10 bg-warning-subtle px-5 py-2 text-center text-base text-fg"
     >
       {!online && "Keine Verbindung. "}
       {signedOut && (

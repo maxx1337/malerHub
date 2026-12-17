@@ -18,7 +18,7 @@ import { signPath } from "@/server/storage/signed-url";
 export const metadata: Metadata = { title: "Alle Meldungen – MalerHub" };
 
 const tab = (active: boolean) =>
-  `flex min-h-14 flex-1 items-center justify-center rounded-xl border-2 text-lg font-semibold ${active ? "border-sky-800 bg-sky-800 text-white" : "border-neutral-300"}`;
+  `flex min-h-14 flex-1 items-center justify-center rounded-xl border-2 text-lg font-semibold ${active ? "border-accent bg-accent text-on-accent" : "border-line-strong"}`;
 
 export default async function AllReportsPage({
   searchParams,
@@ -53,7 +53,7 @@ export default async function AllReportsPage({
         </Link>
       </nav>
       {done && (
-        <p className="text-base text-neutral-700">
+        <p className="text-base text-muted">
           Erledigte Meldungen werden nach {DONE_RETENTION_DAYS} Tagen samt Foto gelöscht.
         </p>
       )}

@@ -56,10 +56,10 @@ export default async function TeamPage() {
     <Page title="Team" back={{ href: "/", label: "Start" }}>
       <ul className="flex flex-col gap-3">
         {members.map((m) => (
-          <li key={m.id} className="rounded-xl border-2 border-neutral-200 p-4">
+          <li key={m.id} className="rounded-xl border-2 border-line p-4">
             <div className="flex flex-col gap-1">
               <span className="text-lg font-semibold">{m.displayName}</span>
-              <span className="text-base text-neutral-700">
+              <span className="text-base text-muted">
                 {m.roleLabel}
                 {m.status !== "active" && " · gesperrt"}
                 {mayInvite && (m.hasLogin ? " · Zugang eingerichtet" : " · noch kein Zugang")}

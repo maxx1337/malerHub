@@ -38,9 +38,9 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
           <img
             src={signPath(key, `/api/fuehrerschein/fotos/${photo.id}`)}
             alt={`Führerschein ${SIDE_LABEL[photo.side]}`}
-            className="w-full rounded-xl border-2 border-neutral-200"
+            className="w-full rounded-xl border-2 border-line"
           />
-          <figcaption className="text-base text-neutral-700">{SIDE_LABEL[photo.side]}</figcaption>
+          <figcaption className="text-base text-muted">{SIDE_LABEL[photo.side]}</figcaption>
         </figure>
       ))}
       {data.photos.length === 2 && (

@@ -13,16 +13,16 @@ export default async function OperatorHome() {
   const tenants = await operator.db.listTenants(operator.id);
   return (
     <Page title="Betriebe" shell={false}>
-      <p className="text-base text-neutral-700">Angemeldet als Betreiber: {operator.displayName}</p>
+      <p className="text-base text-muted">Angemeldet als Betreiber: {operator.displayName}</p>
       <ul className="flex flex-col gap-3">
         {tenants.map((t) => (
           <li key={t.id}>
             <Link
               href={`/betreiber/betriebe/${t.slug}`}
-              className="flex min-h-14 flex-col justify-center rounded-xl border-2 border-neutral-200 p-4 hover:bg-neutral-50"
+              className="flex min-h-14 flex-col justify-center rounded-xl border-2 border-line p-4 hover:bg-surface-2"
             >
               <span className="text-lg font-semibold">{t.name}</span>
-              <span className="text-base text-neutral-700">
+              <span className="text-base text-muted">
                 {t.slug}
                 {t.status === "suspended" && " · gesperrt"}
               </span>

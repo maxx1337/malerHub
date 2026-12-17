@@ -1,21 +1,126 @@
 @import "tailwindcss";
 
-/* Basis: große Touch-Ziele, gut lesbar auf der Baustelle. Design-Tokens folgen mit Strang 3. */
+/*
+ * Design-Tokens (Konzept: docs/design.md). Eine Akzentfarbe (Petrol), drei Flächenstufen, warme Grautöne.
+ * Kontraste geprüft (WCAG 2.2): Text ≥ 4,5:1, Kanten von Eingabefeldern ≥ 3:1, hell und dunkel.
+ * Dunkel folgt dem System; `data-theme="light|dark"` an <html> überschreibt.
+ */
 :root {
-  --background: #ffffff;
-  --foreground: #1a1a1a;
+  color-scheme: light dark;
+  --bg: #faf9f7;
+  --surface: #ffffff;
+  --surface-2: #f0eeea;
+  --line: #e2ded7;
+  --line-strong: #8a847a;
+  --fg: #1c1b19;
+  --muted: #5c574f;
+  --accent: #0b5c7a;
+  --accent-hover: #094a63;
+  --on-accent: #ffffff;
+  --accent-subtle: #e3f0f5;
+  --danger: #b42318;
+  --danger-subtle: #fdecea;
+  --success: #1e7a3d;
+  --success-subtle: #e7f4ec;
+  --warning: #8a5a00;
+  --warning-subtle: #fff4db;
+  --shadow-float: 0 8px 24px rgb(0 0 0 / 0.12);
 }
 
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    --bg: #141312;
+    --surface: #1c1b19;
+    --surface-2: #252321;
+    --line: #34312d;
+    --line-strong: #6e685f;
+    --fg: #f2f0ec;
+    --muted: #a8a196;
+    --accent: #5fb4d6;
+    --accent-hover: #7cc4e2;
+    --on-accent: #0b1a20;
+    --accent-subtle: #11303d;
+    --danger: #f27a6e;
+    --danger-subtle: #3a1a17;
+    --success: #5cc98a;
+    --success-subtle: #15291d;
+    --warning: #e8b04b;
+    --warning-subtle: #2b2210;
+    --shadow-float: 0 8px 24px rgb(0 0 0 / 0.5);
+  }
+}
+
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #141312;
+  --surface: #1c1b19;
+  --surface-2: #252321;
+  --line: #34312d;
+  --line-strong: #6e685f;
+  --fg: #f2f0ec;
+  --muted: #a8a196;
+  --accent: #5fb4d6;
+  --accent-hover: #7cc4e2;
+  --on-accent: #0b1a20;
+  --accent-subtle: #11303d;
+  --danger: #f27a6e;
+  --danger-subtle: #3a1a17;
+  --success: #5cc98a;
+  --success-subtle: #15291d;
+  --warning: #e8b04b;
+  --warning-subtle: #2b2210;
+  --shadow-float: 0 8px 24px rgb(0 0 0 / 0.5);
+}
+
+:root[data-theme="light"] {
+  color-scheme: light;
+}
+
+@theme inline {
+  --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-line: var(--line);
+  --color-line-strong: var(--line-strong);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-accent: var(--accent);
+  --color-accent-hover: var(--accent-hover);
+  --color-on-accent: var(--on-accent);
+  --color-accent-subtle: var(--accent-subtle);
+  --color-danger: var(--danger);
+  --color-danger-subtle: var(--danger-subtle);
+  --color-success: var(--success);
+  --color-success-subtle: var(--success-subtle);
+  --color-warning: var(--warning);
+  --color-warning-subtle: var(--warning-subtle);
+  --shadow-float: var(--shadow-float);
+}
+
+/* Basis: große Touch-Ziele, gut lesbar auf der Baustelle. */
 html {
   -webkit-text-size-adjust: 100%;
   touch-action: manipulation;
+  background: var(--bg);
 }
 
 body {
-  background: var(--background);
-  color: var(--foreground);
+  background: var(--bg);
+  color: var(--fg);
   font-size: 1.125rem;
   line-height: 1.5;
+  overflow-wrap: break-word;
+}
+
+h1,
+h2,
+h3 {
+  text-wrap: balance;
+}
+
+:where(table, .tabular) {
+  font-variant-numeric: tabular-nums;
 }
 
 /* Installationsanleitung (components/install-guide*.tsx): reines CSS, bei „weniger Bewegung“ aus. */

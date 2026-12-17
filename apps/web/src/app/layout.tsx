@@ -1,7 +1,16 @@
 import type { Metadata, Viewport } from "next";
+import { Atkinson_Hyperlegible_Next } from "next/font/google";
 import { connection } from "next/server";
 import { PwaClient } from "@/components/pwa-client";
 import "./globals.css";
+
+// Gut lesbar auch bei Sonne und kleinem Display (Braille Institute, OFL). Wird beim Bauen geladen und
+// von der App selbst ausgeliefert: zur Laufzeit keine Anfrage an Google.
+const atkinson = Atkinson_Hyperlegible_Next({
+  subsets: ["latin", "latin-ext"],
+  variable: "--font-atkinson",
+  display: "swap",
+});
 
 export const metadata: Metadata = {
   title: "MalerHub",
@@ -15,7 +24,13 @@ export const metadata: Metadata = {
 export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
-  themeColor: "#ffffff",
+  // Bis an den Rand zeichnen; feste Leisten halten Abstand über env(safe-area-inset-*).
+  viewportFit: "cover",
+  // Farbe der Statusleiste passend zu hell/dunkel (Tokens --bg).
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#faf9f7" },
+    { media: "(prefers-color-scheme: dark)", color: "#141312" },
+  ],
 };
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
@@ -23,8 +38,8 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   // (src/proxy.ts) an seine Skripte. Vorab erzeugte Seiten hätten keinen Nonce und würden blockiert.
   await connection();
   return (
-    <html lang="de">
-      <body className="min-h-dvh antialiased">
+    <html lang="de" className={atkinson.variable}>
+      <body className="min-h-dvh font-sans antialiased">
         <PwaClient />
         {children}
       </body>

@@ -3,7 +3,7 @@ import { useActionState } from "react";
 import { Button, Notice } from "@/components/ui";
 import { type ActionResult, createUserAction } from "./actions";
 
-const field = "min-h-14 w-full rounded-xl border-2 border-neutral-300 px-4 text-lg";
+const field = "min-h-14 w-full rounded-xl border-2 border-line-strong px-4 text-lg";
 
 export function CreateUserForm({ roles }: { roles: { key: string; label: string }[] }) {
   const [state, action, pending] = useActionState<ActionResult | null, FormData>(createUserAction, null);
@@ -33,9 +33,7 @@ export function CreateUserForm({ roles }: { roles: { key: string; label: string 
       <label className="flex flex-col gap-1">
         <span className="font-semibold">E-Mail (freiwillig)</span>
         <input name="email" type="email" autoComplete="off" className={field} />
-        <span className="text-base text-neutral-700">
-          Nur nötig für die spätere Microsoft-Anmeldung im Büro.
-        </span>
+        <span className="text-base text-muted">Nur nötig für die spätere Microsoft-Anmeldung im Büro.</span>
       </label>
       <Button type="submit" disabled={pending}>
         {pending ? "Wird gespeichert …" : "Hinzufügen"}

@@ -26,7 +26,7 @@ const date = (d: Date) => d.toLocaleDateString("de-DE", { timeZone: "Europe/Berl
 
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
-    <section className="flex flex-col gap-3 border-t-2 border-neutral-200 pt-5">
+    <section className="flex flex-col gap-3 border-t-2 border-line pt-5">
       <h2 className="text-2xl font-bold">{title}</h2>
       {children}
     </section>
@@ -46,7 +46,7 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
 
   return (
     <Page title={tenant.name} shell={false} back={{ href: "/betreiber", label: "Alle Betriebe" }}>
-      <p className="text-base text-neutral-700">
+      <p className="text-base text-muted">
         Kürzel: {tenant.slug} · angelegt {date(tenant.createdAt)}
       </p>
 
@@ -74,7 +74,7 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
                 {m.name}
               </label>
             ))}
-            <span className="text-base text-neutral-700">Ausschalten löscht keine Daten.</span>
+            <span className="text-base text-muted">Ausschalten löscht keine Daten.</span>
           </fieldset>
         </OperatorForm>
       </Section>
@@ -82,9 +82,9 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
       <Section title="Admins des Betriebs">
         <ul className="flex flex-col gap-3">
           {details.admins.map((a) => (
-            <li key={a.id} className="flex flex-col gap-2 rounded-xl border-2 border-neutral-200 p-4">
+            <li key={a.id} className="flex flex-col gap-2 rounded-xl border-2 border-line p-4">
               <span className="text-lg font-semibold">{a.displayName}</span>
-              <span className="text-base text-neutral-700">
+              <span className="text-base text-muted">
                 {a.email ?? "ohne E-Mail"}
                 {a.status !== "active" && " · gesperrt"}
                 {a.inviteUsed ? " · Einladung eingelöst" : " · Einladung noch nicht eingelöst"}
@@ -111,7 +111,7 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
             hint="Nur für Microsoft-Anmeldung nötig."
           />
         </OperatorForm>
-        <p className="text-base text-neutral-700">
+        <p className="text-base text-muted">
           Weitere Personen legt der Admin selbst in der App an. Mitarbeitende sehen Sie hier bewusst nicht.
         </p>
       </Section>
@@ -119,9 +119,9 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
       <Section title="Import-Schlüssel (WinWorker-Sync)">
         <ul className="flex flex-col gap-2">
           {details.importKeys.map((k) => (
-            <li key={k.id} className="flex flex-col gap-2 rounded-xl border-2 border-neutral-200 p-4">
+            <li key={k.id} className="flex flex-col gap-2 rounded-xl border-2 border-line p-4">
               <span className="text-lg font-semibold">{k.name}</span>
-              <span className="text-base text-neutral-700">
+              <span className="text-base text-muted">
                 {k.keyPrefix}… · erstellt {date(k.createdAt)}
                 {k.revokedAt && ` · widerrufen ${date(k.revokedAt)}`}
               </span>
@@ -158,7 +158,7 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
             {!domain.verifiedAt && (
               <>
                 <p className="text-base">Der Betrieb legt bei seinem DNS-Anbieter zwei Einträge an:</p>
-                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-xl bg-neutral-100 p-4 text-base">
+                <dl className="grid grid-cols-[auto_1fr] gap-x-3 gap-y-1 rounded-xl bg-surface-2 p-4 text-base">
                   <dt className="font-semibold">CNAME</dt>
                   <dd className="break-all">
                     {domain.hostname} → {new URL(defaultUrl).hostname}
@@ -175,7 +175,7 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
                 />
               </>
             )}
-            <p className="text-base text-neutral-700">
+            <p className="text-base text-muted">
               Wichtig: Passkeys gelten nur für die Adresse, unter der sie eingerichtet wurden. Nach dem
               Wechsel braucht jede Person einen neuen Einladungslink (Team → Login zurücksetzen).
             </p>
@@ -209,7 +209,7 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
             ? `${details.entra.enabled ? "Eingerichtet" : "Abgeschaltet"} · Client-ID ${details.entra.clientId} · geändert ${date(details.entra.updatedAt)}`
             : "Nicht eingerichtet."}
         </p>
-        <p className="text-base text-neutral-700">
+        <p className="text-base text-muted">
           Umleitungs-URI (Web): {new URL("/api/auth/entra/callback", defaultUrl).toString()}
           {appUrl !== defaultUrl && ` und ${new URL("/api/auth/entra/callback", appUrl).toString()}`}
           <br />
