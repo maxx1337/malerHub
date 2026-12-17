@@ -212,7 +212,9 @@ const THUMBNAIL_BATCH = 20;
 /**
  * Vorschaubild für Meldungen mit Foto, aber ohne Vorschaubild. Idempotent: vermerkt wird nur, solange
  * noch keines gesetzt ist; sonst wird die gerade erzeugte Datei wieder gelöscht. Ein Foto, das sich nicht
- * lesen lässt, bleibt ohne Vorschaubild (Listen zeigen dann das Original) und stoppt die anderen nicht.
+ * lesen lässt (oder fehlt), bekommt als Vorschaubild sein eigenes Foto vermerkt: Listen zeigen dann das
+ * Original, der Fall wird nicht jeden Lauf wiederholt und blockiert die anderen Meldungen nicht.
+ * Vorübergehende Speicherfehler werden im nächsten Lauf erneut versucht.
  */
 async function thumbnailTenant(
   deps: ReportsJobDeps,
@@ -230,18 +232,30 @@ async function thumbnailTenant(
   for (const { id, photoKey } of pending) {
     if (!photoKey) continue;
     const key = `${storagePrefix(tenantId)}${randomUUID()}-thumb.jpg`;
-    try {
-      const photo = await deps.storage.get(photoKey);
-      if (!photo) continue;
-      await deps.storage.put(key, await makeThumbnail(photo), "image/jpeg");
-      const claimed = await deps.jobs.withTenant(tenantId, (tx) =>
+    const claim = (thumbKey: string) =>
+      deps.jobs.withTenant(tenantId, (tx) =>
         tx
           .update(reports)
-          .set({ thumbKey: key })
+          .set({ thumbKey })
           .where(and(eq(reports.id, id), isNull(reports.thumbKey)))
           .returning({ id: reports.id }),
       );
-      if (claimed.length > 0) summary.thumbnails++;
+    try {
+      const photo = await deps.storage.get(photoKey);
+      let thumb: Uint8Array | null = null;
+      if (photo) {
+        try {
+          thumb = await makeThumbnail(photo);
+        } catch (error) {
+          console.warn(`Meldungen: Foto nicht lesbar, Original dient als Vorschau (${errorName(error)})`);
+        }
+      }
+      if (!thumb) {
+        await claim(photoKey);
+        continue;
+      }
+      await deps.storage.put(key, thumb, "image/jpeg");
+      if ((await claim(key)).length > 0) summary.thumbnails++;
       else await deps.storage.delete(key);
     } catch (error) {
       await deps.storage.delete(key).catch(() => {});
@@ -269,7 +283,7 @@ async function purgeTenant(
   const results = await Promise.allSettled(
     deleted.map(async (r) => {
       if (r.photoKey) await deps.storage.delete(r.photoKey);
-      if (r.thumbKey) await deps.storage.delete(r.thumbKey);
+      if (r.thumbKey && r.thumbKey !== r.photoKey) await deps.storage.delete(r.thumbKey);
       return r.photoKey !== null;
     }),
   );

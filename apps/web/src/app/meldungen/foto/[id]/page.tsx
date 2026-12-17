@@ -20,8 +20,8 @@ export default async function ReportPhotoPage({ params }: { params: Promise<{ id
   if (!z.uuid().safeParse(id).success) notFound();
   const { ctx } = await requireUser();
   await requireModule(ctx, MODULE_ID);
-  // Berechtigung und Protokoll wie beim Ausliefern des Bildes (RLS: eigene, Büro alle).
-  if (!(await reportPhotoKey(db(), ctx, id))) notFound();
+  // Nur Berechtigung (RLS: eigene, Büro alle); protokolliert wird das Bild beim Ausliefern.
+  if (!(await reportPhotoKey(db(), ctx, id, "photo", { audit: false }))) notFound();
   const back = can(ctx, "reports.view")
     ? { href: "/meldungen/alle", label: "Meldungen" }
     : { href: "/meldungen", label: "Meldungen" };

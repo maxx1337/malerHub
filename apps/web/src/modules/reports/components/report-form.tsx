@@ -217,7 +217,7 @@ export function ReportForm({
       </section>
 
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
-      <Button type="submit" disabled={sending}>
+      <Button type="submit" disabled={sending || preparing}>
         {sending ? "Wird gespeichert …" : "Meldung abschicken"}
       </Button>
       {outbox.pending > 0 && (

@@ -204,6 +204,11 @@ describe("Ansehen und erledigen", () => {
     expect(await reportPhotoKey(t.app, ctx("aOffice"), own.id)).toBe(key);
     const views = await t.owner.select().from(auditLog).where(eq(auditLog.entityType, "report_photo"));
     expect(views.map((v) => v.entityId)).toEqual([own.id]);
+    // Reine Berechtigungsprüfung einer Seite schreibt nichts dazu.
+    expect(await reportPhotoKey(t.app, ctx("aOffice"), own.id, "photo", { audit: false })).toBe(key);
+    expect(await reportPhotoKey(t.app, ctx("aWorker2"), own.id, "photo", { audit: false })).toBeNull();
+    const after = await t.owner.select().from(auditLog).where(eq(auditLog.entityType, "report_photo"));
+    expect(after).toHaveLength(1);
   });
 });
 
@@ -407,7 +412,7 @@ describe("Job", () => {
     expect([...storage.files.keys()]).toEqual([]);
   });
 
-  it("Vorschaubild: bis es da ist, liefert die Vorschau-Adresse das Original; unlesbares Foto stoppt den Lauf nicht", async () => {
+  it("Vorschaubild: bis es da ist, liefert die Vorschau-Adresse das Original; unlesbares Foto stoppt den Lauf nicht und wird nicht wiederholt", async () => {
     const storage = createMemoryStorage();
     const good = new Uint8Array(
       await sharp({ create: { width: 800, height: 600, channels: 3, background: "#468" } })
@@ -425,10 +430,13 @@ describe("Job", () => {
     const summary = await runReportsTick({ jobs: t.jobs, storage, push: null });
     expect(summary.thumbnails).toBe(1);
     const rows = await t.owner.select({ text: reports.text, thumbKey: reports.thumbKey }).from(reports);
-    expect(rows.find((r) => r.text === "kaputt")?.thumbKey).toBeNull();
+    // Unlesbar: das Original dient als Vorschau und wird nicht jeden Lauf neu versucht.
+    expect(rows.find((r) => r.text === "kaputt")?.thumbKey).toBe(badKey);
     expect(rows.find((r) => r.text === "gut")?.thumbKey).not.toBeNull();
-    // Keine Reste im Speicher (nur zwei Fotos und eine Vorschau).
+    // Keine Reste im Speicher (nur zwei Fotos und eine Vorschau), zweiter Lauf versucht nichts mehr.
     expect(storage.files.size).toBe(3);
+    expect((await runReportsTick({ jobs: t.jobs, storage, push: null })).thumbnails).toBe(0);
+    expect(await reportPhotoKey(t.app, ctx("aWorker1"), await idOf("kaputt"), "thumb")).toBe(badKey);
   });
 
   it("löscht verwaiste Fotos erst nach einer Stunde", async () => {

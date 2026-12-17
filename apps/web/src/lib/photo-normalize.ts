@@ -78,6 +78,9 @@ export function browserCodec(): PhotoCodec<ImageBitmap> {
       canvas.height = height;
       const context = canvas.getContext("2d");
       if (!context) return null;
+      // Weißer Hintergrund: JPEG kennt keine Transparenz (sonst würden PNGs schwarz).
+      context.fillStyle = "#fff";
+      context.fillRect(0, 0, width, height);
       context.drawImage(photo, 0, 0, width, height);
       const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
       // Pixelspeicher sofort freigeben (iPhone begrenzt Canvas-Speicher).
