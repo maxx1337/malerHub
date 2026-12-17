@@ -73,6 +73,41 @@ describe("Führerschein-Übersicht: Ansicht", () => {
     ]);
   });
 
+  it("Stand: Dringendes zuerst (überfällig, keine Kontrolle, offen, abgelehnt, eingereicht, geprüft)", () => {
+    const states = [
+      row("A"),
+      row("B", { state: "submitted" }),
+      row("C", { state: "overdue" }),
+      row("D", { state: "none" }),
+      row("E", { state: "rejected" }),
+      row("F", { state: "open" }),
+    ];
+    expect(viewOverview(states, { sort: "stand" }).map((r) => r.displayName)).toEqual([
+      "C",
+      "D",
+      "F",
+      "E",
+      "B",
+      "A",
+    ]);
+    expect(viewOverview(states, { sort: "stand", descending: true }).map((r) => r.displayName)[0]).toBe("A");
+  });
+
+  it("Nötige Klassen: nach Klassenliste, bei Gleichstand nach Name", () => {
+    const classes = [
+      row("Zora", { requiredClasses: ["B"] }),
+      row("Anna", { requiredClasses: ["C", "CE"] }),
+      row("Bert", { requiredClasses: ["B", "BE"] }),
+      row("Carl", { requiredClasses: ["B"] }),
+    ];
+    expect(viewOverview(classes, { sort: "klassen" }).map((r) => r.displayName)).toEqual([
+      "Carl",
+      "Zora",
+      "Bert",
+      "Anna",
+    ]);
+  });
+
   it("Zuletzt geprüft: älteste zuerst", () => {
     expect(viewOverview(rows, { sort: "geprueft" }).map((r) => r.displayName)).toEqual([
       "Dora",

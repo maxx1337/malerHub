@@ -2,7 +2,7 @@ import type { OverviewRow } from "./service";
 
 export const OVERVIEW_FILTERS = ["alle", "handeln"] as const;
 export type OverviewFilter = (typeof OVERVIEW_FILTERS)[number];
-export const OVERVIEW_SORTS = ["name", "gueltig", "geprueft"] as const;
+export const OVERVIEW_SORTS = ["name", "klassen", "stand", "geprueft", "gueltig"] as const;
 export type OverviewSort = (typeof OVERVIEW_SORTS)[number];
 
 export const isOverviewFilter = (v: unknown): v is OverviewFilter =>
@@ -14,10 +14,22 @@ export function needsAttention(row: OverviewRow): boolean {
   return row.state !== "approved" || row.expiresSoon || row.missingClasses.length > 0;
 }
 
+/** Reihenfolge der Spalte „Stand“: was am dringendsten zu tun ist, zuerst. */
+const STATE_ORDER: Record<OverviewRow["state"], number> = {
+  overdue: 0,
+  none: 1,
+  open: 2,
+  rejected: 3,
+  submitted: 4,
+  approved: 5,
+};
+
 /** Datum ohne Wert (unbefristet, nie geprüft) kommt bei aufsteigender Sortierung ans Ende. */
 const key = (row: OverviewRow, sort: OverviewSort): string | null => {
   if (sort === "gueltig") return row.latestApproved?.licenseExpiresOn ?? null;
   if (sort === "geprueft") return row.latestApproved?.checkedOn ?? null;
+  if (sort === "stand") return String(STATE_ORDER[row.state]);
+  if (sort === "klassen") return row.requiredClasses.join(", ");
   return row.displayName.toLocaleLowerCase("de-DE");
 };
 
