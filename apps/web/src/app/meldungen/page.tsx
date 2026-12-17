@@ -1,6 +1,5 @@
 import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
 import { OfflineSnapshot } from "@/modules/reports/components/offline-snapshot";
@@ -14,7 +13,6 @@ import { requireModule } from "@/server/modules";
 import { requireUser } from "@/server/session";
 import { signedUrlKey } from "@/server/storage";
 import { signPath } from "@/server/storage/signed-url";
-import { NavLink } from "../nav-link";
 
 export const metadata: Metadata = { title: "Meldungen – MalerHub" };
 
@@ -25,16 +23,15 @@ export default async function ReportsPage() {
   const key = signedUrlKey();
 
   return (
-    <Page title="Meldungen">
+    <Page
+      title={can(ctx, "reports.view") ? "Neue Meldung" : "Meldungen"}
+      back={
+        can(ctx, "reports.view")
+          ? { href: "/meldungen/alle", label: "Meldungen" }
+          : { href: "/", label: "Start" }
+      }
+    >
       <LiveRefresh topics={["reports"]} />
-      <Link href="/" className="-mt-4 text-base text-sky-800 underline">
-        ← Zurück
-      </Link>
-      {can(ctx, "reports.view") && (
-        <nav className="flex flex-col gap-3" aria-label="Büro">
-          <NavLink href="/meldungen/alle">Alle Meldungen ansehen</NavLink>
-        </nav>
-      )}
       <OfflineSnapshot ownerId={ctx.userId} firstName={firstNameOf(displayName)} sites={sites} />
       <ReportForm ownerId={ctx.userId} sites={sites} />
       <section className="flex flex-col gap-3" aria-labelledby="meine">

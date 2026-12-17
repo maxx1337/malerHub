@@ -77,9 +77,86 @@ export function IosShare() {
   );
 }
 
-export function IosAddToHome() {
+/** iOS 26 (Kompakt): unten Zurück, Adressfeld und „•••“, kein Teilen-Symbol in der Leiste. */
+export function IosMoreButton() {
   return (
-    <Scene label="Das Teilen-Menü auf dem iPhone. Die Zeile „Zum Home-Bildschirm“ ist markiert.">
+    <Scene label="Safari ab iOS 26. Unten ist die Adressleiste, rechts daneben ein runder Knopf mit drei Punkten.">
+      <Lines y={20} />
+      <rect x="0" y="104" width="240" height="46" fill="#fafafa" />
+      <rect x="0" y="104" width="240" height="1" fill="#d4d4d4" />
+      <circle cx="24" cy="127" r="14" fill="#ffffff" stroke="#d4d4d4" />
+      <path
+        d="M27 121l-6 6l6 6"
+        fill="none"
+        stroke="#737373"
+        strokeWidth="2"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+      <rect x="44" y="113" width="146" height="28" rx="14" fill="#ffffff" stroke="#d4d4d4" />
+      <rect x="84" y="123" width="66" height="8" rx="4" fill="#a3a3a3" />
+      <circle cx="214" cy="127" r="14" fill="#ffffff" stroke="#d4d4d4" />
+      <g fill={BRAND}>
+        <circle cx="207" cy="127" r="2.2" />
+        <circle cx="214" cy="127" r="2.2" />
+        <circle cx="221" cy="127" r="2.2" />
+      </g>
+      <Target cx={214} cy={127} r={18} />
+    </Scene>
+  );
+}
+
+/** Ab iOS 27: unten die Adressleiste, links darin das Symbol „Seitenmenü“ (drei Striche). */
+export function IosPageMenuButton() {
+  return (
+    <Scene label="Safari ab iOS 27. Unten ist die Adressleiste, links darin das Symbol mit drei Strichen.">
+      <Lines y={20} />
+      <rect x="0" y="104" width="240" height="46" fill="#fafafa" />
+      <rect x="0" y="104" width="240" height="1" fill="#d4d4d4" />
+      <rect x="14" y="113" width="212" height="28" rx="14" fill="#ffffff" stroke="#d4d4d4" />
+      <g stroke={BRAND} strokeWidth="2.2" strokeLinecap="round">
+        <path d="M28 121h15M28 127h15M28 133h9" />
+      </g>
+      <rect x="84" y="123" width="80" height="8" rx="4" fill="#a3a3a3" />
+      <Target cx={35} cy={127} r={18} />
+    </Scene>
+  );
+}
+
+/** Ab iOS 26: Menü hinter „•••“ bzw. „Seitenmenü“, Eintrag „Teilen“. */
+export function IosMenuShare() {
+  return (
+    <Scene label="Das Menü in Safari. Der Eintrag „Teilen“ mit dem Quadrat-Pfeil-Symbol ist markiert.">
+      <Lines y={14} />
+      <g className="guide-sheet">
+        <rect x="70" y="8" width="160" height="132" rx="14" fill="#ffffff" stroke="#d4d4d4" />
+        <rect
+          x="78"
+          y="16"
+          width="144"
+          height="28"
+          rx="6"
+          fill="#fef3c7"
+          stroke={HIGHLIGHT}
+          strokeWidth="2"
+        />
+        <ShareIcon x={92} y={31} />
+        <text x="106" y="35" fontSize="12" fontWeight="700" fill="#1a1a1a">
+          Teilen
+        </text>
+        <rect x="86" y="56" width="110" height="10" rx="5" fill="#e5e5e5" />
+        <rect x="86" y="78" width="90" height="10" rx="5" fill="#e5e5e5" />
+        <rect x="86" y="100" width="120" height="10" rx="5" fill="#e5e5e5" />
+        <Target cx={150} cy={30} r={18} rx={76} />
+      </g>
+    </Scene>
+  );
+}
+
+/** Teilen-Menü; der Eintrag heißt ab iOS 27 „Zu Home-Bildschirm hinzufügen“. */
+export function IosAddToHome({ label = "Zum Home-Bildschirm" }: { label?: string }) {
+  return (
+    <Scene label={`Das Teilen-Menü auf dem iPhone. Die Zeile „${label}“ ist markiert.`}>
       <Lines y={14} />
       <g className="guide-sheet">
         <rect x="14" y="44" width="212" height="112" rx="14" fill="#ffffff" stroke="#d4d4d4" />
@@ -97,7 +174,7 @@ export function IosAddToHome() {
         <rect x="34" y="82" width="14" height="14" rx="3" fill="none" stroke={BRAND} strokeWidth="2" />
         <path d="M41 85v8M37 89h8" stroke={BRAND} strokeWidth="2" strokeLinecap="round" />
         <text x="58" y="94" fontSize="12" fontWeight="700" fill="#1a1a1a">
-          Zum Home-Bildschirm
+          {label}
         </text>
         <rect x="26" y="110" width="188" height="12" rx="6" fill="#e5e5e5" />
         <rect x="26" y="130" width="188" height="12" rx="6" fill="#e5e5e5" />
@@ -107,9 +184,15 @@ export function IosAddToHome() {
   );
 }
 
-export function IosConfirm() {
+export function IosConfirm({ webAppSwitch = false }: { webAppSwitch?: boolean }) {
   return (
-    <Scene label="Auf dem iPhone oben rechts „Hinzufügen“ antippen. Daneben steht das Symbol und der Name MalerHub.">
+    <Scene
+      label={
+        webAppSwitch
+          ? "Auf dem iPhone ist „Als Web-App öffnen“ eingeschaltet. Oben rechts „Hinzufügen“ antippen."
+          : "Auf dem iPhone oben rechts „Hinzufügen“ antippen. Daneben steht das Symbol und der Name MalerHub."
+      }
+    >
       <rect x="14" y="10" width="212" height="130" rx="14" fill="#ffffff" stroke="#d4d4d4" />
       <text x="28" y="34" fontSize="11" fill="#525252">
         Abbrechen
@@ -123,6 +206,15 @@ export function IosConfirm() {
         MalerHub
       </text>
       <rect x="88" y="90" width="110" height="8" rx="4" fill="#e5e5e5" />
+      {webAppSwitch && (
+        <g>
+          <text x="30" y="128" fontSize="11" fill="#1a1a1a">
+            Als Web-App öffnen
+          </text>
+          <rect x="170" y="116" width="32" height="18" rx="9" fill="#16a34a" />
+          <circle cx="193" cy="125" r="7" fill="#ffffff" />
+        </g>
+      )}
     </Scene>
   );
 }

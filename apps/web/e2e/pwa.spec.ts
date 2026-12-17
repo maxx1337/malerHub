@@ -68,16 +68,44 @@ test("Installationsanleitung: Hinweis auf der Startseite, Schritte je nach Handy
   await expect(page.getByRole("heading", { name: /Schritt 1: Menü öffnen/ })).toBeVisible();
   await expect(page.getByText("Safari")).toHaveCount(0);
 
-  // iPhone: andere Schritte und der Hinweis, dass Benachrichtigungen sonst nicht gehen.
-  const iphone = await browser.newContext({
-    userAgent: "Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 Mobile/15E148",
-  });
+  // iPhone ab iOS 26 (Safari meldet OS 18_6 und Version/26): Teilen steckt im Menü „•••“.
+  const ios = (os: string, version: string) =>
+    `Mozilla/5.0 (iPhone; CPU iPhone OS ${os} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${version} Mobile/15E148 Safari/604.1`;
+  const iphone = await browser.newContext({ userAgent: ios("18_6", "26.0") });
   const iphonePage = await iphone.newPage();
   await signInWithSession(iphone, iphonePage, "aworker2@example.test", baseURL ?? "");
   await iphonePage.goto("/geraet");
-  await expect(iphonePage.getByRole("heading", { name: /Schritt 2: .*Zum Home-Bildschirm/ })).toBeVisible();
+  await expect(iphonePage.getByRole("heading", { name: /Schritt 1: Menü öffnen/ })).toBeVisible();
+  await expect(iphonePage.getByRole("heading", { name: /Schritt 2: .*Teilen/ })).toBeVisible();
+  await expect(iphonePage.getByRole("heading", { name: /Schritt 3: .*Zum Home-Bildschirm/ })).toBeVisible();
   await expect(
     iphonePage.getByText("Auf dem iPhone gehen Benachrichtigungen sonst gar nicht."),
   ).toBeVisible();
+  // Die andere Safari-Ansicht lässt sich aufklappen.
+  await iphonePage.getByText(/direkt ein Teilen-Symbol/).click();
+  await expect(iphonePage.getByRole("heading", { name: /Schritt 1: Teilen antippen/ })).toBeVisible();
   await iphone.close();
+
+  // iPhone ab iOS 27: „Seitenmenü“ (drei Striche) in der Adressleiste.
+  const ios27 = await browser.newContext({ userAgent: ios("18_6", "27.0") });
+  const ios27Page = await ios27.newPage();
+  await signInWithSession(ios27, ios27Page, "aworker2@example.test", baseURL ?? "");
+  await ios27Page.goto("/geraet");
+  await expect(ios27Page.getByText(/auf das Symbol mit den drei Strichen/)).toBeVisible();
+  await expect(
+    ios27Page.getByRole("heading", { name: /Schritt 3: .*Zu Home-Bildschirm hinzufügen/ }),
+  ).toBeVisible();
+  // Die beiden anderen Ansichten sind aufklappbar.
+  await expect(ios27Page.getByText(/drei Punkte \(•••\)\? Dann diese Schritte/)).toBeVisible();
+  await expect(ios27Page.getByText(/direkt ein Teilen-Symbol/)).toBeVisible();
+  await ios27.close();
+
+  // iPhone bis iOS 18: Teilen-Symbol direkt in der Leiste.
+  const old = await browser.newContext({ userAgent: ios("18_5", "18.5") });
+  const oldPage = await old.newPage();
+  await signInWithSession(old, oldPage, "aworker2@example.test", baseURL ?? "");
+  await oldPage.goto("/geraet");
+  await expect(oldPage.getByRole("heading", { name: /Schritt 1: Teilen antippen/ })).toBeVisible();
+  await expect(oldPage.getByRole("heading", { name: /Schritt 2: .*Zum Home-Bildschirm/ })).toBeVisible();
+  await old.close();
 });

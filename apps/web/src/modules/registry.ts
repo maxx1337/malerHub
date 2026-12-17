@@ -9,10 +9,22 @@ import { reportsModule } from "./reports/module";
 export interface ModuleDefinition {
   id: string;
   name: string;
+  /** Kürzerer Name für die Seitenleiste am Rechner. */
+  short?: string;
   /** Einstieg in der App. */
   href: string;
   /** Wer den Eintrag auf der Startseite sieht. `null` = alle (Inhalt prüft selbst). */
   permission: Permission | null;
+  /**
+   * Anderer Einstieg für Personen mit diesem Recht, z. B. Büro direkt in die Liste aller Meldungen
+   * statt ins Formular. Die Seite unter `href` bleibt erreichbar.
+   */
+  entryFor?: { permission: Permission; href: string };
+}
+
+/** Einstieg eines Moduls für diese Person (Startseite, Seitenleiste). */
+export function moduleEntry(m: ModuleDefinition, mayUse: (p: Permission) => boolean): string {
+  return m.entryFor && mayUse(m.entryFor.permission) ? m.entryFor.href : m.href;
 }
 
 export const MODULES: readonly ModuleDefinition[] = [licenseCheckModule, reportsModule];

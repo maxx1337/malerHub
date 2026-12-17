@@ -26,6 +26,7 @@ import {
   checkState,
   DEFAULT_SETTINGS,
   expiresSoon,
+  intervalLabel,
   needsNewCheck,
   retainUntil,
   today,
@@ -59,6 +60,11 @@ describe("Fachlogik", () => {
     expect(needsNewCheck(last, 6, "2026-07-10")).toBe(true);
     expect(needsNewCheck({ ...last, licenseExpiresOn: "2026-03-01" }, 6, "2026-03-02")).toBe(true);
     expect(needsNewCheck({ ...last, licenseExpiresOn: null }, 6, "2026-03-02")).toBe(false);
+  });
+
+  it("Prüfzeitraum als Text (Einzahl/Mehrzahl)", () => {
+    expect(intervalLabel(1)).toBe("Prüfung jeden Monat");
+    expect(intervalLabel(6)).toBe("Prüfung alle 6 Monate");
   });
 
   it("Aufbewahrung: bis 31.12. des dritten Jahres nach Ende des Prüfzeitraums", () => {

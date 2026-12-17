@@ -13,6 +13,7 @@ const securityHeaders = [
 // Dev über einen Tunnel (z. B. Cloudflare): Next lässt HMR-WebSocket und interne Dateien sonst nur
 // von localhost zu, die Seite würde nie hydrieren. Host kommt aus APP_URL, nicht aus dem Code.
 const appUrlHost = process.env.APP_URL ? URL.parse(process.env.APP_URL)?.hostname : undefined;
+const isDev = process.env.NODE_ENV !== "production";
 
 const nextConfig: NextConfig = {
   reactStrictMode: true,

@@ -69,7 +69,15 @@ export function InviteSetup() {
   }
 
   if (state.step === "checking") return <p>Einladung wird geprüft …</p>;
-  if (state.step === "invalid") return <Notice tone="error">{state.message}</Notice>;
+  if (state.step === "invalid") {
+    return (
+      <div className="flex flex-col gap-5">
+        <Notice tone="error">{state.message}</Notice>
+        <p>Sie haben auf diesem Handy schon einen Zugang? Dann melden Sie sich einfach an.</p>
+        <LinkButton href="/anmelden">Zur Anmeldung</LinkButton>
+      </div>
+    );
+  }
 
   if (state.step === "done") {
     return (

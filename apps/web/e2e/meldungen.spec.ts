@@ -30,7 +30,8 @@ test("Meldungen: Baustelle meldet (mit Foto, auch offline), Büro sieht und erle
   // 1. Baustelle meldet einen Mangel mit Foto zur Baustelle.
   const worker = await newPhone(browser, base, "aworker2@example.test", "192.0.2.10");
   await worker.getByRole("link", { name: "Meldungen" }).click();
-  await expect(worker.getByRole("link", { name: "Alle Meldungen ansehen" })).toHaveCount(0);
+  // Baustelle landet im Formular, nicht in der Büro-Liste.
+  await expect(worker).toHaveURL(/\/meldungen$/);
   await expect(worker.locator('input[type="file"]')).toHaveCount(0); // keine Galerie
   // Nur aktive Baustellen zur Auswahl.
   const site = worker.getByLabel("Baustelle");
@@ -62,11 +63,19 @@ test("Meldungen: Baustelle meldet (mit Foto, auch offline), Büro sieht und erle
     "Ohne Baustelle",
     { timeout: 30_000 },
   );
-  expect((await worker.request.get("/meldungen/alle")).status()).toBeGreaterThanOrEqual(400);
+  // Büro-Liste: für die Baustelle nur der Hinweis, keine Meldungen anderer.
+  await worker.goto("/meldungen/alle");
+  await expect(worker.getByText("keine Berechtigung")).toBeVisible();
+  await expect(worker.getByText("Wand im 2. OG")).toHaveCount(0);
+  await worker.getByRole("link", { name: "Zur Startseite" }).click();
+  await expect(worker.getByText("Hallo")).toBeVisible();
+  await worker.goto("/meldungen");
 
   // 3. Büro sieht beide Meldungen, das Foto nur über eine signierte URL.
   const office = await newPhone(browser, base, "aoffice@example.test", "192.0.2.11");
-  await office.goto("/meldungen/alle");
+  // Büro landet von der Startseite direkt in der Liste.
+  await office.getByRole("link", { name: /Meldungen/ }).click();
+  await expect(office).toHaveURL(/\/meldungen\/alle$/);
   const card = office
     .getByRole("list", { name: "Offene Meldungen" })
     .getByRole("listitem")

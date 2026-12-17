@@ -4,12 +4,13 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 /** Links der Seitenleiste mit Hervorhebung der aktuellen Seite. */
-export function SidebarLinks({ items }: { items: { href: string; label: string }[] }) {
+export function SidebarLinks({ items }: { items: { href: string; label: string; match?: string }[] }) {
   const pathname = usePathname();
   return (
     <ul className="flex flex-col gap-1">
       {items.map((item) => {
-        const active = pathname === item.href || pathname.startsWith(`${item.href}/`);
+        const base = item.match ?? item.href;
+        const active = pathname === base || pathname.startsWith(`${base}/`);
         return (
           <li key={item.href}>
             <Link

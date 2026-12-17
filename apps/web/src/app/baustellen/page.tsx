@@ -1,6 +1,5 @@
 import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { DataTable, SortTh, Td, Th } from "@/components/data-table";
 import { Page } from "@/components/page";
 import { Notice } from "@/components/ui";
@@ -34,7 +33,7 @@ export default async function SitesPage({
   const { ctx } = await requireUser();
   if (!can(ctx, "sites.view")) {
     return (
-      <Page title="Baustellen">
+      <Page title="Baustellen" back={{ href: "/", label: "Start" }}>
         <Notice tone="error">Dafür haben Sie keine Berechtigung.</Notice>
       </Page>
     );
@@ -60,10 +59,7 @@ export default async function SitesPage({
   const dirOf = (column: SiteSort) => (sort === column ? (descending ? "desc" : "asc") : null);
 
   return (
-    <Page title="Baustellen" wide>
-      <Link href="/" className="-mt-4 text-base text-sky-800 underline">
-        ← Zurück
-      </Link>
+    <Page title="Baustellen" back={{ href: "/", label: "Start" }} wide>
       <search>
         <form method="get" className="flex flex-col gap-3 lg:max-w-2xl">
           <label htmlFor="q" className="text-lg font-semibold">

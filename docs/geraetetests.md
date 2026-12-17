@@ -63,7 +63,7 @@ Diese Abläufe prüft die CI bei jedem Pull Request auf simuliertem Android (Chr
 3. Hinweis „2 Meldungen warten“ prüfen.
 4. App über „Zuletzt verwendet“ wegwischen (beenden). Handy neu starten.
 5. Flugmodus aus, App öffnen, „Meldungen“ öffnen und etwa 1 Minute offen lassen.
-6. Als `aoffice` (anderes Gerät oder Browser) „Alle Meldungen ansehen“.
+6. Als `aoffice` (anderes Gerät oder Browser) auf der Startseite „Meldungen“ öffnen (führt direkt zur Liste).
 
 **Erwartet:** Nach dem Neustart sind beide Meldungen noch da und werden ohne weiteres Zutun gesendet. Im Büro erscheint jede Meldung **genau einmal**, das Foto ist zu sehen. Auf dem Handy verschwindet der Hinweis.
 

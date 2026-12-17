@@ -1,7 +1,7 @@
+import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { LiveRefresh } from "@/components/live-refresh";
-import { Page } from "@/components/page";
+import { NoAccess, Page } from "@/components/page";
 import {
   DriverForm,
   RemoveDriverButton,
@@ -11,23 +11,21 @@ import { LICENSE_CLASSES, MODULE_ID } from "@/modules/license-check/domain";
 import { managementData } from "@/modules/license-check/service";
 import { db } from "@/server/db";
 import { requireModule } from "@/server/modules";
-import { requirePermission } from "@/server/session";
+import { requireUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Fahrer und Einstellungen – MalerHub" };
 
 export default async function DriversPage() {
-  const { ctx } = await requirePermission("license.manage");
+  const { ctx } = await requireUser();
+  if (!can(ctx, "license.manage")) return <NoAccess title="Fahrer und Einstellungen" />;
   await requireModule(ctx, MODULE_ID);
   const { people, drivers, settings } = await managementData(db(), ctx);
   const nameOf = new Map(people.map((p) => [p.id, p.displayName]));
   const driverIds = new Set(drivers.map((d) => d.userId));
 
   return (
-    <Page title="Fahrer und Einstellungen">
+    <Page title="Fahrer und Einstellungen" back={{ href: "/fuehrerschein", label: "Führerscheinkontrolle" }}>
       <LiveRefresh topics={["license-check"]} />
-      <Link href="/fuehrerschein" className="-mt-4 text-base text-sky-800 underline">
-        ← Zurück
-      </Link>
       <section className="flex flex-col gap-3">
         <h2 className="text-2xl font-bold">Wer darf fahren?</h2>
         {drivers.length === 0 && <p className="text-lg">Noch niemand eingetragen.</p>}

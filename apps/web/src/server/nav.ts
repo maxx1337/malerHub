@@ -1,7 +1,7 @@
 import "server-only";
 import { can } from "@malerhub/auth";
 import type { TenantContext } from "@malerhub/db";
-import { MODULES } from "@/modules/registry";
+import { MODULES, moduleEntry } from "@/modules/registry";
 import { tenantModules } from "./modules";
 
 export interface NavItem {
@@ -10,6 +10,8 @@ export interface NavItem {
   label: string;
   /** Kürzerer Text für die Seitenleiste am großen Bildschirm. */
   short?: string;
+  /** Pfad, unter dem der Eintrag als aktuelle Seite gilt (Standard: `href`). */
+  match?: string;
 }
 
 /** Bereiche, die diese Person sehen darf (Startseite und Seitenleiste). */
@@ -19,7 +21,7 @@ export async function navItems(ctx: TenantContext): Promise<NavItem[]> {
   if (can(ctx, "sites.view")) items.push({ href: "/baustellen", label: "Baustellen" });
   for (const m of MODULES) {
     if (enabled.includes(m.id) && (!m.permission || can(ctx, m.permission))) {
-      items.push({ href: m.href, label: m.name });
+      items.push({ href: moduleEntry(m, (p) => can(ctx, p)), label: m.name, short: m.short, match: m.href });
     }
   }
   if (can(ctx, "users.view")) items.push({ href: "/team", label: "Team und Einladungen", short: "Team" });

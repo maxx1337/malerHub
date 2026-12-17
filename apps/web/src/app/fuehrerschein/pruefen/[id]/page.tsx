@@ -1,14 +1,14 @@
+import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { z } from "zod";
-import { Page } from "@/components/page";
+import { NoAccess, Page } from "@/components/page";
 import { ApproveForm, RejectForm } from "@/modules/license-check/components/review-forms";
 import { LICENSE_CLASSES, MODULE_ID, today } from "@/modules/license-check/domain";
 import { reviewData } from "@/modules/license-check/service";
 import { db } from "@/server/db";
 import { requireModule } from "@/server/modules";
-import { requirePermission } from "@/server/session";
+import { requireUser } from "@/server/session";
 import { signedUrlKey } from "@/server/storage";
 import { signPath } from "@/server/storage/signed-url";
 
@@ -17,7 +17,8 @@ export const metadata: Metadata = { title: "Führerschein prüfen – MalerHub" 
 const SIDE_LABEL = { front: "Vorderseite", back: "Rückseite" } as const;
 
 export default async function ReviewPage({ params }: { params: Promise<{ id: string }> }) {
-  const { ctx, displayName } = await requirePermission("license.review");
+  const { ctx, displayName } = await requireUser();
+  if (!can(ctx, "license.review")) return <NoAccess title="Führerschein prüfen" />;
   await requireModule(ctx, MODULE_ID);
   const { id } = await params;
   if (!z.uuid().safeParse(id).success) notFound();
@@ -26,10 +27,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
   const key = signedUrlKey();
 
   return (
-    <Page title="Führerschein prüfen">
-      <Link href="/fuehrerschein/uebersicht" className="-mt-4 text-base text-sky-800 underline">
-        ← Zurück
-      </Link>
+    <Page title="Führerschein prüfen" back={{ href: "/fuehrerschein", label: "Führerscheinkontrolle" }}>
       <p className="text-xl">
         <strong>{data.displayName}</strong> · nötige Klassen: {data.requiredClasses.join(", ")}
       </p>
