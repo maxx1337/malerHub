@@ -48,7 +48,7 @@ export default async function ImportsPage() {
 
   return (
     <Page title="WinWorker-Importe" back={{ href: "/", label: "Start" }}>
-      <p className="text-base text-neutral-700">
+      <p className="text-base text-muted">
         Ist ein neuer Stand aus WinWorker viel kleiner als der bisherige, wird er zurückgehalten. Bitte prüfen
         Sie im Büro, ob das stimmt (z. B. viele Kunden gelöscht), und entscheiden Sie dann.
       </p>
@@ -57,15 +57,15 @@ export default async function ImportsPage() {
           const current = runs.find((r) => r.entity === entity && r.status === "complete");
           const held = runs.find((r) => r.entity === entity && r.status === "held");
           return (
-            <li key={entity} className="rounded-xl border-2 border-neutral-200 p-4">
+            <li key={entity} className="rounded-xl border-2 border-line p-4">
               <h2 className="text-lg font-semibold">{ENTITY_LABELS[entity]}</h2>
-              <p className="text-base text-neutral-700">
+              <p className="text-base text-muted">
                 {current
                   ? `Aktueller Stand: ${current.rowCount} Einträge vom ${formatTime(current.completedAt)} Uhr`
                   : "Noch kein Stand übernommen."}
               </p>
               {current && (entity === "customers" || entity === "sites") && (
-                <p className="text-base text-neutral-700">
+                <p className="text-base text-muted">
                   {current.appliedAt
                     ? `In die App übernommen am ${formatTime(current.appliedAt)} Uhr.`
                     : "Wird in Kürze in die App übernommen."}

@@ -113,7 +113,7 @@ export default async function AuditPage({
 
   return (
     <Page title="Protokoll" back={{ href: "/", label: "Start" }} wide>
-      <p className="text-base text-neutral-700">
+      <p className="text-base text-muted">
         Wer hat wann sensible Daten angesehen oder geändert. Nur für Admins sichtbar, ohne Inhalte.
       </p>
       <search className="hidden lg:block">
@@ -123,7 +123,7 @@ export default async function AuditPage({
             <select
               name="aktion"
               defaultValue={action ?? ""}
-              className="min-h-12 rounded-xl border-2 border-neutral-300 bg-white px-3 text-base font-normal"
+              className="min-h-12 rounded-xl border-2 border-line-strong bg-surface px-3 text-base font-normal"
             >
               <option value="">Alle</option>
               {Object.entries(ACTIONS).map(([key, label]) => (
@@ -138,7 +138,7 @@ export default async function AuditPage({
             <select
               name="bereich"
               defaultValue={entity ?? ""}
-              className="min-h-12 rounded-xl border-2 border-neutral-300 bg-white px-3 text-base font-normal"
+              className="min-h-12 rounded-xl border-2 border-line-strong bg-surface px-3 text-base font-normal"
             >
               <option value="">Alle</option>
               {Object.entries(ENTITIES).map(([key, label]) => (
@@ -150,14 +150,14 @@ export default async function AuditPage({
           </label>
           <button
             type="submit"
-            className="min-h-12 rounded-xl bg-sky-800 px-5 text-base font-semibold text-white hover:bg-sky-900"
+            className="min-h-12 rounded-xl bg-accent px-5 text-base font-semibold text-on-accent hover:bg-accent-hover"
           >
             Filtern
           </button>
           {(action || entity) && (
             <Link
               href="/verwaltung/protokoll"
-              className="flex min-h-12 items-center text-base text-sky-800 underline"
+              className="flex min-h-12 items-center text-base text-accent underline"
             >
               Filter zurücksetzen
             </Link>
@@ -167,8 +167,8 @@ export default async function AuditPage({
       {rows.length === 0 && <Notice>Keine Einträge.</Notice>}
       <ol className="flex flex-col gap-2 lg:hidden">
         {rows.slice(0, PAGE_SIZE).map((r) => (
-          <li key={r.id} className="rounded-xl border-2 border-neutral-200 p-3">
-            <p className="text-base text-neutral-700">{formatTime(r.occurredAt)}</p>
+          <li key={r.id} className="rounded-xl border-2 border-line p-3">
+            <p className="text-base text-muted">{formatTime(r.occurredAt)}</p>
             <p className="text-lg">
               <strong>{r.actorName ?? (r.byOperator ? "Betreiber" : "Gelöschte Person oder System")}</strong>:{" "}
               {ENTITIES[r.entityType] ?? r.entityType}
@@ -209,7 +209,7 @@ export default async function AuditPage({
         {page > 1 && (
           <Link
             href={pageHref(page - 1)}
-            className="flex min-h-14 flex-1 items-center justify-center rounded-xl border-2 border-neutral-300 text-lg font-semibold"
+            className="flex min-h-14 flex-1 items-center justify-center rounded-xl border-2 border-line-strong text-lg font-semibold"
           >
             Neuere
           </Link>
@@ -217,7 +217,7 @@ export default async function AuditPage({
         {hasMore && (
           <Link
             href={pageHref(page + 1)}
-            className="flex min-h-14 flex-1 items-center justify-center rounded-xl border-2 border-neutral-300 text-lg font-semibold"
+            className="flex min-h-14 flex-1 items-center justify-center rounded-xl border-2 border-line-strong text-lg font-semibold"
           >
             Ältere
           </Link>

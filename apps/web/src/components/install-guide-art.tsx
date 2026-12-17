@@ -14,7 +14,7 @@ function Scene({ label, children }: { label: string; children: React.ReactNode }
       viewBox="0 0 240 150"
       role="img"
       aria-label={label}
-      className="h-auto w-full max-w-xs rounded-xl border-2 border-neutral-200 bg-neutral-100"
+      className="h-auto w-full max-w-xs rounded-xl border-2 border-line bg-surface-2"
     >
       <title>{label}</title>
       {children}

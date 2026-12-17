@@ -29,7 +29,7 @@ Vor dem Bauen festhalten (in der Antwort oder im PR-Text, nicht als neue Datei):
 - **Hauptaufgabe** in einem Satz, aus Sicht der Person ("Foto vom Schaden schicken").
 - **Zustände**, die diese Seite wirklich hat.
 - **Der übliche Einheitsentwurf** dieser Seitenart (z. B. "Kachel-Dashboard mit 4 Kennzahlen") und was diese Seite stattdessen zeigt. Bei MalerHub gilt außerdem: keine Auswertungen pro Person, keine Ranglisten, keine Bewegungsdaten.
-- **System:** Akzentfarbe, Radius-Skala, Icon-Familie, Schriftgrößen. Stand heute aus [ui.tsx](../../../apps/web/src/components/ui.tsx): Akzent `sky-800`, Radius `rounded-xl` (12 px) plus `rounded-full` für runde Elemente, Grundschrift 1.125rem, Buttons `min-h-14`. Ändern sich die Tokens, diese Zeile anpassen. Semantische Farben (Fehler rot, Erfolg grün, Hinweis sky) sind keine zweite Akzentfarbe.
+- **System:** Tokens aus [docs/design.md](../../../docs/design.md): Akzent `accent` (Petrol), Flächen `bg`/`surface`/`surface-2`, Text `fg`/`muted`, Radius `rounded-xl` (12 px) plus 8 px und `rounded-full`, Grundschrift 1.125rem, Hauptknöpfe `min-h-14`, Icons `lucide-react`. Keine Tailwind-Palettenklassen. Semantische Farben (`danger`, `success`, `warning`) sind keine zweite Akzentfarbe.
 
 ## 2. Gegen den Einheitslook
 
@@ -82,7 +82,7 @@ Code lesen ist keine Sichtprüfung. Keine Punktzahlen vergeben.
 node .claude/skills/ui-feinschliff/scripts/count-finish.mjs --radius 12,9999 apps/web/src/app/baustellen/page.tsx
 ```
 
-Prüft nur Quelltext, ohne Netz und ohne Abhängigkeiten: tote Bedienelemente (`href="#"`, leere `onClick`), fehlende Lade-/Leer-/Fehlerzustände bei Datenabruf, Emojis in Bedienelementen, Verläufe/Glas/Glitzer, mehrere Beschriftungen für dieselbe Absicht (deutsch und englisch), Radien außerhalb der Skala, Zahl der Akzentfarben. `info` ist ein Hinweis, `warning` und `error` werden behoben oder im Vertrag begründet. Tailwind-Palettenklassen (`bg-sky-800`) zählt es als "raw colour": das ist bei uns erlaubt, solange es keine Design-Tokens gibt.
+Prüft nur Quelltext, ohne Netz und ohne Abhängigkeiten: tote Bedienelemente (`href="#"`, leere `onClick`), fehlende Lade-/Leer-/Fehlerzustände bei Datenabruf, Emojis in Bedienelementen, Verläufe/Glas/Glitzer, mehrere Beschriftungen für dieselbe Absicht (deutsch und englisch), Radien außerhalb der Skala, Zahl der Akzentfarben. `info` ist ein Hinweis, `warning` und `error` werden behoben oder im Vertrag begründet. Tailwind-Palettenklassen (`bg-sky-800`) zählt es als "raw colour": seit den Design-Tokens (docs/design.md) nicht mehr erlaubt, Tokens nutzen.
 
 ## Optional: UIZZE-Referenzen
 

@@ -18,7 +18,7 @@ export function SidebarLinks({ items }: { items: { href: string; label: string; 
               aria-current={active ? "page" : undefined}
               className={cn(
                 "flex min-h-12 items-center rounded-lg px-4 text-base font-semibold",
-                active ? "bg-sky-800 text-white" : "text-neutral-900 hover:bg-neutral-200",
+                active ? "bg-accent text-on-accent" : "text-fg hover:bg-line",
               )}
             >
               {item.label}

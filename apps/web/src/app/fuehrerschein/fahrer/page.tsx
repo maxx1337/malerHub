@@ -31,9 +31,9 @@ export default async function DriversPage() {
         {drivers.length === 0 && <p className="text-lg">Noch niemand eingetragen.</p>}
         <ul className="flex flex-col gap-3" aria-label="Fahrer">
           {drivers.map((d) => (
-            <li key={d.userId} className="flex flex-col gap-2 rounded-xl border-2 border-neutral-200 p-4">
+            <li key={d.userId} className="flex flex-col gap-2 rounded-xl border-2 border-line p-4">
               <span className="text-lg font-semibold">{nameOf.get(d.userId) ?? "Gesperrte Person"}</span>
-              <span className="text-base text-neutral-700">Klassen: {d.requiredClasses.join(", ")}</span>
+              <span className="text-base text-muted">Klassen: {d.requiredClasses.join(", ")}</span>
               <RemoveDriverButton userId={d.userId} name={nameOf.get(d.userId) ?? ""} />
             </li>
           ))}

@@ -16,10 +16,10 @@ async function Sidebar() {
     match: i.match,
   }));
   return (
-    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-4 overflow-y-auto border-r-2 border-neutral-200 bg-neutral-50 p-4 lg:flex">
+    <aside className="sticky top-0 hidden h-dvh w-64 shrink-0 flex-col gap-4 overflow-y-auto border-r-2 border-line bg-surface-2 p-4 lg:flex">
       <div>
         <p className="text-xl font-bold">MalerHub</p>
-        <p className="text-base text-neutral-700">{user.displayName}</p>
+        <p className="text-base text-muted">{user.displayName}</p>
       </div>
       <nav aria-label="Bereiche" className="flex flex-col gap-1">
         <SidebarLinks items={[{ href: "/", label: "Start" }, ...items]} />
@@ -36,7 +36,7 @@ export function BackLink({ href, children }: { href: string; children: React.Rea
   return (
     <Link
       href={href}
-      className="-ml-2 flex min-h-12 w-fit items-center gap-1 rounded-xl px-2 text-lg font-semibold text-sky-800 hover:bg-sky-50 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-sky-700"
+      className="-ml-2 flex min-h-12 w-fit items-center gap-1 rounded-xl px-2 text-lg font-semibold text-accent hover:bg-accent-subtle focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
     >
       <svg
         aria-hidden="true"

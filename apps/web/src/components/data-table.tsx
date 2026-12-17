@@ -8,7 +8,7 @@ import { cn } from "@/lib/utils";
  */
 export function DataTable({ label, className, ...props }: ComponentProps<"table"> & { label: string }) {
   return (
-    <div className="hidden overflow-x-auto rounded-xl border-2 border-neutral-200 lg:block">
+    <div className="hidden overflow-x-auto rounded-xl border-2 border-line lg:block">
       <table
         aria-label={label}
         className={cn("w-full border-collapse text-left text-base", className)}
@@ -23,7 +23,7 @@ export function Th({ className, ...props }: ComponentProps<"th">) {
     <th
       scope="col"
       className={cn(
-        "whitespace-nowrap border-b-2 border-neutral-200 bg-neutral-50 px-4 py-3 font-semibold",
+        "whitespace-nowrap border-b-2 border-line bg-surface-2 px-4 py-3 font-semibold",
         className,
       )}
       {...props}
@@ -45,14 +45,14 @@ export function SortTh({
     <th
       scope="col"
       aria-sort={direction === "asc" ? "ascending" : direction === "desc" ? "descending" : undefined}
-      className="whitespace-nowrap border-b-2 border-neutral-200 bg-neutral-50 font-semibold"
+      className="whitespace-nowrap border-b-2 border-line bg-surface-2 font-semibold"
     >
       <Link
         href={href}
-        className="flex min-h-12 items-center gap-1 px-4 hover:bg-neutral-100 focus-visible:outline-3 focus-visible:outline-sky-700"
+        className="flex min-h-12 items-center gap-1 px-4 hover:bg-surface-2 focus-visible:outline-3 focus-visible:outline-accent"
       >
         {label}
-        <span aria-hidden="true" className="text-neutral-600">
+        <span aria-hidden="true" className="text-muted">
           {direction === "asc" ? "▲" : direction === "desc" ? "▼" : ""}
         </span>
       </Link>
@@ -61,5 +61,5 @@ export function SortTh({
 }
 
 export function Td({ className, ...props }: ComponentProps<"td">) {
-  return <td className={cn("border-b border-neutral-200 px-4 py-3 align-top", className)} {...props} />;
+  return <td className={cn("border-b border-line px-4 py-3 align-top", className)} {...props} />;
 }

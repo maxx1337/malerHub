@@ -9,7 +9,7 @@ import { OUTBOX_CHANGED } from "@/lib/outbox/protocol";
 import { KIND_HINT, KIND_LABEL, MAX_TEXT_LENGTH, REPORT_KINDS, REPORT_UPLOAD_URL } from "../domain";
 
 const ARRIVED_TEXT = "Danke! Die Meldung ist angekommen.";
-const field = "min-h-14 w-full rounded-xl border-2 border-neutral-300 px-4 text-lg";
+const field = "min-h-14 w-full rounded-xl border-2 border-line-strong px-4 text-lg";
 
 /** Meldungen, die noch auf dem Handy liegen: wartend (ohne Netz) bzw. endgültig fehlgeschlagen. */
 async function outboxState(ownerId: string): Promise<{ pending: number; failed: number }> {
@@ -109,7 +109,7 @@ export function ReportForm({
         {REPORT_KINDS.map((k) => (
           <label
             key={k}
-            className={`flex min-h-16 cursor-pointer flex-col justify-center rounded-xl border-2 px-4 py-2 ${kind === k ? "border-sky-800 bg-sky-50" : "border-neutral-300"}`}
+            className={`flex min-h-16 cursor-pointer flex-col justify-center rounded-xl border-2 px-4 py-2 ${kind === k ? "border-accent bg-accent-subtle" : "border-line-strong"}`}
           >
             <span className="flex items-center gap-3 text-lg font-semibold">
               <input
@@ -118,18 +118,18 @@ export function ReportForm({
                 value={k}
                 checked={kind === k}
                 onChange={() => setKind(k)}
-                className="size-6 accent-sky-800"
+                className="size-6 accent-accent"
               />
               {KIND_LABEL[k]}
             </span>
-            <span className="pl-9 text-base text-neutral-700">{KIND_HINT[k]}</span>
+            <span className="pl-9 text-base text-muted">{KIND_HINT[k]}</span>
           </label>
         ))}
       </fieldset>
 
       <label className="flex flex-col gap-1">
         <span className="text-lg font-semibold">Baustelle</span>
-        <select value={siteId} onChange={(e) => setSiteId(e.target.value)} className={`${field} bg-white`}>
+        <select value={siteId} onChange={(e) => setSiteId(e.target.value)} className={`${field} bg-surface`}>
           <option value="">Keine Baustelle (z. B. Lager, Fahrzeug)</option>
           {sites.map((s) => (
             <option key={s.id} value={s.id}>
@@ -147,9 +147,9 @@ export function ReportForm({
           maxLength={MAX_TEXT_LENGTH}
           rows={4}
           required
-          className="w-full rounded-xl border-2 border-neutral-300 p-4 text-lg"
+          className="w-full rounded-xl border-2 border-line-strong p-4 text-lg"
         />
-        <span className="text-base text-neutral-600">Bitte keine Namen von Kunden oder Kollegen.</span>
+        <span className="text-base text-muted">Bitte keine Namen von Kunden oder Kollegen.</span>
       </label>
 
       <section className="flex flex-col gap-3" aria-label="Foto">

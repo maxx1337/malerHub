@@ -16,20 +16,20 @@ export function ReportCard({
 }) {
   return (
     <li
-      className={`flex flex-col gap-2 rounded-xl border-2 p-4 ${report.status === "open" ? "border-neutral-200" : "border-neutral-200 bg-neutral-100"}`}
+      className={`flex flex-col gap-2 rounded-xl border-2 p-4 ${report.status === "open" ? "border-line" : "border-line bg-surface-2"}`}
     >
       <p className="flex flex-wrap items-center justify-between gap-2">
-        <span className="rounded-lg bg-sky-100 px-2 py-1 text-base font-semibold text-sky-950">
+        <span className="rounded-lg bg-accent-subtle px-2 py-1 text-base font-semibold text-fg">
           {KIND_LABEL[report.kind]}
         </span>
-        <span className="text-base text-neutral-700">{formatDateTime(report.createdAt)}</span>
+        <span className="text-base text-muted">{formatDateTime(report.createdAt)}</span>
       </p>
-      <p className="text-base font-semibold text-neutral-700">
+      <p className="text-base font-semibold text-muted">
         {report.site ? `Baustelle ${report.site.number} – ${report.site.name}` : "Ohne Baustelle"}
       </p>
       <p className="whitespace-pre-line text-lg">{report.text}</p>
       {reporterName !== undefined && (
-        <p className="text-base text-neutral-700">Gemeldet von: {reporterName ?? "(gelöscht)"}</p>
+        <p className="text-base text-muted">Gemeldet von: {reporterName ?? "(gelöscht)"}</p>
       )}
       {photoUrl && (
         // Bewusst nicht „lazy“: Die URL gilt nur 120 s, später nachgeladene Bilder wären abgelaufen.
@@ -37,7 +37,7 @@ export function ReportCard({
         <img
           src={photoUrl}
           alt={`Foto zur Meldung: ${KIND_LABEL[report.kind]}`}
-          className="w-full rounded-xl border-2 border-neutral-200"
+          className="w-full rounded-xl border-2 border-line"
         />
       )}
       <p className="text-base font-semibold">

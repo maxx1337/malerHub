@@ -21,7 +21,7 @@
  * Uploads ohne Netz übernimmt die Outbox in der Seite (IndexedDB), nicht der Service Worker.
  * Bei Änderungen an dieser Datei VERSION erhöhen.
  */
-const VERSION = "3";
+const VERSION = "4";
 const STATIC_CACHE = `malerhub-static-v${VERSION}`;
 const REPORT_CACHE = `malerhub-report-v${VERSION}`;
 const OFFLINE_URL = "/offline.html";
@@ -225,7 +225,8 @@ sw.addEventListener("push", (event) => {
       sw.registration.showNotification(msg.title, {
         body: msg.body,
         icon: "/icons/icon-192.png",
-        badge: "/icons/icon-192.png",
+        // Einfarbige Form für die Android-Statusleiste (sonst weißes Quadrat).
+        badge: "/icons/badge-96.png",
         lang: "de",
         // Gleiche Seite ersetzt die ältere Benachrichtigung, statt zu stapeln.
         tag: msg.url,

@@ -3,7 +3,7 @@ import { useActionState } from "react";
 import { Button, Notice } from "@/components/ui";
 import type { OperatorResult } from "./actions";
 
-export const field = "min-h-14 w-full rounded-xl border-2 border-neutral-300 px-4 text-lg";
+export const field = "min-h-14 w-full rounded-xl border-2 border-line-strong px-4 text-lg";
 
 /** Formular der Betreiber-Oberfläche: zeigt Ergebnis und ggf. einmalig ein Geheimnis (Schlüssel/Link). */
 export function OperatorForm({
@@ -28,7 +28,7 @@ export function OperatorForm({
         <Notice tone={state.ok ? "success" : "error"}>
           <p>{state.message}</p>
           {state.ok && state.secret && (
-            <code className="mt-2 block break-all rounded-lg bg-white p-3 text-base select-all" data-secret>
+            <code className="mt-2 block break-all rounded-lg bg-surface p-3 text-base select-all" data-secret>
               {state.secret}
             </code>
           )}
@@ -47,7 +47,7 @@ export function Field({
     <label className="flex flex-col gap-1">
       <span className="font-semibold">{label}</span>
       <input autoComplete="off" className={field} {...props} />
-      {hint && <span className="text-base text-neutral-700">{hint}</span>}
+      {hint && <span className="text-base text-muted">{hint}</span>}
     </label>
   );
 }

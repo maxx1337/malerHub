@@ -38,10 +38,10 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
         es nicht.
       </p>
       <PasskeyLogin />
-      <p className="text-base text-neutral-700">
+      <p className="text-base text-muted">
         Noch kein Zugang oder neues Handy? Bitte im Büro nach einem Einladungslink fragen.
       </p>
-      <details className="rounded-xl border-2 border-neutral-200 p-4" open={Boolean(tenantSlug)}>
+      <details className="rounded-xl border-2 border-line p-4" open={Boolean(tenantSlug)}>
         <summary className="min-h-10 cursor-pointer text-lg font-semibold">
           Anmelden mit Microsoft-Konto
         </summary>

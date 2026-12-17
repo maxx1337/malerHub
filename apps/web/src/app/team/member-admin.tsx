@@ -3,7 +3,7 @@ import { useState, useTransition } from "react";
 import { Button, Notice } from "@/components/ui";
 import { type ActionResult, changeRoleAction, deleteUserAction, setStatusAction } from "./actions";
 
-const field = "min-h-14 w-full rounded-xl border-2 border-neutral-300 px-4 text-lg";
+const field = "min-h-14 w-full rounded-xl border-2 border-line-strong px-4 text-lg";
 
 /** Rolle ändern, sperren/entsperren, löschen – aufgeklappt, damit die Liste übersichtlich bleibt. */
 export function MemberAdmin({
@@ -35,7 +35,7 @@ export function MemberAdmin({
   };
 
   return (
-    <details className="mt-3 rounded-xl bg-neutral-50 p-3">
+    <details className="mt-3 rounded-xl bg-surface-2 p-3">
       <summary className="min-h-12 cursor-pointer content-center text-lg font-semibold">
         Rolle und Sperre ändern
       </summary>

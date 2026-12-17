@@ -102,7 +102,7 @@ export function InviteSetup() {
         {busy ? "Bitte am Handy bestätigen …" : "Zugang einrichten"}
       </Button>
       {error && <Notice tone="error">{error}</Notice>}
-      <p className="text-base text-neutral-700">
+      <p className="text-base text-muted">
         Klappt es nicht? Öffnen Sie den Link im normalen Browser (in WhatsApp: ⋮ bzw. Teilen → „Im Browser
         öffnen“).
       </p>

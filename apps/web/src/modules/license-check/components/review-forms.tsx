@@ -3,7 +3,7 @@ import { useActionState, useState } from "react";
 import { type ActionState, approveAction, rejectAction } from "@/app/fuehrerschein/actions";
 import { Button, Notice } from "@/components/ui";
 
-const field = "min-h-14 w-full rounded-xl border-2 border-neutral-300 px-4 text-lg";
+const field = "min-h-14 w-full rounded-xl border-2 border-line-strong px-4 text-lg";
 
 /** Bestätigen: Klassen, Ablaufdatum, Prüfdatum; Prüfer ist die angemeldete Person. */
 export function ApproveForm({
@@ -22,17 +22,14 @@ export function ApproveForm({
   const [state, action, pending] = useActionState<ActionState, FormData>(approveAction, null);
   const [unlimited, setUnlimited] = useState(false);
   return (
-    <form action={action} className="flex flex-col gap-4 rounded-xl border-2 border-green-300 p-4">
+    <form action={action} className="flex flex-col gap-4 rounded-xl border-2 border-success/50 p-4">
       <h2 className="text-2xl font-bold">Bestätigen</h2>
       <input type="hidden" name="checkId" value={checkId} />
       <fieldset className="flex flex-col gap-2">
         <legend className="mb-1 font-semibold">Klassen laut Führerschein</legend>
         <div className="grid grid-cols-4 gap-2">
           {classes.map((c) => (
-            <label
-              key={c}
-              className="flex min-h-12 items-center gap-2 rounded-lg border-2 border-neutral-200 px-2"
-            >
+            <label key={c} className="flex min-h-12 items-center gap-2 rounded-lg border-2 border-line px-2">
               <input
                 type="checkbox"
                 name="licenseClasses"
@@ -69,7 +66,7 @@ export function ApproveForm({
         <span className="font-semibold">Prüfdatum</span>
         <input name="checkedOn" type="date" defaultValue={today} max={today} required className={field} />
       </label>
-      <p className="text-base text-neutral-700">
+      <p className="text-base text-muted">
         Prüfer: {reviewerName}. Nach dem Bestätigen werden die Fotos gelöscht.
       </p>
       <Button type="submit" disabled={pending}>
@@ -84,7 +81,7 @@ export function ApproveForm({
 export function RejectForm({ checkId }: { checkId: string }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(rejectAction, null);
   return (
-    <form action={action} className="flex flex-col gap-4 rounded-xl border-2 border-red-200 p-4">
+    <form action={action} className="flex flex-col gap-4 rounded-xl border-2 border-danger/40 p-4">
       <h2 className="text-2xl font-bold">Ablehnen</h2>
       <input type="hidden" name="checkId" value={checkId} />
       <label className="flex flex-col gap-1">

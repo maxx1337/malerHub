@@ -64,7 +64,7 @@ function InviteShare({ invite, displayName }: { invite: InviteResult; displayNam
     timeStyle: "short",
   });
   return (
-    <div className="flex flex-col gap-3 rounded-xl bg-neutral-50 p-3">
+    <div className="flex flex-col gap-3 rounded-xl bg-surface-2 p-3">
       <p className="text-base">
         Einladung für <strong>{displayName}</strong>, gültig bis {until} Uhr, nur einmal nutzbar. QR-Code mit
         der Handy-Kamera scannen oder Link per WhatsApp schicken.
@@ -73,7 +73,7 @@ function InviteShare({ invite, displayName }: { invite: InviteResult; displayNam
       <img
         src={`data:image/svg+xml;utf8,${encodeURIComponent(invite.qrSvg)}`}
         alt="QR-Code mit dem Einladungslink"
-        className="mx-auto aspect-square w-64 bg-white"
+        className="mx-auto aspect-square w-64 bg-surface"
       />
       <LinkButton
         href={`https://wa.me/?text=${encodeURIComponent(shareText(invite.url))}`}
@@ -96,7 +96,7 @@ function InviteShare({ invite, displayName }: { invite: InviteResult; displayNam
         value={invite.url}
         aria-label="Einladungslink"
         data-testid="invite-url"
-        className="w-full rounded-lg border border-neutral-300 px-3 py-2 text-sm"
+        className="w-full rounded-lg border border-line-strong px-3 py-2 text-sm"
         onFocus={(e) => e.currentTarget.select()}
       />
     </div>
