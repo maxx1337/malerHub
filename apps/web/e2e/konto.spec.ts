@@ -50,6 +50,17 @@ test("Mein Konto: Darstellung wählen, eigene Daten sehen, andere Geräte abmeld
   await page.reload();
   await expect(sessions.getByRole("listitem")).toHaveCount(1);
 
+  // Benachrichtigungen je Thema: Baustelle sieht keine Büro-Themen; Abschalten bleibt gespeichert.
+  await expect(page.getByRole("switch", { name: /Neue Meldungen von der Baustelle/ })).toHaveCount(0);
+  const topic = page.getByRole("switch", { name: /Neue Aushänge/ });
+  await expect(topic).toBeChecked();
+  await Promise.all([saved(), topic.uncheck()]);
+  await page.reload();
+  await expect(topic).not.toBeChecked();
+  await Promise.all([saved(), topic.check()]);
+  await page.reload();
+  await expect(topic).toBeChecked();
+
   // Meine Daten als Datei: nur eigene, ohne Namen im Dateinamen.
   const [download] = await Promise.all([
     page.waitForEvent("download"),

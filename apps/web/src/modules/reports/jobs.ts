@@ -7,6 +7,7 @@ import type { PushSender } from "@/server/push-delivery";
 import type { FileStorage } from "@/server/storage/types";
 import { MODULE_ID as ANNOUNCEMENTS_MODULE } from "../announcements/domain";
 import { badgeCounts } from "../badge-counts";
+import { withoutMuted } from "../push-mutes";
 import { deleteDoneBefore, MODULE_ID } from "./domain";
 import { storagePrefix } from "./service";
 
@@ -142,23 +143,31 @@ async function sendPush(
 ): Promise<number> {
   let pushed = 0;
   const countFor = (userId: string) => claimed.filter((r) => r.createdBy !== userId).length;
-  const targetPeople = recipients.filter((r) => countFor(r.id) > 0);
-  const targets = targetPeople.map((r) => r.id);
+  const candidates = recipients.filter((r) => countFor(r.id) > 0);
   const { subs, badges } =
-    targets.length === 0
+    candidates.length === 0
       ? { subs: [], badges: new Map<string, number>() }
-      : await jobs.withTenant(tenantId, async (tx) => ({
-          subs: await tx
-            .select({
-              userId: pushSubscriptions.userId,
-              endpoint: pushSubscriptions.endpoint,
-              p256dh: pushSubscriptions.p256dh,
-              auth: pushSubscriptions.auth,
-            })
-            .from(pushSubscriptions)
-            .where(inArray(pushSubscriptions.userId, targets)),
-          badges: await badgeCounts(tx, targetPeople, modules),
-        }));
+      : await jobs.withTenant(tenantId, async (tx) => {
+          const targetPeople = await withoutMuted(tx, candidates, "reports-new");
+          if (targetPeople.length === 0) return { subs: [], badges: new Map<string, number>() };
+          return {
+            subs: await tx
+              .select({
+                userId: pushSubscriptions.userId,
+                endpoint: pushSubscriptions.endpoint,
+                p256dh: pushSubscriptions.p256dh,
+                auth: pushSubscriptions.auth,
+              })
+              .from(pushSubscriptions)
+              .where(
+                inArray(
+                  pushSubscriptions.userId,
+                  targetPeople.map((r) => r.id),
+                ),
+              ),
+            badges: await badgeCounts(tx, targetPeople, modules),
+          };
+        });
   // Je Anzahl und Zählerstand eine Nachricht (meist alle gleich).
   const groups = new Map<string, { count: number; badge: number; subs: typeof subs }>();
   for (const sub of subs) {
@@ -249,12 +258,13 @@ async function notifyDone(
       .returning({ createdBy: reports.createdBy });
     const ids = [...new Set(claimed.flatMap((r) => (r.createdBy ? [r.createdBy] : [])))];
     if (ids.length === 0 || !deps.push) return { claimed, subs: [], badges: new Map<string, number>() };
-    const people = (
+    const active = (
       await tx
         .select({ id: users.id, role: users.roleKey })
         .from(users)
         .where(and(inArray(users.id, ids), eq(users.status, "active")))
     ).flatMap((p) => (isRoleKey(p.role) ? [{ id: p.id, role: p.role }] : []));
+    const people = await withoutMuted(tx, active, "reports-done");
     if (people.length === 0) return { claimed, subs: [], badges: new Map<string, number>() };
     const subs = await tx
       .select({

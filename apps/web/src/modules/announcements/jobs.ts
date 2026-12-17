@@ -5,6 +5,7 @@ import type { PushMessage } from "@/lib/push/subscription";
 import type { JobsDatabase } from "@/server/db";
 import type { PushSender } from "@/server/push-delivery";
 import { badgeCounts } from "../badge-counts";
+import { withoutMuted } from "../push-mutes";
 import { MODULE_ID as REPORTS_MODULE } from "../reports/domain";
 import { unseenAnnouncementCounts } from "./badge";
 import { MODULE_ID } from "./domain";
@@ -85,7 +86,11 @@ async function notifyTenant(
       tx,
       people.map((p) => p.id),
     );
-    const targets = people.filter((p) => (unseen.get(p.id) ?? 0) > 0);
+    const targets = await withoutMuted(
+      tx,
+      people.filter((p) => (unseen.get(p.id) ?? 0) > 0),
+      "announcements",
+    );
     if (targets.length === 0) return { claimed, subs: [], badges: new Map<string, number>() };
     const subs = await tx
       .select({

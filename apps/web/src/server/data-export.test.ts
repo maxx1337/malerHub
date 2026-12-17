@@ -10,6 +10,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { saveDriver } from "@/modules/license-check/service";
+import { setPushMute } from "@/modules/push-mutes";
 import { createReport } from "@/modules/reports/service";
 import { myDataExport } from "./data-export";
 
@@ -44,6 +45,8 @@ beforeAll(async () => {
   await saveDriver(t.app, ctx("aOffice"), { userId: SEED.users.aWorker1.id, requiredClasses: ["B", "BE"] });
   await report("aWorker1", "Abdeckfolie fehlt");
   await report("aWorker2", "Leiter kaputt");
+  await setPushMute(t.app, ctx("aWorker1"), "announcements", true);
+  await setPushMute(t.app, ctx("aWorker2"), "reports-done", true);
 });
 afterAll(async () => {
   await t?.close();
@@ -59,6 +62,7 @@ describe("myDataExport", () => {
       betrieb: SEED.tenants.a.name,
     });
     expect(data?.anmeldung.angemeldeteGeraete).toBe(1);
+    expect(data?.anmeldung.benachrichtigungenAus).toEqual(["announcements"]);
     expect(data?.fuehrerscheinkontrolle?.erforderlicheKlassen).toEqual(["B", "BE"]);
     expect(data?.fuehrerscheinkontrolle?.kontrollen).toEqual([expect.objectContaining({ status: "offen" })]);
     expect(data?.meldungen).toEqual([

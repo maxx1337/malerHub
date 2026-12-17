@@ -2,6 +2,7 @@
 import { revalidatePath } from "next/cache";
 import { cookies } from "next/headers";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
+import { isPushTopic, setPushMute } from "@/modules/push-mutes";
 import { signOutOtherSessions } from "@/server/account";
 import { db } from "@/server/db";
 import { requireUser } from "@/server/session";
@@ -21,4 +22,12 @@ export async function signOutOtherDevicesAction(): Promise<{ removed: number }> 
   const removed = await signOutOtherSessions(db(), ctx, sessionId);
   revalidatePath("/konto");
   return { removed };
+}
+
+/** Benachrichtigung zu einem Thema für sich selbst an- oder abschalten (alle eigenen Geräte). */
+export async function setPushTopicAction(topic: string, enabled: boolean): Promise<{ ok: boolean }> {
+  const { ctx } = await requireUser();
+  if (!isPushTopic(topic)) return { ok: false };
+  await setPushMute(db(), ctx, topic, !enabled);
+  return { ok: true };
 }

@@ -1,11 +1,15 @@
 import { Download } from "lucide-react";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
+import Link from "next/link";
 import { Page } from "@/components/page";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
+import { myPushMutes, pushTopicsFor } from "@/modules/push-mutes";
 import { myAccount } from "@/server/account";
 import { db } from "@/server/db";
+import { tenantModules } from "@/server/modules";
 import { requireUser } from "@/server/session";
+import { PushTopics } from "./push-topics";
 import { SignOutOthers } from "./sign-out-others";
 import { ThemePicker } from "./theme-picker";
 
@@ -19,7 +23,13 @@ const day = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeZone: "E
  */
 export default async function AccountPage() {
   const { ctx, sessionId } = await requireUser();
-  const [account, jar] = await Promise.all([myAccount(db(), ctx, sessionId), cookies()]);
+  const [account, jar, modules, muted] = await Promise.all([
+    myAccount(db(), ctx, sessionId),
+    cookies(),
+    tenantModules(ctx),
+    myPushMutes(db(), ctx),
+  ]);
+  const topics = pushTopicsFor(ctx, modules);
   if (!account) return null;
   const others = account.sessions.filter((s) => !s.current).length;
   return (
@@ -27,6 +37,20 @@ export default async function AccountPage() {
       <Section title="Darstellung">
         <ThemePicker initial={parseTheme(jar.get(THEME_COOKIE)?.value)} />
       </Section>
+
+      {topics.length > 0 && (
+        <Section title="Benachrichtigungen">
+          <PushTopics options={topics} muted={[...muted]} />
+          <p className="text-base text-muted">
+            Gilt für alle Ihre Geräte. Hinweise zur Führerscheinkontrolle kommen immer. Ob dieses Gerät
+            überhaupt Benachrichtigungen bekommt, stellen Sie unter{" "}
+            <Link href="/geraet" className="font-semibold text-accent underline">
+              Dieses Gerät
+            </Link>{" "}
+            ein.
+          </p>
+        </Section>
+      )}
 
       <Section title="Meine Daten">
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-lg">
