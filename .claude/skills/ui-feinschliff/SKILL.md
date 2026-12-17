@@ -15,7 +15,7 @@ Projektregeln gehen vor: [AGENTS.md](../../../AGENTS.md) (Deutsch, einfache Spra
 1. **Vertrag** aufschreiben (siehe unten), 5 Zeilen reichen.
 2. **Aufgabe zuerst:** Der erste Bildschirm zeigt ohne Klick, was hier zu tun ist, und die Hauptaktion. Nichts erfinden: keine Beispielkunden, Zahlen oder Funktionen, die es nicht gibt.
 3. **Alle Zustände bauen:** Laden, leer, Fehler, Erfolg, dazu offline/ausstehend (Outbox), wo es vorkommt. Zerstörende Aktionen erst zeigen, wenn sie gebraucht werden.
-4. **Zählen:** `node .claude/skills/ui-feinschliff/scripts/count-finish.mjs --radius 12,9999 <geänderte Dateien>`. Ein Fehler im Zählergebnis wird behoben, nicht diskutiert.
+4. **Zählen:** `node .claude/skills/ui-feinschliff/scripts/count-finish.mjs --radius 8,12,9999 <geänderte Dateien>` (Radien laut docs/design.md: 8, 12, voll). Ein Fehler im Zählergebnis wird behoben, nicht diskutiert.
 5. **Rendern und Kritik im getrennten Kontext**, höchstens drei Runden (siehe unten).
 6. **Übergabe ehrlich:** Route, Viewport, geprüfte Zustände, was offen ist.
 
@@ -36,7 +36,7 @@ Vor dem Bauen festhalten (in der Antwort oder im PR-Text, nicht als neue Datei):
 Standardverbote. Ausnahme nur mit Begründung im Vertrag.
 
 - Keine typischen KI-Effekte: lila/indigo Verläufe, Glas-Effekte auf jeder Karte, Glitzer, Konfetti.
-- **Eine** Akzentfarbe auf allen Seiten, eingesetzt für Hauptaktion, aktiven Zustand, Fortschritt. Grautöne aus einer Familie (im Projekt `neutral`).
+- **Eine** Akzentfarbe auf allen Seiten, eingesetzt für Hauptaktion, aktiven Zustand, Fortschritt. Grautöne nur aus den Tokens (`surface`, `surface-2`, `line`, `muted`).
 - **Eine** Radius-Skala, nie gemischt ohne Regel.
 - Keine Emojis als Icons in Buttons, Überschriften, Navigation.
 - **Eine** Beschriftung pro Absicht: nicht "Speichern" hier und "Übernehmen" dort. Bevorzugt kurze Verben in einfacher Sprache.
@@ -45,7 +45,9 @@ Standardverbote. Ausnahme nur mit Begründung im Vertrag.
 
 ## 3. Zustände vollständig
 
-- **Laden:** Skelett nur, wenn die endgültige Form bekannt ist, sonst ehrlicher Fortschritt im betroffenen Bereich. Vorhandene Inhalte bei Aktualisierung stehen lassen. Bildgrößen fest, damit nichts springt.
+Zuerst den Standard des Musters prüfen und vorhandene Bausteine nutzen ([docs/qualitaet.md](../../../docs/qualitaet.md)): `DataTable`, `PageSkeleton`, `buildTableReport`, `EmptyState`, `Notice`.
+
+- **Laden:** Seitenwechsel über `loading.tsx` mit `PageSkeleton` in der Form der Seite. Teilbereiche: Skelett nur, wenn die endgültige Form bekannt ist, sonst ehrlicher Fortschritt im betroffenen Bereich. Vorhandene Inhalte bei Aktualisierung stehen lassen. Bildgrößen fest, damit nichts springt.
 - **Leer:** erklärt, warum leer, und wie es sich füllt. Keine Schaltfläche anbieten, die in diesem Zustand nichts sinnvoll tut.
 - **Fehler:** am Ort des Problems, konkret, mit Weg zurück ("Erneut versuchen"). Eingaben bleiben erhalten.
 - **Offline/ausstehend (PWA):** Was in der Outbox wartet, ist als "wartet" sichtbar, nicht als erledigt. Erfolg erst nach Bestätigung des Servers melden.
@@ -71,7 +73,7 @@ Code lesen ist keine Sichtprüfung. Keine Punktzahlen vergeben.
 
 - `pnpm dev` starten und die Seite mit Playwright (Skill `webapp-testing`) oder Chrome DevTools MCP aufnehmen: **412×915** (Pixel 7, wie das E2E-Projekt `android`), **390×844** (iPhone), **1280×800** (Büro). Erst aufnehmen, wenn Schriften und Bilder geladen sind. Leere, halbgeladene oder falsche Aufnahmen verwerfen.
 - Zustände gezielt herstellen (leere Seed-Daten, Netzwerk offline, Server-Fehler), nicht nur den Erfolgsfall.
-- **Kritik im getrennten Kontext:** einen frischen Subagenten starten. Er bekommt Vertrag, Aufnahmen, Ausgabe von `count-finish.mjs` und die Liste schon behobener Punkte. Er prüft in dieser Reihenfolge und nennt **genau einen** Befund (oder "nichts Wesentliches"): Aufgabe sichtbar → Zustände → Vertrag eingehalten → Struktur → Feinheiten (Ausrichtung, Abschneiden bei 390 px, Kontrast, Fokus). Befund mit Ort, Beleg und kleinster Korrektur. Keine Wertung, kein Lob.
+- **Kritik im getrennten Kontext:** einen frischen Subagenten starten. Er bekommt Vertrag, Aufnahmen, Ausgabe von `count-finish.mjs`, den Musterabgleich mit der Prüffrage aus docs/qualitaet.md (Abschnitt 4) und die Liste schon behobener Punkte. Er prüft in dieser Reihenfolge und nennt **genau einen** Befund (oder "nichts Wesentliches"): Aufgabe sichtbar → Zustände → Vertrag eingehalten → Struktur → Feinheiten (Ausrichtung, Abschneiden bei 390 px, Kontrast, Fokus). Befund mit Ort, Beleg und kleinster Korrektur. Keine Wertung, kein Lob.
 - Diesen einen Punkt beheben, neu aufnehmen, nächste Runde. Schluss nach drei Runden oder bei "nichts Wesentliches". Die beste Fassung behalten, nicht zwingend die letzte.
 - Wer den Code geschrieben hat, bewertet nicht die eigene Aufnahme.
 - Aufnahmen nicht committen; sie enthalten nur Seed-Daten, trotzdem im Scratchpad bzw. `test-results/` lassen.
@@ -79,7 +81,7 @@ Code lesen ist keine Sichtprüfung. Keine Punktzahlen vergeben.
 ## 6. Zählskript
 
 ```bash
-node .claude/skills/ui-feinschliff/scripts/count-finish.mjs --radius 12,9999 apps/web/src/app/baustellen/page.tsx
+node .claude/skills/ui-feinschliff/scripts/count-finish.mjs --radius 8,12,9999 apps/web/src/app/baustellen/page.tsx
 ```
 
 Prüft nur Quelltext, ohne Netz und ohne Abhängigkeiten: tote Bedienelemente (`href="#"`, leere `onClick`), fehlende Lade-/Leer-/Fehlerzustände bei Datenabruf, Emojis in Bedienelementen, Verläufe/Glas/Glitzer, mehrere Beschriftungen für dieselbe Absicht (deutsch und englisch), Radien außerhalb der Skala, Zahl der Akzentfarben. `info` ist ein Hinweis, `warning` und `error` werden behoben oder im Vertrag begründet. Tailwind-Palettenklassen (`bg-sky-800`) zählt es als "raw colour": seit den Design-Tokens (docs/design.md) nicht mehr erlaubt, Tokens nutzen.

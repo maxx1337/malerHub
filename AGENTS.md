@@ -5,7 +5,7 @@ Regeln für alle, die hier entwickeln – Menschen und KI-Agenten ([AGENTS.md](h
 Mobile Web-App (PWA) für Handwerksbetriebe: Büro und Baustelle. Erster Pilot ist ein Malerbetrieb (~20 Mitarbeitende); später Lizenzierung an weitere Betriebe.
 **Mandantenfähig von Anfang an** (ein Tenant pro Betrieb). Keine betriebsspezifische Logik im Code – das gehört in Konfiguration/Daten, nie ins Repo.
 
-Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/security.md), [docs/operations.md](docs/operations.md), [docs/backup.md](docs/backup.md), [docs/privacy.md](docs/privacy.md), [docs/testing.md](docs/testing.md), [docs/design.md](docs/design.md), [docs/winworker-sync.md](docs/winworker-sync.md), offene Aufgaben in [docs/aufgaben.md](docs/aufgaben.md), Entscheidungen in [docs/adr/](docs/adr/README.md).
+Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/security.md), [docs/operations.md](docs/operations.md), [docs/backup.md](docs/backup.md), [docs/privacy.md](docs/privacy.md), [docs/testing.md](docs/testing.md), [docs/design.md](docs/design.md), [docs/qualitaet.md](docs/qualitaet.md), [docs/offline-und-dateien.md](docs/offline-und-dateien.md), [docs/winworker-sync.md](docs/winworker-sync.md), offene Aufgaben in [docs/aufgaben.md](docs/aufgaben.md), Ablauf mit Agenten in [docs/arbeitsablauf.md](docs/arbeitsablauf.md), Entscheidungen in [docs/adr/](docs/adr/README.md).
 
 ## Nicht verhandelbar
 
@@ -19,7 +19,7 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/s
 
 ## Stack
 
-- Next.js 16 (App Router) + TypeScript 6 strict · Tailwind 4 + shadcn/ui (mobile first)
+- Next.js 16 (App Router) + TypeScript 6 strict · Tailwind 4 (mobile first) · Base UI für Bedienmuster, shadcn/ui-Registry als Vorlage ([ADR 0030](docs/adr/0030-base-ui-und-shadcn.md)) · `lucide-react` · `pdf-lib`
 - PostgreSQL + Drizzle ORM (versionierte SQL-Migrationen)
 - Better Auth: Passkey + Einladungslink (QR/WhatsApp), kein Passwort ([ADR 0014](docs/adr/0014-anmeldung.md)); optional Microsoft/Entra pro Betrieb ([ADR 0015](docs/adr/0015-entra-pro-betrieb.md))
 - Hetzner Object Storage (S3, signierte URLs) · pg-boss · Web Push (VAPID) · Service Worker + Dexie (Outbox)
@@ -36,10 +36,14 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/s
 - **Mandantentrennung doppelt:** App-Autorisierung **und** Postgres-RLS. Jede Tabelle: `tenant_id`, `ENABLE`+`FORCE RLS`, Policies via `pgPolicy`. Ausnahmen ohne `tenant_id` nur für globale Tabellen ohne Mandantendaten (`roles`, `verifications` – letztere nur für `auth_service`; Betreiber-Konten `operators`, `operator_sessions`, `operator_passkeys` nur für `auth_service`/`operator_service`). App nutzt Rolle `app_user` (kein Superuser/BYPASSRLS).
 - **DB-Zugriff in der App nur so:** `db().withTenant({ tenantId, userId, role }, (tx) => …)` (setzt `SET LOCAL ROLE app_user` + `app.tenant_id`/`app.user_id`/`app.role`). Roher Zugriff ist in `apps/*` per Biome verboten. Ausnahme Anmeldeschicht: Better Auth nutzt Rolle `auth_service` über `@malerhub/db/auth` (nur `apps/web/src/server/db.ts`). Ausnahme Import-API: Rolle `import_service` über `@malerhub/db/import` (nur `server/db.ts`, dort `importDb()`). Ausnahme Hintergrund-Jobs: Rolle `job_service` (immer pro Mandant) und `job_queue` (pg-boss) über `@malerhub/db/jobs` (nur `server/db.ts`, dort `jobsDb()`/`newJobQueue()`). Ausnahme Betreiber-Oberfläche: Rolle `operator_service` über `@malerhub/db/operator` (nur `server/db.ts`, dort `operatorDb()`; Seiten unter `/betreiber` beginnen mit `requireOperator()`, nur auf dem Host von `OPERATOR_URL`, [ADR 0021](docs/adr/0021-betreiber-oberflaeche.md)).
 - **Eigene Adressen ([ADR 0022](docs/adr/0022-eigene-domains.md)):** Better Auth nur über `authForHost()` (`server/auth.ts`, eine Instanz je bestätigter Domain, Passkeys pro Domain). Links an Personen eines Betriebs mit `tenantAppUrl()`, nie direkt `APP_URL`.
-- **PWA ([ADR 0017](docs/adr/0017-pwa-offline-push.md)):** Service Worker `apps/web/public/sw.js` cacht nur statische Dateien (nie Seiten/Daten; einzige Ausnahme die Erfassungsseite `/meldungen/neu` ohne Serverdaten, [ADR 0026](docs/adr/0026-offline-erfassung.md); bei Änderung `VERSION` erhöhen und den E2E-Test `offline-erfassung.spec.ts` laufen lassen). **CSP:** Nonce pro Anfrage im Proxy (`src/proxy.ts`, `lib/csp.ts`), daher werden alle Seiten dynamisch gerendert (`connection()` im Root-Layout); kein `force-static`, kein `'unsafe-inline'` für Skripte. Fotos nur über `CameraCapture` (keine Galerie) und `enqueueUpload` (Outbox); Upload-Endpunkte prüfen `checkOutboxRequest`. Push-Texte ohne Personendaten.
+- **PWA ([ADR 0017](docs/adr/0017-pwa-offline-push.md)):** Service Worker `apps/web/public/sw.js` cacht nur statische Dateien (nie Seiten/Daten; einzige Ausnahme die Erfassungsseite `/meldungen/neu` ohne Serverdaten, [ADR 0026](docs/adr/0026-offline-erfassung.md); bei Änderung `VERSION` erhöhen und den E2E-Test `offline-erfassung.spec.ts` laufen lassen). **CSP:** Nonce pro Anfrage im Proxy (`src/proxy.ts`, `lib/csp.ts`), daher werden alle Seiten dynamisch gerendert (`connection()` im Root-Layout); kein `force-static`, kein `'unsafe-inline'` für Skripte. Führerscheinfotos nur über `CameraCapture` (Live-Aufnahme, keine Galerie); andere Fotos (z. B. Meldungen) dürfen auch aus Galerie oder Kamera-App kommen, werden aber immer auf dem Handy neu erzeugt (ohne EXIF/GPS). Alle Fotos über `enqueueUpload` (Outbox); Upload-Endpunkte prüfen `checkOutboxRequest`. Push-Texte ohne Personendaten. Offline nur neu erfassen, nicht bearbeiten; Offline-Bearbeitung erst nach ADR mit Konfliktregeln ([docs/offline-und-dateien.md](docs/offline-und-dateien.md)).
 - **Module & Jobs ([ADR 0019](docs/adr/0019-hintergrund-jobs.md)):** Registry `apps/web/src/modules/registry.ts`, Aktivierung pro Betrieb in `tenants.settings.modules`, Seiten prüfen `requireModule()`. pg-boss läuft im Next-Prozess (`JOBS_ENABLED`); Handler reine, idempotente Funktionen. Fotos über `fileStorage()` (`local`/`s3`), Anzeige nur per signierter URL; Upload-Endpunkte nutzen `readPhotoUpload`. Mail nur über `server/mail.ts` (`log` oder Standard-SMTP per Env, [ADR 0020](docs/adr/0020-mailversand-smtp.md)); Mail-Texte ohne Namen. Push an andere Personen nur aus Jobs.
 - **Autorisierung:** Seiten/Server Actions beginnen mit `requireUser()` bzw. `requirePermission("…")` (`apps/web/src/server/session.ts`); Rechte zentral in `packages/auth/src/permissions.ts`.
 - **Navigation:** Jede Seite mit Seitenrahmen setzt `back={{ href, label }}` am `Page` (Ziel im Text, Strukturtest `app/navigation.test.ts`). Ohne Recht `NoAccess` statt Fehler. Büro landet direkt in Listen (`entryFor` in der Modul-Registry).
+
+## Qualitätsstandard (gilt ungefragt)
+
+Aufgaben sagen, was gebraucht wird, nicht wie gut. Für jedes Element, das du baust oder anfasst: Muster bestimmen (Tabelle, Formular, Bericht/PDF, Suche, Dialog, Upload, …), den Standard etablierter Design-Systeme für Geschäftsanwendungen abrufen (Carbon, Fiori, Fluent 2, Polaris, GOV.UK; WCAG 2.2 AA), mit den Projektregeln abgleichen, Grundumfang mitbauen, Größeres vorschlagen. Erst vorhandene Bausteine (`DataTable`, `PageSkeleton` in `loading.tsx`, `buildTableReport`, `EmptyState`, `Notice`), dann installierte Bibliotheken, dann selbst bauen. Musterabgleich im PR-Text. Details und Bausteine: [docs/qualitaet.md](docs/qualitaet.md).
 
 ## Befehle
 
@@ -114,6 +118,7 @@ Lokal anmelden: bei laufendem `pnpm dev` z. B. `MIGRATION_DATABASE_URL=postgres:
 ## Definition of Done
 
 - [ ] `pnpm lint`, `pnpm typecheck`, `pnpm test` grün (E2E, wenn UI/Flows betroffen)
+- [ ] Musterabgleich im PR ([docs/qualitaet.md](docs/qualitaet.md)): Standard des Musters umgesetzt oder Weglassen begründet, Bausteine genutzt
 - [ ] Neue/geänderte Tabelle: RLS-Policies **und** RLS-Test (Tenant A ≠ B, Worker nur Eigenes)
 - [ ] `pnpm db:generate` erzeugt keine weitere Migration
 - [ ] Keine Secrets (auch nicht in Chat, PR-Texten, Test-Ausgaben), keine echten Daten, keine Personendaten in Logs

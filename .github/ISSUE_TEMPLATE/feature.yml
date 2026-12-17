@@ -1,0 +1,45 @@
+name: Neue Funktion
+description: Etwas soll möglich werden, das es noch nicht gibt.
+labels: []
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Kurz reicht. Wie gut es werden muss (sortieren, Ladeanzeige, PDF-Aufbau …), regelt docs/qualitaet.md.
+        Keine echten Kunden- oder Personendaten eintragen. Label `agent` setzen, wenn ein Agent es bearbeiten soll.
+  - type: dropdown
+    id: rolle
+    attributes:
+      label: Wer braucht es?
+      multiple: true
+      options: [Baustelle, Büro, Geschäftsführung, Admin]
+    validations:
+      required: true
+  - type: textarea
+    id: was
+    attributes:
+      label: Was soll möglich sein?
+      description: Ein Satz aus Sicht der Person, z. B. „Büro sieht alle offenen Meldungen einer Baustelle.“
+    validations:
+      required: true
+  - type: textarea
+    id: warum
+    attributes:
+      label: Warum? Was ist heute das Problem?
+  - type: textarea
+    id: fertig
+    attributes:
+      label: Fertig, wenn
+      description: Woran man sieht, dass es geht.
+  - type: textarea
+    id: grenzen
+    attributes:
+      label: Was ausdrücklich nicht (optional)
+  - type: dropdown
+    id: daten
+    attributes:
+      label: Betrifft es Personendaten, Standort oder Kosten?
+      description: Bei „ja“ oder „weiß nicht“ fragt der Agent vorher nach.
+      options: [nein, ja, weiß nicht]
+    validations:
+      required: true

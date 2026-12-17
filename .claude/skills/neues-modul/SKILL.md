@@ -1,44 +1,49 @@
 ---
 name: neues-modul
-description: Neues Fachmodul in MalerHub anlegen (z. B. Führerscheinkontrolle, Meldungen) – Feature-Ordner, Drizzle-Schema mit tenant_id, RLS-Policies, API, UI, Tests und Eintrag in die Modul-Registry. Nutzen, wenn ein neues Modul oder Feature-Bereich entsteht.
+description: Neues Fachmodul in MalerHub anlegen (z. B. Führerscheinkontrolle, Meldungen) – Feature-Ordner, Drizzle-Schema mit tenant_id, RLS-Policies, Service, UI, Tests und Eintrag in die Modul-Registry. Nutzen, wenn ein neues Modul oder Feature-Bereich entsteht.
 ---
 
 # Neues Modul
 
-Module sind getrennte Feature-Ordner und pro Mandant aktivierbar. Keine betriebsspezifische Logik im Code – Betriebsspezifisches gehört in `tenants.settings` bzw. Moduleinstellungen (Daten).
+Module sind getrennte Feature-Ordner und pro Mandant aktivierbar. Keine betriebsspezifische Logik im Code: Betriebsspezifisches gehört in `tenants.settings` bzw. Moduleinstellungen (Daten). Vorbilder: `modules/announcements` (klein), `modules/reports` (Fotos, offline), `modules/license-check` (Jobs, PDF).
 
 ## Vorher klären
 
-- Zweck, Rollen (wer sieht/ändert was), personenbezogene Daten + Löschfristen (docs/privacy.md).
+- Zweck, Rollen (wer sieht/ändert was), personenbezogene Daten und Löschfristen (docs/privacy.md).
 - Keine Leistungs-/Verhaltenskontrolle, keine Standortprofile. Bei Personen-/Standortdaten **den Menschen fragen**.
+- Muster der Seiten bestimmen und vorhandene Bausteine wählen ([docs/qualitaet.md](../../../docs/qualitaet.md)).
 
-## Struktur (Konvention)
+## Struktur (wie im Repo)
 
 ```
-packages/db/src/schema/<modul>/*.ts        # Tabellen mit tenant_id + pgPolicy
-packages/db/test/<modul>*.rls.test.ts      # RLS-Tests
+packages/db/src/schema/<modul>.ts            # Tabellen mit tenant_id + pgPolicy
+packages/db/test/<modul>.rls.test.ts         # RLS-Tests
 apps/web/src/modules/<modul>/
-  module.ts        # Registry-Eintrag: id, Name, Rollen, Navigation
-  server/          # Use-Cases: Autorisierung (Tenant/Rolle/Besitz) + db().withTenant(...)
-  components/      # UI (shadcn/ui, mobile first, große Touch-Ziele, einfache Sprache)
-  *.test.ts        # Unit-Tests der Use-Cases/Policies
-apps/web/src/app/(app)/<modul>/            # Routen
-apps/web/e2e/<modul>.spec.ts               # E2E auf Android-Viewport
+  module.ts        # Registry-Eintrag (ModuleDefinition): id, name, href, permission, entryFor
+  domain.ts        # Typen, Zod-Schemas, Texte; auch im Browser genutzt, daher nur zod/@malerhub/shared/Typen
+  service.ts       # Use-Cases: authorize(ctx, "<modul>.<aktion>") + db.withTenant(ctx, …) + writeAudit
+  today.ts         # Aufgaben für die Startseite „Heute“ (nur Anzahlen oder eigene Aufgaben)
+  search.ts        # Treffer für /suche (optional)
+  jobs.ts          # pg-boss-Handler (optional)
+  components/      # UI
+  <modul>.test.ts  # Service-Tests mit createTestDatabase()
+apps/web/src/app/<route>/page.tsx + loading.tsx
+apps/web/e2e/<route>.spec.ts                 # E2E auf Android-Viewport
 ```
 
 ## Schritte
 
-1. Schema + Migration + RLS-Tests: Skill `db-migration` befolgen.
-2. Use-Cases in `server/`: zuerst `requirePermission("<modul>.<aktion>")` (neues Recht in `packages/auth/src/permissions.ts` ergänzen) bzw. Besitz prüfen, dann `db().withTenant(ctx, fn)`. Sensible Zugriffe mit `writeAudit(...)` protokollieren (nur IDs).
-3. Eingaben mit Zod validieren (`packages/shared`).
-4. UI: Deutsch, einfache Sprache, große Touch-Ziele, Barrierefreiheit (Skill `frontend-design` für Gestaltung).
-5. Registry-Eintrag (`module.ts`) und Aktivierung pro Mandant über `tenants.settings.modules`. Eintrag in `apps/web/src/modules/registry.ts` (`MODULES`), Seiten mit `requireModule(ctx, id)`; Seed aktiviert das Modul für die Test-Betriebe; Betreiber: `pnpm db:module`. Vorbild: `modules/license-check`.
-5a. Fotos/Uploads: `CameraCapture` (nur Kamera) → `enqueueUpload(...)` (Outbox, funktioniert ohne Netz; ohne `file` für Einträge mit optionalem Foto, Server dann `readPhotoUpload(…, { optional: true })`, Vorbild `modules/reports`). Endpunkt: Route Handler mit `requireUser()` + `readPhotoUpload(request, ctx.userId)` (`src/server/uploads.ts`), Datei über `fileStorage()`, Anzeige nur per signierter URL; `idempotencyKey` als eindeutige Spalte speichern, Wiederholung mit 2xx beantworten (docs/architecture.md → PWA). Benachrichtigungen ohne Personendaten im Text.
-5b. Startseite „Heute“: Aufgaben des Moduls in `modules/<modul>/today.ts` (nur Anzahlen oder eigene Aufgaben, keine Namen), in `server/today.ts` eintragen, Test in `server/today.test.ts`.
-6. Jobs (Erinnerungen): pg-boss-Handler als reine, idempotente Funktionen; in Vitest direkt aufrufen.
-7. Tests: Unit (Use-Cases), RLS, E2E (Pixel-7-Viewport).
-8. Doku: `docs/architecture.md` (Module), ggf. ADR, AGENTS.md falls Konventionen neu.
+1. Schema, Migration, RLS-Tests: Skill `db-migration`.
+2. Service: zuerst `authorize(ctx, "<modul>.<aktion>")` (neues Recht in `packages/auth/src/permissions.ts`) bzw. Besitz prüfen, dann `db.withTenant(ctx, fn)`. Sensible Zugriffe mit `writeAudit(...)` (nur IDs); neuen `entityType` mit deutschem Namen in `AUDIT_ENTITIES` (`server/audit-view.ts`) eintragen.
+3. Eingaben mit Zod in `domain.ts` validieren.
+4. Seiten: `requireUser()` bzw. `requirePermission()`, `requireModule(ctx, id)`, `Page` mit `back`, `loading.tsx` mit `PageSkeleton`, Tabellen über `DataTable` mit sortierbaren Spalten, PDFs über `buildTableReport`. Neuer Bereich: Icon und Kurztext in `META` (`components/app-shell.tsx`).
+5. Registry: `modules/registry.ts` (`MODULES`), Aktivierung pro Betrieb in `tenants.settings.modules`; Seed aktiviert das Modul für die Test-Betriebe; Betreiber: `pnpm db:module`.
+6. Fotos/Uploads: `CameraCapture` (Live-Aufnahme; Pflicht nur, wo das Foto den aktuellen Zustand belegen muss, wie beim Führerschein, sonst ist auch Galerie erlaubt, immer ohne EXIF neu erzeugt) → `enqueueUpload(...)` (Outbox, geht ohne Netz; ohne `file` für Einträge mit optionalem Foto, Server dann `readPhotoUpload(…, { optional: true })`, Vorbild `modules/reports`). Endpunkt: Route Handler mit `requireUser()` + `readPhotoUpload(request, ctx.userId)` (`server/uploads.ts`), Datei über `fileStorage()`, Anzeige nur per signierter URL; `idempotencyKey` als eindeutige Spalte, Wiederholung mit 2xx beantworten (docs/architecture.md → PWA). Benachrichtigungen ohne Personendaten.
+7. Startseite: `today.ts` in `server/today.ts` eintragen, Test in `server/today.test.ts`. Suche: `search.ts` in `server/search.ts` eintragen. Hilfe: Anleitung in `modules/help.ts`.
+8. Jobs (Erinnerungen): reine, idempotente Funktionen; in Vitest direkt aufrufen.
+9. Tests: Service (Rechte je Rolle), RLS, E2E (Pixel-7-Viewport). UI-Abnahme: Skill `ui-feinschliff`.
+10. Doku: `docs/architecture.md` (Module), ggf. ADR, AGENTS.md falls Konventionen neu, CHANGELOG.
 
 ## Definition of Done
 
-Siehe AGENTS.md. Zusätzlich: Worker sieht nur eigene Daten (App-Test **und** RLS-Test).
+Siehe AGENTS.md. Zusätzlich: Worker sieht nur eigene Daten (Service-Test **und** RLS-Test).

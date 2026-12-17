@@ -36,6 +36,20 @@ it("Worker sieht nur sich selbst", async () => {
 
 Der Strukturtest in `packages/db/test/rls.test.ts` schlägt fehl, wenn eine neue Tabelle kein `ENABLE`/`FORCE RLS` oder keine Policies hat.
 
+## Strukturtests
+
+Regeln, die Agenten sonst vergessen, prüft ein Test im Code statt nur ein Satz in AGENTS.md:
+
+| Regel | Test |
+|---|---|
+| RLS auf jeder Tabelle | `packages/db/test/rls.test.ts` |
+| Zurück-Weg auf jeder Seite | `apps/web/src/app/navigation.test.ts` |
+| Skelett (`loading.tsx`) auf jeder Seite mit Rahmen | `apps/web/src/app/loading.test.ts` |
+| Tabellen nur über `DataTable`, nicht sortierbare Spalte nur mit Grund | `apps/web/src/components/data-table.test.ts` |
+| PDFs nur über `buildTableReport` | `apps/web/src/server/report-pdf.test.ts` |
+| Keine Tailwind-Palettenfarben | `apps/web/src/design-tokens.test.ts` |
+| Nur Base UI für Bedienmuster, nur über Unterpfade | `apps/web/src/ui-libraries.test.ts` |
+
 ## Anmeldung testen
 
 - `packages/auth/test/*.test.ts`: Einladungen (Hash, 24 h, einmalig, gesperrte Person), Better-Auth-Endpunkte über `auth.handler(new Request(…))`, Sitzung → `TenantContext`. `createTestDatabase()` liefert dafür `t.auth` (Rolle `auth_service`).
@@ -56,7 +70,7 @@ Der Strukturtest in `packages/db/test/rls.test.ts` schlägt fehl, wenn eine neue
 | Projekt | Browser | Was läuft | Wo |
 |---|---|---|---|
 | `android` | Chromium, „Pixel 7“ | alle Specs außer `android-emulator.spec.ts` | jede CI (`ci.yml`), lokal |
-| `iphone` | WebKit, „iPhone 15“ | `smoke`, `meldungen` (ohne Foto), `offline-erfassung`, `pwa` (ohne Kamera) | jede CI (`ci.yml`, eigener Job auf macOS: WebKit unter Linux sendet keine `Secure`-Cookies an `http://localhost`), lokal unter Windows/macOS |
+| `iphone` | WebKit, „iPhone 15“ | `smoke`, `meldungen` (ohne Foto), `offline-erfassung`, `pwa` (ohne Kamera) | `ci-iphone.yml` auf macOS (WebKit unter Linux sendet keine `Secure`-Cookies an `http://localhost`): nach Merge auf main, nachts, von Hand und in PRs mit Label `ios-test`; lokal unter Windows/macOS |
 | `android-emulator` | Chrome im Android-Emulator (API 34, `google_apis`) | `android-emulator.spec.ts`: Kaltstart ohne Netz, Meldung erfassen, online genau einmal | nachts und von Hand (`android-emulator.yml`), nur mit `E2E_ANDROID_EMULATOR=1` |
 
 - **Anmeldung ohne Passkey:** Virtuelle Passkeys (CDP `WebAuthn`) gibt es nur in Chromium. In WebKit und im Emulator legt `signInWithSession` (`e2e/helpers.ts`) eine Sitzung direkt in der DB an und setzt das signierte Cookie `__Secure-malerhub.session_token` (der E2E-Server läuft mit `next start`, also im Produktionsmodus; Geheimnis `E2E_AUTH_SECRET` aus `e2e/phones.ts`). Das ist reine Testvorbereitung, die App hat keinen solchen Zugang. Den Passkey-Ablauf selbst prüft nur `android` (`auth.spec.ts`, `operator.spec.ts`).

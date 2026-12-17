@@ -1,0 +1,41 @@
+name: Fehler
+description: Etwas funktioniert nicht wie erwartet.
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: Keine echten Kunden- oder Personendaten in Text oder Screenshot. Label `agent` setzen, wenn ein Agent es beheben soll.
+  - type: input
+    id: wo
+    attributes:
+      label: Wo?
+      description: Seite oder Adresse, z. B. /baustellen
+    validations:
+      required: true
+  - type: dropdown
+    id: geraet
+    attributes:
+      label: Gerät
+      multiple: true
+      options: [Android, iPhone, Rechner]
+    validations:
+      required: true
+  - type: textarea
+    id: passiert
+    attributes:
+      label: Was passiert?
+    validations:
+      required: true
+  - type: textarea
+    id: erwartet
+    attributes:
+      label: Was sollte passieren?
+    validations:
+      required: true
+  - type: textarea
+    id: schritte
+    attributes:
+      label: Schritte
+      placeholder: |
+        1. Als Büro anmelden
+        2. …
