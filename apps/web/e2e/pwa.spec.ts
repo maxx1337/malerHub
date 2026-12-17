@@ -1,11 +1,14 @@
 import { expect, test } from "@playwright/test";
-import { signInWithInvite, signInWithSession } from "./helpers";
+import { ownerSql, signInWithInvite, signInWithSession } from "./helpers";
 
 test("Manifest, Icons und Service Worker werden ausgeliefert", async ({ request }) => {
   const manifest = await request.get("/manifest.webmanifest");
   expect(manifest.status()).toBe(200);
   const json = await manifest.json();
   expect(json).toMatchObject({ name: "MalerHub", lang: "de", display: "standalone", start_url: "/" });
+  // Querformat (Tablet) und Desktop-Fenster nicht sperren; offenes Fenster wiederverwenden.
+  expect(json).not.toHaveProperty("orientation");
+  expect(json.launch_handler).toEqual({ client_mode: ["navigate-existing", "auto"] });
   for (const icon of json.icons as { src: string }[]) {
     expect((await request.get(icon.src)).status()).toBe(200);
   }
@@ -108,4 +111,51 @@ test("Installationsanleitung: Hinweis auf der Startseite, Schritte je nach Handy
   await expect(oldPage.getByRole("heading", { name: /Schritt 1: Teilen antippen/ })).toBeVisible();
   await expect(oldPage.getByRole("heading", { name: /Schritt 2: .*Zum Home-Bildschirm/ })).toBeVisible();
   await old.close();
+});
+
+test("Neue Version: Hinweis nach Deployment, Laden auf Tipp", async ({ page, context, baseURL }) => {
+  await signInWithSession(context, page, "aworker2@example.test", baseURL ?? "");
+  await expect(page.getByText("Neue Version verfügbar.")).toHaveCount(0);
+  // Server meldet einen anderen Build (wie nach einem Deployment).
+  await page.route("/api/version", (route) => route.fulfill({ json: { build: "neuer-build" } }));
+  await page.evaluate(() => {
+    (window as Window & { beforeReload?: boolean }).beforeReload = true;
+    document.dispatchEvent(new Event("visibilitychange"));
+  });
+  await expect(page.getByText("Neue Version verfügbar.")).toBeVisible();
+  await page.getByRole("button", { name: "Jetzt laden" }).click();
+  await expect
+    .poll(() => page.evaluate(() => (window as Window & { beforeReload?: boolean }).beforeReload ?? false))
+    .toBe(false);
+});
+
+test("Zähler am App-Symbol: Büro sieht neue Meldungen, Ansehen der Liste setzt zurück", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  // Badging API aufzeichnen (Headless-Browser zeigen kein App-Symbol).
+  await context.addInitScript(() => {
+    const calls: number[] = [];
+    Object.assign(window, { badgeCalls: calls });
+    Object.assign(navigator, {
+      setAppBadge: async (n?: number) => void calls.push(n ?? 0),
+      clearAppBadge: async () => void calls.push(0),
+    });
+  });
+  await signInWithSession(context, page, "aoffice@example.test", baseURL ?? "");
+  ownerSql(
+    "insert into reports (tenant_id, kind, text, created_by, idempotency_key) " +
+      "select u.tenant_id, 'material', 'Badge-Test', u.id, gen_random_uuid() from users u " +
+      "join tenants t on t.id = u.tenant_id where t.slug = 'muster-maler' and u.role_key = 'worker' limit 1",
+  );
+  const badge = async () => (await (await page.request.get("/api/badge")).json()).count as number;
+  expect(await badge()).toBeGreaterThan(0);
+
+  await page.goto("/meldungen/alle");
+  await expect(page.getByRole("heading", { name: "Meldungen" })).toBeVisible();
+  await expect.poll(badge).toBe(0);
+  await expect
+    .poll(() => page.evaluate(() => (window as Window & { badgeCalls?: number[] }).badgeCalls?.at(-1)))
+    .toBe(0);
 });

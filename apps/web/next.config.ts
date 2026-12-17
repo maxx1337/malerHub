@@ -15,9 +15,15 @@ const securityHeaders = [
 const appUrlHost = process.env.APP_URL ? URL.parse(process.env.APP_URL)?.hostname : undefined;
 const isDev = process.env.NODE_ENV !== "production";
 
+// Kennung dieses Builds: wird beim Bauen in Browser- und Servercode eingesetzt (`env`). Die App
+// vergleicht sie mit `/api/version` und bietet nach einem Deployment das Neuladen an. Einmal pro
+// Build-Prozess festgelegt (Unterprozesse erben sie über process.env).
+process.env.MALERHUB_BUILD_ID ??= `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
+  env: { NEXT_PUBLIC_BUILD_ID: process.env.MALERHUB_BUILD_ID },
   ...(isDev && appUrlHost ? { allowedDevOrigins: [appUrlHost] } : {}),
   // Docker-Image (infra/web/Dockerfile) enthält nur den Server und die verfolgten Dateien.
   // `next start` (E2E) funktioniert weiter, warnt aber; im Image läuft `node server.js`.

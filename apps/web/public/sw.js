@@ -10,12 +10,18 @@
  *   Sie wird samt ihrer Dateien bei `install` und nach jedem erfolgreichen Online-Aufruf einer Seite
  *   unter `/meldungen` neu gespeichert (eigener Cache, wird nicht gekürzt; bei einem Update bleibt der
  *   alte Stand, bis der neue gefüllt ist). Ohne Netz bekommen Navigationen auf `/meldungen…` diese Seite.
- * - Web Push: zeigt Benachrichtigungen; ein Tipp öffnet die angegebene Seite der App.
+ * - Updates: Ein neuer Service Worker wartet, bis die Seite ihn per `SKIP_WAITING` aktiviert (Hinweis
+ *   „Neue Version“ in `PwaClient`). Nur der allererste übernimmt sofort. So bekommt keine offene Seite
+ *   mitten in der Arbeit einen fremden Stand untergeschoben.
+ * - Web Push im Declarative-Web-Push-Format (`{ web_push: 8030, notification }`, lib/push/subscription.ts),
+ *   altes Format `{ title, body, url }` wird weiter verstanden. Zeigt die Benachrichtigung, setzt den
+ *   Zähler am App-Symbol (`app_badge`) und öffnet beim Tipp die angegebene Seite.
+ * - `pushsubscriptionchange`: erneuert das Abo und meldet es dem Server (`/api/push/abo`).
  *
  * Uploads ohne Netz übernimmt die Outbox in der Seite (IndexedDB), nicht der Service Worker.
  * Bei Änderungen an dieser Datei VERSION erhöhen.
  */
-const VERSION = "2";
+const VERSION = "3";
 const STATIC_CACHE = `malerhub-static-v${VERSION}`;
 const REPORT_CACHE = `malerhub-report-v${VERSION}`;
 const OFFLINE_URL = "/offline.html";
@@ -32,8 +38,15 @@ sw.addEventListener("install", (event) => {
       fetch(new Request(REPORT_URL, { cache: "reload" }))
         .then(cacheReportPage)
         .catch(() => {}),
-    ]).then(() => sw.skipWaiting()),
+    ]).then(() => {
+      // Erste Installation: sofort übernehmen. Sonst warten, bis die Seite zustimmt (SKIP_WAITING).
+      if (!sw.registration.active) return sw.skipWaiting();
+    }),
   );
+});
+
+sw.addEventListener("message", (event) => {
+  if (event.data?.type === "SKIP_WAITING") sw.skipWaiting();
 });
 
 sw.addEventListener("activate", (event) => {
@@ -160,24 +173,95 @@ function safePath(value) {
   return typeof value === "string" && value.startsWith("/") && !value.startsWith("//") ? value : "/";
 }
 
-sw.addEventListener("push", (event) => {
-  /** @type {{ title?: unknown; body?: unknown; url?: unknown }} */
-  let data = {};
+/**
+ * Push-Inhalt lesen: Declarative Web Push oder altes Format. Unbekanntes ergibt eine neutrale
+ * Benachrichtigung (Push ohne Anzeige ist nicht erlaubt).
+ * @param {unknown} parsed
+ * @returns {{ title: string; body: string; url: string; badge: number | undefined }}
+ */
+function readPush(parsed) {
+  /** @type {Record<string, unknown>} */
+  const data = typeof parsed === "object" && parsed !== null ? /** @type {never} */ (parsed) : {};
+  /** @type {Record<string, unknown>} */
+  const n =
+    data.web_push === 8030 && typeof data.notification === "object" && data.notification !== null
+      ? /** @type {never} */ (data.notification)
+      : { title: data.title, body: data.body, navigate: data.url };
+  const badge = Number.parseInt(String(n.app_badge ?? ""), 10);
+  return {
+    title: typeof n.title === "string" && n.title ? n.title : "MalerHub",
+    body: typeof n.body === "string" ? n.body : "",
+    url: safePath(n.navigate),
+    badge: Number.isFinite(badge) && badge >= 0 ? badge : undefined,
+  };
+}
+
+/** Zähler am App-Symbol; ohne Badging API oder ohne Erlaubnis lautlos nichts. @param {number} count */
+async function setBadge(count) {
+  const nav =
+    /** @type {{ setAppBadge?: (n?: number) => Promise<void>; clearAppBadge?: () => Promise<void> }} */ (
+      /** @type {unknown} */ (sw.navigator)
+    );
+  if (typeof nav.setAppBadge !== "function") return;
   try {
-    const parsed = event.data?.json();
-    if (typeof parsed === "object" && parsed !== null) data = parsed;
+    if (count > 0) await nav.setAppBadge(count);
+    else await (nav.clearAppBadge?.() ?? nav.setAppBadge(0));
   } catch {
-    // Ungültiger Inhalt: neutrale Benachrichtigung zeigen (Push ohne Anzeige ist nicht erlaubt).
+    // Zähler ist nur ein Hinweis.
   }
-  const title = typeof data.title === "string" ? data.title : "MalerHub";
+}
+
+sw.addEventListener("push", (event) => {
+  /** @type {unknown} */
+  let parsed;
+  try {
+    parsed = event.data?.json();
+  } catch {
+    // Ungültiger Inhalt: neutrale Benachrichtigung.
+  }
+  const msg = readPush(parsed);
   event.waitUntil(
-    sw.registration.showNotification(title, {
-      body: typeof data.body === "string" ? data.body : "",
-      icon: "/icons/icon-192.png",
-      badge: "/icons/icon-192.png",
-      lang: "de",
-      data: { url: safePath(data.url) },
-    }),
+    Promise.all([
+      sw.registration.showNotification(msg.title, {
+        body: msg.body,
+        icon: "/icons/icon-192.png",
+        badge: "/icons/icon-192.png",
+        lang: "de",
+        // Gleiche Seite ersetzt die ältere Benachrichtigung, statt zu stapeln.
+        tag: msg.url,
+        data: { url: msg.url },
+      }),
+      msg.badge === undefined ? undefined : setBadge(msg.badge),
+    ]),
+  );
+});
+
+sw.addEventListener("pushsubscriptionchange", (event) => {
+  const change =
+    /** @type {Event & { oldSubscription?: PushSubscription | null; newSubscription?: PushSubscription | null; waitUntil(p: Promise<unknown>): void }} */ (
+      /** @type {unknown} */ (event)
+    );
+  change.waitUntil(
+    (async () => {
+      const old = change.oldSubscription;
+      const next =
+        change.newSubscription ??
+        (old?.options.applicationServerKey
+          ? await sw.registration.pushManager.subscribe({
+              userVisibleOnly: true,
+              applicationServerKey: old.options.applicationServerKey,
+            })
+          : null);
+      if (!next) return;
+      // Cookie der Anmeldung geht mit (gleicher Ursprung). Ohne Anmeldung gleicht die App beim
+      // nächsten Start ab (`PushSync`).
+      await fetch("/api/push/abo", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ oldEndpoint: old?.endpoint ?? null, subscription: next.toJSON() }),
+      }).catch(() => {});
+    })(),
   );
 });
 

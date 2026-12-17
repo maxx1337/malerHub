@@ -1,9 +1,12 @@
 "use client";
 import { usePathname } from "next/navigation";
 import { useEffect, useRef, useState } from "react";
+import { BADGE_CHANGED, syncBadge } from "@/lib/badge";
 import { bannerPendingCount, fetchOutboxOwner, outboxCounts, processOutbox } from "@/lib/outbox/outbox";
 import { OUTBOX_CHANGED } from "@/lib/outbox/protocol";
+import { resyncPushSubscription } from "@/lib/push/sync";
 import { dropOfflineSnapshotOfOthers } from "@/modules/reports/offline-store";
+import { useAppUpdate } from "./app-update";
 
 /** Wie oft liegengebliebene Uploads erneut versucht werden, solange die App offen ist. */
 const RETRY_INTERVAL_MS = 30_000;
@@ -12,6 +15,8 @@ const RETRY_INTERVAL_MS = 30_000;
  * Läuft auf jeder Seite: registriert den Service Worker (nur Produktions-Build), sendet die
  * Upload-Outbox, sobald Netz da ist, und zeigt einen schmalen Hinweis bei fehlender Verbindung
  * oder wartenden eigenen Fotos. Ist niemand angemeldet, bittet er darum, damit Wartendes gesendet wird.
+ * Außerdem: Hinweis auf eine neue Version (`useAppUpdate`), Zähler am App-Symbol vom Server holen
+ * (beim Start, Zurückkehren, Seitenwechsel) und das Push-Abo dieses Geräts mit dem Server abgleichen.
  * Die Outbox wird statisch geladen: Auch die Offline-Erfassungsseite (ADR 0026) muss ohne Netz und
  * nach einem neuen Build senden können; nachgeladene Teile lägen nicht sicher im Cache.
  */
@@ -29,10 +34,30 @@ function AppPwaClient() {
   // Nach Seitenwechsel (z. B. An- oder Abmelden) die angemeldete Person neu abfragen.
   const ownerStale = useRef(true);
 
+  const update = useAppUpdate();
+
   useEffect(() => {
     if (process.env.NODE_ENV === "production" && "serviceWorker" in navigator) {
-      navigator.serviceWorker.register("/sw.js", { scope: "/", updateViaCache: "none" }).catch(() => {});
+      navigator.serviceWorker
+        .register("/sw.js", { scope: "/", updateViaCache: "none" })
+        .then(() => resyncPushSubscription())
+        .catch(() => {});
     }
+  }, []);
+
+  // Zähler am App-Symbol: Server ist die einzige Quelle.
+  useEffect(() => {
+    const sync = () => {
+      if (document.visibilityState === "visible") syncBadge().catch(() => {});
+    };
+    document.addEventListener("visibilitychange", sync);
+    window.addEventListener(BADGE_CHANGED, sync);
+    window.addEventListener("online", sync);
+    return () => {
+      document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener(BADGE_CHANGED, sync);
+      window.removeEventListener("online", sync);
+    };
   }, []);
 
   useEffect(() => {
@@ -105,6 +130,7 @@ function AppPwaClient() {
   useEffect(() => {
     ownerStale.current = true;
     window.dispatchEvent(new Event(OUTBOX_CHANGED));
+    window.dispatchEvent(new Event(BADGE_CHANGED));
   }, [pathname]);
 
   // Wiederholen nur, solange eigene Fotos warten.
@@ -114,7 +140,22 @@ function AppPwaClient() {
     return () => clearInterval(timer);
   }, [pending]);
 
-  if (online && pending === 0 && !signedOut) return null;
+  const updateBar = update.available && (
+    <div
+      role="status"
+      className="sticky top-0 z-10 flex items-center justify-center gap-3 bg-sky-900 px-5 py-2 text-base text-white"
+    >
+      Neue Version verfügbar.
+      <button
+        type="button"
+        onClick={update.apply}
+        className="min-h-11 rounded-lg px-3 font-semibold underline focus-visible:outline-3 focus-visible:outline-white"
+      >
+        Jetzt laden
+      </button>
+    </div>
+  );
+  if (online && pending === 0 && !signedOut) return updateBar || null;
   return (
     <div
       role="status"
