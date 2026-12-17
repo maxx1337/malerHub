@@ -39,7 +39,7 @@ CSS-Variablen in `apps/web/src/app/globals.css`, als Tailwind-Klassen über `@th
 | Aktionen | Bottom-Sheet | Menü | Menü, Rechtsklick, Tastenkürzel |
 | Bestätigen | Bottom-Sheet | Dialog | Dialog |
 
-Umsetzung: `components/app-shell.tsx` (Bereiche aus `server/nav.ts`, Icon und Kurztext je Bereich dort in `META`). Bottom-Navigation zeigt Start und die ersten drei Bereiche, der Rest liegt im Bottom-Sheet „Mehr“ (Base UI Drawer, wischbar) samt Abmelden. Rail 104 px, Sidebar 256 px; Einklappen merkt sich das Cookie `sidebar`. Neue Bereiche brauchen einen Eintrag in `META`, sonst erscheinen sie mit Punkte-Icon. Der Zurück-Link nach „Start“ entfällt ab Tablet.
+Umsetzung: `components/app-shell.tsx` (Bereiche aus `server/nav.ts`, Icon und Kurztext je Bereich dort in `META`). Bottom-Navigation zeigt Start und die ersten drei Bereiche, der Rest liegt im Bottom-Sheet „Mehr“ (Base UI Drawer, wischbar) samt Abmelden. Rail 104 px, Sidebar 256 px; Einklappen merkt sich das Cookie `sidebar`. Neue Bereiche brauchen einen Eintrag in `META`, sonst erscheinen sie mit Punkte-Icon. Der Zurück-Link nach „Start“ entfällt ab Tablet. Tastatur: Strg+K (Mac: Cmd+K) oder „/“ öffnet überall die Suche `/suche` (auf der Suchseite: Feld fokussieren).
 
 Komponenten reagieren per Container-Query (`@container`), nicht per Bildschirmbreite. Keine Weichen nach User-Agent für das Layout. Feste Leisten halten Abstand mit `env(safe-area-inset-*)`.
 

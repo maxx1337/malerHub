@@ -1,6 +1,7 @@
 import { authorize } from "@malerhub/auth";
 import { type AppDatabase, customers, sites, type TenantContext, writeAudit } from "@malerhub/db";
 import { and, asc, desc, eq, ilike, or, type SQL, sql } from "drizzle-orm";
+import { likePattern } from "@/modules/search";
 
 export type SiteListItem = {
   id: string;
@@ -22,9 +23,6 @@ export const SITE_LIST_LIMIT = 200;
 export const SITE_SORTS = ["number", "name", "city", "period"] as const;
 export type SiteSort = (typeof SITE_SORTS)[number];
 export const isSiteSort = (v: unknown): v is SiteSort => SITE_SORTS.includes(v as SiteSort);
-
-/** `%` und `_` in Suchtexten wörtlich nehmen. */
-const likePattern = (q: string) => `%${q.replace(/[\\%_]/g, (c) => `\\${c}`)}%`;
 
 /**
  * Baustellen des eigenen Betriebs (aus WinWorker). Suche über Nummer, Bezeichnung, Ort und Straße.
@@ -99,4 +97,40 @@ export async function listSites(
     }
     return rows;
   });
+}
+
+export interface SiteHit {
+  id: string;
+  number: string;
+  name: string;
+  city: string | null;
+  active: boolean;
+}
+
+/**
+ * Kurze Trefferliste für die Suche: Nummer, Bezeichnung, Ort (ohne Straße und Kunde, daher kein
+ * Protokoll). Baustelle sieht per RLS nur aktive.
+ */
+export async function searchSites(
+  db: AppDatabase,
+  ctx: TenantContext,
+  query: string,
+  limit: number,
+): Promise<SiteHit[]> {
+  authorize(ctx, "sites.view");
+  const pattern = likePattern(query);
+  return db.withTenant(ctx, (tx) =>
+    tx
+      .select({
+        id: sites.id,
+        number: sites.number,
+        name: sites.name,
+        city: sites.city,
+        active: sites.active,
+      })
+      .from(sites)
+      .where(or(ilike(sites.number, pattern), ilike(sites.name, pattern), ilike(sites.city, pattern)))
+      .orderBy(desc(sites.active), desc(sql`length(${sites.number})`), desc(sites.number))
+      .limit(limit),
+  );
 }

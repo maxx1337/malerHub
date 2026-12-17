@@ -12,13 +12,14 @@ import {
   MessageSquareWarning,
   PanelLeftClose,
   PanelLeftOpen,
+  Search,
   Smartphone,
   UserRound,
   Users,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState } from "react";
 import { cn } from "@/lib/utils";
 
 export interface ShellItem {
@@ -38,6 +39,7 @@ const META: { prefix: string; icon: LucideIcon; tab: string }[] = [
   { prefix: "/team", icon: Users, tab: "Team" },
   { prefix: "/verwaltung/importe", icon: FileDown, tab: "Importe" },
   { prefix: "/verwaltung/protokoll", icon: History, tab: "Protokoll" },
+  { prefix: "/suche", icon: Search, tab: "Suchen" },
   { prefix: "/konto", icon: UserRound, tab: "Konto" },
   { prefix: "/geraet", icon: Smartphone, tab: "Gerät" },
 ];
@@ -85,6 +87,7 @@ export function AppShell({
 }) {
   const pathname = usePathname();
   const [collapsed, setCollapsed] = useState(initialCollapsed);
+  useSearchShortcut(pathname);
   const all = [START, ...items];
   const tabs = all.length <= MAX_TABS ? all : all.slice(0, MAX_TABS - 1);
   const more = all.length <= MAX_TABS ? [] : all.slice(MAX_TABS - 1);
@@ -139,6 +142,7 @@ export function AppShell({
                   <Link
                     href={item.href}
                     aria-current={active ? "page" : undefined}
+                    aria-keyshortcuts={item.href === SEARCH_HREF ? "Control+K" : undefined}
                     className={cn(
                       "flex min-h-14 flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-xs font-semibold focus-visible:outline-3 focus-visible:outline-accent",
                       !collapsed && "xl:min-h-12 xl:flex-row xl:justify-start xl:gap-3 xl:px-3 xl:text-base",
@@ -199,6 +203,32 @@ export function AppShell({
       </nav>
     </div>
   );
+}
+
+const SEARCH_HREF = "/suche";
+
+/** Tastatur am Rechner: Strg+K (Mac: Cmd+K) oder „/“ (außerhalb von Eingabefeldern) öffnet die Suche. */
+function useSearchShortcut(pathname: string) {
+  const router = useRouter();
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => {
+      const target = e.target as HTMLElement | null;
+      const typing =
+        target?.isContentEditable || ["INPUT", "TEXTAREA", "SELECT"].includes(target?.tagName ?? "");
+      const combo = (e.ctrlKey || e.metaKey) && !e.altKey && e.key.toLowerCase() === "k";
+      if (!combo && !(e.key === "/" && !typing && !e.ctrlKey && !e.metaKey && !e.altKey)) return;
+      e.preventDefault();
+      const field = document.querySelector<HTMLInputElement>('input[name="q"][type="search"]');
+      if (pathname === SEARCH_HREF && field) {
+        field.focus();
+        field.select();
+      } else {
+        router.push(SEARCH_HREF);
+      }
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [pathname, router]);
 }
 
 function MoreSheet({
