@@ -115,7 +115,7 @@ export function IosPageMenuButton() {
       <rect x="0" y="104" width="240" height="1" fill="#d4d4d4" />
       <rect x="14" y="113" width="212" height="28" rx="14" fill="#ffffff" stroke="#d4d4d4" />
       <g stroke={BRAND} strokeWidth="2.2" strokeLinecap="round">
-        <path d="M28 121h14M28 127h14M28 133h14" />
+        <path d="M28 121h15M28 127h15M28 133h9" />
       </g>
       <rect x="84" y="123" width="80" height="8" rx="4" fill="#a3a3a3" />
       <Target cx={35} cy={127} r={18} />
