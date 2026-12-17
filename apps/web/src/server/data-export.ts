@@ -3,6 +3,7 @@ import {
   licenseCheckPhotos,
   licenseChecks,
   licenseDrivers,
+  pushMutes,
   pushSubscriptions,
   reports,
   sites,
@@ -33,6 +34,11 @@ export async function myDataExport(db: AppDatabase, ctx: TenantContext, sessionI
       .select({ n: count() })
       .from(pushSubscriptions)
       .where(eq(pushSubscriptions.userId, ctx.userId));
+    const mutes = await tx
+      .select({ topic: pushMutes.topic })
+      .from(pushMutes)
+      .where(eq(pushMutes.userId, ctx.userId))
+      .orderBy(asc(pushMutes.topic));
     const [driver] = await tx
       .select({ requiredClasses: licenseDrivers.requiredClasses, createdAt: licenseDrivers.createdAt })
       .from(licenseDrivers)
@@ -91,6 +97,7 @@ export async function myDataExport(db: AppDatabase, ctx: TenantContext, sessionI
           angelegt: day(p.createdAt),
         })),
         geraeteMitBenachrichtigungen: devices?.n ?? 0,
+        benachrichtigungenAus: mutes.map((m) => m.topic),
       },
       fuehrerscheinkontrolle: driver
         ? {
