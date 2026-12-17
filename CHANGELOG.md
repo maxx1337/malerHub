@@ -2,6 +2,8 @@
 
 ## Unveröffentlicht
 
+- Upload-Kontingent (B7): höchstens 60 Foto-Uploads je Person in 10 Minuten (Meldungen und Führerschein zusammen), darüber 429 mit `Retry-After`; die Outbox wiederholt 429 später von selbst. Keine Migration, keine neuen Env-Variablen, Outbox-Format und Service Worker unverändert.
+
 - Meldungen und Fotos (A7, A8): „Meine Meldungen“ zeigt Meldungen, die noch auf dem Handy liegen, als eigene Zeile („Auf dem Handy, wird gesendet“ bzw. „Nicht gesendet“ mit nächstem Schritt), auch auf der Offline-Erfassung; beim Führerscheinfoto „nicht gesendet“ statt „wird gesendet“. Meldungen: Foto wahlweise aus Galerie oder Kamera-App; auf dem Handy neu erzeugt (Drehung aus EXIF angewendet, höchstens 4096 px, unter 10 MB, ohne EXIF/GPS). Die Live-Kamera fordert 4K an (Führerschein bleibt Live-Aufnahme). Listen zeigen ein Vorschaubild (480 px, vom Meldungen-Job per `sharp` erzeugt, neue Spalte `reports.thumb_key`, Migrationen 0041/0042), ein Tipp öffnet `/meldungen/foto/<id>` mit Original und Zoom; erledigte Meldungen löschen Foto und Vorschaubild. `sharp` ist jetzt Laufzeit-Abhängigkeit der Web-App. Outbox-Format, Service Worker und Env-Variablen unverändert.
 
 - Tabellen am Rechner: alle Spalten sortierbar (Führerschein: auch „Nötige Klassen“ und „Stand“, Dringendes zuerst; Baustellen: auch „Kunde“ und „Status“; Protokoll: alle Spalten, Bereich und Aktion nach deutschem Namen, Standard weiterhin neueste zuerst). Zeilen abwechselnd hinterlegt und beim Überfahren hervorgehoben; Spaltenköpfe zeigen, dass sie sortierbar sind.

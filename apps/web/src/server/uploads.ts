@@ -1,12 +1,22 @@
 import "server-only";
 import { checkOutboxRequest } from "@/lib/outbox/server";
 import { MAX_PHOTO_BYTES } from "@/lib/photo-normalize";
+import { createRateLimiter } from "./rate-limit";
+
+/**
+ * Kontingent je Person für alle Foto-Uploads zusammen (Meldungen, Führerschein): höchstens 60 in
+ * 10 Minuten, bei Fotos bis 10 MB also begrenzter Speicher- und Datenverbrauch. Reicht für einen
+ * Schwung wartender Meldungen nach einem Tag ohne Netz. Darüber 429; die Outbox wiederholt 429 später
+ * (Wartezeit wächst bis 15 Minuten). Im Speicher je App-Instanz (ADR 0008, eine Instanz).
+ */
+export const UPLOAD_LIMIT = { max: 60, windowMs: 10 * 60_000 };
+const uploadLimiter = createRateLimiter(UPLOAD_LIMIT);
 
 /**
  * Gemeinsamer Baustein für Foto-Uploads aus der Outbox (nach der Anmeldung aufrufen):
  * Idempotency-Key und Besitzer prüfen, Formular lesen, Datei auf Typ und Größe prüfen.
  * Fehler kommen als fertige Antwort zurück (Statuscodes passend zur Outbox, siehe outbox.ts).
- * Grenze je Foto: `MAX_PHOTO_BYTES` (gleiche Zahl wie beim Neu-Erzeugen auf dem Handy).
+ * Kontingent je Person: `UPLOAD_LIMIT`. Grenze je Foto: `MAX_PHOTO_BYTES` (gleiche Zahl wie beim Neu-Erzeugen auf dem Handy).
  */
 /** Ganzer Formular-Body: Foto plus etwas Platz für Textfelder und Multipart-Rahmen. */
 const MAX_BODY_BYTES = MAX_PHOTO_BYTES + 64 * 1024;
@@ -33,6 +43,10 @@ export async function readPhotoUpload(
 ): Promise<OutboxUpload<Uint8Array | null> | Response> {
   const checked = checkOutboxRequest(request.headers, userId);
   if ("status" in checked) return new Response(null, { status: checked.status });
+  const retryAfter = uploadLimiter.hit(userId);
+  if (retryAfter !== null) {
+    return new Response(null, { status: 429, headers: { "Retry-After": String(retryAfter) } });
+  }
   const length = Number(request.headers.get("content-length") ?? 0);
   if (length > MAX_BODY_BYTES) return new Response(null, { status: 413 });
   // Auch ohne (oder mit falschem) Content-Length nie mehr als die Grenze in den Speicher lesen.

@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import { IDEMPOTENCY_HEADER, OUTBOX_OWNER_HEADER } from "@/lib/outbox/protocol";
 
 vi.mock("server-only", () => ({}));
-const { readPhotoUpload } = await import("./uploads");
+const { readPhotoUpload, UPLOAD_LIMIT } = await import("./uploads");
 
 const user = "00000000-0000-4000-8000-000000000104";
 const key = "11111111-1111-4111-8111-111111111111";
@@ -65,5 +65,27 @@ describe("readPhotoUpload", () => {
     const result = await readPhotoUpload(req, user, { optional: true });
     expect((result as Response).status).toBe(413);
     expect(sent).toBeLessThan(20);
+  });
+
+  it("Kontingent je Person: ab dem 61. Upload 429 mit Retry-After, andere Personen unberührt", async () => {
+    const busy = "00000000-0000-4000-8000-0000000000b1";
+    const calm = "00000000-0000-4000-8000-0000000000b2";
+    const as = (owner: string) =>
+      new Request("http://localhost/api/test", {
+        method: "POST",
+        body: (() => {
+          const body = new FormData();
+          body.append("file", new Blob([jpeg as BlobPart], { type: "image/jpeg" }), "foto.jpg");
+          return body;
+        })(),
+        headers: { [IDEMPOTENCY_HEADER]: key, [OUTBOX_OWNER_HEADER]: owner },
+      });
+    for (let i = 0; i < UPLOAD_LIMIT.max; i++) {
+      expect(await readPhotoUpload(as(busy), busy)).not.toBeInstanceOf(Response);
+    }
+    const limited = await readPhotoUpload(as(busy), busy);
+    expect((limited as Response).status).toBe(429);
+    expect(Number((limited as Response).headers.get("Retry-After"))).toBeGreaterThan(0);
+    expect(await readPhotoUpload(as(calm), calm)).not.toBeInstanceOf(Response);
   });
 });

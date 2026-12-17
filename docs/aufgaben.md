@@ -132,7 +132,7 @@ Signatur wie bisher `(db, ctx, input)`; Berechtigung (`authorize`) innerhalb der
 **Fertig, wenn:** CSP ohne `unsafe-inline` für Skripte, E2E grün, Header-Test.
 
 ### B7 · Upload-Kontingent pro Person
-**Status:** offen
+**Status:** erledigt (60 Uploads je Person in 10 Minuten, `server/uploads.ts`)
 **Umfang:** Rate Limit für `/api/meldungen` und `/api/fuehrerschein/fotos` pro Person (bis 10 MB je Foto). Antwort 429; die Outbox wiederholt 429 bereits.
 **Fertig, wenn:** Test für Limit und Retry-Verhalten.
 

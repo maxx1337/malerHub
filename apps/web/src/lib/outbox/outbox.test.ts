@@ -108,6 +108,18 @@ describe("Outbox", () => {
     expect(await db.entries.get(id)).toMatchObject({ attempts: 1 });
   });
 
+  it("429 (Kontingent): wartet, bleibt unverändert liegen und geht nach der Wartezeit durch", async () => {
+    await enqueue();
+    expect(await processOutbox({ db, fetchImpl: respond(429), now, ownerId: owner })).toBe(0);
+    // Vor Ablauf der Wartezeit wird nicht erneut gesendet.
+    const early = respond(201);
+    expect(await processOutbox({ db, fetchImpl: early, now, ownerId: owner })).toBe(0);
+    expect(early).not.toHaveBeenCalled();
+    clock += backoffMs(0);
+    expect(await processOutbox({ db, fetchImpl: respond(201), now, ownerId: owner })).toBe(1);
+    expect(await outboxCounts(db)).toEqual({ pending: 0, failed: 0 });
+  });
+
   it("401 pausiert das Senden, ohne den Eintrag zu verändern", async () => {
     await enqueue();
     await enqueue();
