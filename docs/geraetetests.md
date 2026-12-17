@@ -191,6 +191,21 @@ Nicht „Abmelden“ benutzen: das löscht die Outbox. Eine abgelaufene Sitzung 
 |---|---|---|---|---|
 | | | | | |
 
+### G12 · Fotos für Meldungen: Galerie, Kamera-App, Vorschaubild, Lesbarkeit
+Bezug: Aufgabe A8. Android und iPhone je einmal.
+
+**Schritte:**
+1. Als `aworker1` eine Meldung mit Foto aus der **Galerie** („Aus Galerie oder Kamera-App wählen“) abschicken. Dann eine mit einem Foto der **Kamera-App**. Auf dem iPhone ein Foto im Format HEIC (Standard) wählen; auf Android ein Foto aus der Galerie, das HEIC ist, falls vorhanden.
+2. Eines der Bilder mit eingeschaltetem Standort aufgenommen (Wand oder Blatt Papier).
+3. Als `aoffice`: Liste „Meldungen“ zeigt das Vorschaubild; Tipp darauf öffnet das Original, „Vergrößern“ zeigt kleine Schrift (Typenschild, Aufkleber) lesbar.
+4. Führerschein (Live-Aufnahme, 4K angefordert): Vorderseite fotografieren; Schrift auf dem Führerschein ist im Original lesbar.
+
+**Erwartet:** Foto kommt an, ist richtig gedreht, kein Aufnahmeort im Bild (Foto laden und Eigenschaften prüfen), HEIC wird verständlich behandelt (iPhone: geht; Android: klare Meldung statt Absturz). Kleine Schrift ist im Original lesbar.
+
+| Datum | Gerät | OS / Browser | Ergebnis | Bemerkung |
+|---|---|---|---|---|
+| | | | | |
+
 ---
 
 ## Zusammenfassung

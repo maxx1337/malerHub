@@ -66,7 +66,7 @@ export default async function AllReportsPage({
               key={r.id}
               report={r}
               reporterName={r.reporterName}
-              photoUrl={r.hasPhoto ? signPath(key, `/api/meldungen/fotos/${r.id}`) : null}
+              thumbUrl={r.hasPhoto ? signPath(key, `/api/meldungen/fotos/${r.id}/vorschau`) : null}
             >
               {mayManage && <StatusButton reportId={r.id} done={r.status === "open"} />}
             </ReportCard>

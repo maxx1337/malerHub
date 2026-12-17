@@ -1,5 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
+import { MAX_PHOTO_SIDE } from "@/lib/photo-normalize";
 import { Button, Notice } from "./ui";
 
 type State =
@@ -17,12 +18,12 @@ type State =
 export function CameraCapture({
   onCapture,
   confirmLabel = "Foto verwenden",
-  maxSize = 2048,
+  maxSize = MAX_PHOTO_SIDE,
   quality = 0.85,
 }: {
   onCapture: (photo: Blob) => void | Promise<void>;
   confirmLabel?: string;
-  /** Längste Bildseite in Pixeln (spart Datenvolumen auf der Baustelle). */
+  /** Längste Bildseite in Pixeln (höchstens 4096, die Grenze der App). */
   maxSize?: number;
   quality?: number;
 }) {
@@ -47,7 +48,8 @@ export function CameraCapture({
     try {
       const stream = await navigator.mediaDevices.getUserMedia({
         audio: false,
-        video: { facingMode: { ideal: "environment" }, width: { ideal: 1920 }, height: { ideal: 1080 } },
+        // 4K anfordern; Geräte ohne 4K liefern die beste verfügbare Auflösung (ideal, nicht exakt).
+        video: { facingMode: { ideal: "environment" }, width: { ideal: 3840 }, height: { ideal: 2160 } },
       });
       streamRef.current = stream;
       const video = videoRef.current;

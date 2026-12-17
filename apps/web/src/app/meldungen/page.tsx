@@ -3,6 +3,7 @@ import type { Metadata } from "next";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
 import { OfflineSnapshot } from "@/modules/reports/components/offline-snapshot";
+import { PendingReports } from "@/modules/reports/components/pending-reports";
 import { ReportCard } from "@/modules/reports/components/report-card";
 import { ReportForm } from "@/modules/reports/components/report-form";
 import { MODULE_ID } from "@/modules/reports/domain";
@@ -38,6 +39,7 @@ export default async function ReportsPage() {
         <h2 id="meine" className="text-2xl font-bold">
           Meine Meldungen
         </h2>
+        <PendingReports ownerId={ctx.userId} sites={sites} />
         {mine.length === 0 ? (
           <p className="text-lg">Noch keine Meldungen.</p>
         ) : (
@@ -46,7 +48,7 @@ export default async function ReportsPage() {
               <ReportCard
                 key={r.id}
                 report={r}
-                photoUrl={r.hasPhoto ? signPath(key, `/api/meldungen/fotos/${r.id}`) : null}
+                thumbUrl={r.hasPhoto ? signPath(key, `/api/meldungen/fotos/${r.id}/vorschau`) : null}
               />
             ))}
           </ul>

@@ -117,7 +117,10 @@ Jede Seite/Server Action: `requireUser()`/`requirePermission()` → `TenantConte
 | Registrierung, Outbox senden, Offline-Hinweis | `src/components/pwa-client.tsx` (im Root-Layout) |
 | Upload-Outbox (IndexedDB/Dexie) | `src/lib/outbox/outbox.ts`; Vertrag `src/lib/outbox/protocol.ts`, Prüfung für Upload-Endpunkte `src/lib/outbox/server.ts` |
 | Offline-Erfassung von Meldungen | Seite `src/app/meldungen/neu`, lokale Daten `src/modules/reports/offline-store.ts` (abgelegt auf `/meldungen`, gelöscht beim Abmelden und wenn eine andere Person angemeldet ist) |
-| Kamera (ohne Galerie, ohne EXIF) | `src/components/camera-capture.tsx` |
+| Kamera (Live-Aufnahme, ohne EXIF, 4K angefordert) | `src/components/camera-capture.tsx` |
+| Foto aus Galerie/Kamera-App neu erzeugen (ohne EXIF, höchstens 4096 px) | `src/lib/photo-normalize.ts` |
+| Vorschaubild (480 px, `sharp`) | `src/server/thumbnail.ts`, erzeugt vom Meldungen-Job |
+| Sync-Zustand je Eintrag („wird gesendet“, „nicht gesendet“) | `src/lib/outbox/sync-state.ts`, `modules/reports/components/pending-reports.tsx` |
 | Web Push | Client `src/app/geraet/push-settings.tsx`, Server `src/server/push.ts` + `push-actions.ts`, Prüfung `src/lib/push/subscription.ts` |
 | Seite „Dieses Handy“ | `/geraet`: installieren, Benachrichtigungen, Kamera prüfen, wartende Uploads |
 

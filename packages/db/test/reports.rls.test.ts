@@ -151,6 +151,46 @@ describe("reports", () => {
     );
   });
 
+  it("Vorschaubild: nur der Job im eigenen Betrieb setzt den Schlüssel, nur zu einem Foto", async () => {
+    const [row] = await report("aWorker2", {
+      text: "mit Foto",
+      photoKey: `reports/${A}/${randomUUID()}.jpg`,
+      photoByteSize: 10,
+    });
+    if (!row) throw new Error("keine Meldung");
+    const thumbKey = `reports/${A}/${randomUUID()}-thumb.jpg`;
+    // App (auch Büro und Admin) schreibt den Schlüssel nie.
+    for (const key of ["aWorker2", "aOffice", "aAdmin"] as const) {
+      await expectDbError(
+        t.app.withTenant(seedContext(key), (tx) =>
+          tx.update(reports).set({ thumbKey }).where(eq(reports.id, row.id)),
+        ),
+        DENIED,
+      );
+    }
+    // Anderer Betrieb: keine Zeile sichtbar, nichts geändert.
+    const other = await t.jobs.withTenant(B, (tx) =>
+      tx.update(reports).set({ thumbKey }).where(eq(reports.id, row.id)).returning({ id: reports.id }),
+    );
+    expect(other).toEqual([]);
+    const set = await t.jobs.withTenant(A, (tx) =>
+      tx.update(reports).set({ thumbKey }).where(eq(reports.id, row.id)).returning({ id: reports.id }),
+    );
+    expect(set).toHaveLength(1);
+    // Ohne Foto gibt es kein Vorschaubild.
+    const [plain] = await report("aWorker2", { text: "ohne Foto" });
+    if (!plain) throw new Error("keine Meldung");
+    await expectDbError(
+      t.jobs.withTenant(A, (tx) =>
+        tx
+          .update(reports)
+          .set({ thumbKey: `reports/${A}/${randomUUID()}-thumb.jpg` })
+          .where(eq(reports.id, plain.id)),
+      ),
+      /reports_thumb_ck|check constraint/,
+    );
+  });
+
   it("App löscht nie – auch Admin nicht", async () => {
     await expectDbError(
       t.app.withTenant(seedContext("aAdmin"), (tx) => tx.delete(reports)),

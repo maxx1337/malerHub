@@ -6,6 +6,7 @@ import { CameraCapture } from "@/components/camera-capture";
 import { Button, Notice } from "@/components/ui";
 import { enqueueUpload, outboxDb } from "@/lib/outbox/outbox";
 import { OUTBOX_CHANGED } from "@/lib/outbox/protocol";
+import { normalizePhoto, PHOTO_ERROR_TEXT, PhotoError } from "@/lib/photo-normalize";
 import { KIND_HINT, KIND_LABEL, MAX_TEXT_LENGTH, REPORT_KINDS, REPORT_UPLOAD_URL } from "../domain";
 
 const ARRIVED_TEXT = "Danke! Die Meldung ist angekommen.";
@@ -21,7 +22,9 @@ async function outboxState(ownerId: string): Promise<{ pending: number; failed: 
 }
 
 /**
- * Neue Meldung: Art, Baustelle (optional), kurzer Text und optional ein Foto (nur Kamera).
+ * Neue Meldung: Art, Baustelle (optional), kurzer Text und optional ein Foto (Live-Kamera, Kamera-App
+ * oder Galerie). Fotos aus Kamera-App und Galerie werden auf dem Handy neu erzeugt (höchstens 4096 px,
+ * ohne EXIF/GPS), bevor sie in die Outbox kommen.
  * Abgeschickt wird über die Outbox – ohne Netz wird die Meldung später automatisch gesendet.
  * Outbox statisch importiert: Die Offline-Erfassungsseite (ADR 0026) braucht den Code ohne Netz,
  * nachgeladene Teile lägen nicht sicher im Cache des Service Workers.
@@ -42,6 +45,9 @@ export function ReportForm({
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState<Blob | null>(null);
   const [camera, setCamera] = useState(false);
+  const [preparing, setPreparing] = useState(false);
+  const [photoError, setPhotoError] = useState<string | null>(null);
+  const pickerRef = useRef<HTMLInputElement>(null);
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
   const [outbox, setOutbox] = useState({ pending: 0, failed: 0 });
@@ -68,6 +74,22 @@ export function ReportForm({
     window.addEventListener(OUTBOX_CHANGED, refreshPending);
     return () => window.removeEventListener(OUTBOX_CHANGED, refreshPending);
   }, [refreshPending]);
+
+  async function pick(event: React.ChangeEvent<HTMLInputElement>) {
+    const file = event.target.files?.[0];
+    event.target.value = "";
+    if (!file) return;
+    setPhotoError(null);
+    setPreparing(true);
+    try {
+      setPhoto(await normalizePhoto(file));
+      setCamera(false);
+    } catch (error) {
+      setPhotoError(PHOTO_ERROR_TEXT[error instanceof PhotoError ? error.reason : "failed"]);
+    } finally {
+      setPreparing(false);
+    }
+  }
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
@@ -173,14 +195,29 @@ export function ReportForm({
           />
         )}
         {!photo && !camera && (
-          <Button variant="secondary" onClick={() => setCamera(true)}>
-            Foto hinzufügen
-          </Button>
+          <>
+            <Button variant="secondary" onClick={() => setCamera(true)}>
+              Foto hinzufügen
+            </Button>
+            <Button variant="secondary" disabled={preparing} onClick={() => pickerRef.current?.click()}>
+              {preparing ? "Foto wird vorbereitet …" : "Aus Galerie oder Kamera-App wählen"}
+            </Button>
+          </>
         )}
+        <input
+          ref={pickerRef}
+          type="file"
+          accept="image/*"
+          className="hidden"
+          onChange={pick}
+          aria-label="Foto auswählen"
+          tabIndex={-1}
+        />
+        {photoError && <Notice tone="error">{photoError}</Notice>}
       </section>
 
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
-      <Button type="submit" disabled={sending}>
+      <Button type="submit" disabled={sending || preparing}>
         {sending ? "Wird gespeichert …" : "Meldung abschicken"}
       </Button>
       {outbox.pending > 0 && (

@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { pushSubscriptions, ROLE_KEYS, type RoleKey, reports, users } from "@malerhub/db";
 import { and, eq, gt, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
 import { errorName } from "@/lib/error-name";
@@ -5,6 +6,7 @@ import type { PushMessage } from "@/lib/push/subscription";
 import type { JobsDatabase } from "@/server/db";
 import type { PushSender } from "@/server/push-delivery";
 import type { FileStorage } from "@/server/storage/types";
+import { makeThumbnail } from "@/server/thumbnail";
 import { MODULE_ID as ANNOUNCEMENTS_MODULE } from "../announcements/domain";
 import { badgeCounts } from "../badge-counts";
 import { withoutMuted } from "../push-mutes";
@@ -18,9 +20,10 @@ import { storagePrefix } from "./service";
  *    jede Meldung höchstens einmal (vorher vermerken über bedingtes UPDATE … WHERE notified_at IS NULL;
  *    schlägt das Senden fehl, wird nicht wiederholt – lieber ein Hinweis zu wenig als doppelte).
  *    Text ohne Personendaten und ohne Inhalt der Meldung.
- * 2. Alle Betriebe (auch gesperrte oder mit ausgeschaltetem Modul – die Löschfrist gilt trotzdem):
- *    erledigte Meldungen nach Ablauf der Frist löschen, danach ihre Fotos.
- * 3. Ebenso: Fotos ohne Meldung löschen (abgebrochener Upload, fehlgeschlagenes Löschen).
+ * 2. Alle Betriebe: Vorschaubild (480 px) für neue Fotos erzeugen; Listen laden das Vorschaubild.
+ * 3. Alle Betriebe (auch gesperrte oder mit ausgeschaltetem Modul – die Löschfrist gilt trotzdem):
+ *    erledigte Meldungen nach Ablauf der Frist löschen, danach Foto und Vorschaubild.
+ * 4. Ebenso: Dateien ohne Meldung löschen (abgebrochener Upload, fehlgeschlagenes Löschen).
  */
 export interface ReportsJobDeps {
   jobs: JobsDatabase;
@@ -37,6 +40,8 @@ export interface ReportsTickSummary {
   pushed: number;
   deleted: number;
   photosDeleted: number;
+  /** Neu erzeugte Vorschaubilder. */
+  thumbnails: number;
 }
 
 /** `badge`: neue, noch nicht angesehene offene Meldungen dieser Person (Zähler am App-Symbol). */
@@ -75,6 +80,7 @@ export async function runReportsTick(deps: ReportsJobDeps): Promise<ReportsTickS
     pushed: 0,
     deleted: 0,
     photosDeleted: 0,
+    thumbnails: 0,
   };
   let failed = 0;
   const withModule = new Set(await deps.jobs.activeTenants(MODULE_ID));
@@ -88,6 +94,7 @@ export async function runReportsTick(deps: ReportsJobDeps): Promise<ReportsTickS
         await notifyTenant(deps, tenantId, modules, now, summary);
         await notifyDone(deps, tenantId, modules, now, summary);
       }
+      await thumbnailTenant(deps, tenantId, summary);
       await purgeTenant(deps, tenantId, now, summary);
       summary.tenants++;
     } catch (error) {
@@ -199,6 +206,64 @@ async function sendPush(
   return pushed;
 }
 
+/** Pro Lauf und Betrieb höchstens so viele Vorschaubilder (der Rest folgt im nächsten Lauf). */
+const THUMBNAIL_BATCH = 20;
+
+/**
+ * Vorschaubild für Meldungen mit Foto, aber ohne Vorschaubild. Idempotent: vermerkt wird nur, solange
+ * noch keines gesetzt ist; sonst wird die gerade erzeugte Datei wieder gelöscht. Ein Foto, das sich nicht
+ * lesen lässt (oder fehlt), bekommt als Vorschaubild sein eigenes Foto vermerkt: Listen zeigen dann das
+ * Original, der Fall wird nicht jeden Lauf wiederholt und blockiert die anderen Meldungen nicht.
+ * Vorübergehende Speicherfehler werden im nächsten Lauf erneut versucht.
+ */
+async function thumbnailTenant(
+  deps: ReportsJobDeps,
+  tenantId: string,
+  summary: ReportsTickSummary,
+): Promise<void> {
+  const pending = await deps.jobs.withTenant(tenantId, (tx) =>
+    tx
+      .select({ id: reports.id, photoKey: reports.photoKey })
+      .from(reports)
+      .where(and(isNotNull(reports.photoKey), isNull(reports.thumbKey)))
+      .orderBy(reports.createdAt)
+      .limit(THUMBNAIL_BATCH),
+  );
+  for (const { id, photoKey } of pending) {
+    if (!photoKey) continue;
+    const key = `${storagePrefix(tenantId)}${randomUUID()}-thumb.jpg`;
+    const claim = (thumbKey: string) =>
+      deps.jobs.withTenant(tenantId, (tx) =>
+        tx
+          .update(reports)
+          .set({ thumbKey })
+          .where(and(eq(reports.id, id), isNull(reports.thumbKey)))
+          .returning({ id: reports.id }),
+      );
+    try {
+      const photo = await deps.storage.get(photoKey);
+      let thumb: Uint8Array | null = null;
+      if (photo) {
+        try {
+          thumb = await makeThumbnail(photo);
+        } catch (error) {
+          console.warn(`Meldungen: Foto nicht lesbar, Original dient als Vorschau (${errorName(error)})`);
+        }
+      }
+      if (!thumb) {
+        await claim(photoKey);
+        continue;
+      }
+      await deps.storage.put(key, thumb, "image/jpeg");
+      if ((await claim(key)).length > 0) summary.thumbnails++;
+      else await deps.storage.delete(key);
+    } catch (error) {
+      await deps.storage.delete(key).catch(() => {});
+      console.warn(`Meldungen: Vorschaubild nicht erzeugt, neuer Versuch folgt (${errorName(error)})`);
+    }
+  }
+}
+
 async function purgeTenant(
   deps: ReportsJobDeps,
   tenantId: string,
@@ -211,20 +276,29 @@ async function purgeTenant(
     tx
       .delete(reports)
       .where(and(eq(reports.status, "done"), lt(reports.doneAt, deleteDoneBefore(now))))
-      .returning({ photoKey: reports.photoKey }),
+      .returning({ photoKey: reports.photoKey, thumbKey: reports.thumbKey }),
   );
   summary.deleted += deleted.length;
-  const deletedKeys = deleted.flatMap((r) => (r.photoKey ? [r.photoKey] : []));
-  const results = await Promise.allSettled(deletedKeys.map((key) => deps.storage.delete(key)));
-  summary.photosDeleted += results.filter((r) => r.status === "fulfilled").length;
+  // Foto und Vorschaubild zählen als ein Foto.
+  const results = await Promise.allSettled(
+    deleted.map(async (r) => {
+      if (r.photoKey) await deps.storage.delete(r.photoKey);
+      if (r.thumbKey && r.thumbKey !== r.photoKey) await deps.storage.delete(r.thumbKey);
+      return r.photoKey !== null;
+    }),
+  );
+  summary.photosDeleted += results.filter((r) => r.status === "fulfilled" && r.value).length;
 
   // Verwaiste Fotos.
   const known = new Set(
     (
       await deps.jobs.withTenant(tenantId, (tx) =>
-        tx.select({ key: reports.photoKey }).from(reports).where(isNotNull(reports.photoKey)),
+        tx
+          .select({ photo: reports.photoKey, thumb: reports.thumbKey })
+          .from(reports)
+          .where(isNotNull(reports.photoKey)),
       )
-    ).map((r) => r.key),
+    ).flatMap((r) => [r.photo, r.thumb]),
   );
   for (const object of await deps.storage.list(storagePrefix(tenantId))) {
     if (known.has(object.key) || now.getTime() - object.lastModified.getTime() < ORPHAN_AFTER_MS) continue;

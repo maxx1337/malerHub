@@ -18,6 +18,7 @@ import {
   type TestDatabase,
 } from "@malerhub/db/testing";
 import { and, eq } from "drizzle-orm";
+import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { PushMessage } from "@/lib/push/subscription";
 import type { PushSender } from "@/server/push-delivery";
@@ -203,6 +204,11 @@ describe("Ansehen und erledigen", () => {
     expect(await reportPhotoKey(t.app, ctx("aOffice"), own.id)).toBe(key);
     const views = await t.owner.select().from(auditLog).where(eq(auditLog.entityType, "report_photo"));
     expect(views.map((v) => v.entityId)).toEqual([own.id]);
+    // Reine Berechtigungsprüfung einer Seite schreibt nichts dazu.
+    expect(await reportPhotoKey(t.app, ctx("aOffice"), own.id, "photo", { audit: false })).toBe(key);
+    expect(await reportPhotoKey(t.app, ctx("aWorker2"), own.id, "photo", { audit: false })).toBeNull();
+    const after = await t.owner.select().from(auditLog).where(eq(auditLog.entityType, "report_photo"));
+    expect(after).toHaveLength(1);
   });
 });
 
@@ -362,6 +368,75 @@ describe("Job", () => {
     expect(summary).toMatchObject({ notified: 2, pushed: 0, deleted: 1 });
     await runReportsTick({ jobs: t.jobs, storage: createMemoryStorage(), push: failing });
     expect(calls).toBe(1);
+  });
+
+  it("erzeugt das Vorschaubild genau einmal und löscht es mit dem Foto", async () => {
+    const storage = createMemoryStorage();
+    const photo = new Uint8Array(
+      await sharp({ create: { width: 2000, height: 1000, channels: 3, background: "#468" } })
+        .jpeg()
+        .toBuffer(),
+    );
+    const key = `${storagePrefix(A)}${randomUUID()}.jpg`;
+    await storage.put(key, photo, "image/jpeg");
+    await create("aWorker1", { text: "mit Foto", photo: { key, byteSize: photo.length } });
+    await create("aWorker1", { text: "ohne Foto" });
+
+    const first = await runReportsTick({ jobs: t.jobs, storage, push: null });
+    expect(first.thumbnails).toBe(1);
+    const [row] = await t.owner
+      .select({ thumbKey: reports.thumbKey })
+      .from(reports)
+      .where(eq(reports.text, "mit Foto"));
+    const thumbKey = row?.thumbKey ?? "";
+    expect(thumbKey).toMatch(new RegExp(`^${storagePrefix(A)}[0-9a-f-]{36}-thumb\\.jpg$`));
+    const thumb = storage.files.get(thumbKey)?.data;
+    expect(thumb && (await sharp(thumb).metadata()).width).toBe(480);
+
+    // Zweiter Lauf: nichts mehr zu tun, die Vorschau gilt nicht als verwaist.
+    const clock = new Date(Date.now() + 2 * 60 * 60 * 1000);
+    const second = await runReportsTick({ jobs: t.jobs, storage, push: null, now: () => clock });
+    expect(second.thumbnails).toBe(0);
+    expect(storage.files.has(thumbKey)).toBe(true);
+    expect(await reportPhotoKey(t.app, ctx("aWorker1"), await idOf("mit Foto"), "thumb")).toBe(thumbKey);
+    expect(await reportPhotoKey(t.app, ctx("aWorker1"), await idOf("mit Foto"))).toBe(key);
+
+    // Löschfrist: Foto und Vorschaubild sind weg.
+    await t.owner
+      .update(reports)
+      .set({ status: "done", doneAt: new Date(Date.now() - (DONE_RETENTION_DAYS + 1) * DAY) })
+      .where(eq(reports.text, "mit Foto"));
+    const purged = await runReportsTick({ jobs: t.jobs, storage, push: null });
+    expect(purged.deleted).toBe(1);
+    expect(purged.photosDeleted).toBe(1);
+    expect([...storage.files.keys()]).toEqual([]);
+  });
+
+  it("Vorschaubild: bis es da ist, liefert die Vorschau-Adresse das Original; unlesbares Foto stoppt den Lauf nicht und wird nicht wiederholt", async () => {
+    const storage = createMemoryStorage();
+    const good = new Uint8Array(
+      await sharp({ create: { width: 800, height: 600, channels: 3, background: "#468" } })
+        .jpeg()
+        .toBuffer(),
+    );
+    const badKey = `${storagePrefix(A)}${randomUUID()}.jpg`;
+    const goodKey = `${storagePrefix(A)}${randomUUID()}.jpg`;
+    await storage.put(badKey, new Uint8Array([1, 2, 3]), "image/jpeg");
+    await storage.put(goodKey, good, "image/jpeg");
+    await create("aWorker1", { text: "kaputt", photo: { key: badKey, byteSize: 3 } });
+    await create("aWorker1", { text: "gut", photo: { key: goodKey, byteSize: good.length } });
+    expect(await reportPhotoKey(t.app, ctx("aWorker1"), await idOf("kaputt"), "thumb")).toBe(badKey);
+
+    const summary = await runReportsTick({ jobs: t.jobs, storage, push: null });
+    expect(summary.thumbnails).toBe(1);
+    const rows = await t.owner.select({ text: reports.text, thumbKey: reports.thumbKey }).from(reports);
+    // Unlesbar: das Original dient als Vorschau und wird nicht jeden Lauf neu versucht.
+    expect(rows.find((r) => r.text === "kaputt")?.thumbKey).toBe(badKey);
+    expect(rows.find((r) => r.text === "gut")?.thumbKey).not.toBeNull();
+    // Keine Reste im Speicher (nur zwei Fotos und eine Vorschau), zweiter Lauf versucht nichts mehr.
+    expect(storage.files.size).toBe(3);
+    expect((await runReportsTick({ jobs: t.jobs, storage, push: null })).thumbnails).toBe(0);
+    expect(await reportPhotoKey(t.app, ctx("aWorker1"), await idOf("kaputt"), "thumb")).toBe(badKey);
   });
 
   it("löscht verwaiste Fotos erst nach einer Stunde", async () => {
