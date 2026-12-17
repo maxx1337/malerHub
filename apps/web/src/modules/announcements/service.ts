@@ -1,14 +1,8 @@
 import { authorize } from "@malerhub/auth";
-import { type AppDatabase, announcements, inboxReads, type TenantContext, writeAudit } from "@malerhub/db";
-import { and, desc, eq, sql } from "drizzle-orm";
-import { markAnnouncementsSeen } from "./badge";
-import {
-  ANNOUNCEMENTS_INBOX,
-  type AnnouncementInput,
-  announcementInput,
-  berlinDay,
-  isCurrent,
-} from "./domain";
+import { type AppDatabase, announcements, type TenantContext, writeAudit } from "@malerhub/db";
+import { desc, eq, sql } from "drizzle-orm";
+import { markAnnouncementsSeen, seenAtOf } from "./badge";
+import { type AnnouncementInput, announcementInput, berlinDay, isCurrent } from "./domain";
 
 export type Result<T = undefined> = { ok: true; data: T } | { ok: false; message: string };
 
@@ -30,10 +24,6 @@ export async function listAnnouncements(
   now = new Date(),
 ): Promise<AnnouncementItem[]> {
   return db.withTenant(ctx, async (tx) => {
-    const [seen] = await tx
-      .select({ seenAt: inboxReads.seenAt })
-      .from(inboxReads)
-      .where(and(eq(inboxReads.userId, ctx.userId), eq(inboxReads.inbox, ANNOUNCEMENTS_INBOX)));
     const rows = await tx
       .select({
         id: announcements.id,
@@ -42,13 +32,12 @@ export async function listAnnouncements(
         pinned: announcements.pinned,
         expiresOn: announcements.expiresOn,
         createdAt: announcements.createdAt,
+        isNew: sql<boolean>`${announcements.createdAt} > ${seenAtOf(ctx.userId)}`,
       })
       .from(announcements)
       .orderBy(desc(announcements.pinned), desc(announcements.createdAt));
     const day = berlinDay(now);
-    return rows
-      .filter((r) => isCurrent(r.expiresOn, day))
-      .map((r) => ({ ...r, isNew: !seen || r.createdAt > seen.seenAt }));
+    return rows.filter((r) => isCurrent(r.expiresOn, day)).map((r) => ({ ...r, isNew: Boolean(r.isNew) }));
   });
 }
 

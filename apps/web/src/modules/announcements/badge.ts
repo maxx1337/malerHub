@@ -1,5 +1,5 @@
 import { announcements, inboxReads, type TenantTx } from "@malerhub/db";
-import { and, count, eq, gt, inArray, isNull, or, type SQL, sql } from "drizzle-orm";
+import { and, count, gt, isNull, or, type SQL, sql } from "drizzle-orm";
 import { ANNOUNCEMENTS_INBOX } from "./domain";
 
 const current = or(
@@ -16,22 +16,22 @@ export async function unseenAnnouncementCounts(
   userIds: readonly string[],
 ): Promise<Map<string, number>> {
   const result = new Map<string, number>(userIds.map((id) => [id, 0]));
-  if (userIds.length === 0) return result;
-  const seen = await tx
-    .select({ userId: inboxReads.userId, seenAt: inboxReads.seenAt })
-    .from(inboxReads)
-    .where(and(inArray(inboxReads.userId, [...userIds]), eq(inboxReads.inbox, ANNOUNCEMENTS_INBOX)));
-  const seenAt = new Map(seen.map((r) => [r.userId, r.seenAt]));
   for (const userId of userIds) {
-    const since = seenAt.get(userId);
     const [row] = await tx
       .select({ n: count() })
       .from(announcements)
-      .where(and(current, since ? gt(announcements.createdAt, since) : sql`true`));
+      .where(and(current, gt(announcements.createdAt, seenAtOf(userId))));
     result.set(userId, row?.n ?? 0);
   }
   return result;
 }
+
+/**
+ * Zeitpunkt „zuletzt angesehen“ als SQL-Ausdruck, damit der Vergleich in der Datenbank bleibt
+ * (Postgres speichert Mikrosekunden, ein JS-Datum nur Millisekunden: sonst wäre der eigene Aushang neu).
+ */
+export const seenAtOf = (userId: string) =>
+  sql`coalesce((select ${inboxReads.seenAt} from ${inboxReads} where ${inboxReads.userId} = ${userId} and ${inboxReads.inbox} = ${ANNOUNCEMENTS_INBOX}), '-infinity'::timestamptz)`;
 
 /** Liste angesehen (oder selbst geschrieben): ab jetzt ist nichts mehr neu. */
 export async function markAnnouncementsSeen(
