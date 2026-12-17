@@ -76,11 +76,10 @@ test("Meldungen: Baustelle meldet (mit Foto, auch offline), Büro sieht und erle
 
   // 3. Büro sieht beide Meldungen, das Foto nur über eine signierte URL.
   const office = await newPhone(browser, base, "aoffice@example.test", "192.0.2.11");
-  // Büro landet von der Startseite direkt in der Liste.
-  await office
-    .getByRole("main")
-    .getByRole("link", { name: /Meldungen/ })
-    .click();
+  // Startseite „Heute“ zeigt die offenen Meldungen als Aufgabe und führt direkt in die Liste.
+  const task = office.getByRole("list", { name: "Heute" }).getByRole("link", { name: /offene Meldung/ });
+  await expect(task).toContainText("neu seit dem letzten Ansehen");
+  await task.click();
   await expect(office).toHaveURL(/\/meldungen\/alle$/);
   const card = office
     .getByRole("list", { name: "Offene Meldungen" })

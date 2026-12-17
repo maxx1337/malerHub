@@ -47,7 +47,7 @@ Komponenten reagieren per Container-Query (`@container`), nicht per Bildschirmbr
 
 1. Keine Verläufe, kein Glas-Effekt, keine Schatten auf ruhenden Karten, keine Emojis.
 2. Eine Akzentfarbe. Status nie nur über Farbe (immer Text oder Icon mit Text).
-3. Keine Kachel-Startseite mit gleich großen Karten: Start zeigt die nächste Aufgabe der Rolle.
+3. Keine Kachel-Startseite mit gleich großen Karten: Start („Heute“, `components/today-list.tsx`) zeigt die Aufgaben der Rolle, Aufgaben mit Akzentrahmen vor ruhigen Infos, leer mit `EmptyState`.
 4. Leer: warum leer, wie es sich füllt, höchstens eine Aktion (`EmptyState`).
 5. Gleiche Absicht, gleiches Wort: Speichern, Senden, Löschen, Abbrechen.
 
