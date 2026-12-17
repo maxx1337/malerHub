@@ -34,6 +34,7 @@ apps/web/e2e/<modul>.spec.ts               # E2E auf Android-Viewport
 4. UI: Deutsch, einfache Sprache, große Touch-Ziele, Barrierefreiheit (Skill `frontend-design` für Gestaltung).
 5. Registry-Eintrag (`module.ts`) und Aktivierung pro Mandant über `tenants.settings.modules`. Eintrag in `apps/web/src/modules/registry.ts` (`MODULES`), Seiten mit `requireModule(ctx, id)`; Seed aktiviert das Modul für die Test-Betriebe; Betreiber: `pnpm db:module`. Vorbild: `modules/license-check`.
 5a. Fotos/Uploads: `CameraCapture` (nur Kamera) → `enqueueUpload(...)` (Outbox, funktioniert ohne Netz; ohne `file` für Einträge mit optionalem Foto, Server dann `readPhotoUpload(…, { optional: true })`, Vorbild `modules/reports`). Endpunkt: Route Handler mit `requireUser()` + `readPhotoUpload(request, ctx.userId)` (`src/server/uploads.ts`), Datei über `fileStorage()`, Anzeige nur per signierter URL; `idempotencyKey` als eindeutige Spalte speichern, Wiederholung mit 2xx beantworten (docs/architecture.md → PWA). Benachrichtigungen ohne Personendaten im Text.
+5b. Startseite „Heute“: Aufgaben des Moduls in `modules/<modul>/today.ts` (nur Anzahlen oder eigene Aufgaben, keine Namen), in `server/today.ts` eintragen, Test in `server/today.test.ts`.
 6. Jobs (Erinnerungen): pg-boss-Handler als reine, idempotente Funktionen; in Vitest direkt aufrufen.
 7. Tests: Unit (Use-Cases), RLS, E2E (Pixel-7-Viewport).
 8. Doku: `docs/architecture.md` (Module), ggf. ADR, AGENTS.md falls Konventionen neu.

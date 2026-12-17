@@ -1,27 +1,59 @@
 import { InstallBanner } from "@/components/install-guide";
+import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
+import { TodayList } from "@/components/today-list";
+import { LinkButton } from "@/components/ui";
+import { MODULE_ID as REPORTS_MODULE } from "@/modules/reports/domain";
+import { db } from "@/server/db";
+import { tenantModules } from "@/server/modules";
 import { navItems } from "@/server/nav";
 import { requireUser } from "@/server/session";
+import { todayTasks } from "@/server/today";
 import { NavLink } from "./nav-link";
 import { SignOutButton } from "./sign-out-button";
 
+const dayFormat = new Intl.DateTimeFormat("de-DE", {
+  weekday: "long",
+  day: "numeric",
+  month: "long",
+  timeZone: "Europe/Berlin",
+});
+
+/**
+ * Start = „Heute“ (docs/design.md, Regel 3): was diese Person jetzt tun sollte, je Rolle. Darunter
+ * die schnellste Aktion und am Handy alle Bereiche (ab Tablet stehen sie in der Navigation).
+ */
 export default async function Home() {
   const { ctx, displayName } = await requireUser();
-  const items = await navItems(ctx);
+  const [items, modules] = await Promise.all([navItems(ctx), tenantModules(ctx)]);
+  const tasks = await todayTasks(db(), ctx, modules);
   return (
-    <Page title="MalerHub">
-      <p className="text-xl">
-        Hallo <strong>{displayName}</strong>!
+    <Page title="Heute">
+      <LiveRefresh topics={["reports", "license-check"]} />
+      <p className="-mt-4 text-xl">
+        Hallo <strong>{displayName}</strong>!{" "}
+        <span className="text-muted">{dayFormat.format(new Date())}</span>
       </p>
       <InstallBanner />
-      <nav className="flex flex-col gap-3 lg:grid lg:grid-cols-2 xl:grid-cols-3" aria-label="Bereiche">
-        {items.map((i) => (
-          <NavLink key={i.href} href={i.href}>
-            {i.label}
-          </NavLink>
-        ))}
-      </nav>
-      <div className="mt-auto lg:hidden">
+      <TodayList tasks={tasks} />
+      {modules.includes(REPORTS_MODULE) && (
+        <LinkButton href="/meldungen" variant="secondary" className="md:w-auto md:self-start">
+          Meldung erfassen
+        </LinkButton>
+      )}
+      <div className="flex flex-col gap-3 md:hidden">
+        <h2 id="bereiche" className="text-lg font-semibold text-muted">
+          Alle Bereiche
+        </h2>
+        <nav className="flex flex-col gap-3" aria-labelledby="bereiche">
+          {items.map((i) => (
+            <NavLink key={i.href} href={i.href}>
+              {i.label}
+            </NavLink>
+          ))}
+        </nav>
+      </div>
+      <div className="mt-auto md:hidden">
         <SignOutButton />
       </div>
     </Page>
