@@ -1,10 +1,11 @@
 import { CSPProvider } from "@base-ui/react/csp-provider";
 import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible_Next } from "next/font/google";
-import { headers } from "next/headers";
+import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import { PwaClient } from "@/components/pwa-client";
 import { nonceFromCsp } from "@/lib/csp";
+import { parseTheme, THEME_COOKIE, themeColor } from "@/lib/theme";
 import "./globals.css";
 
 // Gut lesbar auch bei Sonne und kleinem Display (Braille Institute, OFL). Wird beim Bauen geladen und
@@ -24,17 +25,17 @@ export const metadata: Metadata = {
   formatDetection: { telephone: false },
 };
 
-export const viewport: Viewport = {
-  width: "device-width",
-  initialScale: 1,
-  // Bis an den Rand zeichnen; feste Leisten halten Abstand über env(safe-area-inset-*).
-  viewportFit: "cover",
-  // Farbe der Statusleiste passend zu hell/dunkel (Tokens --bg).
-  themeColor: [
-    { media: "(prefers-color-scheme: light)", color: "#faf9f7" },
-    { media: "(prefers-color-scheme: dark)", color: "#141312" },
-  ],
-};
+export async function generateViewport(): Promise<Viewport> {
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
+  return {
+    width: "device-width",
+    initialScale: 1,
+    // Bis an den Rand zeichnen; feste Leisten halten Abstand über env(safe-area-inset-*).
+    viewportFit: "cover",
+    // Farbe der Statusleiste passend zu hell/dunkel (Tokens --bg, „Mein Konto“ → Darstellung).
+    themeColor: themeColor(theme),
+  };
+}
 
 export default async function RootLayout({ children }: { children: React.ReactNode }) {
   // Alle Seiten pro Anfrage rendern: nur so setzt Next den Nonce der Content-Security-Policy
@@ -42,8 +43,9 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   await connection();
   // Base UI rendert einzelne Inline-Skripte/-Styles: mit dem Nonce der Anfrage (CSP ohne 'unsafe-inline').
   const nonce = nonceFromCsp((await headers()).get("content-security-policy"));
+  const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);
   return (
-    <html lang="de" className={atkinson.variable}>
+    <html lang="de" className={atkinson.variable} data-theme={theme === "system" ? undefined : theme}>
       <body className="min-h-dvh font-sans antialiased">
         <CSPProvider nonce={nonce}>
           <PwaClient />

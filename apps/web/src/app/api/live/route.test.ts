@@ -26,7 +26,7 @@ describe("GET /api/live", () => {
   });
 
   it("sendet Änderungen des eigenen Betriebs, gefiltert nach Thema", async () => {
-    currentUser.mockResolvedValue({ ctx, displayName: "Test" });
+    currentUser.mockResolvedValue({ ctx, displayName: "Test", sessionId: "s1" });
     const abort = new AbortController();
     const res = await GET(new Request("http://x/api/live?topics=reports", { signal: abort.signal }));
     expect(res.headers.get("content-type")).toContain("text/event-stream");

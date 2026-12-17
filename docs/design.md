@@ -4,7 +4,7 @@ Verbindlich für alle Oberflächen. Abnahme mit Skill `ui-feinschliff`. Ziel: ru
 
 ## Tokens
 
-CSS-Variablen in `apps/web/src/app/globals.css`, als Tailwind-Klassen über `@theme inline` (`bg-surface`, `text-muted`, `bg-accent`, …). Dunkel folgt dem System, `data-theme="light|dark"` an `<html>` überschreibt. Keine Tailwind-Palettenklassen (`sky-800`, `neutral-200`) mehr in neuem Code.
+CSS-Variablen in `apps/web/src/app/globals.css`, als Tailwind-Klassen über `@theme inline` (`bg-surface`, `text-muted`, `bg-accent`, …). Dunkel folgt dem System, `data-theme="light|dark"` an `<html>` überschreibt (Wahl unter „Mein Konto“, Cookie `theme` pro Gerät, `lib/theme.ts`; Root-Layout setzt Attribut und Statusleistenfarbe serverseitig, kein Aufblitzen). Keine Tailwind-Palettenklassen (`sky-800`, `neutral-200`) mehr in neuem Code.
 
 | Token | Hell | Dunkel | Einsatz |
 |---|---|---|---|

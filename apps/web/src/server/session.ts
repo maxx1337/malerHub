@@ -10,6 +10,8 @@ import { db } from "./db";
 export interface CurrentUser {
   ctx: TenantContext;
   displayName: string;
+  /** Diese Anmeldung (für „Mein Konto“: andere Geräte abmelden). */
+  sessionId: string;
 }
 
 /** Sitzung → TenantContext (einmal pro Anfrage). `null` ohne gültige Anmeldung. */
@@ -23,7 +25,7 @@ export const getCurrentUser = cache(async (): Promise<CurrentUser | null> => {
   if (!ctx || !session) return null;
   // Eigene Adresse eines Betriebs: nur dessen Personen (ADR 0022).
   if (hostAuth.tenantId !== undefined && hostAuth.tenantId !== ctx.tenantId) return null;
-  return { ctx, displayName: session.user.name };
+  return { ctx, displayName: session.user.name, sessionId: session.session.id };
 });
 
 /** Für Seiten und Server Actions: ohne Anmeldung zur Anmeldeseite. */

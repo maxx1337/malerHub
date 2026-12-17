@@ -12,6 +12,7 @@ import {
   PanelLeftClose,
   PanelLeftOpen,
   Smartphone,
+  UserRound,
   Users,
 } from "lucide-react";
 import Link from "next/link";
@@ -35,6 +36,7 @@ const META: { prefix: string; icon: LucideIcon; tab: string }[] = [
   { prefix: "/team", icon: Users, tab: "Team" },
   { prefix: "/verwaltung/importe", icon: FileDown, tab: "Importe" },
   { prefix: "/verwaltung/protokoll", icon: History, tab: "Protokoll" },
+  { prefix: "/konto", icon: UserRound, tab: "Konto" },
   { prefix: "/geraet", icon: Smartphone, tab: "Gerät" },
 ];
 const START = { href: "/", label: "Start", match: "/" };

@@ -1,0 +1,57 @@
+import { expect, test } from "@playwright/test";
+import { signInWithSession } from "./helpers";
+
+test("Mein Konto: Darstellung wählen, eigene Daten sehen, andere Geräte abmelden", async ({
+  browser,
+  baseURL,
+}) => {
+  const base = baseURL ?? "";
+  // Zweites Gerät derselben Person.
+  const otherContext = await browser.newContext();
+  const otherPage = await otherContext.newPage();
+  await signInWithSession(otherContext, otherPage, "aworker2@example.test", base);
+
+  const context = await browser.newContext({ colorScheme: "light" });
+  const page = await context.newPage();
+  await signInWithSession(context, page, "aworker2@example.test", base);
+  await page
+    .getByRole("navigation", { name: "Hauptnavigation" })
+    .getByRole("button", { name: "Mehr" })
+    .click();
+  await page.getByRole("dialog", { name: "Mehr" }).getByRole("link", { name: "Mein Konto" }).click();
+  await expect(page).toHaveURL(/\/konto$/);
+  await expect(page.getByRole("heading", { name: "Mein Konto" })).toBeVisible();
+  await expect(page.getByRole("main")).toContainText("Wanda Werkerin");
+
+  // Darstellung: wirkt sofort und bleibt nach dem Neuladen.
+  const html = page.locator("html");
+  // Gespeichert per Server Action (POST), erst danach neu laden.
+  const saved = () =>
+    page.waitForResponse((r) => r.request().method() === "POST" && r.url().endsWith("/konto"));
+  await Promise.all([saved(), page.getByText("Dunkel", { exact: true }).click()]);
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  await page.reload();
+  await expect(html).toHaveAttribute("data-theme", "dark");
+  // Statusleiste fest dunkel statt je nach System.
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#141312");
+  await expect(page.getByRole("radio", { name: "Dunkel" })).toBeChecked();
+  await Promise.all([saved(), page.getByText("Wie das Gerät", { exact: true }).click()]);
+  await expect(html).not.toHaveAttribute("data-theme", /.+/);
+  await page.reload();
+  await expect(html).not.toHaveAttribute("data-theme", /.+/);
+
+  // Anmeldungen: dieses und das andere Gerät; andere abmelden.
+  const sessions = page.getByRole("list", { name: "Anmeldungen" });
+  await expect(sessions.getByRole("listitem").first()).toContainText("Dieses Gerät");
+  await expect(sessions).toContainText("Anderes Gerät");
+  await page.getByRole("button", { name: "Auf allen anderen Geräten abmelden" }).click();
+  await expect(page.getByText(/andere Anmeldung(en)? beendet/)).toBeVisible();
+  await page.reload();
+  await expect(sessions.getByRole("listitem")).toHaveCount(1);
+
+  // Das andere Gerät ist abgemeldet, dieses nicht.
+  await otherPage.goto(`${base}/konto`);
+  await expect(otherPage).toHaveURL(/\/anmelden/);
+  await otherContext.close();
+  await context.close();
+});
