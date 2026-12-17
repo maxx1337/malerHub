@@ -5,11 +5,13 @@ import Link from "next/link";
 import { Page } from "@/components/page";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { myPushMutes, pushTopicsFor } from "@/modules/push-mutes";
+import { formatMinute, myQuietHours } from "@/modules/quiet-hours";
 import { myAccount } from "@/server/account";
 import { db } from "@/server/db";
 import { tenantModules } from "@/server/modules";
 import { requireUser } from "@/server/session";
 import { PushTopics } from "./push-topics";
+import { QuietHoursForm } from "./quiet-hours-form";
 import { SignOutOthers } from "./sign-out-others";
 import { ThemePicker } from "./theme-picker";
 
@@ -29,6 +31,7 @@ export default async function AccountPage() {
     tenantModules(ctx),
     myPushMutes(db(), ctx),
   ]);
+  const quiet = await myQuietHours(db(), ctx);
   const topics = pushTopicsFor(ctx, modules);
   if (!account) return null;
   const others = account.sessions.filter((s) => !s.current).length;
@@ -36,6 +39,21 @@ export default async function AccountPage() {
     <Page title="Mein Konto" back={{ href: "/", label: "Start" }}>
       <Section title="Darstellung">
         <ThemePicker initial={parseTheme(jar.get(THEME_COOKIE)?.value)} />
+      </Section>
+
+      <Section title="Ruhezeit">
+        <p className="text-base text-muted">
+          In dieser Zeit kommen keine Benachrichtigungen. Was in der Ruhezeit passiert, meldet MalerHub danach
+          mit einem einzigen Hinweis. Gilt für alle Ihre Geräte, in deutscher Zeit.
+        </p>
+        <QuietHoursForm
+          initial={{
+            enabled: quiet.enabled,
+            start: formatMinute(quiet.startMinute),
+            end: formatMinute(quiet.endMinute),
+            weekends: quiet.weekends,
+          }}
+        />
       </Section>
 
       {topics.length > 0 && (

@@ -2,6 +2,7 @@ import { ForbiddenError } from "@malerhub/auth";
 import { announcements, inboxReads, pushSubscriptions, reports } from "@malerhub/db";
 import {
   createTestDatabase,
+  disableQuietHours,
   SEED,
   type SeedUserKey,
   seedContext,
@@ -55,6 +56,7 @@ function pushFake() {
 
 beforeAll(async () => {
   t = await createTestDatabase();
+  await disableQuietHours(t);
 });
 afterAll(async () => {
   await t?.close();

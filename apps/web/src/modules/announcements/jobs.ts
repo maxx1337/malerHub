@@ -6,6 +6,7 @@ import type { JobsDatabase } from "@/server/db";
 import type { PushSender } from "@/server/push-delivery";
 import { badgeCounts } from "../badge-counts";
 import { withoutMuted } from "../push-mutes";
+import { holdQuiet } from "../quiet-hours";
 import { MODULE_ID as REPORTS_MODULE } from "../reports/domain";
 import { unseenAnnouncementCounts } from "./badge";
 import { MODULE_ID } from "./domain";
@@ -20,6 +21,7 @@ import { MODULE_ID } from "./domain";
 export interface AnnouncementsJobDeps {
   jobs: JobsDatabase;
   push: PushSender | null;
+  now?: () => Date;
 }
 
 export interface AnnouncementsTickSummary {
@@ -86,10 +88,15 @@ async function notifyTenant(
       tx,
       people.map((p) => p.id),
     );
-    const targets = await withoutMuted(
+    const targets = await holdQuiet(
       tx,
-      people.filter((p) => (unseen.get(p.id) ?? 0) > 0),
-      "announcements",
+      tenantId,
+      await withoutMuted(
+        tx,
+        people.filter((p) => (unseen.get(p.id) ?? 0) > 0),
+        "announcements",
+      ),
+      deps.now?.() ?? new Date(),
     );
     if (targets.length === 0) return { claimed, subs: [], badges: new Map<string, number>() };
     const subs = await tx
