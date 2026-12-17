@@ -1,0 +1,4 @@
+ALTER TABLE "reports" ADD COLUMN "reply" text;--> statement-breakpoint
+ALTER TABLE "reports" ADD COLUMN "done_notified_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "reports" ADD CONSTRAINT "reports_reply_ck" CHECK (char_length("reports"."reply") between 1 and 500);--> statement-breakpoint
+ALTER POLICY "reports_insert_own" ON "reports" TO app_user WITH CHECK ("reports"."tenant_id" = app_current_tenant_id() and "reports"."created_by" = app_current_user_id() and "reports"."status" = 'open' and "reports"."notified_at" is null and "reports"."reply" is null and "reports"."done_notified_at" is null and ("reports"."site_id" is null or exists (select 1 from sites s where s.id = "reports"."site_id")));

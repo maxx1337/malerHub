@@ -246,6 +246,20 @@
       "when": 1797478284018,
       "tag": "0034_announcements_rechte",
       "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1797479277450,
+      "tag": "0035_meldungen_antwort",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1797479280236,
+      "tag": "0036_meldungen_antwort_rechte",
+      "breakpoints": true
     }
   ]
 }

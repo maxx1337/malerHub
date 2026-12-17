@@ -4,6 +4,7 @@ import { revalidatePath } from "next/cache";
 import { MODULE_ID, statusInput } from "@/modules/reports/domain";
 import { type Result, setReportStatus } from "@/modules/reports/service";
 import { db } from "@/server/db";
+import { triggerReportsRun } from "@/server/jobs";
 import { publishAfterResponse } from "@/server/live";
 import { requireModule } from "@/server/modules";
 import { requirePermission } from "@/server/session";
@@ -20,12 +21,19 @@ export async function setStatusAction(_prev: ActionState, form: FormData): Promi
     throw e;
   }
   await requireModule(ctx, MODULE_ID);
-  const parsed = statusInput.safeParse({ reportId: form.get("reportId"), done: form.get("done") === "1" });
-  if (!parsed.success) return { ok: false, message: "Bitte die Angaben prüfen." };
+  const parsed = statusInput.safeParse({
+    reportId: form.get("reportId"),
+    done: form.get("done") === "1",
+    reply: form.get("reply") ?? undefined,
+  });
+  if (!parsed.success)
+    return { ok: false, message: parsed.error.issues[0]?.message ?? "Bitte die Angaben prüfen." };
   const result = await setReportStatus(db(), ctx, parsed.data);
   if (result.ok) {
     revalidatePath("/meldungen", "layout");
     publishAfterResponse(ctx.tenantId, "reports");
+    // Meldende Person über das Erledigen informieren (Push nur aus Jobs).
+    if (parsed.data.done) await triggerReportsRun();
   }
   return result;
 }

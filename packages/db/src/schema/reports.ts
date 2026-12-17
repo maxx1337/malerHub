@@ -44,6 +44,10 @@ export const reports = pgTable(
     /** Büro per Push benachrichtigt (vom Job gesetzt, genau einmal). */
     notifiedAt: timestamp("notified_at", { withTimezone: true }),
     doneAt: timestamp("done_at", { withTimezone: true }),
+    /** Antwort des Büros an die meldende Person (beim Erledigen, freiwillig). */
+    reply: text("reply"),
+    /** Meldende Person per Push über das Erledigen informiert (Job; neu nach erneutem Erledigen). */
+    doneNotifiedAt: timestamp("done_notified_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -52,6 +56,7 @@ export const reports = pgTable(
     index("reports_created_by_idx").on(t.createdBy),
     check("reports_text_ck", sql`char_length(${t.text}) between 1 and 1000`),
     check("reports_done_ck", sql`(${t.status} = 'done') = (${t.doneAt} is not null)`),
+    check("reports_reply_ck", sql`char_length(${t.reply}) between 1 and 500`),
     check("reports_photo_ck", sql`(${t.photoKey} is null) = (${t.photoByteSize} is null)`),
     // Büro, Geschäftsführung, Admin: alle Meldungen des Betriebs; alle anderen nur eigene.
     pgPolicy("reports_select", {
@@ -64,7 +69,7 @@ export const reports = pgTable(
     pgPolicy("reports_insert_own", {
       for: "insert",
       to: appUser,
-      withCheck: sql`${sameTenant(t.tenantId)} and ${t.createdBy} = ${currentUserId} and ${t.status} = 'open' and ${t.notifiedAt} is null and (${t.siteId} is null or exists (select 1 from sites s where s.id = ${t.siteId}))`,
+      withCheck: sql`${sameTenant(t.tenantId)} and ${t.createdBy} = ${currentUserId} and ${t.status} = 'open' and ${t.notifiedAt} is null and ${t.reply} is null and ${t.doneNotifiedAt} is null and (${t.siteId} is null or exists (select 1 from sites s where s.id = ${t.siteId}))`,
     }),
     // Erledigt/wieder offen: Admin und Büro (Spalten begrenzt per GRANT).
     pgPolicy("reports_update", {

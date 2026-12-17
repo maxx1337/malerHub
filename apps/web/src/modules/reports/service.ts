@@ -9,8 +9,7 @@ import {
   writeAudit,
 } from "@malerhub/db";
 import { and, desc, eq, sql } from "drizzle-orm";
-import type * as z from "zod";
-import type { ReportInput, statusInput } from "./domain";
+import type { ReportInput } from "./domain";
 
 /**
  * Anwendungsfälle der Meldungen. Erste Schicht: `authorize` (Rolle) bzw. Besitz; zweite Schicht:
@@ -94,6 +93,8 @@ export interface ReportItem {
   status: "open" | "done";
   createdAt: Date;
   doneAt: Date | null;
+  /** Antwort des Büros an die meldende Person. */
+  reply: string | null;
   hasPhoto: boolean;
   site: { number: string; name: string } | null;
 }
@@ -107,6 +108,7 @@ const itemColumns = {
   status: reports.status,
   createdAt: reports.createdAt,
   doneAt: reports.doneAt,
+  reply: reports.reply,
   hasPhoto: sql<boolean>`${reports.photoKey} is not null`,
   siteNumber: sites.number,
   siteName: sites.name,
@@ -167,7 +169,7 @@ export async function listReports(
 export async function setReportStatus(
   db: AppDatabase,
   ctx: TenantContext,
-  input: z.infer<typeof statusInput>,
+  input: { reportId: string; done: boolean; reply?: string | null },
 ): Promise<Result> {
   authorize(ctx, "reports.manage");
   return db.withTenant(ctx, async (tx) => {
@@ -175,8 +177,8 @@ export async function setReportStatus(
       .update(reports)
       .set(
         input.done
-          ? { status: "done", doneAt: sql`now()`, updatedAt: sql`now()` }
-          : { status: "open", doneAt: null, updatedAt: sql`now()` },
+          ? { status: "done", doneAt: sql`now()`, reply: input.reply ?? null, updatedAt: sql`now()` }
+          : { status: "open", doneAt: null, reply: null, updatedAt: sql`now()` },
       )
       .where(and(eq(reports.id, input.reportId), eq(reports.status, input.done ? "open" : "done")))
       .returning({ id: reports.id });
@@ -185,7 +187,7 @@ export async function setReportStatus(
       action: "update",
       entityType: "report",
       entityId: input.reportId,
-      details: { fields: ["status"] },
+      details: { fields: input.done && input.reply ? ["status", "reply"] : ["status"] },
     });
     return { ok: true, data: undefined };
   });

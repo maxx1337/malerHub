@@ -148,4 +148,17 @@ test("Meldungen ohne Foto: Baustelle meldet (auch offline), Büro sieht jede gen
   const open = office.getByRole("list", { name: "Offene Meldungen" }).getByRole("listitem");
   await expect(open.filter({ hasText: `Fensterbank beschädigt (${run})` })).toHaveCount(1);
   await expect(open.filter({ hasText: `Spachtel fehlt (${run})` })).toHaveCount(1);
+
+  // 4. Büro erledigt mit Antwort; die Baustelle sieht die Antwort bei ihrer Meldung.
+  const card = open.filter({ hasText: `Fensterbank beschädigt (${run})` });
+  await card.getByLabel("Antwort an die Baustelle (freiwillig)").fill("Tischler kommt Donnerstag.");
+  await card.getByRole("button", { name: "Erledigt" }).click();
+  await expect(card).toHaveCount(0);
+  await worker.reload();
+  await expect(
+    mine.getByRole("listitem").filter({ hasText: `Fensterbank beschädigt (${run})` }),
+  ).toContainText("Antwort vom Büro");
+  await expect(
+    mine.getByRole("listitem").filter({ hasText: `Fensterbank beschädigt (${run})` }),
+  ).toContainText("Tischler kommt Donnerstag.");
 });

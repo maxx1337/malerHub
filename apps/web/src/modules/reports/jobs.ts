@@ -1,5 +1,5 @@
 import { pushSubscriptions, ROLE_KEYS, type RoleKey, reports, users } from "@malerhub/db";
-import { and, eq, inArray, isNotNull, isNull, lt } from "drizzle-orm";
+import { and, eq, gt, inArray, isNotNull, isNull, lt, or } from "drizzle-orm";
 import { errorName } from "@/lib/error-name";
 import type { PushMessage } from "@/lib/push/subscription";
 import type { JobsDatabase } from "@/server/db";
@@ -29,6 +29,8 @@ export interface ReportsJobDeps {
 
 export interface ReportsTickSummary {
   tenants: number;
+  /** Erledigte Meldungen, deren meldende Person informiert wurde. */
+  doneNotified: number;
   notified: number;
   pushed: number;
   deleted: number;
@@ -48,11 +50,30 @@ export const NEW_REPORTS_MESSAGE = (count: number, badge?: number): PushMessage 
 
 const isRoleKey = (value: string): value is RoleKey => (ROLE_KEYS as readonly string[]).includes(value);
 
+/** Push an die meldende Person, wenn das Büro erledigt hat (ohne Inhalt und ohne Antworttext). */
+export const REPORT_DONE_MESSAGE = (count: number, badge?: number): PushMessage => ({
+  title: "Meldung erledigt",
+  body:
+    count === 1 ? "Das Büro hat Ihre Meldung erledigt." : `Das Büro hat ${count} Ihrer Meldungen erledigt.`,
+  url: "/meldungen",
+  ...(badge === undefined ? {} : { badge }),
+});
+
+/** Ältere Erledigungen (z. B. vor dieser Funktion) lösen keinen Push mehr aus. */
+const DONE_NOTIFY_WINDOW_MS = 24 * 60 * 60 * 1000;
+
 /** Uploads laufen nie so lange; jüngere Dateien ohne Zeile können gerade gespeichert werden. */
 const ORPHAN_AFTER_MS = 60 * 60 * 1000;
 
 export async function runReportsTick(deps: ReportsJobDeps): Promise<ReportsTickSummary> {
-  const summary: ReportsTickSummary = { tenants: 0, notified: 0, pushed: 0, deleted: 0, photosDeleted: 0 };
+  const summary: ReportsTickSummary = {
+    tenants: 0,
+    doneNotified: 0,
+    notified: 0,
+    pushed: 0,
+    deleted: 0,
+    photosDeleted: 0,
+  };
   let failed = 0;
   const withModule = new Set(await deps.jobs.activeTenants(MODULE_ID));
   // Zähler am App-Symbol zählt auch neue Aushänge mit (gleiche Zahl wie in der App).
@@ -63,6 +84,7 @@ export async function runReportsTick(deps: ReportsJobDeps): Promise<ReportsTickS
       if (withModule.has(tenantId)) {
         const modules = withAnnouncements.has(tenantId) ? [MODULE_ID, ANNOUNCEMENTS_MODULE] : [MODULE_ID];
         await notifyTenant(deps, tenantId, modules, now, summary);
+        await notifyDone(deps, tenantId, modules, now, summary);
       }
       await purgeTenant(deps, tenantId, now, summary);
       summary.tenants++;
@@ -196,5 +218,85 @@ async function purgeTenant(
     } catch (error) {
       console.warn(`Meldungen: Foto nicht gelöscht, neuer Versuch folgt (${errorName(error)})`);
     }
+  }
+}
+
+/**
+ * Meldende Person informieren, sobald ihre Meldung erledigt ist: jede Erledigung höchstens einmal
+ * (vorher vermerken; nach Wieder öffnen und erneutem Erledigen wieder). Wer erledigt hat, steht nur im
+ * Audit-Log; erledigt Büro/Admin die eigene Meldung, kommt der Push also auch an sie selbst (harmlos).
+ */
+async function notifyDone(
+  deps: ReportsJobDeps,
+  tenantId: string,
+  modules: readonly string[],
+  now: Date,
+  summary: ReportsTickSummary,
+): Promise<void> {
+  const since = new Date(now.getTime() - DONE_NOTIFY_WINDOW_MS);
+  const { claimed, subs, badges } = await deps.jobs.withTenant(tenantId, async (tx) => {
+    const claimed = await tx
+      .update(reports)
+      .set({ doneNotifiedAt: now })
+      .where(
+        and(
+          eq(reports.status, "done"),
+          isNotNull(reports.createdBy),
+          gt(reports.doneAt, since),
+          or(isNull(reports.doneNotifiedAt), lt(reports.doneNotifiedAt, reports.doneAt)),
+        ),
+      )
+      .returning({ createdBy: reports.createdBy });
+    const ids = [...new Set(claimed.flatMap((r) => (r.createdBy ? [r.createdBy] : [])))];
+    if (ids.length === 0 || !deps.push) return { claimed, subs: [], badges: new Map<string, number>() };
+    const people = (
+      await tx
+        .select({ id: users.id, role: users.roleKey })
+        .from(users)
+        .where(and(inArray(users.id, ids), eq(users.status, "active")))
+    ).flatMap((p) => (isRoleKey(p.role) ? [{ id: p.id, role: p.role }] : []));
+    if (people.length === 0) return { claimed, subs: [], badges: new Map<string, number>() };
+    const subs = await tx
+      .select({
+        userId: pushSubscriptions.userId,
+        endpoint: pushSubscriptions.endpoint,
+        p256dh: pushSubscriptions.p256dh,
+        auth: pushSubscriptions.auth,
+      })
+      .from(pushSubscriptions)
+      .where(
+        inArray(
+          pushSubscriptions.userId,
+          people.map((p) => p.id),
+        ),
+      );
+    return { claimed, subs, badges: await badgeCounts(tx, people, modules) };
+  });
+  summary.doneNotified += claimed.length;
+  if (!deps.push || subs.length === 0) return;
+  try {
+    const countFor = (userId: string) => claimed.filter((r) => r.createdBy === userId).length;
+    const groups = new Map<string, { count: number; badge: number; subs: typeof subs }>();
+    for (const sub of subs) {
+      const count = countFor(sub.userId);
+      const badge = badges.get(sub.userId) ?? 0;
+      const key = `${count}/${badge}`;
+      const group = groups.get(key) ?? { count, badge, subs: [] };
+      group.subs.push(sub);
+      groups.set(key, group);
+    }
+    const expired: string[] = [];
+    for (const { count, badge, subs: group } of groups.values()) {
+      const result = await deps.push(group, REPORT_DONE_MESSAGE(count, badge));
+      summary.pushed += result.sent;
+      expired.push(...result.expired);
+    }
+    if (expired.length > 0) {
+      await deps.jobs.withTenant(tenantId, (tx) =>
+        tx.delete(pushSubscriptions).where(inArray(pushSubscriptions.endpoint, expired)),
+      );
+    }
+  } catch (error) {
+    console.warn(`Meldungen: Push „erledigt“ für Betrieb ${tenantId} fehlgeschlagen (${errorName(error)})`);
   }
 }
