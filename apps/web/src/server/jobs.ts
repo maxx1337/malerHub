@@ -1,5 +1,6 @@
 import "server-only";
 import { errorName } from "@/lib/error-name";
+import { runAnnouncementsTick } from "@/modules/announcements/jobs";
 import { runLicenseCheckTick } from "@/modules/license-check/jobs";
 import { runReportsTick } from "@/modules/reports/jobs";
 import { runCleanup } from "./cleanup-job";
@@ -21,6 +22,7 @@ export const QUEUES = {
   cleanup: "cleanup-daily",
   winworkerApply: "winworker-apply",
   reports: "reports-tick",
+  announcements: "announcements-tick",
 } as const;
 
 const TZ = "Europe/Berlin";
@@ -63,6 +65,13 @@ async function start(): Promise<PgBoss> {
   // Meldungen: sofort nach jeder neuen Meldung (stately: kein Anstoßen geht verloren), sonst alle 15 min.
   await boss.createQueue(QUEUES.reports, { policy: "stately", retryLimit: RETRY_LIMIT, retryDelay: 60 });
   await boss.schedule(QUEUES.reports, "*/15 * * * *", null, { tz: TZ });
+  // Aushänge: sofort nach jedem neuen Aushang, sonst alle 15 min (Ablauf löschen).
+  await boss.createQueue(QUEUES.announcements, {
+    policy: "stately",
+    retryLimit: RETRY_LIMIT,
+    retryDelay: 60,
+  });
+  await boss.schedule(QUEUES.announcements, "*/15 * * * *", null, { tz: TZ });
 
   await work(QUEUES.licenseCheck, async () => {
     const summary = await runLicenseCheckTick({
@@ -104,6 +113,14 @@ async function start(): Promise<PgBoss> {
     // Nur Anzahlen, keine Personen oder Inhalte.
     console.info(
       `Jobs: Meldungen – ${summary.tenants} Betrieb(e), ${summary.notified} neu, ${summary.pushed} Push, ${summary.deleted} gelöscht, ${summary.photosDeleted} Foto(s) gelöscht`,
+    );
+  });
+  await work(QUEUES.announcements, async () => {
+    const summary = await runAnnouncementsTick({ jobs: jobsDb(), push: webPushSender() });
+    if (summary.notified === 0 && summary.deleted === 0) return;
+    // Nur Anzahlen, keine Personen oder Inhalte.
+    console.info(
+      `Jobs: Aushänge – ${summary.tenants} Betrieb(e), ${summary.notified} neu, ${summary.pushed} Push, ${summary.deleted} abgelaufen gelöscht`,
     );
   });
   console.info("Jobs: gestartet");
@@ -150,4 +167,9 @@ export function triggerWinworkerApply(): Promise<void> {
 /** Meldungen-Lauf anstoßen (neue Meldung: Büro benachrichtigen). Ohne Jobs: nichts. */
 export function triggerReportsRun(): Promise<void> {
   return trigger((boss) => boss.send(QUEUES.reports, {}));
+}
+
+/** Aushänge-Lauf anstoßen (neuer Aushang: alle benachrichtigen). Ohne Jobs: nichts. */
+export function triggerAnnouncementsRun(): Promise<void> {
+  return trigger((boss) => boss.send(QUEUES.announcements, {}));
 }

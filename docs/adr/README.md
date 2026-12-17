@@ -32,3 +32,4 @@ Neue Entscheidung = neue Datei; alte nicht umschreiben, sondern als „ersetzt d
 | 0025 | [Modul Meldungen (Mangel, Schaden, Material)](0025-meldungen.md) | vorgeschlagen |
 | 0026 | [Offline-Erfassung von Meldungen](0026-offline-erfassung.md) | angenommen |
 | 0027 | [Monitoring mit Uptime Kuma und ntfy auf eigenem Server](0027-monitoring-uptime-kuma.md) | angenommen |
+| 0028 | [Modul Aushänge (Infos vom Büro an alle)](0028-aushaenge.md) | vorgeschlagen |

@@ -1,4 +1,5 @@
 import type { Permission } from "@malerhub/auth";
+import { announcementsModule } from "./announcements/module";
 import { licenseCheckModule } from "./license-check/module";
 import { reportsModule } from "./reports/module";
 
@@ -27,7 +28,7 @@ export function moduleEntry(m: ModuleDefinition, mayUse: (p: Permission) => bool
   return m.entryFor && mayUse(m.entryFor.permission) ? m.entryFor.href : m.href;
 }
 
-export const MODULES: readonly ModuleDefinition[] = [licenseCheckModule, reportsModule];
+export const MODULES: readonly ModuleDefinition[] = [licenseCheckModule, reportsModule, announcementsModule];
 
 export function enabledModuleIds(settings: unknown): string[] {
   const modules = (settings as { modules?: unknown } | null)?.modules;

@@ -1,6 +1,8 @@
 import { can } from "@malerhub/auth";
 import { type AppDatabase, importRuns, type TenantContext } from "@malerhub/db";
 import { count, eq } from "drizzle-orm";
+import { MODULE_ID as ANNOUNCEMENTS_MODULE } from "@/modules/announcements/domain";
+import { announcementsToday } from "@/modules/announcements/today";
 import { MODULE_ID as LICENSE_MODULE } from "@/modules/license-check/domain";
 import { licenseToday } from "@/modules/license-check/today";
 import { MODULE_ID as REPORTS_MODULE } from "@/modules/reports/domain";
@@ -37,6 +39,7 @@ export async function todayTasks(
     importsToday(db, ctx),
     modules.includes(LICENSE_MODULE) ? licenseToday(db, ctx, now) : [],
     modules.includes(REPORTS_MODULE) ? reportsToday(db, ctx) : [],
+    modules.includes(ANNOUNCEMENTS_MODULE) ? announcementsToday(db, ctx) : [],
   ]);
   return sortTasks(parts.flat());
 }

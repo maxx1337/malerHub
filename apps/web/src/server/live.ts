@@ -8,7 +8,7 @@ import { after } from "next/server";
  * Der Verteiler liegt im Speicher des Next-Prozesses (die App läuft als eine Instanz, siehe
  * docs/operations.md). Bei mehreren Instanzen müsste er über Postgres LISTEN/NOTIFY laufen.
  */
-export const LIVE_TOPICS = ["reports", "license-check"] as const;
+export const LIVE_TOPICS = ["reports", "license-check", "announcements"] as const;
 export type LiveTopic = (typeof LIVE_TOPICS)[number];
 
 export const isLiveTopic = (value: string): value is LiveTopic =>

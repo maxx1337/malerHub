@@ -60,6 +60,15 @@ Nach [ADR 0026](adr/0026-offline-erfassung.md) (Umsetzung Aufgabe A2):
 - Nicht zusätzlich verschlüsselt. Schutz: Geräteverschlüsselung und Bildschirmsperre (Betriebsregel für Diensthandys), kurze Höchstdauer, Löschen beim Abmelden.
 - Gesendet wird nur unter der Person, die erfasst hat, und erst, wenn sie angemeldet ist.
 
+## Aushänge
+
+Nach [ADR 0028](adr/0028-aushaenge.md):
+
+- Gespeichert werden Überschrift, Text, angeheftet, „gilt bis“. **Kein Verfasser, keine Lesebestätigung je Person.** „Neu“ über den eigenen Zeitpunkt in `inbox_reads` (siehe Handy).
+- Das Formular bittet, keine Gesundheits- oder Privatangaben über Personen einzutragen.
+- Push an alle ohne Inhalt („Es gibt einen neuen Aushang vom Büro.“).
+- **Löschfrist:** mit „gilt bis“ am Folgetag (Job, auch bei ausgeschaltetem Modul). Ohne Datum bis zum Löschen durch Büro/Admin.
+
 ## WinWorker-Import
 
 - Nur Felder aus dem Vertrag `@malerhub/shared/winworker-import` (unbekannte Felder werden abgelehnt). Mitarbeitende: externe ID, Personalnummer, Vor-/Nachname, aktiv – keine Kontakt-, Geburts- oder Lohndaten. Kunden: nur ID + Name und nur mit aktiver Baustelle.

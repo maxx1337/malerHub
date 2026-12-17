@@ -232,6 +232,20 @@
       "when": 1797476088016,
       "tag": "0032_inbox_reads_rechte",
       "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1797478280948,
+      "tag": "0033_announcements",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1797478284018,
+      "tag": "0034_announcements_rechte",
+      "breakpoints": true
     }
   ]
 }

@@ -8,6 +8,7 @@ import {
   type TestDatabase,
 } from "@malerhub/db/testing";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
+import { createAnnouncement } from "@/modules/announcements/service";
 import { myCheck, photoUploadTarget, recordPhoto, saveDriver } from "@/modules/license-check/service";
 import { createReport } from "@/modules/reports/service";
 import { counted, sortTasks } from "@/modules/today";
@@ -123,5 +124,19 @@ describe("Heute je Rolle", () => {
     });
     expect(await titles("aAdmin", [])).toEqual(["action: WinWorker: 1 Stand wartet auf Freigabe"]);
     expect(await titles("aOffice", [])).toEqual([]);
+  });
+
+  it("Aushänge: neu für alle außer der schreibenden Person", async () => {
+    const only = ["announcements"];
+    await createAnnouncement(t.app, ctx("aOffice"), {
+      title: "Urlaub",
+      body: "Text",
+      pinned: false,
+      expiresOn: null,
+    });
+    expect(await titles("aWorker1", only)).toEqual(["action: 1 neuer Aushang"]);
+    expect(await titles("aManagement", only)).toEqual(["action: 1 neuer Aushang"]);
+    expect(await titles("aOffice", only)).toEqual([]);
+    expect(await titles("bWorker1", only)).toEqual([]);
   });
 });
