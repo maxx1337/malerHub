@@ -50,7 +50,27 @@ Der Smoke-Test prüft: `app_login` hat ohne `SET ROLE` keine Rechte, als `app_us
 12. **Timer:** `sudo cp infra/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now malerhub-backup-full.timer malerhub-backup-diff.timer malerhub-dump.timer malerhub-restore-test.timer`
 13. **Betreiber-Oberfläche (optional, [ADR 0021](adr/0021-betreiber-oberflaeche.md)):** DNS-Eintrag für eine eigene Subdomain (z. B. `betreiber.example.de`) auf den Server, `MALERHUB_OPERATOR_DOMAIN` in `infra/.env` setzen, deployen. Konto anlegen: `infra/scripts/tool.sh operator --new "Name"`, Link auf dem eigenen Gerät öffnen und Passkey einrichten. Danach gehen Betrieb anlegen, Module, Import-Schlüssel, Entra und erster Admin auch im Browser. Sperren: `tool.sh operator --disable <id>`. Optional den Host in Caddy zusätzlich auf feste IP-Adressen beschränken.
 
-14. **Eigene Adresse eines Betriebs (optional, [ADR 0022](adr/0022-eigene-domains.md)):** In der Betreiber-Oberfläche beim Betrieb eintragen. Der Betrieb legt `CNAME` (auf den App-Host) und den angezeigten `TXT`-Eintrag an, danach „DNS prüfen“. Das Zertifikat holt Caddy beim ersten Aufruf (on-demand TLS). Passkeys gelten pro Domain: alle Personen des Betriebs brauchen danach einen neuen Einladungslink; bei Microsoft-Anmeldung die angezeigte Umleitungs-URI in der App-Registrierung ergänzen.
+14. **Eigene Adresse eines Betriebs (optional, [ADR 0022](adr/0022-eigene-domains.md)):** Schritt für Schritt unter „Eigene Adresse für einen Betrieb einrichten“.
+
+## Eigene Adresse für einen Betrieb einrichten
+
+Betriebe können die App unter einer eigenen Adresse nutzen (z. B. `app.betrieb.de`). Nur der Betreiber trägt sie ein ([ADR 0022](adr/0022-eigene-domains.md)); es gibt keine automatischen Subdomains.
+
+| Schritt | Wer | Was |
+|---|---|---|
+| 1 | Betreiber | Betreiber-Oberfläche, Betrieb öffnen, Abschnitt „Eigene Adresse“: Adresse eintragen (ohne `https://`). Die Seite zeigt zwei DNS-Einträge. |
+| 2 | Betrieb (DNS-Anbieter) | `CNAME <adresse> → <App-Host>` (der angezeigte Host) und `TXT _malerhub-verify.<adresse> = <angezeigter Wert>` anlegen. |
+| 3 | Betreiber | „DNS prüfen und bestätigen“. Erst danach gilt die Adresse; schlägt die Prüfung fehl, ist der Eintrag noch nicht sichtbar (Wartezeit bis zur TTL abwarten, Schreibweise des TXT-Namens prüfen). |
+| 4 | automatisch | Das Zertifikat holt Caddy beim ersten Aufruf der Adresse (on-demand TLS, nur für bestätigte Adressen). Der erste Aufruf kann einige Sekunden dauern. Bei Fehlern: `docker compose -f infra/compose.yaml logs caddy`. |
+| 5 | Betreiber | **Alle Personen des Betriebs brauchen neue Einladungslinks:** Passkeys gelten nur für die Adresse, unter der sie angelegt wurden. Der Admin des Betriebs setzt unter Team „Login zurücksetzen“ und verschickt die Links; den ersten Admin lädt der Betreiber neu ein (`tool.sh invite --tenant <slug> --new-admin "Name"` oder in der Betreiber-Oberfläche). |
+| 6 | Betrieb mit Microsoft-Anmeldung | In der Entra-App-Registrierung die Umleitungs-URI (Web) `https://<adresse>/api/auth/entra/callback` ergänzen; die Betreiber-Oberfläche zeigt sie im Abschnitt „Microsoft-Anmeldung“. |
+
+Hinweise:
+
+- **Apex-Domain** (`betrieb.de` ohne Subdomain): kein CNAME möglich, stattdessen A/AAAA auf den Server (oder eine Subdomain wie `app.betrieb.de` nehmen).
+- **Adresse ändern** setzt die Bestätigung zurück (neu bestätigen, Schritte 2 und 3). Auch **Entfernen** (zurück auf die gemeinsame Adresse) macht neue Einladungslinks nötig.
+- Links in E-Mails und Einladungen zeigen auf die bestätigte eigene Adresse, sonst auf `APP_URL`.
+- Auf der eigenen Adresse bekommen nur Personen dieses Betriebs eine Sitzung.
 
 ## Deployment
 
