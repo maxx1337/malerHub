@@ -137,7 +137,7 @@ Signatur wie bisher `(db, ctx, input)`; Berechtigung (`authorize`) innerhalb der
 **Fertig, wenn:** Test für Limit und Retry-Verhalten.
 
 ### B8 · `domain.ts` für den Client absichern
-**Status:** offen
+**Status:** erledigt (Strukturtest `modules/domain-imports.test.ts`)
 **Warum:** `modules/*/domain.ts` wird von Client- und Server-Code importiert. Gerät dort Server-Code hinein, landet er im Browser-Bundle.
 **Umfang:** Strukturtest: `domain.ts` importiert nur `zod`/`@malerhub/shared`/Typen.
 

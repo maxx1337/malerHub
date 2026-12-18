@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- Entwicklung (B8): Strukturtest `modules/domain-imports.test.ts`: `domain.ts` der Module importiert nur `zod`, browsertaugliche Teile von `@malerhub/shared` (`tenant-slug`, `custom-domain`, `winworker-import`) und Typen, damit kein Servercode ins Browser-Bundle gerät. Keine Änderung an der App.
 - Doku (B9): Anleitung „Eigene Adresse für einen Betrieb einrichten“ in `docs/operations.md` (DNS-Einträge, Prüfung, Zertifikat, neue Einladungslinks wegen Passkeys, Microsoft-Umleitungs-URI, Apex-Domain). Keine Änderung an der App.
 - Ansichten: Schwelle für zwei Spalten und Liste mit Detail von 840 auf 800 px Containerbreite gesenkt. Bei 1024 px Fenster blieben ohne Scrollbalken 855 px, mit Scrollbalken je nach Browser nur 835 bis 840 px: knapp um die 840-px-Schwelle, das Raster kippte je nach Seitenlänge auf eine Spalte (E2E `ansichten.spec.ts` instabil). Neuer Strukturtest rechnet die Schwelle gegen Tablet quer (mit Scrollbalken) und Tablet hoch. Keine Migration, keine Env-Variablen.
 
