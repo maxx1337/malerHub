@@ -3,7 +3,7 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Tabelle für den Rechner im Büro (Muster „Datentabelle“, docs/qualitaet.md). Nur ab `lg` sichtbar:
+ * Tabelle für den Rechner im Büro (Muster „Datentabelle“, docs/qualitaet.md). Nur ab `xl` (1280 px) sichtbar:
  * Am Handy bleibt die Kartenliste der Seite, die Tabelle ist dort ausgeblendet (und damit auch für
  * Screenreader nicht vorhanden).
  *
@@ -13,7 +13,7 @@ import { cn } from "@/lib/utils";
  */
 export function DataTable({ label, className, ...props }: ComponentProps<"table"> & { label: string }) {
   return (
-    <div className="hidden overflow-x-auto rounded-xl border-2 border-line lg:block">
+    <div className="hidden overflow-x-auto rounded-xl border-2 border-line xl:block">
       <table
         aria-label={label}
         className={cn(

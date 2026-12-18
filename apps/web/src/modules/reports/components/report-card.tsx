@@ -10,17 +10,20 @@ export function ReportCard({
   report,
   thumbUrl,
   reporterName,
+  anchorId = `meldung-${report.id}`,
   children,
 }: {
   report: ReportItem;
   thumbUrl: string | null;
   /** Nur in der Büro-Ansicht; `null` = Person gelöscht. */
   reporterName?: string | null;
+  /** Eindeutig je Seite: bei doppelt gezeigter Karte (Liste und Detail) für eine davon ändern. */
+  anchorId?: string;
   children?: React.ReactNode;
 }) {
   return (
     <li
-      id={`meldung-${report.id}`}
+      id={anchorId}
       className={`flex scroll-mt-4 flex-col gap-2 rounded-xl border-2 p-4 ${report.status === "open" ? "border-line" : "border-line bg-surface-2"}`}
     >
       <p className="flex flex-wrap items-center justify-between gap-2">
