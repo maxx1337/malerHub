@@ -56,7 +56,7 @@ export default async function SitesPage({
   return (
     <Page title="Baustellen" back={{ href: "/", label: "Start" }} wide>
       <search>
-        <form method="get" className="flex flex-col gap-3 lg:max-w-2xl">
+        <form method="get" className="flex flex-col gap-3 xl:max-w-2xl">
           <label htmlFor="q" className="text-lg font-semibold">
             {mayShowInactive ? "Suchen (Nummer, Name, Ort, Straße)" : "Suchen (Nummer, Name, Ort)"}
           </label>
@@ -98,7 +98,7 @@ export default async function SitesPage({
         </p>
       ) : (
         <>
-          <ul className="flex flex-col gap-3 lg:hidden" aria-label="Baustellen">
+          <ul className="flex flex-col gap-3 xl:hidden" aria-label="Baustellen">
             {list.map((site) => {
               const address = [site.street, [site.postalCode, site.city].filter(Boolean).join(" ")]
                 .filter(Boolean)

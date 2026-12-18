@@ -132,7 +132,7 @@ describe("searchAll", () => {
     expect(office?.hits).toEqual([
       expect.objectContaining({
         detail: "Lieferung Montag",
-        href: `/meldungen/alle?erledigt=1#meldung-${row?.id}`,
+        href: `/meldungen/alle?erledigt=1&m=${row?.id}#meldung-${row?.id}`,
       }),
     ]);
     const [worker] = await searchAll(t.app, ctx("aWorker1"), ALL, [], "lieferung");

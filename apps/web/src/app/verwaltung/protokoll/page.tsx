@@ -70,7 +70,7 @@ export default async function AuditPage({
       <p className="text-base text-muted">
         Wer hat wann sensible Daten angesehen oder geändert. Nur für Admins sichtbar, ohne Inhalte.
       </p>
-      <search className="hidden lg:block">
+      <search className="hidden xl:block">
         <form method="get" className="flex flex-wrap items-end gap-3">
           <label className="flex flex-col gap-1 text-base font-semibold">
             Aktion
@@ -119,7 +119,7 @@ export default async function AuditPage({
         </form>
       </search>
       {rows.length === 0 && <Notice>Keine Einträge.</Notice>}
-      <ol className="flex flex-col gap-2 lg:hidden">
+      <ol className="flex flex-col gap-2 xl:hidden">
         {rows.map((r) => (
           <li key={r.id} className="rounded-xl border-2 border-line p-3">
             <p className="text-base text-muted">{formatTime(r.occurredAt)}</p>

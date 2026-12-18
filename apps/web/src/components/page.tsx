@@ -50,8 +50,8 @@ export function BackLink({ href, children }: { href: string; children: React.Rea
 }
 
 /**
- * Seitenrahmen. Handy: eine schmale Spalte über der Bottom-Navigation. Ab `md`: Rail bzw. Sidebar
- * links, Inhalt breiter. `shell={false}` für Seiten ohne Anmeldung und die statische Offline-Seite
+ * Seitenrahmen. Handy: eine schmale Spalte über der Bottom-Navigation. Ab `md` (Tablet, 768 px): Rail
+ * links, Inhalt breiter. Ab `xl` (Desktop, 1280 px): Sidebar, Tabellen und Raster. `shell={false}` für Seiten ohne Anmeldung und die statische Offline-Seite
  * (ADR 0026: darf keine Serverdaten lesen).
  */
 export function Page({
@@ -64,7 +64,7 @@ export function Page({
   title: string;
   children: React.ReactNode;
   shell?: boolean;
-  /** Breiterer Inhalt am Rechner, für Tabellen. */
+  /** Breiterer Inhalt ab Tablet quer und am Rechner, für Tabellen, Raster und Liste mit Detail. */
   wide?: boolean;
   /** Weg eine Ebene höher, mit Ziel im Text („Start“, „Führerscheine“). */
   back?: { href: string; label: string };
@@ -73,9 +73,9 @@ export function Page({
     <main
       className={cn(
         "mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-8",
-        shell && "md:max-w-2xl md:px-8",
-        shell && (wide ? "lg:max-w-7xl" : "lg:max-w-5xl"),
-        shell && "lg:px-10 lg:pt-10",
+        shell && (wide ? "md:max-w-5xl md:px-8" : "md:max-w-3xl md:px-8"),
+        shell && (wide ? "xl:max-w-7xl" : "xl:max-w-5xl"),
+        shell && "xl:px-10 xl:pt-10",
       )}
     >
       {back && (

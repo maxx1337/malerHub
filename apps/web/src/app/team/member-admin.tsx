@@ -1,11 +1,18 @@
 "use client";
 import { useState, useTransition } from "react";
+import { ActionMenu, type ActionMenuItem } from "@/components/action-menu";
+import { ConfirmDialog, DialogSheet } from "@/components/dialog-sheet";
 import { Button, Notice } from "@/components/ui";
 import { type ActionResult, changeRoleAction, deleteUserAction, setStatusAction } from "./actions";
 
 const field = "min-h-14 w-full rounded-xl border-2 border-line-strong px-4 text-lg";
 
-/** Rolle ändern, sperren/entsperren, löschen – aufgeklappt, damit die Liste übersichtlich bleibt. */
+type Confirm = { title: string; text: string; label: string; run: () => void };
+
+/**
+ * Aktionen zu einer Person: Rolle ändern, sperren/entsperren, löschen. Am Handy als Bottom-Sheet,
+ * ab Tablet als Menü (`ActionMenu`); Rückfragen als Dialog statt `window.confirm`.
+ */
 export function MemberAdmin({
   userId,
   displayName,
@@ -22,11 +29,13 @@ export function MemberAdmin({
   mayDelete: boolean;
 }) {
   const [role, setRole] = useState(roleKey);
+  const [roleOpen, setRoleOpen] = useState(false);
+  const [confirm, setConfirm] = useState<Confirm | null>(null);
+  const [confirmOpen, setConfirmOpen] = useState(false);
   const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
   const [pending, startTransition] = useTransition();
 
-  const run = (action: () => Promise<ActionResult>, success: string, confirmText?: string) => {
-    if (confirmText && !window.confirm(confirmText)) return;
+  const run = (action: () => Promise<ActionResult>, success: string) => {
     startTransition(async () => {
       setMessage(null);
       const res = await action();
@@ -34,12 +43,57 @@ export function MemberAdmin({
     });
   };
 
+  // Inhalt bleibt beim Schließen stehen, damit der Dialog beim Ausblenden nicht leer wird.
+  const ask = (next: Confirm) => {
+    setConfirm(next);
+    setConfirmOpen(true);
+  };
+
+  const items: ActionMenuItem[] = [
+    { label: "Rolle ändern", onSelect: () => setRoleOpen(true), disabled: pending },
+    disabled
+      ? {
+          label: "Entsperren",
+          disabled: pending,
+          onSelect: () =>
+            run(() => setStatusAction(userId, false), "Entsperrt. Die Person kann sich wieder anmelden."),
+        }
+      : {
+          label: "Sperren",
+          tone: "danger",
+          disabled: pending,
+          onSelect: () =>
+            ask({
+              title: `${displayName} sperren?`,
+              text: "Die Person wird auf allen Geräten abgemeldet.",
+              label: "Sperren",
+              run: () =>
+                run(
+                  () => setStatusAction(userId, true),
+                  "Gesperrt. Die Person ist auf allen Geräten abgemeldet.",
+                ),
+            }),
+        },
+  ];
+  if (disabled && mayDelete) {
+    items.push({
+      label: "Endgültig löschen",
+      tone: "danger",
+      disabled: pending,
+      onSelect: () =>
+        ask({
+          title: `${displayName} endgültig löschen?`,
+          text: "Das kann nicht rückgängig gemacht werden.",
+          label: "Endgültig löschen",
+          run: () => run(() => deleteUserAction(userId), "Gelöscht."),
+        }),
+    });
+  }
+
   return (
-    <details className="mt-3 rounded-xl bg-surface-2 p-3">
-      <summary className="min-h-12 cursor-pointer content-center text-lg font-semibold">
-        Rolle und Sperre ändern
-      </summary>
-      <div className="mt-3 flex flex-col gap-3">
+    <div className="mt-3 flex flex-col gap-3">
+      <ActionMenu label="Weitere Aktionen" title={`Aktionen für ${displayName}`} items={items} />
+      <DialogSheet open={roleOpen} onOpenChange={setRoleOpen} title={`Rolle von ${displayName}`}>
         <label className="flex flex-col gap-1">
           <span className="font-semibold">Rolle</span>
           <select value={role} onChange={(e) => setRole(e.target.value)} className={field}>
@@ -51,54 +105,28 @@ export function MemberAdmin({
           </select>
         </label>
         <Button
-          variant="secondary"
           disabled={pending || role === roleKey}
-          onClick={() => run(() => changeRoleAction(userId, role), "Rolle gespeichert.")}
+          onClick={() => {
+            setRoleOpen(false);
+            run(() => changeRoleAction(userId, role), "Rolle gespeichert.");
+          }}
         >
           Rolle speichern
         </Button>
-        {disabled ? (
-          <Button
-            variant="secondary"
-            disabled={pending}
-            onClick={() =>
-              run(() => setStatusAction(userId, false), "Entsperrt. Die Person kann sich wieder anmelden.")
-            }
-          >
-            Entsperren
-          </Button>
-        ) : (
-          <Button
-            variant="danger"
-            disabled={pending}
-            onClick={() =>
-              run(
-                () => setStatusAction(userId, true),
-                "Gesperrt. Die Person ist auf allen Geräten abgemeldet.",
-                `${displayName} sperren? Die Person wird auf allen Geräten abgemeldet.`,
-              )
-            }
-          >
-            Sperren
-          </Button>
-        )}
-        {disabled && mayDelete && (
-          <Button
-            variant="danger"
-            disabled={pending}
-            onClick={() =>
-              run(
-                () => deleteUserAction(userId),
-                "Gelöscht.",
-                `${displayName} endgültig löschen? Das kann nicht rückgängig gemacht werden.`,
-              )
-            }
-          >
-            Endgültig löschen
-          </Button>
-        )}
-        {message && <Notice tone={message.tone}>{message.text}</Notice>}
-      </div>
-    </details>
+        <Button variant="secondary" onClick={() => setRoleOpen(false)}>
+          Abbrechen
+        </Button>
+      </DialogSheet>
+      <ConfirmDialog
+        open={confirmOpen}
+        onOpenChange={setConfirmOpen}
+        title={confirm?.title ?? ""}
+        description={confirm?.text ?? ""}
+        confirmLabel={confirm?.label ?? ""}
+        danger
+        onConfirm={() => confirm?.run()}
+      />
+      {message && <Notice tone={message.tone}>{message.text}</Notice>}
+    </div>
   );
 }
