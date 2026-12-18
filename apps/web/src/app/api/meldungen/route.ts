@@ -7,7 +7,7 @@ import { publishAfterResponse } from "@/server/live";
 import { tenantModules } from "@/server/modules";
 import { getCurrentUser } from "@/server/session";
 import { fileStorage } from "@/server/storage";
-import { readPhotoUpload } from "@/server/uploads";
+import { checkUploadQuota, readPhotoUpload } from "@/server/uploads";
 
 /**
  * Neue Meldung aus der Outbox (Text, optional ein Foto). Jede Person darf melden.
@@ -25,6 +25,9 @@ export async function POST(request: Request) {
   if (!input.success) return new Response(null, { status: 400 });
 
   if (await isDuplicate(db(), ctx, upload.idempotencyKey)) return Response.json({ stored: false });
+  // Kontingent nur für Meldungen mit Foto, nicht für Wiederholungen (oben schon beantwortet).
+  const limited = upload.file ? checkUploadQuota(ctx.userId) : null;
+  if (limited) return limited;
 
   const storage = fileStorage();
   const photo = upload.file && {

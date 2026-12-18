@@ -73,7 +73,7 @@ export async function enqueueUpload(input: EnqueueInput, db = outboxDb()): Promi
 export const backoffMs = (attempts: number) => Math.min(5_000 * 2 ** attempts, 15 * 60_000);
 
 /** Vorübergehende Fehler: später erneut versuchen. */
-const RETRY_STATUS = new Set([408, 425, 429]);
+const RETRY_STATUS = new Set([408, 425]);
 
 /** Ab diesem Alter gilt ein wartender Eintrag einer anderen Person als verwaist. */
 export const ORPHAN_AFTER_MS = 30 * 24 * 60 * 60_000;
@@ -157,6 +157,14 @@ export async function processOutbox({
       uploaded++;
     } else if (status === 401 || status === 409) {
       // Nicht (mehr) bzw. anders angemeldet: Eintrag unverändert lassen, nach erneuter Abfrage geht es weiter.
+      break;
+    } else if (status === 429) {
+      // Kontingent erreicht: diesen Eintrag später erneut versuchen und die übrigen in diesem Durchlauf
+      // nicht senden (sie würden ebenfalls abgelehnt und zählen sonst Versuche hoch).
+      await db.entries.update(id, {
+        attempts: entry.attempts + 1,
+        nextAttemptAt: now() + backoffMs(entry.attempts),
+      });
       break;
     } else if (status === undefined || status >= 500 || RETRY_STATUS.has(status)) {
       await db.entries.update(id, {

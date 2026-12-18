@@ -101,11 +101,24 @@ describe("Outbox", () => {
     expect(await processOutbox({ db, fetchImpl: respond(201), now, ownerId: owner })).toBe(1);
   });
 
-  it.each([500, 503, 429])("Status %i: später erneut versuchen", async (status) => {
+  it.each([500, 503])("Status %i: später erneut versuchen", async (status) => {
     const id = await enqueue();
     await processOutbox({ db, fetchImpl: respond(status), now, ownerId: owner });
     expect(await outboxCounts(db)).toEqual({ pending: 1, failed: 0 });
     expect(await db.entries.get(id)).toMatchObject({ attempts: 1 });
+  });
+
+  it("429 (Kontingent): pausiert den Durchlauf, wartet und geht nach der Wartezeit durch", async () => {
+    await enqueue();
+    await enqueue();
+    const limited = respond(429);
+    expect(await processOutbox({ db, fetchImpl: limited, now, ownerId: owner })).toBe(0);
+    // Nur ein Versuch: die übrigen Einträge werden in diesem Durchlauf nicht gesendet.
+    expect(limited).toHaveBeenCalledTimes(1);
+    expect(await outboxCounts(db)).toEqual({ pending: 2, failed: 0 });
+    clock += backoffMs(0);
+    expect(await processOutbox({ db, fetchImpl: respond(201, 201), now, ownerId: owner })).toBe(2);
+    expect(await outboxCounts(db)).toEqual({ pending: 0, failed: 0 });
   });
 
   it("401 pausiert das Senden, ohne den Eintrag zu verändern", async () => {

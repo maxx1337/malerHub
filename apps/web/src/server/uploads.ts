@@ -1,6 +1,31 @@
 import "server-only";
 import { checkOutboxRequest } from "@/lib/outbox/server";
 import { MAX_PHOTO_BYTES } from "@/lib/photo-normalize";
+import { createRateLimiter } from "./rate-limit";
+
+/**
+ * Kontingent je Person für Uploads mit Foto (Meldungen und Führerschein zusammen): höchstens 60 in
+ * 10 Minuten, damit Speicher und Datenverbrauch begrenzt bleiben. Reicht für einen Schwung wartender
+ * Meldungen nach einem Tag ohne Netz. Gezählt wird erst, wenn ein Foto gespeichert werden soll: nicht
+ * bei Meldungen ohne Foto, nicht bei Wiederholungen schon gespeicherter Uploads (Route prüft vorher).
+ * Darüber 429 mit `Retry-After`; die Outbox pausiert dann und versucht es später erneut.
+ * Im Speicher je App-Instanz (ADR 0008, eine Instanz).
+ */
+export const UPLOAD_LIMIT = { max: 60, windowMs: 10 * 60_000 };
+
+export function createUploadQuota(now?: () => number) {
+  const limiter = createRateLimiter({ ...UPLOAD_LIMIT, ...(now ? { now } : {}) });
+  /** `null` = erlaubt, sonst fertige 429-Antwort. */
+  return (userId: string): Response | null => {
+    const retryAfter = limiter.hit(userId);
+    return retryAfter === null
+      ? null
+      : new Response(null, { status: 429, headers: { "Retry-After": String(retryAfter) } });
+  };
+}
+
+/** Kontingent der App (ein Zähler je Person über alle Foto-Endpunkte). */
+export const checkUploadQuota = createUploadQuota();
 
 /**
  * Gemeinsamer Baustein für Foto-Uploads aus der Outbox (nach der Anmeldung aufrufen):
