@@ -35,7 +35,7 @@ CSS-Variablen in `apps/web/src/app/globals.css`, als Tailwind-Klassen über `@th
 | | Handy (< 768 px) | Tablet (768 bis 1279 px) | Desktop (≥ 1280 px) |
 |---|---|---|---|
 | Navigation | Bottom-Navigation (max. 4 + „Mehr“) | Navigation Rail | Sidebar, einklappbar |
-| Liste mit Detail | Liste, Tipp öffnet Route | quer (Container ≥ 840 px): Liste + Detail | Liste + Detail |
+| Liste mit Detail | Liste, Tipp öffnet Route | quer (Container ≥ 800 px): Liste + Detail | Liste + Detail |
 | Aktionen | Bottom-Sheet | Menü | Menü, Rechtsklick, Tastenkürzel |
 | Bestätigen | Bottom-Sheet | Dialog | Dialog |
 
@@ -46,12 +46,12 @@ Umgesetzt (Stand Dezember 2026):
 | Muster | Baustein | Handy | Tablet (ab `md`) | Desktop (ab `xl`) |
 |---|---|---|---|---|
 | Tabelle | `DataTable` | Karten | Karten | Tabelle |
-| Liste mit Detail | `ListDetail`, `ListRow` (`components/list-detail.tsx`) | Karten, Tipp öffnet Route | ab 840 px Containerbreite Auswahl und Detail, Auswahl in `?m=` | wie Tablet quer |
-| Karten mit eigenen Aktionen | `ContainerQuery` + `cardGrid` | eine Spalte | ab 840 px zwei Spalten | zwei Spalten |
+| Liste mit Detail | `ListDetail`, `ListRow` (`components/list-detail.tsx`) | Karten, Tipp öffnet Route | ab 800 px Containerbreite Auswahl und Detail, Auswahl in `?m=` | wie Tablet quer |
+| Karten mit eigenen Aktionen | `ContainerQuery` + `cardGrid` | eine Spalte | ab 800 px zwei Spalten | zwei Spalten |
 | Aktionen zu einem Eintrag | `ActionMenu` (`components/action-menu.tsx`) | Bottom-Sheet | Menü | Menü |
 | Rückfrage, Auswahl | `DialogSheet`, `ConfirmDialog` (`components/dialog-sheet.tsx`) | Bottom-Sheet | Dialog | Dialog |
 
-Seiten mit Tabelle, Raster oder Liste mit Detail setzen `wide` am `Page` (Tablet quer 1024 px reicht dann für 840 px Container). Liste mit Detail nur, wo es ein eigenes Detail gibt (Meldungen); Aushänge zeigen ihren Text schon in der Karte und bekommen deshalb ein Raster. Nur `md:` und `xl:` für Seitenstufen, kein `lg:` (Strukturtest `layout-stufen.test.ts`); E2E: `ansichten.spec.ts` prüft Handy, Tablet hoch, Tablet quer und Desktop.
+Seiten mit Tabelle, Raster oder Liste mit Detail setzen `wide` am `Page` (Tablet quer 1024 px reicht dann für 800 px Container). Liste mit Detail nur, wo es ein eigenes Detail gibt (Meldungen); Aushänge zeigen ihren Text schon in der Karte und bekommen deshalb ein Raster. Nur `md:` und `xl:` für Seitenstufen, kein `lg:` (Strukturtest `layout-stufen.test.ts`); E2E: `ansichten.spec.ts` prüft Handy, Tablet hoch, Tablet quer und Desktop.
 
 Komponenten reagieren per Container-Query (`@container`), nicht per Bildschirmbreite. Keine Weichen nach User-Agent für das Layout. Feste Leisten halten Abstand mit `env(safe-area-inset-*)`.
 
