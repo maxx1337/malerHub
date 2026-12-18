@@ -142,7 +142,7 @@ Signatur wie bisher `(db, ctx, input)`; Berechtigung (`authorize`) innerhalb der
 **Umfang:** Strukturtest: `domain.ts` importiert nur `zod`/`@malerhub/shared`/Typen.
 
 ### B9 · Onboarding-Anleitung „eigene Domain“
-**Status:** offen
+**Status:** erledigt (Abschnitt „Eigene Adresse für einen Betrieb einrichten“ in [operations.md](operations.md))
 **Umfang:** In [operations.md](operations.md): DNS-Einträge, Prüfung, Hinweis „nach Domainwechsel braucht jede Person einen neuen Einladungslink (Passkeys)“, Microsoft-Umleitungs-URI.
 
 ---
