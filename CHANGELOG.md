@@ -2,7 +2,7 @@
 
 ## Unveröffentlicht
 
-- Entwicklung (B8): Strukturtest `modules/domain-imports.test.ts`: `domain.ts` der Module importiert nur `zod`, `@malerhub/shared` und Typen, damit kein Servercode ins Browser-Bundle gerät. Keine Änderung an der App.
+- Entwicklung (B8): Strukturtest `modules/domain-imports.test.ts`: `domain.ts` der Module importiert nur `zod`, browsertaugliche Teile von `@malerhub/shared` (`tenant-slug`, `custom-domain`, `winworker-import`) und Typen, damit kein Servercode ins Browser-Bundle gerät. Keine Änderung an der App.
 
 - Upload-Kontingent (B7): höchstens 60 Foto-Uploads je Person in 10 Minuten (Meldungen und Führerschein zusammen); gezählt wird nur bei gespeichertem Foto (nicht bei Meldungen ohne Foto und nicht bei Wiederholungen). Darüber 429 mit `Retry-After`; die Outbox pausiert dann den Durchlauf und wiederholt später von selbst. Keine Migration, keine neuen Env-Variablen, Outbox-Format und Service Worker unverändert.
 

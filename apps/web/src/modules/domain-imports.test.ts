@@ -4,9 +4,9 @@ import { fileURLToPath } from "node:url";
 import { describe, expect, it } from "vitest";
 
 /**
- * Strukturtest `domain.ts` (B8): die Dateien `domain.ts` der Module wird von Client- und Servercode importiert.
+ * Strukturtest `domain.ts` (B8): Die Datei `domain.ts` jedes Moduls wird von Client- und Servercode importiert.
  * Gerät dort Servercode hinein (Datenbank, Speicher, `server-only`), landet er im Browser-Bundle.
- * Erlaubt sind nur reine Typ-Importe (werden beim Bauen entfernt), `zod` und `@malerhub/shared`.
+ * Erlaubt sind nur reine Typ-Importe (werden beim Bauen entfernt), `zod` und browsertaugliche Teile von `@malerhub/shared`. Grenzen: Der Test prüft nur die Datei selbst (keine Importe über andere Dateien) und liest Importe per Muster, nicht per Syntaxbaum.
  */
 const modulesDir = fileURLToPath(new URL(".", import.meta.url));
 
@@ -14,7 +14,11 @@ const modulesDir = fileURLToPath(new URL(".", import.meta.url));
 const STATIC_IMPORT =
   /^\s*(?:import|export)\s+(type\s+)?[^;"']*?from\s*["']([^"']+)["']|^\s*import\s*["']([^"']+)["']/gm;
 const DYNAMIC_IMPORT = /\bimport\s*\(\s*["']([^"']+)["']/g;
-const ALLOWED = /^(?:zod|@malerhub\/shared(?:\/.+)?)$/;
+/**
+ * `@malerhub/shared` nur mit Unterpfaden, die im Browser laufen (kein Node, keine Umgebung):
+ * `env` und `import-key` (Node-Krypto) sind es nicht, `demo-data` ist nur für Dev und Seeds.
+ */
+const ALLOWED = /^(?:zod|@malerhub\/shared\/(?:tenant-slug|custom-domain|winworker-import))$/;
 
 /** Wertimporte, die nicht erlaubt sind (Typ-Importe sind es immer). */
 export function forbiddenImports(source: string): string[] {
@@ -37,7 +41,7 @@ function domainFiles(dir: string): string[] {
 }
 
 describe("domain.ts", () => {
-  it("importiert nur zod, @malerhub/shared und Typen", () => {
+  it("importiert nur zod, browsertaugliches @malerhub/shared und Typen", () => {
     const files = domainFiles(modulesDir);
     expect(files.length).toBeGreaterThanOrEqual(3);
     const violations = files.flatMap((file) =>
@@ -53,6 +57,10 @@ describe("domain.ts", () => {
     expect(forbiddenImports('import {\n  a,\n  b,\n} from "@/server/db";')).toEqual(["@/server/db"]);
     expect(forbiddenImports('export { x } from "./service";')).toEqual(["./service"]);
     expect(forbiddenImports('const m = await import("node:fs");')).toEqual(["node:fs"]);
-    expect(forbiddenImports('import { a } from "@malerhub/shared/env";')).toEqual([]);
+    expect(forbiddenImports('import { a } from "@malerhub/shared/tenant-slug";')).toEqual([]);
+    expect(forbiddenImports('import { a } from "@malerhub/shared/env";')).toEqual(["@malerhub/shared/env"]);
+    expect(forbiddenImports('import { a } from "@malerhub/shared/import-key";')).toEqual([
+      "@malerhub/shared/import-key",
+    ]);
   });
 });
