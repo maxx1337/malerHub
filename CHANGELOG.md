@@ -2,7 +2,7 @@
 
 ## Unveröffentlicht
 
-- Ansichten: Schwelle für zwei Spalten und Liste mit Detail von 840 auf 800 px Containerbreite gesenkt. Bei 1024 px Fenster lag der Platz (856 px) knapp über 840 px, ein Scrollbalken kippte das Raster je nach Seitenlänge auf eine Spalte (E2E `ansichten.spec.ts` instabil). Neuer Strukturtest rechnet die Schwelle gegen Tablet quer (mit Scrollbalken) und Tablet hoch. Keine Migration, keine Env-Variablen.
+- Ansichten: Schwelle für zwei Spalten und Liste mit Detail von 840 auf 800 px Containerbreite gesenkt. Bei 1024 px Fenster blieben ohne Scrollbalken 855 px, mit Scrollbalken je nach Browser nur 835 bis 840 px: knapp um die 840-px-Schwelle, das Raster kippte je nach Seitenlänge auf eine Spalte (E2E `ansichten.spec.ts` instabil). Neuer Strukturtest rechnet die Schwelle gegen Tablet quer (mit Scrollbalken) und Tablet hoch. Keine Migration, keine Env-Variablen.
 
 - Einheitliche Ansichten für Handy, Tablet und Desktop: Es gibt drei Stufen (Handy unter 768 px, Tablet ab `md`, Desktop ab `xl` = 1280 px). Tabellen (Baustellen, Führerschein, Protokoll) erscheinen jetzt erst ab 1280 px statt ab 1024 px; `lg:` ist per Strukturtest verboten. Neu: Meldungen als Liste mit Detail (ab 840 px Containerbreite, Auswahl in der Adresse `?m=`), Team, WinWorker-Importe und Aushänge als zweispaltiges Raster, breitere Seiten ab Tablet quer (`wide`). Team-Aktionen (Rolle ändern, sperren, löschen) als Aktionsmenü (Handy: Bottom-Sheet, ab Tablet: Menü) und Rückfragen als Dialog statt Browser-Dialog (`ActionMenu`, `DialogSheet`, `ConfirmDialog`). Neuer E2E-Test `ansichten.spec.ts` für alle Stufen. Keine Migration, kein Service-Worker-Change, keine neuen Env-Variablen.
 

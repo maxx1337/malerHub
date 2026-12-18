@@ -28,7 +28,8 @@ describe("Layout-Stufen", () => {
   });
 
   it("Container-Schwelle: Tablet quer (1024 px) hat sicher Platz, Tablet hoch (820 px) nicht", () => {
-    // Platz im Seitenrahmen = Fensterbreite - Rail (104) - Rand (2 x 32) - Trennlinie (1) - Scrollbalken (bis 20).
+    // Platz im Seitenrahmen = Fensterbreite - Rail (104, `w-26` in app-shell.tsx) - Rand (2 x 32, `md:px-8` in
+    // page.tsx) - Trennlinie (1) - Scrollbalken (bis 20). Ändern sich diese Maße, hier nachziehen.
     const quer = 1024 - 104 - 64 - 1 - 20;
     const hoch = 820 - 104 - 64 - 1;
     const thresholds = sources(srcDir).flatMap((f) =>

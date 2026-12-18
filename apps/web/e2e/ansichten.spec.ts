@@ -32,7 +32,7 @@ test("Ansichten: Liste mit Detail, Tabelle und Raster je nach Stufe", async ({ p
     await page.setViewportSize(size);
     const mitDetail = stufe === "tabletQuer" || stufe === "desktop";
 
-    // Liste mit Detail (Meldungen): ab 840 px Containerbreite zwei Spalten, sonst die Kartenliste.
+    // Liste mit Detail (Meldungen): ab 800 px Containerbreite zwei Spalten, sonst die Kartenliste.
     await page.goto("/meldungen/alle");
     const auswahl = page.getByRole("navigation", { name: "Meldungen (Auswahl)" });
     await expect(page.getByRole("list", { name: "Offene Meldungen" })).toBeVisible({ visible: !mitDetail });
