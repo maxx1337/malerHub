@@ -49,7 +49,9 @@ export async function searchReports(
     id: "reports",
     title: "Meldungen",
     hits: rows.map((r) => {
-      const list = all ? `/meldungen/alle${r.status === "done" ? "?erledigt=1" : ""}` : "/meldungen";
+      const list = all
+        ? `/meldungen/alle?${r.status === "done" ? "erledigt=1&" : ""}m=${r.id}`
+        : "/meldungen";
       const site = r.siteNumber ? `Baustelle ${r.siteNumber}` : "Ohne Baustelle";
       const status = r.status === "open" ? "offen" : "erledigt";
       const inReply =

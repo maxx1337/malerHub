@@ -3,6 +3,7 @@
 ## Unveröffentlicht
 
 - Entwicklung (B8): Strukturtest `modules/domain-imports.test.ts`: `domain.ts` der Module importiert nur `zod`, browsertaugliche Teile von `@malerhub/shared` (`tenant-slug`, `custom-domain`, `winworker-import`) und Typen, damit kein Servercode ins Browser-Bundle gerät. Keine Änderung an der App.
+- Einheitliche Ansichten für Handy, Tablet und Desktop: Es gibt drei Stufen (Handy unter 768 px, Tablet ab `md`, Desktop ab `xl` = 1280 px). Tabellen (Baustellen, Führerschein, Protokoll) erscheinen jetzt erst ab 1280 px statt ab 1024 px; `lg:` ist per Strukturtest verboten. Neu: Meldungen als Liste mit Detail (ab 840 px Containerbreite, Auswahl in der Adresse `?m=`), Team, WinWorker-Importe und Aushänge als zweispaltiges Raster, breitere Seiten ab Tablet quer (`wide`). Team-Aktionen (Rolle ändern, sperren, löschen) als Aktionsmenü (Handy: Bottom-Sheet, ab Tablet: Menü) und Rückfragen als Dialog statt Browser-Dialog (`ActionMenu`, `DialogSheet`, `ConfirmDialog`). Neuer E2E-Test `ansichten.spec.ts` für alle Stufen. Keine Migration, kein Service-Worker-Change, keine neuen Env-Variablen.
 
 - Upload-Kontingent (B7): höchstens 60 Foto-Uploads je Person in 10 Minuten (Meldungen und Führerschein zusammen); gezählt wird nur bei gespeichertem Foto (nicht bei Meldungen ohne Foto und nicht bei Wiederholungen). Darüber 429 mit `Retry-After`; die Outbox pausiert dann den Durchlauf und wiederholt später von selbst. Keine Migration, keine neuen Env-Variablen, Outbox-Format und Service Worker unverändert.
 

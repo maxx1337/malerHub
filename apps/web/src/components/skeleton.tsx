@@ -42,7 +42,7 @@ function Cards({ count, className }: { count: number; className?: string }) {
 
 function TableSkeleton({ rows = 8, columns = 5 }: { rows?: number; columns?: number }) {
   return (
-    <div className="hidden overflow-hidden rounded-xl border-2 border-line lg:block">
+    <div className="hidden overflow-hidden rounded-xl border-2 border-line xl:block">
       <div className="flex gap-6 border-b-2 border-line bg-surface-2 px-4 py-4">
         {slots(columns).map((key) => (
           <Skeleton key={key} className="h-5 flex-1 bg-line" />
@@ -113,7 +113,7 @@ export function PageSkeleton({
         {shape === "table" && (
           <>
             <Skeleton className="h-12 w-full max-w-2xl rounded-xl" />
-            <Cards count={4} className="lg:hidden" />
+            <Cards count={4} className="xl:hidden" />
             <TableSkeleton />
           </>
         )}

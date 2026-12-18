@@ -3,6 +3,7 @@ import { Pin } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { InboxSeen } from "@/components/inbox-seen";
+import { ContainerQuery, cardGrid } from "@/components/list-detail";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
 import { EmptyState, LinkButton } from "@/components/ui";
@@ -24,7 +25,7 @@ export default async function AnnouncementsPage() {
   const list = await listAnnouncements(db(), ctx);
   const mayManage = can(ctx, "announcements.manage");
   return (
-    <Page title="Aushänge" back={{ href: "/", label: "Start" }}>
+    <Page title="Aushänge" back={{ href: "/", label: "Start" }} wide>
       <LiveRefresh topics={["announcements"]} />
       <InboxSeen inbox="announcements" path="/aushaenge" />
       {mayManage && (
@@ -39,45 +40,47 @@ export default async function AnnouncementsPage() {
             : "Hier erscheinen Infos vom Büro für alle, zum Beispiel Betriebsurlaub oder neue Regeln."}
         </EmptyState>
       ) : (
-        <ul aria-label="Aushänge" className="flex flex-col gap-3">
-          {list.map((a) => (
-            <li key={a.id}>
-              <article
-                aria-labelledby={`aushang-${a.id}`}
-                className="flex flex-col gap-2 rounded-xl border-2 border-line p-4"
-              >
-                <div className="flex flex-wrap items-center gap-2 text-base text-muted">
-                  {a.pinned && (
-                    <span className="inline-flex items-center gap-1 font-semibold text-fg">
-                      <Pin aria-hidden="true" className="size-4" />
-                      Angeheftet
-                    </span>
+        <ContainerQuery>
+          <ul aria-label="Aushänge" className={cardGrid}>
+            {list.map((a) => (
+              <li key={a.id}>
+                <article
+                  aria-labelledby={`aushang-${a.id}`}
+                  className="flex flex-col gap-2 rounded-xl border-2 border-line p-4"
+                >
+                  <div className="flex flex-wrap items-center gap-2 text-base text-muted">
+                    {a.pinned && (
+                      <span className="inline-flex items-center gap-1 font-semibold text-fg">
+                        <Pin aria-hidden="true" className="size-4" />
+                        Angeheftet
+                      </span>
+                    )}
+                    {a.isNew && (
+                      <span className="rounded-full bg-accent px-2 text-sm font-semibold text-on-accent">
+                        Neu
+                      </span>
+                    )}
+                    <span>{day.format(a.createdAt)}</span>
+                    {a.expiresOn && <span>gilt bis {isoDay(a.expiresOn)}</span>}
+                  </div>
+                  <h2 id={`aushang-${a.id}`} className="text-xl font-bold">
+                    {a.title}
+                  </h2>
+                  <p className="whitespace-pre-line text-lg">{a.body}</p>
+                  {mayManage && (
+                    <Link
+                      href={`/aushaenge/${a.id}`}
+                      aria-label={`Bearbeiten: ${a.title}`}
+                      className="self-start py-2 text-base font-semibold text-accent underline underline-offset-4"
+                    >
+                      Bearbeiten
+                    </Link>
                   )}
-                  {a.isNew && (
-                    <span className="rounded-full bg-accent px-2 text-sm font-semibold text-on-accent">
-                      Neu
-                    </span>
-                  )}
-                  <span>{day.format(a.createdAt)}</span>
-                  {a.expiresOn && <span>gilt bis {isoDay(a.expiresOn)}</span>}
-                </div>
-                <h2 id={`aushang-${a.id}`} className="text-xl font-bold">
-                  {a.title}
-                </h2>
-                <p className="whitespace-pre-line text-lg">{a.body}</p>
-                {mayManage && (
-                  <Link
-                    href={`/aushaenge/${a.id}`}
-                    aria-label={`Bearbeiten: ${a.title}`}
-                    className="self-start py-2 text-base font-semibold text-accent underline underline-offset-4"
-                  >
-                    Bearbeiten
-                  </Link>
-                )}
-              </article>
-            </li>
-          ))}
-        </ul>
+                </article>
+              </li>
+            ))}
+          </ul>
+        </ContainerQuery>
       )}
     </Page>
   );

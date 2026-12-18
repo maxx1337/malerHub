@@ -1,5 +1,6 @@
 "use client";
 import { useState, useTransition } from "react";
+import { ConfirmDialog } from "@/components/dialog-sheet";
 import { Button, LinkButton, Notice } from "@/components/ui";
 import { createInviteAction, type InviteResult, resetLoginAction } from "./actions";
 
@@ -17,6 +18,7 @@ export function MemberActions({
 }) {
   const [invite, setInvite] = useState<InviteResult | null>(null);
   const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
+  const [confirmReset, setConfirmReset] = useState(false);
   const [pending, startTransition] = useTransition();
 
   const createInvite = () =>
@@ -27,8 +29,7 @@ export function MemberActions({
       else setMessage({ tone: "error", text: res.message });
     });
 
-  const resetLogin = () => {
-    if (!window.confirm(`Zugang von ${displayName} auf allen Geräten entfernen?`)) return;
+  const resetLogin = () =>
     startTransition(async () => {
       const res = await resetLoginAction(userId);
       setMessage(
@@ -37,7 +38,6 @@ export function MemberActions({
           : { tone: "error", text: res.message },
       );
     });
-  };
 
   return (
     <div className="mt-3 flex flex-col gap-3">
@@ -48,10 +48,19 @@ export function MemberActions({
       )}
       {invite && <InviteShare invite={invite} displayName={displayName} />}
       {hasLogin && (
-        <Button variant="danger" onClick={resetLogin} disabled={pending}>
+        <Button variant="danger" onClick={() => setConfirmReset(true)} disabled={pending}>
           Zugang zurücksetzen (Handy verloren)
         </Button>
       )}
+      <ConfirmDialog
+        open={confirmReset}
+        onOpenChange={setConfirmReset}
+        title="Zugang zurücksetzen?"
+        description={`Der Zugang von ${displayName} wird auf allen Geräten entfernt.`}
+        confirmLabel="Zugang zurücksetzen"
+        danger
+        onConfirm={resetLogin}
+      />
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
     </div>
   );
