@@ -130,7 +130,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
 
   return (
     <section className="flex flex-col gap-4" aria-labelledby="fahrer">
-      <div className="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
+      <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <h2 id="fahrer" className="text-2xl font-bold">
           Fahrer
         </h2>
@@ -138,7 +138,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
           <LinkButton
             variant={allRows.length === 0 ? "primary" : "secondary"}
             href="/fuehrerschein/fahrer"
-            className="lg:w-auto"
+            className="xl:w-auto"
           >
             Fahrer eintragen und Einstellungen
           </LinkButton>
@@ -177,7 +177,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
               </Link>
             ))}
           </nav>
-          <ul className="flex flex-col gap-3 lg:hidden" aria-label="Fahrer">
+          <ul className="flex flex-col gap-3 xl:hidden" aria-label="Fahrer">
             {rows.map((row) => (
               <li key={row.userId} className="flex flex-col gap-2 rounded-xl border-2 border-line p-4">
                 <div className="flex items-start justify-between gap-3">
@@ -291,7 +291,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
             variant="secondary"
             href="/fuehrerschein/nachweis"
             download
-            className="lg:w-auto lg:self-start"
+            className="xl:w-auto xl:self-start"
           >
             PDF-Nachweis herunterladen
           </LinkButton>

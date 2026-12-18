@@ -37,17 +37,41 @@ test("Admin: Person sperren und löschen, zurückgehaltenen Import verwerfen, Pr
   await page.getByLabel("Name").fill(name);
   await page.getByRole("button", { name: "Hinzufügen" }).click();
   const person = page.getByRole("listitem").filter({ hasText: name });
-  await person.getByText("Rolle und Sperre ändern").click();
-  await person.getByLabel("Rolle").selectOption({ label: "Büro" });
-  await person.getByRole("button", { name: "Rolle speichern" }).click();
+  await person.getByRole("button", { name: `Aktionen für ${name}` }).click();
+  await page
+    .getByRole("dialog", { name: `Aktionen für ${name}` })
+    .getByRole("button", { name: "Rolle ändern" })
+    .click();
+  const roleDialog = page.getByRole("dialog", { name: `Rolle von ${name}` });
+  await roleDialog.getByLabel("Rolle").selectOption({ label: "Büro" });
+  await roleDialog.getByRole("button", { name: "Rolle speichern" }).click();
   await expect(person).toContainText("Büro");
-  await person.getByRole("button", { name: "Sperren" }).click();
+  await person.getByRole("button", { name: `Aktionen für ${name}` }).click();
+  await page
+    .getByRole("dialog", { name: `Aktionen für ${name}` })
+    .getByRole("button", { name: "Sperren" })
+    .click();
+  await page
+    .getByRole("dialog", { name: `${name} sperren?` })
+    .getByRole("button", { name: "Sperren" })
+    .click();
   await expect(person).toContainText("gesperrt");
-  await person.getByRole("button", { name: "Endgültig löschen" }).click();
+  await person.getByRole("button", { name: `Aktionen für ${name}` }).click();
+  await page
+    .getByRole("dialog", { name: `Aktionen für ${name}` })
+    .getByRole("button", { name: "Endgültig löschen" })
+    .click();
+  await page
+    .getByRole("dialog", { name: `${name} endgültig löschen?` })
+    .getByRole("button", { name: "Endgültig löschen" })
+    .click();
   await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
   // Eigener Eintrag: keine Verwaltung (nicht sich selbst sperren).
   await expect(
-    page.getByRole("listitem").filter({ hasText: "Alex Admin" }).getByText("Rolle und Sperre ändern"),
+    page
+      .getByRole("listitem")
+      .filter({ hasText: "Alex Admin" })
+      .getByRole("button", { name: /^Aktionen für / }),
   ).toHaveCount(0);
 
   await page.goto("/");
