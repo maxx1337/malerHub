@@ -2,7 +2,7 @@ import { can } from "@malerhub/auth";
 import type { TenantContext } from "@malerhub/db";
 import type { Metadata } from "next";
 import Link from "next/link";
-import { DataTable, SortTh, Td, Th } from "@/components/data-table";
+import { DataTable, RowTh, SortTh, Td, Th } from "@/components/data-table";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
 import { LinkButton, Notice } from "@/components/ui";
@@ -180,7 +180,8 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
           <ul className="flex flex-col gap-3 xl:hidden" aria-label="Fahrer">
             {rows.map((row) => (
               <li key={row.userId} className="flex flex-col gap-2 rounded-xl border-2 border-line p-4">
-                <div className="flex items-start justify-between gap-3">
+                {/* Passt beides nicht in eine Zeile, rutscht der Stand darunter statt den Namen zu brechen. */}
+                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
                   <span className="text-lg font-semibold">
                     {row.displayName}
                     {!row.active && " (gesperrt)"}
@@ -227,18 +228,16 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                 {col("Stand", "stand")}
                 {col("Zuletzt geprüft", "geprueft")}
                 {col("Gültig bis", "gueltig")}
-                <Th unsortable="Aktionsspalte">
-                  <span className="sr-only">Aktion</span>
-                </Th>
+                <Th unsortable="Aktionsspalte">Aktion</Th>
               </tr>
             </thead>
             <tbody>
               {rows.map((row) => (
                 <tr key={row.userId}>
-                  <Td className="font-semibold">
+                  <RowTh>
                     {row.displayName}
                     {!row.active && " (gesperrt)"}
-                  </Td>
+                  </RowTh>
                   <Td>
                     {row.requiredClasses.join(", ")}
                     {row.missingClasses.length > 0 && (
@@ -247,20 +246,25 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                       </span>
                     )}
                   </Td>
-                  <Td>
-                    <span
-                      className={cn(
-                        "whitespace-nowrap rounded-full px-3 py-1 font-semibold",
-                        TONE[row.state],
-                      )}
-                    >
-                      {stateText(row)}
-                    </span>
-                  </Td>
                   <Td className="whitespace-nowrap">
-                    {row.latestApproved
-                      ? `${formatDay(row.latestApproved.checkedOn)} (${row.latestApproved.reviewerName})`
-                      : "–"}
+                    {/* Kurzer, einzeiliger Chip; der Zusatz steht darunter wie „von …“ (Breite bei 1280 px). */}
+                    <span className={cn("rounded-full px-3 py-1 font-semibold", TONE[row.state])}>
+                      {row.state === "rejected" ? "Abgelehnt" : stateText(row)}
+                    </span>
+                    {row.state === "rejected" && (
+                      <span className="mt-1 block text-muted">neue Fotos nötig</span>
+                    )}
+                  </Td>
+                  {/* Zusätze in eigener Zeile, damit die Tabelle neben der Seitenleiste (1280 px) passt. */}
+                  <Td className="whitespace-nowrap">
+                    {row.latestApproved ? (
+                      <>
+                        {formatDay(row.latestApproved.checkedOn)}
+                        <span className="block text-muted">von {row.latestApproved.reviewerName}</span>
+                      </>
+                    ) : (
+                      "–"
+                    )}
                   </Td>
                   <Td className={cn("whitespace-nowrap", row.expiresSoon && "font-semibold text-danger")}>
                     {row.latestApproved
@@ -268,7 +272,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                         ? formatDay(row.latestApproved.licenseExpiresOn)
                         : "unbefristet"
                       : "–"}
-                    {row.expiresSoon && " (läuft bald ab)"}
+                    {row.expiresSoon && <span className="block">läuft bald ab</span>}
                   </Td>
                   <Td className="whitespace-nowrap">
                     {reviewable(row) && (
