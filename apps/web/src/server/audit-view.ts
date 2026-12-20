@@ -34,10 +34,12 @@ export const AUDIT_ENTITIES: Record<string, string> = {
   report_photo: "Meldungsfoto",
   announcement: "Aushang",
   session: "Anmeldungen (andere Geräte abgemeldet)",
+  role_permission: "Rechte einer Rolle",
+  user_permission: "Zuständigkeiten",
 };
 
 /** Bereiche, bei denen der Name der betroffenen Person mit angezeigt wird. */
-export const AUDIT_PERSON_ENTITIES = ["user", "login"];
+export const AUDIT_PERSON_ENTITIES = ["user", "login", "user_permission"];
 
 export const AUDIT_SORTS = ["zeit", "wer", "bereich", "aktion"] as const;
 export type AuditSort = (typeof AUDIT_SORTS)[number];

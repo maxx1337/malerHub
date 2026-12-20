@@ -1,4 +1,10 @@
-import { GRANTABLE_PERMISSIONS, GRANTABLE_ROLES, ROLE_KEYS, rolePermissions, userPermissions } from "@malerhub/db";
+import {
+  GRANTABLE_PERMISSIONS,
+  GRANTABLE_ROLES,
+  ROLE_KEYS,
+  rolePermissions,
+  userPermissions,
+} from "@malerhub/db";
 import { createTestDatabase, SEED, seedContext, type TestDatabase } from "@malerhub/db/testing";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import { can, isGrantable, PERMISSIONS, roleHas, withImplied } from "../src/permissions";
@@ -59,7 +65,9 @@ describe("Gleichlauf mit der Datenbank", () => {
     const worker = SEED.users.aWorker1;
     for (const p of GRANTABLE_PERMISSIONS) {
       await t.owner.delete(userPermissions);
-      await t.owner.insert(userPermissions).values({ tenantId: SEED.tenants.a.id, userId: worker.id, permission: p });
+      await t.owner
+        .insert(userPermissions)
+        .values({ tenantId: SEED.tenants.a.id, userId: worker.id, permission: p });
       const ctx = await tenantContextFromSession(t.app, sessionOf("aWorker1"));
       expect(ctx?.grants, p).toEqual(withImplied([p]).sort());
     }

@@ -33,6 +33,9 @@ export async function navItems(ctx: TenantContext): Promise<NavItem[]> {
       short: "Protokoll",
     });
   }
+  if (can(ctx, "permissions.manage")) {
+    items.push({ href: "/verwaltung/rechte", label: "Rechte und Zuständigkeiten", short: "Rechte" });
+  }
   items.push({ href: "/suche", label: "Suchen" });
   items.push({ href: "/hilfe", label: "Hilfe" });
   items.push({ href: "/konto", label: "Mein Konto (Darstellung, Daten, Anmeldungen)", short: "Mein Konto" });

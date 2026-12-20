@@ -38,15 +38,13 @@ beforeAll(async () => {
   ] as const) {
     const ctx = seedContext(key);
     await t.app.withTenant(ctx, (tx) =>
-      tx
-        .insert(reports)
-        .values({
-          tenantId: ctx.tenantId,
-          createdBy: ctx.userId,
-          kind: "defect",
-          text,
-          idempotencyKey: randomUUID(),
-        }),
+      tx.insert(reports).values({
+        tenantId: ctx.tenantId,
+        createdBy: ctx.userId,
+        kind: "defect",
+        text,
+        idempotencyKey: randomUUID(),
+      }),
     );
   }
 });

@@ -1,4 +1,10 @@
-import { GRANT_IMPLIES, GRANTABLE_PERMISSIONS, GRANTABLE_ROLES, type GrantablePermission, type RoleKey } from "@malerhub/db";
+import {
+  GRANT_IMPLIES,
+  GRANTABLE_PERMISSIONS,
+  GRANTABLE_ROLES,
+  type GrantablePermission,
+  type RoleKey,
+} from "@malerhub/db";
 
 /**
  * Zentrale App-Autorisierung (erste Schicht, zusätzlich zu RLS).

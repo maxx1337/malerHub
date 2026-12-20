@@ -9,6 +9,7 @@ import {
   licenseDrivers,
   pushSubscriptions,
   sessions,
+  userPermissions,
   users,
 } from "../src/schema";
 import {
@@ -154,6 +155,52 @@ describe("license_* – Worker nur Eigenes", () => {
 });
 
 describe("license_* – Rollen", () => {
+  it("Freischaltung „Fotos prüfen“ (ADR 0031): Baustelle prüft fremde Kontrollen, nie die eigene", async () => {
+    await t.owner
+      .insert(userPermissions)
+      .values({ tenantId: SEED.tenants.a.id, userId: SEED.users.aWorker1.id, permission: "license.review" });
+    const [foreignPhoto] = await t.owner
+      .insert(licenseCheckPhotos)
+      .values(photoValues("aWorker2", "back"))
+      .returning({ id: licenseCheckPhotos.id });
+    try {
+      const result = await as("aWorker1", async (tx) => ({
+        checks: await tx.select().from(licenseChecks),
+        photos: await tx.select().from(licenseCheckPhotos),
+        own: await tx
+          .update(licenseChecks)
+          .set({ rejectionReason: "x" })
+          .where(eq(licenseChecks.id, checkOf.aWorker1 ?? ""))
+          .returning(),
+        foreign: await tx
+          .update(licenseChecks)
+          .set({ rejectionReason: "unscharf" })
+          .where(eq(licenseChecks.id, checkOf.aWorker2 ?? ""))
+          .returning(),
+        // Fahrer verwalten ist eine andere Freischaltung.
+        drivers: await tx
+          .update(licenseDrivers)
+          .set({ requiredClasses: ["C"] })
+          .returning(),
+      }));
+      expect(result.checks.length).toBe(3);
+      const photosA = await t.owner
+        .select()
+        .from(licenseCheckPhotos)
+        .where(eq(licenseCheckPhotos.tenantId, SEED.tenants.a.id));
+      expect(result.photos.length).toBe(photosA.length);
+      expect(result.photos.map((p) => p.id)).toContain(foreignPhoto?.id);
+      expect(result.own).toEqual([]);
+      expect(result.foreign.length).toBe(1);
+      expect(result.drivers).toEqual([]);
+      // Andere Baustelle ohne Freischaltung sieht weiter nur die eigene Kontrolle.
+      expect((await as("aWorker2", (tx) => tx.select().from(licenseChecks))).length).toBe(1);
+    } finally {
+      await t.owner.delete(userPermissions);
+      await t.owner.delete(licenseCheckPhotos).where(eq(licenseCheckPhotos.id, foreignPhoto?.id ?? ""));
+    }
+  });
+
   it("Geschäftsführung sieht Kontrollen, aber keine Fotos und darf nicht prüfen", async () => {
     const result = await as("aManagement", async (tx) => ({
       checks: await tx.select().from(licenseChecks),
