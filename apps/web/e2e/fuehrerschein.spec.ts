@@ -4,7 +4,8 @@ import { signInWithInvite } from "./helpers";
 /**
  * Kompletter Ablauf der Führerscheinkontrolle auf dem Android-Viewport:
  * Büro trägt Fahrer ein → Fahrer fotografiert (Kamera, ohne Netz, Outbox) → Büro prüft →
- * Fotos sind gelöscht → PDF-Nachweis. Dazu: eigener Stand des Büros oben, Grund am Namen (Issue #88).
+ * Fotos sind gelöscht → PDF-Nachweis. Dazu (Issue #88): eigener Stand des Büros oben, Grund am Namen,
+ * Prüfansicht mit Umschalter (Handy) und Fahrerliste (Rechner), neue Fotos nur für eine Seite anfordern.
  * Nur erfundene Seed-Personen.
  */
 async function newPhone(newContext: NewContext, baseURL: string, email: string): Promise<Page> {
@@ -36,7 +37,6 @@ test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, 
   await expect(office.getByRole("heading", { name: "Fahrer", exact: true })).toBeVisible();
   await office.getByRole("link", { name: "Fahrer eintragen und Einstellungen" }).click();
   await office.getByLabel("Person").selectOption({ label: "Willi Werker" });
-  await office.getByRole("checkbox", { name: "BE", exact: true }).check();
   await office.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(office.getByText("Gespeichert. Die Person bekommt die Aufgabe in der App.")).toBeVisible();
 
@@ -91,8 +91,11 @@ test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, 
   await office.setViewportSize(devices["Pixel 7"].viewport);
 
   await row.getByRole("link", { name: "Fotos prüfen" }).click();
+  // Handy: Umschalter Vorder-/Rückseite, immer ein Foto groß.
   const front = office.getByRole("img", { name: "Führerschein Vorderseite" });
+  const back = office.getByRole("img", { name: "Führerschein Rückseite" });
   await expect(front).toBeVisible();
+  await expect(back).toBeHidden();
   await expect.poll(() => front.evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   const photoUrl = (await front.getAttribute("src")) ?? "";
   expect(photoUrl).toMatch(/^\/api\/fuehrerschein\/fotos\/[0-9a-f-]{36}\?exp=\d+&sig=/);
@@ -100,15 +103,65 @@ test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, 
   // ohne Signatur bzw. für andere Personen: kein Zugriff
   expect((await office.request.get(photoUrl.split("?")[0] ?? "")).status()).toBe(403);
   expect((await worker.request.get(photoUrl)).status()).toBe(403);
+  await office.getByRole("button", { name: "Rückseite", exact: true }).click();
+  await expect(back).toBeVisible();
+  await expect(front).toBeHidden();
+  await office.getByRole("button", { name: "Rückseite vergrößern" }).click();
+  await expect(office.getByRole("button", { name: "Rückseite verkleinern" })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
 
+  // Rechner und Tablet quer: links die Fahrerliste mit Auswahl, rechts beide Fotos nebeneinander.
+  await office.setViewportSize({ width: 1440, height: 900 });
+  const drivers = office.getByRole("navigation", { name: "Fahrer mit Handlungsbedarf" });
+  await expect(drivers.getByRole("link", { name: /Willi Werker/ })).toHaveAttribute("aria-current", "true");
+  await expect(front).toBeVisible();
+  await expect(back).toBeVisible();
+  const [frontBox, backBox] = [await front.boundingBox(), await back.boundingBox()];
+  expect(Math.abs((frontBox?.y ?? 0) - (backBox?.y ?? 1000))).toBeLessThan(5);
+  expect(backBox?.x ?? 0).toBeGreaterThan(frontBox?.x ?? 0);
+  await office.setViewportSize(devices["Pixel 7"].viewport);
+
+  // Rückseite unleserlich: nur sie neu anfordern, mit Nachricht an die Person.
+  await office.getByRole("button", { name: "Neue Fotos anfordern" }).click();
+  const dialog = office.getByRole("dialog", { name: "Neue Fotos anfordern" });
+  await dialog.getByRole("checkbox", { name: "Rückseite" }).check();
+  await dialog.getByLabel("Nachricht an Willi Werker").fill("Rückseite unscharf, Klassen und Daten lesbar?");
+  await dialog.getByRole("button", { name: "Anfrage senden" }).click();
+  await expect(office.getByText("Neue Fotos angefordert.")).toBeVisible();
+  await expect(row).toContainText("Abgelehnt");
+
+  // Fahrer sieht den Grund und fotografiert nur die Rückseite neu.
+  await worker.reload();
+  await expect(worker.getByText("Rückseite unscharf, Klassen und Daten lesbar?")).toBeVisible();
+  await expect(worker.getByRole("listitem").filter({ hasText: "Vorderseite" })).toContainText("angekommen");
+  await takePhoto(worker, "Rückseite");
+  await expect(worker.getByText("Danke! Ihre Fotos sind angekommen.")).toBeVisible({ timeout: 30_000 });
+
+  // Büro prüft erneut: Bestätigen erst, wenn alle nötigen Klassen abgehakt sind.
+  await office.reload();
+  await row.getByRole("link", { name: "Fotos prüfen" }).click();
+  await expect(front).toBeVisible();
+  const confirm = office.getByRole("button", { name: "Prüfung bestätigen" });
+  await office.getByRole("checkbox", { name: "B", exact: true }).uncheck();
+  await expect(confirm).toBeDisabled();
+  await expect(office.getByText("Zum Bestätigen bitte abhaken: B.")).toBeVisible();
+  await office.getByRole("checkbox", { name: "B", exact: true }).check();
   await office.getByLabel("Gültig bis").fill("2034-05-31");
-  // Im Führerschein fehlt BE: nach der Prüfung steht der Grund direkt am Namen.
-  await office.getByRole("checkbox", { name: "BE", exact: true }).uncheck();
-  await office.getByRole("button", { name: "Bestätigen und Fotos löschen" }).click();
+  await confirm.click();
   await expect(office.getByText("Geprüft. Die Fotos wurden gelöscht.")).toBeVisible();
-  const checked = office.getByRole("listitem").filter({ hasText: "Willi Werker" });
-  await expect(checked).toContainText("Geprüft");
-  await expect(checked).toContainText("Klasse BE fehlt");
+  await expect(row).toContainText("Geprüft");
+
+  // Später braucht Willi auch BE: der Grund steht direkt am Namen, obwohl geprüft.
+  await office.goto("/fuehrerschein/fahrer");
+  await office.getByLabel("Person").selectOption({ label: "Willi Werker (eingetragen)" });
+  await office.getByRole("checkbox", { name: "BE", exact: true }).check();
+  await office.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(office.getByText("Gespeichert. Die Person bekommt die Aufgabe in der App.")).toBeVisible();
+  await office.goto("/fuehrerschein");
+  await expect(row).toContainText("Geprüft");
+  await expect(row).toContainText("Klasse BE fehlt");
 
   // 4. Fotos sind gelöscht: dieselbe (noch gültige) URL liefert nichts mehr.
   expect((await office.request.get(photoUrl)).status()).toBe(404);
