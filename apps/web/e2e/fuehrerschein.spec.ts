@@ -62,6 +62,21 @@ test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, 
   await expect(office).toHaveURL(/\/fuehrerschein$/);
   const row = office.getByRole("listitem").filter({ hasText: "Willi Werker" });
   await expect(row).toContainText("Eingereicht");
+
+  // Am Rechner: Tabelle mit benannter Aktionsspalte, Namen als einzeiliger Zeilenkopf (Issue #71).
+  await office.setViewportSize({ width: 1440, height: 900 });
+  const table = office.getByRole("table", { name: "Fahrer (Tabelle)" });
+  await expect(table.getByRole("columnheader", { name: "Aktion" })).toBeVisible();
+  const name = table.getByRole("rowheader", { name: "Willi Werker" });
+  await expect(name).toBeVisible();
+  const lines = await name.evaluate((cell) => {
+    const range = document.createRange();
+    range.selectNodeContents(cell);
+    return range.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(cell).lineHeight);
+  });
+  expect(lines).toBeLessThan(1.5);
+  await office.setViewportSize(devices["Pixel 7"].viewport);
+
   await row.getByRole("link", { name: "Fotos prüfen" }).click();
   const front = office.getByRole("img", { name: "Führerschein Vorderseite" });
   await expect(front).toBeVisible();
