@@ -7,7 +7,7 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - **Hosting in Deutschland** (Hetzner). Keine Fremddienste mit Personendaten ohne AV-Vertrag und EU-Verarbeitung.
 - **Datensparsamkeit:** nur speichern, was für den Zweck nötig ist. Neue personenbezogene Felder nur nach Rückfrage.
 - **Löschfristen** pro Datenart festlegen und technisch umsetzen (Job). Beispiel Führerscheinkontrolle: Fotos nach Bestätigung sofort löschen; nur Prüfdatum, Prüfer, Klassen, Ablaufdatum, Ergebnis bleiben.
-- **Rollen- und Rechtekonzept** von Anfang an (RLS + App-Autorisierung).
+- **Rollen- und Rechtekonzept** von Anfang an (RLS + App-Autorisierung). Admins können einzelnen Rollen oder Personen zusätzliche Rechte freischalten (z. B. Führerscheine prüfen), nie Protokoll oder Personenverwaltung ([ADR 0031](adr/0031-konfigurierbare-rechte.md)). Freischaltungen speichern nur Recht, Person/Rolle, wer und wann; jede Änderung steht im Protokoll (nur IDs). „Meine Daten herunterladen“ enthält die eigenen Zuständigkeiten.
 - **Audit-Log** für Ansehen/Ändern sensibler Daten; `details` nur IDs/Feldnamen, keine Inhalte.
 
 ## Keine Leistungs- oder Verhaltenskontrolle

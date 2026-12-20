@@ -60,12 +60,14 @@ export function GrantsForm({
                 aria-describedby={`${id}-hint`}
                 className="mt-1 size-6 shrink-0 accent-accent"
               />
-              <label htmlFor={id} className="flex flex-col">
-                <span className="text-lg font-semibold">{o.label}</span>
+              <div className="flex flex-col">
+                <label htmlFor={id} className="text-lg font-semibold">
+                  {o.label}
+                </label>
                 <span id={`${id}-hint`} className="text-base text-muted">
                   {viaRole ? "Schon über die Rolle freigeschaltet." : implied ? "Eingeschlossen." : o.hint}
                 </span>
-              </label>
+              </div>
             </div>
           );
         })}

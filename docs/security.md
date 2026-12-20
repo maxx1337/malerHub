@@ -43,6 +43,8 @@ pgPolicy("x_select", {
 }),
 ```
 
+Freischaltbare Rechte ([ADR 0031](adr/0031-konfigurierbare-rechte.md)): Policies für Rechte aus `GRANTABLE_PERMISSIONS` nutzen `permitted("<recht>", ...<Standard-Rollen>)` statt `roleIn(...)`. Das ergibt `(roleIn(...) or app_has_grant('<recht>'))`; `app_has_grant` (`STABLE`, `SECURITY INVOKER`) liest `role_permissions`/`user_permissions` unter RLS und gilt nur für `management`/`worker`. Die App bekommt dieselbe Liste über `app_permission_grants()` beim Laden der Sitzung (`ctx.grants`) und prüft in `can()` erneut die Obergrenze. Nie freischaltbar: `audit.view`, `users.*`, `invitations.create`, `imports.manage`, `permissions.manage`, `sites.view`.
+
 Regeln:
 - Jede Tabelle `.enableRLS()` + `FORCE ROW LEVEL SECURITY` in einer Custom-Migration + minimale `GRANT`s an `app_user`.
 - `withCheck` bei INSERT/UPDATE immer mit `tenant_id = current`.

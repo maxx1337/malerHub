@@ -5,6 +5,7 @@ import {
   GRANTABLE_ROLES,
   type GrantablePermission,
 } from "@malerhub/db";
+import { ChevronDown } from "lucide-react";
 import type { Metadata } from "next";
 import { NoAccess, Page } from "@/components/page";
 import { EmptyState, Notice } from "@/components/ui";
@@ -60,7 +61,7 @@ export default async function RightsPage() {
               <GrantsForm
                 action={saveRoleGrantsAction.bind(null, role)}
                 options={OPTIONS.filter((o) => role !== "management" || !BASE_MANAGEMENT.has(o.permission))}
-                initial={roles[role]}
+                initial={explicit(roles[role])}
                 legend={`Rechte für ${GRANT_ROLE_LABELS[role]}`}
               />
             </div>
@@ -80,19 +81,25 @@ export default async function RightsPage() {
             Zuständigkeiten gibt es nur für Personen mit der Rolle Geschäftsführung oder Baustelle.
           </EmptyState>
         ) : (
-          <ul className="grid gap-3 xl:grid-cols-2" aria-label="Personen">
+          <ul className="grid items-start gap-3 xl:grid-cols-2" aria-label="Personen">
             {people.map((person) => {
               const own = explicit(person.grants);
               return (
                 <li key={person.id}>
                   <details className="group rounded-xl border-2 border-line">
-                    <summary className="flex min-h-14 cursor-pointer flex-col justify-center px-4 py-2">
-                      <span className="text-lg font-semibold">{person.displayName}</span>
-                      <span className="text-base text-muted">
-                        {GRANT_ROLE_LABELS[person.role]}
-                        {own.length > 0 &&
-                          ` · ${own.length} ${own.length === 1 ? "Zuständigkeit" : "Zuständigkeiten"}`}
+                    <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-2 [&::-webkit-details-marker]:hidden">
+                      <span className="flex min-w-0 flex-1 flex-col">
+                        <span className="text-lg font-semibold">{person.displayName}</span>
+                        <span className="text-base text-muted">
+                          {GRANT_ROLE_LABELS[person.role]}
+                          {own.length > 0 &&
+                            ` · ${own.length} ${own.length === 1 ? "Zuständigkeit" : "Zuständigkeiten"}`}
+                        </span>
                       </span>
+                      <ChevronDown
+                        aria-hidden="true"
+                        className="size-6 shrink-0 text-muted transition-transform group-open:rotate-180"
+                      />
                     </summary>
                     <div className="border-t-2 border-line px-4 pb-4">
                       <GrantsForm
@@ -100,7 +107,7 @@ export default async function RightsPage() {
                         options={OPTIONS.filter(
                           (o) => person.role !== "management" || !BASE_MANAGEMENT.has(o.permission),
                         )}
-                        initial={person.grants}
+                        initial={own}
                         inherited={roles[person.role]}
                         legend={`Zuständigkeiten für ${person.displayName}`}
                       />
