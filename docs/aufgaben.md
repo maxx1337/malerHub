@@ -149,16 +149,18 @@ Signatur wie bisher `(db, ctx, input)`; Berechtigung (`authorize`) innerhalb der
 
 ### B10 · PR 2: WinWorker-Import erweitern (vom Menschen freigegeben)
 
+**Stand:** PR 2a (Daten) umgesetzt: Analyse ([winworker-analyse.md](winworker-analyse.md), Abschnitt 4a), Vertrag v1.1, Sync, Tabellen, Zuordnung im Team, Service-Funktionen, [ADR 0032](adr/0032-adresse-fuer-eingeplante-baustellen.md). Offen: PR 2b (Ansichten, Punkt 2), Nachträge klären, Auskunft („Meine Daten herunterladen“) um Zuordnung und Einteilung erweitern.
+
 Einteilung und Ansprechpartner dürfen übernommen werden. Die Baustellenadresse wird künftig im Projekt in WinWorker gepflegt.
 
 1. Import-Vertrag additiv erweitern (neue Entitäten, alte Sync-Dienste schicken sie nicht; Reihenfolge: erst App, dann Sync): Einteilung (`Projekte.RessourcenEinteilung`), Ansprechpartner der Baustelle (`Projekte.lKundeASP` → `Adressen.Ansprechpartner`, nur Name und Telefon), Leistungen (`Positionen.AngPos`/`AngPos_Text`, ohne Preise), Material je Baustelle (`AngPos_Material`).
 2. Ansichten: „Heute / Meine Woche“ (B2), Reiter Leistungen (B3), Material (B4), Ansprechpartner (B5) auf der Baustellenseite.
-3. Vorher Spalten in der Testkopie prüfen (Widerspruch `MitarbeiterEinteilung` leer gegenüber 1.780 Zeilen klären).
+3. ~~Vorher Spalten in der Testkopie prüfen~~ (erledigt: `MitarbeiterEinteilung` ist eine ungenutzte Sammelbuchung, gepflegt wird `RessourcenEinteilung`).
 4. Danach: Materialliste abhaken bestellt/geliefert (M4), PDF je Baustelle (M6), Büro-Übersicht (B6), Wochenplan (B7), Geräte (B8).
 
 ### B11 · Offen aus PR 1 (Meldungen, Baustellenseite, Erinnerungen)
 
-- Baustellen sehen Straße und PLZ nicht (Wohnadressen von Privatkunden, ADR 0024). Deshalb gibt es „Navigation starten“ nur für Büro, Geschäftsführung und Admin. Für die Baustelle braucht es die Zuordnung „meine Baustellen“ (aus der WinWorker-Einteilung, B10) und eine Entscheidung des Menschen zu Standort-/Personendaten.
+- Baustellen sehen Straße und PLZ nicht (Wohnadressen von Privatkunden, ADR 0024). Deshalb gab es „Navigation starten“ nur für Büro, Geschäftsführung und Admin. **Entschieden (ADR 0032):** eingeplante Mitarbeitende sehen Adresse und Navigation (heute bis +7 Tage); die Daten sind seit PR 2a da, die Ansichten folgen in PR 2b.
 - Anzeigepflicht (VOB/B): Das Büro bekommt heute nur einen Hinweis zu Bedenken, Behinderung und Zusatzleistung. Eine Frist mit Wiedervorlage und ein Schreiben als PDF sind Folgeaufgaben.
 
 ## Phase 3 – später
