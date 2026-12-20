@@ -55,7 +55,7 @@ export function ApproveForm({
                 value={c}
                 checked={checked.has(c)}
                 onChange={(e) => toggle(c, e.target.checked)}
-                className="size-6"
+                className="size-6 shrink-0"
               />
               <span className="text-lg">{c}</span>
             </label>

@@ -47,7 +47,7 @@ export default async function ReviewPage({ params }: { params: Promise<{ id: str
         <div
           className={cn(
             "grid items-start gap-6",
-            drivers && "@min-[800px]:grid-cols-[minmax(15rem,20rem)_minmax(0,1fr)]",
+            drivers && "@min-[800px]:grid-cols-[minmax(13rem,16rem)_minmax(0,1fr)]",
           )}
         >
           {drivers && (
