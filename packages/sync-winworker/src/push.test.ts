@@ -37,6 +37,20 @@ describe("chunk", () => {
 });
 
 describe("createImportClient", () => {
+  it("sendet einen leeren Schnappschuss als einen Block ohne Zeilen", async () => {
+    const { client, calls } = setup([
+      Response.json({ status: "complete", receivedChunks: 1, totalChunks: 1 }),
+    ]);
+    await expect(client.push(RUN_ID, "assignments", [])).resolves.toEqual({ chunks: 1, status: "complete" });
+    expect(calls).toHaveLength(1);
+    const body = JSON.parse(String(calls[0]?.init.body));
+    expect(importBatchSchema.parse(body)).toMatchObject({
+      entity: "assignments",
+      chunk: { index: 0, total: 1 },
+      rows: [],
+    });
+  });
+
   it("sendet vertragskonforme Blöcke mit API-Key und Idempotenz-Schlüssel", async () => {
     const { client, calls } = setup([]);
     const rows = Array.from({ length: WINWORKER_IMPORT_MAX_ROWS + 1 }, (_, i) => material(i));

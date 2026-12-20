@@ -100,7 +100,9 @@ export function createImportClient(options: ImportClientOptions): ImportClient {
 
   return {
     async push(runId, entity, rows) {
-      const chunks = chunk(rows);
+      // Ein leerer Schnappschuss ist ein Block ohne Zeilen (nur für optionale Entitäten, siehe sync.ts).
+      const parts = chunk(rows);
+      const chunks = parts.length === 0 ? [[]] : parts;
       let status: ImportResponse["status"] | null = null;
       for (const [index, part] of chunks.entries()) {
         status = await send({

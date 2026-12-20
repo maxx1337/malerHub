@@ -252,6 +252,25 @@ describe("receiveChunk", () => {
     expect(customers.map((r) => [r.status, r.row_count])).toEqual([["complete", 17]]);
   });
 
+  it("optionale Entitäten (Vertrag v1.1) werden nie zurückgehalten, auch leer", async () => {
+    await send(keyA.keyHash, chunk({ entity: "assignments", rows: rows(20, "E") }));
+    expect(await send(keyA.keyHash, chunk({ entity: "assignments", rows: [] }))).toMatchObject({
+      status: "complete",
+    });
+    const assignments = (await runsOf(SEED.tenants.a.id)).filter((r) => r.entity === "assignments");
+    expect(assignments).toEqual([{ status: "complete", row_count: 0, entity: "assignments" }]);
+  });
+
+  it("Läufe ohne die neuen Entitäten lassen deren alten Stand unberührt (alter Sync-Dienst)", async () => {
+    await send(keyA.keyHash, chunk({ entity: "siteItems", rows: rows(4, "P") }));
+    // Ein Lauf eines alten Sync-Dienstes enthält nur die vier Entitäten aus v1.
+    for (const entity of ["customers", "sites", "employees", "materials"] as const) {
+      await send(keyA.keyHash, chunk({ entity, rows: rows(30, "V") }));
+    }
+    const items = (await runsOf(SEED.tenants.a.id)).filter((r) => r.entity === "siteItems");
+    expect(items).toEqual([{ status: "complete", row_count: 4, entity: "siteItems" }]);
+  });
+
   it("verwirft unvollständige Läufe nach 24 Stunden", async () => {
     const runId = randomUUID();
     await send(keyA.keyHash, chunk({ runId, entity: "materials", total: 2 }));

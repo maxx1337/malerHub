@@ -83,10 +83,26 @@ Nach [ADR 0028](adr/0028-aushaenge.md):
 ## WinWorker-Import
 
 - Nur Felder aus dem Vertrag `@malerhub/shared/winworker-import` (unbekannte Felder werden abgelehnt). Mitarbeitende: externe ID, Personalnummer, Vor-/Nachname, aktiv – keine Kontakt-, Geburts- oder Lohndaten. Kunden: nur ID + Name und nur mit aktiver Baustelle.
+- **Seit Vertrag v1.1** (siehe unten, „Einteilung, Ansprechpartner, Leistungen“): Einteilung, Ansprechpartner, Leistungen und Material je Baustelle.
 - Nur aktive Mitarbeitende und Baustellen werden übertragen; Ausgeschiedene fehlen im nächsten Schnappschuss.
 - Staging (`import_staging_rows`): je Entität nur der neueste übernommene Schnappschuss (bei `held` zusätzlich der zurückgehaltene); ältere werden beim nächsten vollständigen Lauf gelöscht, unvollständige nach 24 h. Kein Lesezugriff für die App.
-- Übernahme in `customers`/`sites` ([ADR 0024](adr/0024-stammdaten-uebernahme.md)): Kundennamen sehen nur Admin, Büro und Geschäftsführung, nie die Baustelle; das Ansehen wird protokolliert (nur Anzahl). **Kunden ohne aktive Baustelle (fehlen im neuen Stand) werden gelöscht.** Baustellen werden nur inaktiv gesetzt. Die Baustelle sieht bis zur Zuordnung „meine Baustellen“ keine Straße/PLZ (mögliche Wohnadresse).
+- Übernahme in `customers`/`sites` ([ADR 0024](adr/0024-stammdaten-uebernahme.md)): Kundennamen sehen nur Admin, Büro und Geschäftsführung, nie die Baustelle; das Ansehen wird protokolliert (nur Anzahl). **Kunden ohne aktive Baustelle (fehlen im neuen Stand) werden gelöscht.** Baustellen werden nur inaktiv gesetzt. Die Baustelle sieht Straße und PLZ nur für Baustellen, auf denen sie eingeplant ist (siehe unten, [ADR 0032](adr/0032-adresse-fuer-eingeplante-baustellen.md)).
 - Sync-Logs und Logs des Übernahme-Jobs enthalten nur Entitäten und Anzahlen.
+
+### Einteilung, Ansprechpartner, Leistungen und Material (WinWorker, ADR 0032)
+
+| Datenkategorie | Inhalt | Zweck | Wer sieht es | Speicherdauer |
+|---|---|---|---|---|
+| Einteilung (`site_assignments`) | Verweis Mitarbeiter, Verweis Baustelle, Tag von/bis (keine Uhrzeit, keine Stunden) | „Meine Baustellen“, Sichtbarkeit von Adresse und Ansprechpartner | Admin, Büro, Geschäftsführung: alle; Baustelle: nur die eigene | zuletzt übernommener Schnappschuss, Zeitfenster heute −7 bis +28 Tage; Fehlendes wird beim nächsten Lauf gelöscht |
+| Ansprechpartner (`site_contacts`) | Name und eine Telefonnummer (Mobil, sonst Festnetz) der Kontaktperson des Kunden | Baustelle erreichen | Admin, Büro, Geschäftsführung: alle; Baustelle: nur bei eigener Einteilung heute bis +7 Tage; Ansehen wird protokolliert (nur Anzahl) | zuletzt übernommener Schnappschuss, nur laufende Baustellen |
+| Leistungen, Material (`site_items`, `site_materials`) | Ordnungszahl, Titel, Kurztext, Menge, Einheit; Material aufsummiert. Keine Preise, kein Langtext, keine Lieferanten | Arbeit auf der Baustelle, Material melden | wie die Baustelle (Baustelle: aktive Baustellen) | zuletzt übernommener Schnappschuss |
+| Mitarbeitende (`employees`) | externe ID, Personalnummer, Vor-/Nachname, aktiv | Auswahl bei der Zuordnung | Admin, Büro | zuletzt übernommener Schnappschuss; Ausgeschiedene fehlen im nächsten Stand und werden gelöscht |
+| Zuordnung Person ↔ Mitarbeiter (`employee_links`) | App-Konto und externe ID des Mitarbeiters | „Meine Baustellen“ | Admin, Büro: alle; die Person: die eigene | bis zum Lösen (Admin, Büro) oder mit der Person; Setzen und Lösen im Protokoll (nur IDs) |
+
+- Die Einteilung dient nur der Anzeige und der Sichtbarkeit. **Keine Auswertung je Person**, keine Zähler, Ranglisten oder Stunden; Geodaten und Zeiterfassung werden nicht gelesen.
+- Adresse: Straße und PLZ sehen Mitarbeitende nur, wenn sie heute oder in den nächsten 7 Tagen auf der Baustelle eingeplant sind. Die Spalten sind auf Datenbankebene für die Baustelle lesbar (Zeile = aktive Baustelle) und werden von den Service-Funktionen verborgen; der Ansprechpartner ist zusätzlich per RLS auf eingeplante Baustellen begrenzt.
+- Nicht übernommen: E-Mail, Fax, Adresse und Funktion der Ansprechpartner, Telefonnummern von Kollegen, Stunden, Preise.
+- Offen: „Meine Daten herunterladen“ (Auskunft) enthält die Zuordnung und die eigene Einteilung noch nicht.
 
 ## Audit-Log
 

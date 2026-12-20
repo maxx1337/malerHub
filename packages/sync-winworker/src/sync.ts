@@ -1,7 +1,11 @@
 import { randomUUID } from "node:crypto";
-import { IMPORT_ENTITIES, type ImportEntity } from "@malerhub/shared/winworker-import";
+import {
+  IMPORT_ENTITIES,
+  type ImportEntity,
+  isOptionalImportEntity,
+} from "@malerhub/shared/winworker-import";
 import { mapRows } from "./mapping";
-import type { ImportClient } from "./push";
+import { type ImportClient, ImportError } from "./push";
 import type { WinWorkerSource } from "./source/types";
 
 /** Logger ohne Personendaten: nur Entitäten, Zahlen, Feldnamen. */
@@ -15,8 +19,11 @@ export const MAX_REJECTED_RATIO = 0.1;
 
 export interface EntityResult {
   entity: ImportEntity;
-  /** `pushed` = übertragen, `dry-run` = nur geprüft, `skipped` = aus Sicherheitsgründen nicht übertragen. */
-  outcome: "pushed" | "dry-run" | "skipped";
+  /**
+   * `pushed` = übertragen, `dry-run` = nur geprüft, `skipped` = aus Sicherheitsgründen nicht übertragen,
+   * `unsupported` = die App kennt die Entität noch nicht (ältere App, Vertrag v1.1): kein Fehler.
+   */
+  outcome: "pushed" | "dry-run" | "skipped" | "unsupported";
 }
 
 export interface SyncOptions {
@@ -47,9 +54,12 @@ export async function runSync({
     }
 
     // Ein leerer oder stark fehlerhafter Schnappschuss würde in der App massenhaft deaktivieren.
+    // Ausnahme: Einteilung, Ansprechpartner, Leistungen und Material (Vertrag v1.1) dürfen leer sein
+    // (z. B. keine Einteilung) und deaktivieren nichts.
+    const optional = isOptionalImportEntity(entity);
     let reason: string | null = null;
-    if (raw.length === 0) reason = "keine Zeilen gelesen";
-    else if (rejected.length / raw.length > MAX_REJECTED_RATIO)
+    if (raw.length === 0 && !optional) reason = "keine Zeilen gelesen";
+    else if (raw.length > 0 && rejected.length / raw.length > MAX_REJECTED_RATIO)
       reason = `${rejected.length} von ${raw.length} Zeilen ungültig`;
     if (reason) {
       logger.warn(`${entity}: nicht übertragen (${reason}).`);
@@ -59,7 +69,21 @@ export async function runSync({
 
     const counts = `${rows.length} gültig, ${rejected.length} verworfen`;
     if (client) {
-      const { chunks, status } = await client.push(runId, entity, rows);
+      let pushed: Awaited<ReturnType<ImportClient["push"]>>;
+      try {
+        pushed = await client.push(runId, entity, rows);
+      } catch (e) {
+        // Ältere App kennt die Entität nicht (HTTP 400): erst App aktualisieren, dann Sync-Dienst.
+        if (optional && e instanceof ImportError && e.status === 400) {
+          logger.warn(
+            `${entity}: von der App nicht akzeptiert (App noch nicht aktualisiert?), übersprungen.`,
+          );
+          results.push({ entity, outcome: "unsupported" });
+          continue;
+        }
+        throw e;
+      }
+      const { chunks, status } = pushed;
       logger.info(`${entity}: ${counts}, übertragen in ${chunks} Block/Blöcken.`);
       if (status === "held") {
         logger.warn(

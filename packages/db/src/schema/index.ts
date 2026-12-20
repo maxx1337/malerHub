@@ -2,6 +2,7 @@ export { appUser, authService, importService, jobService, operatorService } from
 export { announcements } from "./announcements";
 export { AUDIT_LOG_RETENTION, auditLog } from "./audit-log";
 export { accounts, passkeys, sessions, verifications } from "./auth";
+export { employeeLinks, employees } from "./employees";
 export { entraConfigs } from "./entra-configs";
 export { importApiKeys, importRuns, importStagingRows } from "./imports";
 export { inboxReads } from "./inbox-reads";
@@ -29,6 +30,13 @@ export {
   reports,
 } from "./reports";
 export { ROLE_KEYS, type RoleKey, roles } from "./roles";
+export {
+  ASSIGNED_LOOKAHEAD_DAYS,
+  siteAssignments,
+  siteContacts,
+  siteItems,
+  siteMaterials,
+} from "./site-plan";
 export { customers, sites } from "./sites";
 export { tenantDomains } from "./tenant-domains";
 export { tenants } from "./tenants";

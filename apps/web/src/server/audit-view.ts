@@ -23,6 +23,8 @@ export const AUDIT_ENTITIES: Record<string, string> = {
   tenant: "Betrieb (Name, Status, Module)",
   tenant_domain: "Eigene Adresse",
   customer: "Kunden",
+  employee_link: "Zuordnung WinWorker-Mitarbeiter",
+  site_contact: "Ansprechpartner der Baustelle",
   entra_config: "Microsoft-Anmeldung",
   import_api_key: "Import-Schlüssel",
   import_run: "WinWorker-Import",

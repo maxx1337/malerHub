@@ -244,3 +244,195 @@ export const DEMO_EMPLOYEES: DemoEmployee[] = [
   // Eine Person ist ausgeschieden (in der App gesperrt).
   active: i !== 14,
 }));
+
+const isWeekday = (day: string) => {
+  const weekday = new Date(`${day}T00:00:00Z`).getUTCDay();
+  return weekday !== 0 && weekday !== 6;
+};
+
+/** Wer arbeitet auf welcher Baustelle (Index in `DEMO_EMPLOYEES`). */
+const DEMO_CREWS: Record<string, number[]> = {
+  B2000: [0, 1, 2],
+  B2001: [3, 4, 5, 6],
+  B2002: [7],
+  B2003: [8, 9],
+  B2004: [10, 11],
+  B2005: [12, 13],
+  B2006: [3, 4],
+  B2009: [0, 2],
+};
+
+/** Ende der Einteilung für Baustellen ohne Enddatum (Tage nach heute). */
+const DEMO_ASSIGNMENT_OPEN_END = 14;
+/** Gleiches Zeitfenster wie im Sync-Dienst: heute −7 bis heute +28 Tage. */
+const DEMO_ASSIGNMENT_WINDOW = { from: -7, to: 28 } as const;
+
+/**
+ * Einteilung (Werktage) im Zeitfenster des Sync-Dienstes, nur für Baustellen mit Termin und nur
+ * aktive Mitarbeitende. Relativ zu `today` (`YYYY-MM-DD`).
+ */
+export function demoAssignments(today: string): ImportRow<"assignments">[] {
+  const rows: ImportRow<"assignments">[] = [];
+  for (const site of SITE_TEMPLATES) {
+    const crew = DEMO_CREWS[site.externalId];
+    if (!crew || site.start === null) continue;
+    const first = Math.max(site.start, DEMO_ASSIGNMENT_WINDOW.from);
+    const last = Math.min(site.end ?? DEMO_ASSIGNMENT_OPEN_END, DEMO_ASSIGNMENT_WINDOW.to);
+    for (let offset = first; offset <= last; offset++) {
+      const day = addDays(today, offset);
+      if (!isWeekday(day)) continue;
+      for (const index of crew) {
+        const employee = DEMO_EMPLOYEES[index];
+        if (!employee?.active) continue;
+        rows.push({
+          externalId: `E-${site.externalId}-${employee.externalId}-${day}`,
+          siteExternalId: site.externalId,
+          employeeExternalId: employee.externalId,
+          startDate: day,
+          endDate: day,
+        });
+      }
+    }
+  }
+  return rows;
+}
+
+/** Ansprechpartner der Baustelle (erfundene Namen und Nummern). */
+export const DEMO_SITE_CONTACTS: ImportRow<"siteContacts">[] = [
+  { externalId: "B2000:1", siteExternalId: "B2000", name: "Petra Lindner", phone: "01234 567801" },
+  { externalId: "B2001:1", siteExternalId: "B2001", name: "Hans Roth", phone: "01234 567802" },
+  { externalId: "B2003:1", siteExternalId: "B2003", name: "Dr. Beispiel", phone: null },
+  { externalId: "B2005:1", siteExternalId: "B2005", name: "Heike Sommer", phone: "01234 567803" },
+];
+
+type DemoItem = [position: string, shortText: string, quantity: number | null, unit: string | null];
+/** Leistungen je Baustelle, gegliedert nach Titeln (ohne Preise). */
+const DEMO_ITEMS: Record<string, { title: string; items: DemoItem[] }[]> = {
+  B2000: [
+    {
+      title: "Vorbereitende Arbeiten",
+      items: [
+        ["01.1", "Boden und Treppenstufen abdecken", 120, "m²"],
+        ["01.2", "Risse und Löcher spachteln", 15, "m²"],
+        ["01.3", "Untergrund grundieren", 210, "m²"],
+      ],
+    },
+    {
+      title: "Anstricharbeiten",
+      items: [
+        ["02.1", "Wände und Decken, Dispersionsfarbe weiß, 2 Anstriche", 210, "m²"],
+        ["02.2", "Geländer lackieren", 38, "m"],
+        ["02.3", "Türzargen lackieren", 12, "Stück"],
+      ],
+    },
+  ],
+  B2002: [
+    {
+      title: "Tapezierarbeiten",
+      items: [
+        ["01.1", "Alttapete entfernen", 85, "m²"],
+        ["01.2", "Raufaser tapezieren", 85, "m²"],
+        ["01.3", "Tapete streichen, 2 Anstriche", 85, "m²"],
+      ],
+    },
+  ],
+  B2003: [
+    {
+      title: "Wandflächen",
+      items: [
+        ["01.1", "Wandflächen spachteln und schleifen", 140, "m²"],
+        ["01.2", "Wandflächen streichen, abwaschbar", 140, "m²"],
+      ],
+    },
+    {
+      title: "Türen und Zargen",
+      items: [
+        ["02.1", "Türblätter lackieren", 9, "Stück"],
+        ["02.2", "Zargen lackieren", 9, "Stück"],
+      ],
+    },
+  ],
+};
+
+/** Leistungen der Demo-Baustellen im Format des Import-Vertrags. */
+export function demoSiteItems(): ImportRow<"siteItems">[] {
+  const rows: ImportRow<"siteItems">[] = [];
+  for (const [siteExternalId, groups] of Object.entries(DEMO_ITEMS)) {
+    let sortOrder = 0;
+    for (const group of groups) {
+      for (const [position, shortText, quantity, unit] of group.items) {
+        rows.push({
+          externalId: `L-${siteExternalId}-${position}`,
+          siteExternalId,
+          position,
+          title: group.title,
+          shortText,
+          quantity,
+          unit,
+          sortOrder: sortOrder++,
+        });
+      }
+    }
+  }
+  return rows;
+}
+
+/** Material der Demo-Baustellen; Artikel `A5000…` stammen aus der Mock-Quelle des Sync-Dienstes. */
+export const DEMO_SITE_MATERIALS: ImportRow<"siteMaterials">[] = [
+  {
+    externalId: "B2000:A5000",
+    siteExternalId: "B2000",
+    materialExternalId: "A5000",
+    name: "Dispersionsfarbe weiß 12,5 l",
+    quantity: 6,
+    unit: "Eimer",
+  },
+  {
+    externalId: "B2000:A5001",
+    siteExternalId: "B2000",
+    materialExternalId: "A5001",
+    name: "Tiefgrund LF 10 l",
+    quantity: 3,
+    unit: "Kanister",
+  },
+  {
+    externalId: "B2000:A5002",
+    siteExternalId: "B2000",
+    materialExternalId: "A5002",
+    name: "Malerkrepp 30 mm",
+    quantity: 10,
+    unit: "Rolle",
+  },
+  {
+    externalId: "B2000:t1",
+    siteExternalId: "B2000",
+    materialExternalId: null,
+    name: "Treppenlack seidenmatt 2,5 l",
+    quantity: 4,
+    unit: "Dose",
+  },
+  {
+    externalId: "B2002:A5004",
+    siteExternalId: "B2002",
+    materialExternalId: "A5004",
+    name: "Spachtelmasse 5 kg",
+    quantity: 2,
+    unit: "Sack",
+  },
+  {
+    externalId: "B2002:t1",
+    siteExternalId: "B2002",
+    materialExternalId: null,
+    name: "Raufaser Rolle 33 m",
+    quantity: 9,
+    unit: "Rolle",
+  },
+  {
+    externalId: "B2003:A5000",
+    siteExternalId: "B2003",
+    materialExternalId: "A5000",
+    name: "Dispersionsfarbe weiß 12,5 l",
+    quantity: 8,
+    unit: "Eimer",
+  },
+];

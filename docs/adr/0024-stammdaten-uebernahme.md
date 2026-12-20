@@ -21,4 +21,4 @@
 **Folgen:**
 - Migrationen 0025/0026; `import_runs.applied_at`; `job_service` liest Staging-Zeilen nur von vollständigen Läufen.
 - Die Seite „WinWorker-Importe“ zeigt, wann ein Stand in die App übernommen wurde.
-- Offen: Zuordnung Mitarbeitende ↔ Personen, „meine Baustellen“ (dann Adresse für die eigene Baustelle und Navigation).
+- Offen: Zuordnung Mitarbeitende ↔ Personen, „meine Baustellen“ (dann Adresse für die eigene Baustelle und Navigation). **Umgesetzt in [ADR 0032](0032-adresse-fuer-eingeplante-baustellen.md):** eingeplante Mitarbeitende sehen Straße, PLZ und Ansprechpartner (heute bis +7 Tage).

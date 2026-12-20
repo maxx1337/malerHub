@@ -9,11 +9,21 @@
  * „überfällig“ oder „läuft bald ab“ beim Laden stimmen.
  */
 import { readFile } from "node:fs/promises";
-import { DEMO_CUSTOMERS, DEMO_EMPLOYEES, demoSites } from "@malerhub/shared/demo-data";
+import {
+  DEMO_CUSTOMERS,
+  DEMO_EMPLOYEES,
+  DEMO_SITE_CONTACTS,
+  DEMO_SITE_MATERIALS,
+  demoAssignments,
+  demoSiteItems,
+  demoSites,
+} from "@malerhub/shared/demo-data";
 import { eq } from "drizzle-orm";
 import {
   announcements,
   customers,
+  employeeLinks,
+  employees,
   importRuns,
   importStagingRows,
   licenseCheckPhotos,
@@ -21,6 +31,10 @@ import {
   licenseDrivers,
   type ReportKind,
   reports,
+  siteAssignments,
+  siteContacts,
+  siteItems,
+  siteMaterials,
   sites,
   tenants,
   users,
@@ -137,6 +151,47 @@ export async function loadDemo(db: AnyDatabase, options: DemoOptions = {}): Prom
     ).map((s) => [s.externalId, s.id]),
   );
   const site = (externalId: string) => siteIds.get(externalId) ?? null;
+
+  // --- Einteilung, Ansprechpartner, Leistungen, Material und Zuordnung der Konten (wie im Mock-Sync) ---
+  await db
+    .insert(employees)
+    .values(DEMO_EMPLOYEES.map((e) => ({ tenantId, ...e })))
+    .onConflictDoNothing();
+  await db
+    .insert(employeeLinks)
+    .values(DEMO_EMPLOYEES.map((e, i) => ({ tenantId, userId: worker(i), employeeExternalId: e.externalId })))
+    .onConflictDoNothing();
+  const planned = demoAssignments(today);
+  if (planned.length > 0) {
+    await db
+      .insert(siteAssignments)
+      .values(planned.map((a) => ({ tenantId, ...a })))
+      .onConflictDoNothing();
+  }
+  await db
+    .insert(siteContacts)
+    .values(DEMO_SITE_CONTACTS.map((c) => ({ tenantId, ...c })))
+    .onConflictDoNothing();
+  await db
+    .insert(siteItems)
+    .values(
+      demoSiteItems().map((i) => ({
+        tenantId,
+        ...i,
+        quantity: i.quantity === null ? null : String(i.quantity),
+      })),
+    )
+    .onConflictDoNothing();
+  await db
+    .insert(siteMaterials)
+    .values(
+      DEMO_SITE_MATERIALS.map((m) => ({
+        tenantId,
+        ...m,
+        quantity: m.quantity === null ? null : String(m.quantity),
+      })),
+    )
+    .onConflictDoNothing();
 
   // --- WinWorker-Importläufe (nur wenn der Betrieb noch keine hat, z. B. vom Mock-Sync) ---
   const existingRuns = await db

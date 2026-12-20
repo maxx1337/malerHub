@@ -337,6 +337,20 @@
       "when": 1797769077935,
       "tag": "0047_erinnerungen_rechte",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797784085164,
+      "tag": "0048_eingeplante_baustellen",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1797784096558,
+      "tag": "0049_eingeplante_baustellen_rechte",
+      "breakpoints": true
     }
   ]
 }

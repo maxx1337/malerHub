@@ -95,7 +95,18 @@ export const importRuns = pgTable(
       .references(() => tenants.id, { onDelete: "cascade" }),
     /** Lauf-ID des Sync-Dienstes. */
     runId: uuid("run_id").notNull(),
-    entity: text("entity", { enum: ["customers", "sites", "employees", "materials"] }).notNull(),
+    entity: text("entity", {
+      enum: [
+        "customers",
+        "sites",
+        "employees",
+        "materials",
+        "assignments",
+        "siteContacts",
+        "siteItems",
+        "siteMaterials",
+      ],
+    }).notNull(),
     chunksTotal: integer("chunks_total").notNull(),
     receivedChunks: integer("received_chunks").array().notNull().default(sql`'{}'::integer[]`),
     rowCount: integer("row_count").notNull().default(0),
