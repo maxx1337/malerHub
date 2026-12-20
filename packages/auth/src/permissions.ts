@@ -1,4 +1,4 @@
-import type { RoleKey } from "@malerhub/db";
+import { GRANT_IMPLIES, GRANTABLE_PERMISSIONS, GRANTABLE_ROLES, type GrantablePermission, type RoleKey } from "@malerhub/db";
 
 /**
  * Zentrale App-Autorisierung (erste Schicht, zusätzlich zu RLS).
@@ -34,12 +34,19 @@ export const PERMISSIONS = {
   "license.manage": ["admin", "office"],
   /** Führerscheinkontrolle: Fotos ansehen und Prüfung bestätigen/ablehnen (nie die eigene). */
   "license.review": ["admin", "office"],
+  /** Rechte für Rollen und Personen freischalten (ADR 0031). Selbst nie freischaltbar. */
+  "permissions.manage": ["admin"],
 } as const satisfies Record<string, readonly RoleKey[]>;
 
 export type Permission = keyof typeof PERMISSIONS;
 
 export interface Actor {
   role: RoleKey;
+  /**
+   * Zusätzlich freigeschaltete Rechte (ADR 0031), geladen mit der Sitzung über
+   * `app_permission_grants()`. Wirkt nur innerhalb der Obergrenze (`isGrantable`).
+   */
+  grants?: readonly string[];
 }
 
 export class ForbiddenError extends Error {
@@ -49,8 +56,29 @@ export class ForbiddenError extends Error {
   }
 }
 
+/** Darf dieses Recht für diese Rolle freigeschaltet werden (Obergrenze, ADR 0031)? */
+export function isGrantable(role: RoleKey, permission: string): permission is GrantablePermission {
+  return (
+    (GRANTABLE_ROLES as readonly string[]).includes(role) &&
+    (GRANTABLE_PERMISSIONS as readonly string[]).includes(permission)
+  );
+}
+
+/** Freigeschaltetes Recht samt eingeschlossener (z. B. Erledigen schließt Sehen ein). */
+export function withImplied(permissions: readonly GrantablePermission[]): GrantablePermission[] {
+  const all = new Set<GrantablePermission>(permissions);
+  for (const p of permissions) for (const implied of GRANT_IMPLIES[p] ?? []) all.add(implied);
+  return GRANTABLE_PERMISSIONS.filter((p) => all.has(p));
+}
+
+/** Standard der Rolle aus `PERMISSIONS` (ohne Freischaltungen). */
+export function roleHas(role: RoleKey, permission: Permission): boolean {
+  return (PERMISSIONS[permission] as readonly RoleKey[]).includes(role);
+}
+
 export function can(actor: Actor, permission: Permission): boolean {
-  return (PERMISSIONS[permission] as readonly RoleKey[]).includes(actor.role);
+  if (roleHas(actor.role, permission)) return true;
+  return isGrantable(actor.role, permission) && (actor.grants?.includes(permission) ?? false);
 }
 
 /** Wirft `ForbiddenError`, wenn die Rolle die Aktion nicht darf. */

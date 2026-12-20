@@ -1,5 +1,5 @@
 import { type AppDatabase, ROLE_KEYS, type RoleKey, type TenantContext, tenants, users } from "@malerhub/db";
-import { eq } from "drizzle-orm";
+import { eq, sql } from "drizzle-orm";
 
 export interface SessionUser {
   id: string;
@@ -23,7 +23,13 @@ export async function tenantContextFromSession(
   const ctx: TenantContext = { tenantId: user.tenantId, userId: user.id, role: user.roleKey };
   const rows = await appDb.withTenant(ctx, (tx) =>
     tx
-      .select({ status: users.status, roleKey: users.roleKey, tenantStatus: tenants.status })
+      .select({
+        status: users.status,
+        roleKey: users.roleKey,
+        tenantStatus: tenants.status,
+        // Freigeschaltete Rechte (ADR 0031), von der Datenbank unter RLS berechnet.
+        grants: sql<string[]>`app_permission_grants()`,
+      })
       .from(users)
       .innerJoin(tenants, eq(tenants.id, users.tenantId))
       .where(eq(users.id, user.id))
@@ -33,5 +39,5 @@ export async function tenantContextFromSession(
   if (row?.status !== "active" || row.tenantStatus !== "active" || row.roleKey !== user.roleKey) {
     return null;
   }
-  return ctx;
+  return row.grants.length > 0 ? { ...ctx, grants: row.grants } : ctx;
 }

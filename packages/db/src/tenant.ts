@@ -7,6 +7,11 @@ export interface TenantContext {
   tenantId: string;
   userId: string;
   role: RoleKey;
+  /**
+   * Zusätzlich freigeschaltete Rechte (ADR 0031), nur für die App-Prüfung (`can`). Die Policies
+   * rechnen selbst (`app_has_grant`), daher wird das nicht an die Datenbank übergeben.
+   */
+  grants?: readonly string[];
 }
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
