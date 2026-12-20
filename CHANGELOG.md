@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- Entwicklung (B3): Datenbankzugriffe aus Seiten, Actions und Routen in Service-Funktionen `(db, ctx, input)` mit eigener Rechteprüfung verschoben: `server/team.ts` (`listTeam`, `createUser`, `createInvite`, `resetLogin`), neu `server/imports.ts` (`listImportRuns`, `reviewHeldRun`) und `server/push-subscriptions.ts` (Push-Abos speichern, prüfen, löschen), Betriebsname im Führerschein-Nachweis aus `exportOverview`. Seiten und Actions sind nur noch Adapter. Verhalten unverändert. Keine Migration, keine Env-Variablen.
 - Fotos (#58): Safari schreibt beim JPEG-Export über das Canvas selbst einen EXIF-Block (ohne Ort). Neu erzeugte Fotos (Galerie, Kamera-App, Live-Kamera) werden jetzt zusätzlich bereinigt (`stripJpegMetadata`: EXIF/XMP, IPTC, Kommentare raus; JFIF, Farbprofil, Bilddaten bleiben). Behebt den roten iPhone-E2E-Lauf. Keine Migration, Outbox-Format und Service Worker unverändert.
 - Entwicklung (B8): Strukturtest `modules/domain-imports.test.ts`: `domain.ts` der Module importiert nur `zod`, browsertaugliche Teile von `@malerhub/shared` (`tenant-slug`, `custom-domain`, `winworker-import`) und Typen, damit kein Servercode ins Browser-Bundle gerät. Keine Änderung an der App.
 - Doku (B9): Anleitung „Eigene Adresse für einen Betrieb einrichten“ in `docs/operations.md` (DNS-Einträge, Prüfung, Zertifikat, neue Einladungslinks wegen Passkeys, Microsoft-Umleitungs-URI, Apex-Domain). Keine Änderung an der App.
