@@ -10,7 +10,7 @@ const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf
 
 function secretsInRules(): string[] {
   const text = read("../sql/tools/rules.mjs");
-  const block = /\/\/ Geheimnisse\n([\s\S]*?)\n\s*\/\//.exec(text)?.[1] ?? "";
+  const block = /\/\/ Geheimnisse\r?\n([\s\S]*?)\r?\n\s*\/\//.exec(text)?.[1] ?? "";
   return [...block.matchAll(/"([^"]+)"/g)].map((m) => m[1] ?? "");
 }
 

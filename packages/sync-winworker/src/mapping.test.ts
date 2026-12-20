@@ -76,6 +76,95 @@ describe("mapRows", () => {
     expect(rows).toEqual([{ externalId: "K1", name: "Muster" }]);
   });
 
+  it("Einteilung, Ansprechpartner, Leistungen und Material werden aus Rohzeilen abgebildet", () => {
+    expect(
+      mapRows("assignments", [
+        {
+          external_id: 7,
+          site_external_id: 2000,
+          employee_external_id: 300,
+          start_date: new Date(Date.UTC(2026, 11, 21)),
+          end_date: new Date(Date.UTC(2026, 11, 21)),
+          price: 1,
+        },
+      ]).rows,
+    ).toEqual([
+      {
+        externalId: "7",
+        siteExternalId: "2000",
+        employeeExternalId: "300",
+        startDate: "2026-12-21",
+        endDate: "2026-12-21",
+      },
+    ]);
+    expect(
+      mapRows("siteContacts", [
+        { external_id: "2000:5", site_external_id: 2000, name: "Kim Muster", phone: "", email: "x@y.z" },
+      ]).rows,
+    ).toEqual([{ externalId: "2000:5", siteExternalId: "2000", name: "Kim Muster", phone: null }]);
+    expect(
+      mapRows("siteItems", [
+        {
+          external_id: 201122,
+          site_external_id: 2000,
+          item_position: "01.2                 ",
+          title: null,
+          short_text: " Putz ausbessern ",
+          quantity: "15.50",
+          unit: "m²",
+          sort_order: "3",
+        },
+      ]).rows,
+    ).toEqual([
+      {
+        externalId: "201122",
+        siteExternalId: "2000",
+        position: "01.2",
+        title: null,
+        shortText: "Putz ausbessern",
+        quantity: 15.5,
+        unit: "m²",
+        sortOrder: 3,
+      },
+    ]);
+    expect(
+      mapRows("siteMaterials", [
+        {
+          external_id: "2000:A1:Eimer",
+          site_external_id: 2000,
+          material_external_id: null,
+          name: "Farbe",
+          quantity: 2,
+          unit: "",
+        },
+      ]).rows,
+    ).toEqual([
+      {
+        externalId: "2000:A1:Eimer",
+        siteExternalId: "2000",
+        materialExternalId: null,
+        name: "Farbe",
+        quantity: 2,
+        unit: null,
+      },
+    ]);
+  });
+
+  it("Leistung ohne Kurztext wird verworfen, ohne Inhalte zu melden", () => {
+    const { rows, rejected } = mapRows("siteItems", [
+      {
+        external_id: 1,
+        site_external_id: 1,
+        item_position: "01",
+        short_text: "  ",
+        quantity: 1,
+        sort_order: 0,
+      },
+    ]);
+    expect(rows).toEqual([]);
+    expect(rejected).toEqual([{ index: 0, fields: ["shortText"] }]);
+  });
+
   it("Mock-Daten sind vollständig gültig", async () => {
     const source = createMockSource();
     for (const entity of IMPORT_ENTITIES) {

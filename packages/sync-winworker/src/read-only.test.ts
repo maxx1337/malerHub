@@ -49,6 +49,10 @@ describe("assertReadOnlyQuery", () => {
         sites: "SELECT 1",
         employees: "SELECT 1",
         materials: "SELECT 1",
+        assignments: "SELECT 1",
+        siteContacts: "SELECT 1",
+        siteItems: "SELECT 1",
+        siteMaterials: "SELECT 1",
       }),
     ).toBe(false);
     expect(
@@ -57,6 +61,10 @@ describe("assertReadOnlyQuery", () => {
         sites: "SELECT 1",
         employees: "SELECT 1",
         materials: "SELECT 1",
+        assignments: "SELECT 1",
+        siteContacts: "SELECT 1",
+        siteItems: "SELECT 1",
+        siteMaterials: "SELECT 1",
       }),
     ).toBe(true);
   });

@@ -86,6 +86,39 @@ describe("WinWorker-Mandant", () => {
     expect(materials).toContain("HAVING COUNT(DISTINCT m.PrjIndex) >= 2");
   });
 
+  it("Einteilung: Plantafel mit realen Terminen, nur Personen, Zeitfenster und laufende Baustellen", () => {
+    const { assignments } = buildWinworkerQueries("Standard");
+    expect(assignments).toContain("[WinWorker_Projekte_Standard].dbo.RessourcenEinteilung");
+    expect(assignments).toContain("r.eRessourcenTyp = 1");
+    expect(assignments).toContain("dzRealerStartTermin");
+    expect(assignments).not.toContain("MitarbeiterEinteilung");
+    expect(assignments).toContain("DATEADD(day, -7,");
+    expect(assignments).toContain("DATEADD(day, 29,");
+    expect(assignments).toContain("p.bAktiv = 1");
+    expect(assignments).toContain("m.bKalkulatorisch");
+  });
+
+  it("Ansprechpartner: nur Name und Telefon, keine weiteren Kontaktspalten", () => {
+    const { siteContacts } = buildWinworkerQueries("Standard");
+    expect(siteContacts).toContain("lKundeASP");
+    for (const forbidden of ["sEmail", "sFax", "sMemo", "sStrasse", "sFunktion", "sPTelefon", "sGeb"]) {
+      expect(siteContacts).not.toContain(forbidden);
+    }
+  });
+
+  it("Leistungen und Material: nur das eindeutig erteilte Hauptangebot, nie Preise", () => {
+    const { siteItems, siteMaterials } = buildWinworkerQueries("Standard");
+    for (const q of [siteItems, siteMaterials]) {
+      expect(q).toContain("ac.AuftragErteilt = 1");
+      expect(q).toContain("bIstNachtrag");
+      expect(q).toContain(") = 1");
+      expect(q).toContain("bAlternativ");
+      expect(q).not.toMatch(/\b(dEP|dBelegGP|dBelegEP|dKalkEP|dEK|dVK|cLieferEK|cSelbstKosten|cRabatt)\b/);
+    }
+    expect(siteItems).toContain("ap.ClassType = 1");
+    expect(siteMaterials).toContain("SUM(x.quantity)");
+  });
+
   it("meldet fehlende WinWorker-DBs mit Namen (z. B. Adressen gibt es nur einmal, als _Standard)", () => {
     const required = databasesToCheck({ ...env, WINWORKER_SQL_DATABASE: "WinWorker_Projekte_Zweitmandant" });
     expect(
@@ -125,6 +158,10 @@ describe("connectWinWorker", () => {
       sites: "SELECT 1",
       employees: "SELECT 1",
       materials: "SELECT 1",
+      assignments: "SELECT 1",
+      siteContacts: "SELECT 1",
+      siteItems: "SELECT 1",
+      siteMaterials: "SELECT 1",
     };
     await expect(connectWinWorker(env, queries)).rejects.toThrow(/noch nicht festgelegt/);
   });
@@ -135,6 +172,10 @@ describe("connectWinWorker", () => {
       sites: "SELECT 1",
       employees: "SELECT 1",
       materials: "DELETE FROM x",
+      assignments: "SELECT 1",
+      siteContacts: "SELECT 1",
+      siteItems: "SELECT 1",
+      siteMaterials: "SELECT 1",
     };
     await expect(connectWinWorker(env, queries)).rejects.toThrow(/Nur SELECT/);
   });

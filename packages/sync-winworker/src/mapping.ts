@@ -33,6 +33,15 @@ function date(value: RawValue): string | null {
   return text(value);
 }
 
+/** Zahl aus `number` oder numerischem Text (SQL-Server-`numeric`/`bigint` kommt je nach Treiber als Text). Sonst `null`. */
+function quantity(value: RawValue): number | null {
+  if (typeof value === "number") return Number.isFinite(value) ? value : null;
+  const s = text(value);
+  if (s === null) return null;
+  const n = Number(s.replace(",", "."));
+  return Number.isFinite(n) ? n : null;
+}
+
 const toCandidate: { [E in ImportEntity]: (r: RawRow) => Record<keyof ImportRow<E>, unknown> } = {
   customers: (r) => ({ externalId: text(r.external_id), name: text(r.name) }),
   sites: (r) => ({
@@ -60,6 +69,37 @@ const toCandidate: { [E in ImportEntity]: (r: RawRow) => Record<keyof ImportRow<
     name: text(r.name),
     unit: text(r.unit),
     active: flag(r.active),
+  }),
+  assignments: (r) => ({
+    externalId: text(r.external_id),
+    siteExternalId: text(r.site_external_id),
+    employeeExternalId: text(r.employee_external_id),
+    startDate: date(r.start_date),
+    endDate: date(r.end_date),
+  }),
+  siteContacts: (r) => ({
+    externalId: text(r.external_id),
+    siteExternalId: text(r.site_external_id),
+    name: text(r.name),
+    phone: text(r.phone),
+  }),
+  siteItems: (r) => ({
+    externalId: text(r.external_id),
+    siteExternalId: text(r.site_external_id),
+    position: text(r.item_position),
+    title: text(r.title),
+    shortText: text(r.short_text),
+    quantity: quantity(r.quantity),
+    unit: text(r.unit),
+    sortOrder: quantity(r.sort_order),
+  }),
+  siteMaterials: (r) => ({
+    externalId: text(r.external_id),
+    siteExternalId: text(r.site_external_id),
+    materialExternalId: text(r.material_external_id),
+    name: text(r.name),
+    quantity: quantity(r.quantity),
+    unit: text(r.unit),
   }),
 };
 

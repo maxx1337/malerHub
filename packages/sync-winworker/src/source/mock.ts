@@ -1,4 +1,12 @@
-import { DEMO_CUSTOMERS, DEMO_EMPLOYEES, demoSites } from "@malerhub/shared/demo-data";
+import {
+  DEMO_CUSTOMERS,
+  DEMO_EMPLOYEES,
+  DEMO_SITE_CONTACTS,
+  DEMO_SITE_MATERIALS,
+  demoAssignments,
+  demoSiteItems,
+  demoSites,
+} from "@malerhub/shared/demo-data";
 import type { ImportEntity } from "@malerhub/shared/winworker-import";
 import type { RawRow, WinWorkerSource } from "./types";
 
@@ -64,12 +72,59 @@ function materials(): RawRow[] {
   });
 }
 
+function assignments(today: string): RawRow[] {
+  return demoAssignments(today).map((a) => ({
+    external_id: a.externalId,
+    site_external_id: a.siteExternalId,
+    employee_external_id: a.employeeExternalId,
+    start_date: asSqlDate(a.startDate),
+    end_date: asSqlDate(a.endDate),
+  }));
+}
+
+function siteContacts(): RawRow[] {
+  return DEMO_SITE_CONTACTS.map((c) => ({
+    external_id: c.externalId,
+    site_external_id: c.siteExternalId,
+    name: c.name,
+    phone: c.phone ?? "",
+  }));
+}
+
+function siteItems(): RawRow[] {
+  return demoSiteItems().map((i) => ({
+    external_id: i.externalId,
+    site_external_id: i.siteExternalId,
+    item_position: i.position.padEnd(20, " "), // CHAR
+    title: i.title,
+    short_text: i.shortText,
+    quantity: i.quantity === null ? null : String(i.quantity), // numeric kommt je nach Treiber als Text
+    unit: i.unit ?? "",
+    sort_order: i.sortOrder,
+  }));
+}
+
+function siteMaterials(): RawRow[] {
+  return DEMO_SITE_MATERIALS.map((m) => ({
+    external_id: m.externalId,
+    site_external_id: m.siteExternalId,
+    material_external_id: m.materialExternalId,
+    name: m.name,
+    quantity: m.quantity,
+    unit: m.unit ?? "",
+  }));
+}
+
 export function createMockSource(now: () => Date = () => new Date()): WinWorkerSource {
   const generators: Record<ImportEntity, () => RawRow[]> = {
     customers,
     sites: () => sites(berlinDay(now())),
     employees,
     materials,
+    assignments: () => assignments(berlinDay(now())),
+    siteContacts,
+    siteItems,
+    siteMaterials,
   };
   return {
     read: async (entity) => generators[entity](),

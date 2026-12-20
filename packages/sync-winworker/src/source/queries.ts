@@ -56,6 +56,19 @@ export function buildWinworkerQueries(tenant: string): Record<ImportEntity, stri
   // Laufende Baustellen: aktiv, nicht archiviert/abgeschlossen, keine internen Projekte (Urlaub, Lager …).
   const activeSite = (p: string) =>
     `${p}.bAktiv = 1 AND ISNULL(${p}.bArchiv, 0) = 0 AND ISNULL(${p}.bIstAbgeschlossen, 0) = 0 AND ISNULL(${p}.bUnproduktiv, 0) = 0`;
+  // Aktive Mitarbeitende: Abgang leer, 1800-01-01 oder heute/später; keine Rechenposten, keine Musterdaten.
+  const activeEmployee = (m: string) =>
+    `ISNULL(${m}.bKalkulatorisch, 0) = 0 AND ISNULL(${m}.bIstMusterdatensatz, 0) = 0 AND (${m}.Abgang IS NULL OR ${m}.Abgang < '1900-01-01' OR ${m}.Abgang >= CAST(GETDATE() AS date))`;
+  // Maßgebliche Leistung einer laufenden Baustelle: das erteilte Hauptangebot (nicht storniert, kein Nachtrag),
+  // und zwar nur, wenn es genau eines gibt (Projekt-Kennzeichen AuftragErteilt). Sonst keine Leistungen:
+  // nicht raten (docs/winworker-analyse.md, Abschnitt 4a). Preise werden nie gelesen.
+  const orderOffer = (b: string, a: string) =>
+    `JOIN ${db("Projekte")}.[Bücher] AS ${b} ON ${b}.ProjektIndex = p.ProjektIndex AND ${b}.Buchart = 2 AND ISNULL(${b}.Storno, 0) = 0
+      JOIN ${db("Projekte")}.Angebot AS ${a} ON ${a}.gBuchID = ${b}.gID AND ${a}.AuftragErteilt = 1 AND ISNULL(${a}.bIstNachtrag, 0) = 0`;
+  const orderedSite = `ISNULL(p.AuftragErteilt, 0) = 1 AND (
+        SELECT COUNT(*) FROM ${db("Projekte")}.[Bücher] AS bc
+        JOIN ${db("Projekte")}.Angebot AS ac ON ac.gBuchID = bc.gID AND ac.AuftragErteilt = 1 AND ISNULL(ac.bIstNachtrag, 0) = 0
+        WHERE bc.ProjektIndex = p.ProjektIndex AND bc.Buchart = 2 AND ISNULL(bc.Storno, 0) = 0) = 1`;
   // Echte Adressen: keine Musterdaten, keine in WinWorker anonymisierten Datensätze.
   const realAddress = (k: string) =>
     `ISNULL(${k}.bAnonymisiert, 0) = 0 AND ISNULL(${k}.bIstMusterdatensatz, 0) = 0`;
@@ -93,8 +106,7 @@ export function buildWinworkerQueries(tenant: string): Record<ImportEntity, stri
     SELECT m.StammIndex AS external_id, m.sMANr AS personnel_number,
       m.sVorname AS first_name, m.sName AS last_name, CAST(1 AS bit) AS active
     FROM ${db("Personal")}.LohnEmpfaenger AS m
-    WHERE ISNULL(m.bKalkulatorisch, 0) = 0 AND ISNULL(m.bIstMusterdatensatz, 0) = 0
-      AND (m.Abgang IS NULL OR m.Abgang < '1900-01-01' OR m.Abgang >= CAST(GETDATE() AS date))`,
+    WHERE ${activeEmployee("m")}`,
 
     // Nicht der ganze Artikelstamm (ca. 183.000, meist Datanorm-Kataloge), sondern nur Artikel aus den
     // Materialpositionen (AngPos_Material, StammIndex 0 = freier Text) von laufenden Baustellen plus
@@ -118,6 +130,69 @@ export function buildWinworkerQueries(tenant: string): Record<ImportEntity, stri
           AND ((${activeSite("p")}) OR p.dzMobileDataChanged >= DATEADD(year, -2, GETDATE())
             OR p.dzAbgerechnet >= DATEADD(year, -2, GETDATE()))
         GROUP BY m.StammIndex HAVING COUNT(DISTINCT m.PrjIndex) >= 2)`,
+
+    // Einteilung (Vertrag v1.1): Plantafel Projekte.RessourcenEinteilung, nur Personen (eRessourcenTyp 1).
+    // Maßgeblich sind die realen Termine (dzRealer…), nicht die Darstellungswerte der Plantafel (dzItem…).
+    // Zeitfenster heute −7 bis heute +28 Tage, nur laufende Baustellen und aktive Mitarbeitende. Keine Uhrzeiten.
+    assignments: `
+    SELECT r.cItemId AS external_id, r.lProjektIndex AS site_external_id, r.lMitarbeiterIndex AS employee_external_id,
+      CAST(r.dzRealerStartTermin AS date) AS start_date, CAST(r.dzRealerEndTermin AS date) AS end_date
+    FROM ${db("Projekte")}.RessourcenEinteilung AS r
+    JOIN ${db("Projekte")}.Projekte AS p ON p.ProjektIndex = r.lProjektIndex AND ${activeSite("p")}
+    JOIN ${db("Personal")}.LohnEmpfaenger AS m ON m.StammIndex = r.lMitarbeiterIndex AND ${activeEmployee("m")}
+    WHERE r.eRessourcenTyp = 1
+      AND r.dzRealerStartTermin > '1900-01-01' AND r.dzRealerEndTermin > '1900-01-01'
+      AND r.dzRealerEndTermin >= DATEADD(day, -7, CAST(GETDATE() AS date))
+      AND r.dzRealerStartTermin < DATEADD(day, 29, CAST(GETDATE() AS date))`,
+
+    // Ansprechpartner der Baustelle: nur Projekte.lKundeASP (die anderen Verweise sind bei laufenden Baustellen
+    // leer). Nur Name und eine Telefonnummer (Mobil, sonst Festnetz); keine E-Mail, Funktion, Adresse, Memo.
+    siteContacts: `
+    SELECT CONCAT(p.ProjektIndex, ':', a.StammIndex) AS external_id, p.ProjektIndex AS site_external_id,
+      ${trimmed("CONCAT(a.sVorname, ' ', a.sName)")} AS name,
+      COALESCE(${trimmed("a.sMobil")}, ${trimmed("a.sTelefon")}) AS phone
+    FROM ${db("Projekte")}.Projekte AS p
+    JOIN ${db("Adressen")}.Ansprechpartner AS a ON a.StammIndex = p.lKundeASP
+    WHERE p.lKundeASP > 0 AND ${activeSite("p")}`,
+
+    // Leistungen: Positionen (ClassType 1) des maßgeblichen Belegs, ohne Alternativ- und Bedarfspositionen,
+    // in Belegreihenfolge (lCounter). Titel der Gliederung = sTitelTxt1. Keine Preise, kein Langtext.
+    siteItems: `
+    SELECT ap.lCounter AS external_id, p.ProjektIndex AS site_external_id, LEFT(${trimmed("ap.sPosition")}, 32) AS item_position,
+      LEFT(${trimmed("ap.sTitelTxt1")}, 200) AS title, LEFT(${trimmed("ap.sKurztext")}, 300) AS short_text,
+      NULLIF(ap.dBelegMasse, 0) AS quantity, LEFT(${trimmed("ap.sEinheit")}, 20) AS unit,
+      CAST(ROW_NUMBER() OVER (PARTITION BY p.ProjektIndex ORDER BY ap.lCounter) - 1 AS int) AS sort_order
+    FROM ${db("Projekte")}.Projekte AS p
+    ${orderOffer("b", "a")}
+    JOIN ${db("Positionen")}.AngPos AS ap ON ap.gBuchID = b.gID AND ap.ClassType = 1
+      AND ISNULL(ap.bAlternativ, 0) = 0 AND ISNULL(ap.bBeiBedarf, 0) = 0
+    WHERE ${activeSite("p")} AND ${orderedSite}
+      AND ${trimmed("ap.sPosition")} IS NOT NULL AND ${trimmed("ap.sKurztext")} IS NOT NULL`,
+
+    // Material: Planmenge (Menge × Verbrauch) aus AngPos_Material desselben Belegs, je Baustelle nach Artikel
+    // (StammIndex) bzw. Text und Einheit aufsummiert. Ohne Material zu Alternativ-/Bedarfspositionen.
+    // Keine Preise, Lieferanten oder Hersteller.
+    siteMaterials: `
+    SELECT CONCAT(x.site_external_id, ':', x.material_key, ':', ISNULL(x.unit, '')) AS external_id,
+      x.site_external_id, MAX(x.material_external_id) AS material_external_id,
+      MIN(x.name) AS name, SUM(x.quantity) AS quantity, x.unit
+    FROM (
+      SELECT p.ProjektIndex AS site_external_id,
+        CASE WHEN m.StammIndex > 0 THEN m.StammIndex END AS material_external_id,
+        CASE WHEN m.StammIndex > 0 THEN CONCAT('A', m.StammIndex)
+          ELSE CONCAT('T', CONVERT(varchar(32), HASHBYTES('MD5', UPPER(${trimmed("m.sKurztext")})), 2)) END AS material_key,
+        LEFT(${trimmed("m.sKurztext")}, 300) AS name, NULLIF(m.dPlanMenge, 0) AS quantity,
+        LEFT(${trimmed("m.sEinheit")}, 20) AS unit
+      FROM ${db("Projekte")}.Projekte AS p
+      ${orderOffer("b", "a")}
+      JOIN ${db("Positionen")}.AngPos_Material AS m ON m.gBuchID = b.gID
+      WHERE ${activeSite("p")} AND ${orderedSite} AND ${trimmed("m.sKurztext")} IS NOT NULL
+        AND NOT EXISTS (
+          SELECT 1 FROM ${db("Positionen")}.AngPos AS ap
+          WHERE ap.gBuchID = m.gBuchID AND ap.uUniquePosId = m.uUniquePosId
+            AND (ISNULL(ap.bAlternativ, 0) = 1 OR ISNULL(ap.bBeiBedarf, 0) = 1))
+    ) AS x
+    GROUP BY x.site_external_id, x.material_key, x.unit`,
   };
 }
 

@@ -243,6 +243,18 @@ Baustellen, nur aktive Mitarbeitende (wie `employees`).
   Gewicht, Fläche. Materialzeilen zu Alternativ-/Bedarfspositionen werden ausgelassen.
 - Gilt wie die Leistungen nur für die 34 Baustellen mit erteiltem Auftrag.
 
+### Probelauf (2026-12-20, `--dry-run`, Lese-Login, Testkopie)
+
+| Entität | Zeilen | Baustellen | Dauer ca. |
+|---|---|---|---|
+| assignments | 5 (0 verworfen) | 1 | < 1 s |
+| siteContacts | 7 (0 verworfen) | 7 | < 1 s |
+| siteItems | 853 (0 verworfen) | 34 | 9 s |
+| siteMaterials | 382 (0 verworfen), aufsummiert aus 798 Zeilen | 34 | 4 s |
+
+Die Abfragen lesen keine Preise und keine Spalten außerhalb des Vertrags. Der Lese-Login (`db_datareader` auf allen
+DBs) reicht, eine zusätzliche Freigabe ist nicht nötig; `Positionen` und `Personal` werden vom Start-Check schon geprüft.
+
 ### Offen
 
 - [ ] Nachträge auf der Baustelle zeigen? (Büro fragen)
