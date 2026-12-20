@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attentionReasons, needsAttention, viewOverview } from "./overview-view";
+import { attentionReasons, needsAttention, stateReason, viewOverview } from "./overview-view";
 import type { OverviewRow } from "./service";
 
 const row = (
@@ -136,5 +136,22 @@ describe("Führerschein-Übersicht: Ansicht", () => {
       attentionReasons(row("Beides", { expiresSoon: true, missingClasses: ["C"] }, "2027-01-14"), day),
     ).toEqual(["Klasse C fehlt", "Läuft am 14.01.2027 ab"]);
     expect(attentionReasons(row("Ok", {}, "2030-01-01"), day)).toEqual([]);
+  });
+
+  it("Grund zum Stand: nie geprüft, seit wann Fotos fehlen, neue Kontrolle nach früherer Prüfung", () => {
+    const since = new Date("2026-12-08T09:00:00Z");
+    expect(stateReason(row("Bert", { state: "none" }))).toBe("Noch nie geprüft");
+    expect(stateReason(row("Anna", { state: "overdue", openSince: since }))).toBe(
+      "Fotos fehlen seit 08.12.2026",
+    );
+    expect(stateReason(row("Murat", { state: "open", openSince: since }))).toBe(
+      "Fotos fehlen seit 08.12.2026",
+    );
+    expect(stateReason(row("Willi", { state: "open", openSince: since }, undefined, "2026-06-05"))).toBe(
+      "Neue Kontrolle fällig, Fotos fehlen seit 08.12.2026",
+    );
+    expect(stateReason(row("Tim", { state: "submitted", openSince: since }))).toBeNull();
+    expect(stateReason(row("Piotr", { state: "rejected", openSince: since }))).toBeNull();
+    expect(stateReason(row("Ok"))).toBeNull();
   });
 });

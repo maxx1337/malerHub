@@ -16,6 +16,7 @@ import {
   attentionReasons,
   isOverviewFilter,
   OVERVIEW_SORTS,
+  stateReason,
   viewOverview,
 } from "@/modules/license-check/overview-view";
 import { myCheck, type OverviewRow, overview } from "@/modules/license-check/service";
@@ -180,6 +181,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                     <StateChip state={row.state} className="text-base" />
                   </div>
                   {/* Der konkrete Grund steht direkt beim Namen, nicht erst unten in der Karte. */}
+                  {stateReason(row) && <p className="text-base">{stateReason(row)}</p>}
                   <Reasons reasons={attentionReasons(row, day)} />
                 </div>
                 {reviewable(row) && (
@@ -239,6 +241,11 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                     <StateChip state={row.state} short />
                     {row.state === "rejected" && (
                       <span className="mt-1 block text-muted">neue Fotos nötig</span>
+                    )}
+                    {stateReason(row) && (
+                      <span className="mt-1 block max-w-56 whitespace-normal text-muted">
+                        {stateReason(row)}
+                      </span>
                     )}
                   </Td>
                   {/* Zusätze in eigener Zeile, damit die Tabelle neben der Seitenleiste (1280 px) passt. */}

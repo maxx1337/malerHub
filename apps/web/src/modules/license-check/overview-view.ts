@@ -34,6 +34,20 @@ export function attentionReasons(
   return reasons;
 }
 
+/**
+ * Grund zum Stand, wo der Chip allein nicht reicht: nie geprüft, seit wann Fotos fehlen, und ob es
+ * eine neue Kontrolle nach einer früheren Prüfung ist. Eingereicht (Aktion „Fotos prüfen“) und
+ * abgelehnt (Chip nennt den Grund) brauchen keinen.
+ */
+export function stateReason(row: Pick<OverviewRow, "state" | "openSince" | "latestApproved">): string | null {
+  if (row.state === "none") return "Noch nie geprüft";
+  if ((row.state === "open" || row.state === "overdue") && row.openSince) {
+    const missing = `Fotos fehlen seit ${formatDay(today(row.openSince))}`;
+    return row.latestApproved ? `Neue Kontrolle fällig, ${missing}` : missing;
+  }
+  return null;
+}
+
 /** Reihenfolge der Spalte „Stand“: was am dringendsten zu tun ist, zuerst. */
 const STATE_ORDER: Record<OverviewRow["state"], number> = {
   overdue: 0,
