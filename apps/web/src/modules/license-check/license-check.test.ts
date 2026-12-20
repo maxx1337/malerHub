@@ -35,6 +35,7 @@ import {
 import { MESSAGES, runLicenseCheckTick, storagePrefix } from "./jobs";
 import {
   approveCheck,
+  exportOverview,
   myCheck,
   overview,
   photoUploadTarget,
@@ -182,6 +183,25 @@ describe("Ablauf (App-Schicht + RLS)", () => {
     await expect(reviewData(t.app, ctx("aManagement"), mine?.check?.id ?? "")).rejects.toBeInstanceOf(
       ForbiddenError,
     );
+  });
+
+  it("PDF-Nachweis: Daten mit Name des eigenen Betriebs, Export protokolliert (nur Anzahl)", async () => {
+    const { rows, tenantName } = await exportOverview(t.app, ctx("aManagement"));
+    expect(tenantName).toBe(SEED.tenants.a.name);
+    expect(rows).toHaveLength(2);
+    const entries = await t.owner
+      .select()
+      .from(auditLog)
+      .where(eq(auditLog.entityType, "license_check_report"));
+    expect(entries).toEqual([
+      expect.objectContaining({
+        actorUserId: SEED.users.aManagement.id,
+        action: "export",
+        details: { drivers: 2 },
+      }),
+    ]);
+    expect((await exportOverview(t.app, ctx("bOffice"))).tenantName).toBe(SEED.tenants.b.name);
+    await expect(exportOverview(t.app, ctx("aWorker1"))).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it("Fotos: nur für die eigene Kontrolle, Wiederholungen werden nicht doppelt gespeichert, neu aufnehmen ersetzt", async () => {

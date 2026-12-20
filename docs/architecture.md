@@ -121,7 +121,7 @@ Jede Seite/Server Action: `requireUser()`/`requirePermission()` → `TenantConte
 | Foto aus Galerie/Kamera-App neu erzeugen (ohne EXIF, höchstens 4096 px) | `src/lib/photo-normalize.ts` |
 | Vorschaubild (480 px, `sharp`) | `src/server/thumbnail.ts`, erzeugt vom Meldungen-Job |
 | Sync-Zustand je Eintrag („wird gesendet“, „nicht gesendet“) | `src/lib/outbox/sync-state.ts`, `modules/reports/components/pending-reports.tsx` |
-| Web Push | Client `src/app/geraet/push-settings.tsx`, Server `src/server/push.ts` + `push-actions.ts`, Prüfung `src/lib/push/subscription.ts` |
+| Web Push | Client `src/app/geraet/push-settings.tsx`, Server `src/server/push.ts` (Versand), `push-subscriptions.ts` (Abos) + `push-actions.ts` (Adapter), Prüfung `src/lib/push/subscription.ts` |
 | Seite „Dieses Handy“ | `/geraet`: installieren, Benachrichtigungen, Kamera prüfen, wartende Uploads |
 
 Foto hochladen in einem Modul (Foto optional, z. B. Meldungen: `readPhotoUpload(request, ctx.userId, { optional: true })`, Client `enqueueUpload` ohne `file`):

@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { ForbiddenError } from "@malerhub/auth";
 import {
+  accounts,
   auditLog,
   invitations,
   licenseChecks,
@@ -19,7 +20,15 @@ import {
 } from "@malerhub/db/testing";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { changeRole, deleteUser, setUserStatus } from "./team";
+import {
+  changeRole,
+  createInvite,
+  createUser,
+  deleteUser,
+  listTeam,
+  resetLogin,
+  setUserStatus,
+} from "./team";
 
 let t: TestDatabase;
 const A = SEED.tenants.a.id;
@@ -187,5 +196,134 @@ describe("Löschen", () => {
     // Sicherheitsnetz: Fremdschlüssel ohne Kaskade.
     await expectDbError(t.owner.delete(users).where(eq(users.id, approved)), /foreign key/);
     expect(await load(approved)).toBeDefined();
+  });
+});
+
+async function addPasskey(userId: string) {
+  await t.owner.insert(passkeys).values({
+    id: randomUUID(),
+    userId,
+    tenantId: A,
+    publicKey: "pk",
+    credentialID: `cred-${randomUUID()}`,
+    counter: 0,
+    deviceType: "multiDevice",
+    backedUp: true,
+  });
+}
+
+describe("Team ansehen", () => {
+  it("nur eigener Betrieb, mit Rollen; Zugang eingerichtet nur für Admin/Büro sichtbar", async () => {
+    const id = await person();
+    await addPasskey(id);
+    const forOffice = await listTeam(t.app, office);
+    expect(forOffice.members.every((m) => m.id !== SEED.users.bWorker1.id)).toBe(true);
+    expect(forOffice.members.find((m) => m.id === id)).toMatchObject({ roleKey: "worker", hasLogin: true });
+    expect(forOffice.roles.map((r) => r.key)).toEqual(expect.arrayContaining(["admin", "worker"]));
+
+    const forManagement = await listTeam(t.app, seedContext("aManagement"));
+    expect(forManagement.members.find((m) => m.id === id)?.hasLogin).toBe(false);
+  });
+
+  it("Baustelle darf das Team nicht sehen", async () => {
+    await expect(listTeam(t.app, seedContext("aWorker1"))).rejects.toThrow(ForbiddenError);
+  });
+});
+
+describe("Person anlegen", () => {
+  it("Büro legt an, Audit ohne Inhalte", async () => {
+    const email = `neu-${randomUUID()}@example.test`;
+    expect(await createUser(t.app, office, { displayName: "Neue Person", roleKey: "worker", email })).toEqual(
+      {
+        ok: true,
+      },
+    );
+    const [row] = await t.owner.select().from(users).where(eq(users.email, email));
+    expect(row).toMatchObject({ tenantId: A, roleKey: "worker", displayName: "Neue Person" });
+    const [entry] = await t.owner
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.entityId, row?.id ?? ""), eq(auditLog.action, "create")));
+    expect(entry).toMatchObject({ entityType: "user", details: {} });
+  });
+
+  it("Büro vergibt keine Admin-Rolle; Geschäftsführung und Baustelle legen niemanden an", async () => {
+    const input = { displayName: "Neue Admin", roleKey: "admin" as const, email: null };
+    expect(await createUser(t.app, office, input)).toEqual({
+      ok: false,
+      message: "Diese Rolle dürfen Sie nicht vergeben.",
+    });
+    expect(await t.owner.select().from(users).where(eq(users.displayName, "Neue Admin"))).toEqual([]);
+    for (const key of ["aManagement", "aWorker1"] as const) {
+      await expect(createUser(t.app, seedContext(key), { ...input, roleKey: "worker" })).rejects.toThrow(
+        ForbiddenError,
+      );
+    }
+  });
+});
+
+describe("Einladungslink", () => {
+  it("für aktive Person; ersetzt offene Links, Adresse des Betriebs", async () => {
+    const id = await person();
+    const first = await createInvite(t.app, office, id, "https://app.example.test/start");
+    const second = await createInvite(t.app, office, id, "https://app.example.test/start");
+    expect(second).toMatchObject({ baseUrl: "https://app.example.test" });
+    expect(second?.token).not.toBe(first?.token);
+    expect(second?.expiresAt.getTime()).toBeGreaterThan(Date.now());
+    const open = await t.owner.select().from(invitations).where(eq(invitations.userId, id));
+    expect(open).toHaveLength(1);
+  });
+
+  it("nicht für gesperrte Personen, Admins (Büro), fremde Betriebe; nicht für Geschäftsführung", async () => {
+    const url = "https://app.example.test";
+    expect(await createInvite(t.app, admin, await person("worker", "disabled"), url)).toBeNull();
+    expect(await createInvite(t.app, office, SEED.users.aAdmin.id, url)).toBeNull();
+    expect(await createInvite(t.app, admin, SEED.users.bWorker1.id, url)).toBeNull();
+    await expect(createInvite(t.app, seedContext("aManagement"), await person(), url)).rejects.toThrow(
+      ForbiddenError,
+    );
+  });
+});
+
+describe("Anmeldung zurücksetzen", () => {
+  it("entfernt Passkeys, Sitzungen, offene Links und Microsoft-Verknüpfung; Audit nur mit Anzahlen", async () => {
+    const id = await person();
+    const future = new Date(Date.now() + 3_600_000);
+    await addPasskey(id);
+    await t.owner.insert(sessions).values({ tenantId: A, userId: id, token: `r-${id}`, expiresAt: future });
+    await t.owner.insert(invitations).values([
+      { tenantId: A, userId: id, tokenHash: `r-open-${id}`, expiresAt: future },
+      { tenantId: A, userId: id, tokenHash: `r-used-${id}`, expiresAt: future, usedAt: new Date() },
+    ]);
+    await t.owner
+      .insert(accounts)
+      .values({ id: randomUUID(), tenantId: A, userId: id, accountId: `ms-${id}`, providerId: "microsoft" });
+
+    expect(await resetLogin(t.app, office, id)).toEqual({ ok: true });
+    expect(await t.owner.select().from(passkeys).where(eq(passkeys.userId, id))).toEqual([]);
+    expect(await t.owner.select().from(sessions).where(eq(sessions.userId, id))).toEqual([]);
+    expect(await t.owner.select().from(accounts).where(eq(accounts.userId, id))).toEqual([]);
+    const left = await t.owner.select().from(invitations).where(eq(invitations.userId, id));
+    expect(left.map((i) => i.tokenHash)).toEqual([`r-used-${id}`]);
+    const [entry] = await t.owner
+      .select()
+      .from(auditLog)
+      .where(and(eq(auditLog.entityId, id), eq(auditLog.entityType, "login")));
+    expect(entry).toMatchObject({
+      action: "delete",
+      details: { passkeys: 1, sessions: 1, invitations: 1, accounts: 1 },
+    });
+  });
+
+  it("nicht bei Admins (Büro) oder fremden Betrieben; nicht für Geschäftsführung", async () => {
+    await addPasskey(SEED.users.aAdmin.id);
+    expect(await resetLogin(t.app, office, SEED.users.aAdmin.id)).toMatchObject({ ok: false });
+    expect(
+      await t.owner.select().from(passkeys).where(eq(passkeys.userId, SEED.users.aAdmin.id)),
+    ).toHaveLength(1);
+    expect(await resetLogin(t.app, admin, SEED.users.bWorker1.id)).toMatchObject({ ok: false });
+    await expect(resetLogin(t.app, seedContext("aManagement"), await person())).rejects.toThrow(
+      ForbiddenError,
+    );
   });
 });

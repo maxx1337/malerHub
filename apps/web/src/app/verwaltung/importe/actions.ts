@@ -1,8 +1,8 @@
 "use server";
-import { discardHeldRun, releaseHeldRun } from "@malerhub/db";
 import { revalidatePath } from "next/cache";
 import * as z from "zod";
 import { db } from "@/server/db";
+import { reviewHeldRun } from "@/server/imports";
 import { triggerWinworkerApply } from "@/server/jobs";
 import { permittedContext } from "@/server/session";
 
@@ -18,8 +18,7 @@ export async function reviewHeldRunAction(
   const ctx = await permittedContext("imports.manage");
   if (!ctx) return { ok: false, message: "Dafür haben Sie keine Berechtigung." };
   if (!uuid.safeParse(runId).success) return { ok: false, message: "Ungültiger Import." };
-  const apply = decision === "release" ? releaseHeldRun : discardHeldRun;
-  const done = await db().withTenant(ctx, (tx) => apply(tx, runId));
+  const done = await reviewHeldRun(db(), ctx, runId, decision);
   if (!done) return { ok: false, message: "Dieser Import wurde schon bearbeitet." };
   if (decision === "release") await triggerWinworkerApply();
   revalidatePath("/verwaltung/importe");
