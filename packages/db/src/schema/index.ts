@@ -8,6 +8,15 @@ export { inboxReads } from "./inbox-reads";
 export { invitations } from "./invitations";
 export { licenseCheckPhotos, licenseCheckSettings, licenseChecks, licenseDrivers } from "./license-check";
 export { operatorPasskeys, operatorSessions, operators } from "./operators";
+export {
+  GRANT_IMPLIES,
+  GRANTABLE_PERMISSIONS,
+  GRANTABLE_ROLES,
+  type GrantablePermission,
+  type GrantableRole,
+  rolePermissions,
+  userPermissions,
+} from "./permissions";
 export { PUSH_TOPICS, type PushTopic, pushMutes } from "./push-mutes";
 export { DEFAULT_QUIET_HOURS, pushQuietHours } from "./push-quiet-hours";
 export { pushSubscriptions } from "./push-subscriptions";

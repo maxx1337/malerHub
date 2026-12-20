@@ -1,5 +1,6 @@
 import { sql } from "drizzle-orm";
 import { pgRole } from "drizzle-orm/pg-core";
+import type { GrantablePermission } from "./permissions";
 import type { RoleKey } from "./roles";
 
 /**
@@ -53,3 +54,16 @@ export const roleIn = (...roles: readonly RoleKey[]) => {
   // (sicher, da RoleKey nur feste Schlüssel zulässt).
   return sql`${currentRole} in (${sql.raw(roles.map((r) => `'${r}'`).join(", "))})`;
 };
+
+/**
+ * SQL-Ausdruck: Recht ist für die handelnde Person zusätzlich freigeschaltet (Rolle oder Person,
+ * ADR 0031). Nur für Rechte aus `GRANTABLE_PERMISSIONS`; Standard-Rollen weiter über `roleIn`.
+ */
+export const granted = (permission: GrantablePermission) => {
+  // DDL ohne Parameter -> Literal (sicher, da nur feste Schlüssel zulässig).
+  return sql`app_has_grant('${sql.raw(permission)}')`;
+};
+
+/** SQL-Ausdruck: Standard-Rollen eines Rechts oder freigeschaltet. */
+export const permitted = (permission: GrantablePermission, ...roles: readonly RoleKey[]) =>
+  sql`(${roleIn(...roles)} or ${granted(permission)})`;

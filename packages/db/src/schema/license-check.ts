@@ -11,7 +11,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core";
-import { appUser, currentTenantId, currentUserId, jobService, roleIn } from "./_rls";
+import { appUser, currentTenantId, currentUserId, jobService, permitted } from "./_rls";
 import { tenants } from "./tenants";
 import { users } from "./users";
 
@@ -21,8 +21,11 @@ import { users } from "./users";
  */
 
 const inTenant = (tenantId: unknown) => sql`${tenantId} = ${currentTenantId}`;
-const manager = roleIn("admin", "office");
-const viewer = roleIn("admin", "office", "management");
+// Standard-Rollen oder freigeschaltet (ADR 0031): Verwalten (Fahrer, Einstellungen) und Prüfen
+// (Fotos, Bestätigen/Ablehnen) getrennt. Beide schließen das Sehen ein.
+const viewer = permitted("license.view", "admin", "office", "management");
+const manager = permitted("license.manage", "admin", "office");
+const reviewer = permitted("license.review", "admin", "office");
 
 /** Einstellungen je Betrieb (eine Zeile). Keine betriebsspezifischen Werte im Code. */
 export const licenseCheckSettings = pgTable(
@@ -169,13 +172,13 @@ export const licenseChecks = pgTable(
     pgPolicy("license_checks_insert", {
       for: "insert",
       to: appUser,
-      withCheck: sql`${inTenant(t.tenantId)} and ${manager} and ${t.status} = 'open'`,
+      withCheck: sql`${inTenant(t.tenantId)} and (${manager} or ${reviewer}) and ${t.status} = 'open'`,
     }),
     // Prüfen: Admin/Büro, aber nie die eigene Kontrolle.
     pgPolicy("license_checks_update", {
       for: "update",
       to: appUser,
-      using: sql`${inTenant(t.tenantId)} and ${manager} and ${t.userId} <> ${currentUserId}`,
+      using: sql`${inTenant(t.tenantId)} and ${reviewer} and ${t.userId} <> ${currentUserId}`,
       withCheck: sql`${inTenant(t.tenantId)} and ${t.userId} <> ${currentUserId}`,
     }),
     pgPolicy("license_checks_delete", {
@@ -237,7 +240,7 @@ export const licenseCheckPhotos = pgTable(
     pgPolicy("license_check_photos_select", {
       for: "select",
       to: appUser,
-      using: sql`${inTenant(t.tenantId)} and (${manager} or ${t.userId} = ${currentUserId})`,
+      using: sql`${inTenant(t.tenantId)} and (${manager} or ${reviewer} or ${t.userId} = ${currentUserId})`,
     }),
     // Hochladen nur für die eigene, offene Kontrolle.
     pgPolicy("license_check_photos_insert_own", {
@@ -252,14 +255,14 @@ export const licenseCheckPhotos = pgTable(
     pgPolicy("license_check_photos_update", {
       for: "update",
       to: appUser,
-      using: sql`${inTenant(t.tenantId)} and ${t.discardedAt} is null and (${manager} or ${t.userId} = ${currentUserId})`,
+      using: sql`${inTenant(t.tenantId)} and ${t.discardedAt} is null and (${manager} or ${reviewer} or ${t.userId} = ${currentUserId})`,
       withCheck: sql`${inTenant(t.tenantId)} and ${t.discardedAt} is not null`,
     }),
     // Löschen nur verworfener Fotos (nachdem die Datei gelöscht ist).
     pgPolicy("license_check_photos_delete", {
       for: "delete",
       to: appUser,
-      using: sql`${inTenant(t.tenantId)} and ${t.discardedAt} is not null and (${manager} or ${t.userId} = ${currentUserId})`,
+      using: sql`${inTenant(t.tenantId)} and ${t.discardedAt} is not null and (${manager} or ${reviewer} or ${t.userId} = ${currentUserId})`,
     }),
     pgPolicy("license_check_photos_select_job", {
       for: "select",

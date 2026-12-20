@@ -302,6 +302,27 @@
       "when": 1797548686323,
       "tag": "0042_meldungen_vorschau_rechte",
       "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1797734995746,
+      "tag": "0043_rechte",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1797735002514,
+      "tag": "0044_rechte_rls",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1797735040479,
+      "tag": "0045_rechte_policies",
+      "breakpoints": true
     }
   ]
 }

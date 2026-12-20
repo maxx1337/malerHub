@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { boolean, check, date, index, pgPolicy, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { appUser, jobService, roleIn, sameTenant } from "./_rls";
+import { appUser, jobService, permitted, sameTenant } from "./_rls";
 import { tenants } from "./tenants";
 
 /**
@@ -9,7 +9,8 @@ import { tenants } from "./tenants";
  * jede Person nur für sich über `inbox_reads`. Mit Ablaufdatum löscht der Job den Aushang danach.
  */
 
-const editor = roleIn("admin", "office");
+// Admin und Büro oder freigeschaltet (ADR 0031).
+const editor = permitted("announcements.manage", "admin", "office");
 
 export const announcements = pgTable(
   "announcements",
@@ -35,7 +36,7 @@ export const announcements = pgTable(
     check("announcements_body_ck", sql`char_length(${t.body}) between 1 and 4000`),
     // Lesen: alle im Betrieb.
     pgPolicy("announcements_select", { for: "select", to: appUser, using: sameTenant(t.tenantId) }),
-    // Schreiben: Admin und Büro (Spalten begrenzt per GRANT).
+    // Schreiben: Admin und Büro oder freigeschaltet (Spalten begrenzt per GRANT).
     pgPolicy("announcements_insert", {
       for: "insert",
       to: appUser,
