@@ -5,6 +5,7 @@ import { revalidatePath } from "next/cache";
 import QRCode from "qrcode";
 import * as z from "zod";
 import { db } from "@/server/db";
+import { setEmployeeLink } from "@/server/employee-links";
 import { serverEnv } from "@/server/env";
 import { permittedContext } from "@/server/session";
 import {
@@ -115,4 +116,16 @@ export async function setStatusAction(userId: string, disabled: boolean): Promis
 
 export async function deleteUserAction(userId: string): Promise<ActionResult> {
   return managed("users.delete", userId, (ctx) => deleteUser(db(), ctx, userId));
+}
+
+const employeeSchema = z.string().trim().min(1).max(64).nullable();
+
+/** Person einem WinWorker-Mitarbeiter zuordnen (`null` = Zuordnung lösen). */
+export async function setEmployeeLinkAction(
+  userId: string,
+  employeeExternalId: string | null,
+): Promise<ActionResult> {
+  const employee = employeeSchema.safeParse(employeeExternalId);
+  if (!employee.success) return { ok: false, message: "Ungültiger Mitarbeiter." };
+  return managed("users.manage", userId, (ctx) => setEmployeeLink(db(), ctx, userId, employee.data));
 }
