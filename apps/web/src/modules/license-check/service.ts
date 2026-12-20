@@ -7,6 +7,7 @@ import {
   licenseDrivers,
   type TenantContext,
   type TenantTx,
+  tenants,
   users,
   writeAudit,
 } from "@malerhub/db";
@@ -149,17 +150,19 @@ export async function overview(
   });
 }
 
-/** Daten für den PDF-Nachweis (protokolliert als Export). */
+/** Daten für den PDF-Nachweis samt Name des Betriebs (protokolliert als Export). */
 export async function exportOverview(db: AppDatabase, ctx: TenantContext, now = new Date()) {
   const result = await overview(db, ctx, now);
-  await withModule(db, ctx, MODULE_ID, (tx) =>
-    writeAudit(tx, {
+  const tenantName = await withModule(db, ctx, MODULE_ID, async (tx) => {
+    await writeAudit(tx, {
       action: "export",
       entityType: "license_check_report",
       details: { drivers: result.rows.length },
-    }),
-  );
-  return result;
+    });
+    const [tenant] = await tx.select({ name: tenants.name }).from(tenants);
+    return tenant?.name ?? "";
+  });
+  return { ...result, tenantName };
 }
 
 // --- Eigene Kontrolle (jede Person, die fahren darf) ---

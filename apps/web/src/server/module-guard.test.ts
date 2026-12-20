@@ -64,7 +64,8 @@ const CALLS: { moduleId: string; exports: Record<string, unknown>; skip: string[
       saveDriver: () =>
         licenseCheck.saveDriver(t.app, admin, { userId: SEED.users.bWorker1.id, requiredClasses: ["B"] }),
       removeDriver: () => licenseCheck.removeDriver(t.app, admin, SEED.users.bWorker1.id),
-      saveSettings: () => licenseCheck.saveSettings(t.app, admin, { intervalMonths: 6, responsibleUserId: null }),
+      saveSettings: () =>
+        licenseCheck.saveSettings(t.app, admin, { intervalMonths: 6, responsibleUserId: null }),
       photoUploadTarget: () => licenseCheck.photoUploadTarget(t.app, worker, id, randomUUID()),
       recordPhoto: () =>
         licenseCheck.recordPhoto(t.app, worker, {

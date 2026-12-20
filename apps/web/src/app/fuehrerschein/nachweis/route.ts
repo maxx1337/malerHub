@@ -1,5 +1,4 @@
 import { can } from "@malerhub/auth";
-import { tenants } from "@malerhub/db";
 import { MODULE_ID, today } from "@/modules/license-check/domain";
 import { buildReportPdf } from "@/modules/license-check/pdf";
 import { exportOverview } from "@/modules/license-check/service";
@@ -15,11 +14,10 @@ export async function GET() {
   if (!can(user.ctx, "license.view") || !(await tenantModules(user.ctx)).includes(MODULE_ID)) {
     return new Response(null, { status: 403 });
   }
-  const { rows, settings } = await exportOverview(db(), user.ctx);
-  const [tenant] = await db().withTenant(user.ctx, (tx) => tx.select({ name: tenants.name }).from(tenants));
+  const { rows, settings, tenantName } = await exportOverview(db(), user.ctx);
   const day = today();
   const pdf = await buildReportPdf({
-    tenantName: tenant?.name ?? "",
+    tenantName,
     generatedOn: day,
     intervalMonths: settings.intervalMonths,
     rows,
