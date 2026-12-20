@@ -62,12 +62,22 @@ test("Ansichten: Liste mit Detail, Tabelle und Raster je nach Stufe", async ({ p
     // Raster: Team hat ab Tablet quer zwei Spalten, sonst eine.
     await page.goto("/team");
     await expect(page.getByRole("heading", { name: "Team", level: 1 })).toBeVisible();
-    const spalten = await page.locator("main ul").first().locator("> li");
-    const xs = new Set<number>();
-    for (let i = 0; i < Math.min(await spalten.count(), 4); i++) {
-      xs.add(Math.round((await spalten.nth(i).boundingBox())?.x ?? 0));
-    }
-    expect(xs.size, `Team-Spalten (${stufe})`).toBe(mitDetail ? 2 : 1);
+    // Erst messen, wenn die Liste da ist (nicht schon beim Skelett mit gleichem Titel); Spaltenzahl
+    // mit Polling, damit Layout und Schriften fertig sind. Breite des Containers in der Meldung.
+    const raster = page.locator("main ul").first();
+    await expect(raster.getByRole("button", { name: /^Aktionen für / }).first()).toBeVisible();
+    const spalten = raster.locator("> li");
+    const messen = async () => {
+      const xs = new Set<number>();
+      for (let i = 0; i < Math.min(await spalten.count(), 4); i++) {
+        xs.add(Math.round((await spalten.nth(i).boundingBox())?.x ?? 0));
+      }
+      const breite = await raster.evaluate((el) => el.parentElement?.clientWidth ?? 0);
+      return `${xs.size} Spalte(n) bei ${breite} px`;
+    };
+    await expect
+      .poll(messen, { message: `Team-Spalten (${stufe})` })
+      .toMatch(new RegExp(`^${mitDetail ? 2 : 1} Spalte`));
 
     // Aktionen: am Handy Bottom-Sheet, ab Tablet Menü.
     const aktionen = page.getByRole("button", { name: /^Aktionen für / }).first();
