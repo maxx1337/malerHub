@@ -1,20 +1,16 @@
-import { type Browser, expect, type Page, test } from "@playwright/test";
 import sharp from "sharp";
+import { currentPhone, expect, type NewContext, type Page, test } from "./fixtures";
 import { signIn } from "./helpers";
-import { currentPhone } from "./phones";
 
 /**
  * Meldungen auf Android und iPhone (simuliert): Baustelle meldet mit Foto und ohne Netz (Outbox) →
  * Büro sieht die Meldung mit Foto (signierte URL) und erledigt sie. Fotos nur auf Android (simulierte
  * Kamera gibt es nur in Chromium), ohne Foto auf beiden. Nur erfundene Seed-Personen.
  */
-async function newPhone(browser: Browser, baseURL: string, email: string, ip: string): Promise<Page> {
-  // Eigene Test-IP je Handy (wie hinter Caddy): Das Anmelde-Limit je IP (10 Einladungen in 5 min)
-  // bleibt so für die übrigen E2E-Tests frei.
-  const context = await browser.newContext({
+async function newPhone(newContext: NewContext, baseURL: string, email: string): Promise<Page> {
+  const context = await newContext({
     ...currentPhone(),
     baseURL,
-    extraHTTPHeaders: { "x-forwarded-for": ip },
   });
   if (context.browser()?.browserType().name() === "chromium") await context.grantPermissions(["camera"]);
   const page = await context.newPage();
@@ -24,12 +20,12 @@ async function newPhone(browser: Browser, baseURL: string, email: string, ip: st
 
 test("Meldungen: Baustelle meldet (mit Foto, auch offline), Büro sieht und erledigt", {
   tag: "@kamera",
-}, async ({ browser, baseURL }) => {
+}, async ({ newContext, baseURL }) => {
   test.setTimeout(180_000);
   const base = baseURL ?? "";
 
   // 1. Baustelle meldet einen Mangel mit Foto zur Baustelle.
-  const worker = await newPhone(browser, base, "aworker2@example.test", "192.0.2.10");
+  const worker = await newPhone(newContext, base, "aworker2@example.test");
   await worker
     .getByRole("navigation", { name: "Hauptnavigation" })
     .getByRole("link", { name: "Meldungen" })
@@ -75,7 +71,7 @@ test("Meldungen: Baustelle meldet (mit Foto, auch offline), Büro sieht und erle
   await worker.goto("/meldungen");
 
   // 3. Büro sieht beide Meldungen, das Foto nur über eine signierte URL.
-  const office = await newPhone(browser, base, "aoffice@example.test", "192.0.2.11");
+  const office = await newPhone(newContext, base, "aoffice@example.test");
   // Startseite „Heute“ zeigt die offenen Meldungen als Aufgabe und führt direkt in die Liste.
   const task = office.getByRole("list", { name: "Heute" }).getByRole("link", { name: /offene Meldung/ });
   await expect(task).toContainText("neu seit dem letzten Ansehen");
@@ -107,7 +103,7 @@ test("Meldungen: Baustelle meldet (mit Foto, auch offline), Büro sieht und erle
 });
 
 test("Meldungen ohne Foto: Baustelle meldet (auch offline), Büro sieht jede genau einmal", async ({
-  browser,
+  newContext,
   baseURL,
 }) => {
   test.setTimeout(180_000);
@@ -115,7 +111,7 @@ test("Meldungen ohne Foto: Baustelle meldet (auch offline), Büro sieht jede gen
   const run = `${test.info().project.name} ${Date.now()}`;
 
   // 1. Online ohne Foto, mit Baustelle.
-  const worker = await newPhone(browser, base, "aworker1@example.test", "192.0.2.12");
+  const worker = await newPhone(newContext, base, "aworker1@example.test");
   await worker
     .getByRole("navigation", { name: "Hauptnavigation" })
     .getByRole("link", { name: "Meldungen" })
@@ -143,7 +139,7 @@ test("Meldungen ohne Foto: Baustelle meldet (auch offline), Büro sieht jede gen
   await expect(mine.getByRole("listitem").filter({ hasText: `Spachtel fehlt (${run})` })).toHaveCount(1);
 
   // 3. Büro sieht beide Meldungen genau einmal.
-  const office = await newPhone(browser, base, "aoffice@example.test", "192.0.2.13");
+  const office = await newPhone(newContext, base, "aoffice@example.test");
   await office.goto("/meldungen/alle");
   const open = office.getByRole("list", { name: "Offene Meldungen" }).getByRole("listitem");
   await expect(open.filter({ hasText: `Fensterbank beschädigt (${run})` })).toHaveCount(1);
@@ -164,7 +160,7 @@ test("Meldungen ohne Foto: Baustelle meldet (auch offline), Büro sieht jede gen
 });
 
 test("Meldung mit Galeriefoto: Neu-Erzeugung ohne GPS, Vorschaubild in der Liste, Original mit Zoom", async ({
-  browser,
+  newContext,
   baseURL,
 }) => {
   test.setTimeout(180_000);
@@ -189,7 +185,7 @@ test("Meldung mit Galeriefoto: Neu-Erzeugung ohne GPS, Vorschaubild in der Liste
     .toBuffer();
   expect(original.includes("Testgeraet")).toBe(true);
 
-  const worker = await newPhone(browser, base, "aworker2@example.test", "192.0.2.14");
+  const worker = await newPhone(newContext, base, "aworker2@example.test");
   await worker.goto("/meldungen");
   await worker.getByRole("radio", { name: /Schaden/ }).check();
   await worker.getByLabel("Was ist los?").fill(`Kratzer am Treppengeländer (${run})`);
@@ -243,12 +239,12 @@ test("Meldung mit Galeriefoto: Neu-Erzeugung ohne GPS, Vorschaubild in der Liste
   await expect.poll(async () => (await full.boundingBox())?.width ?? 0).toBeGreaterThan(before * 2);
 });
 
-test("Meldungen Büro: neue Art Bedenken, Filter, In Arbeit, Erinnerung", async ({ browser, baseURL }) => {
+test("Meldungen Büro: neue Art Bedenken, Filter, In Arbeit, Erinnerung", async ({ newContext, baseURL }) => {
   test.setTimeout(180_000);
   const base = baseURL ?? "";
   const run = `${test.info().project.name} ${Date.now()}`;
   const text = `Untergrund feucht (${run})`;
-  const office = await newPhone(browser, base, "aoffice@example.test", "192.0.2.13");
+  const office = await newPhone(newContext, base, "aoffice@example.test");
 
   await office.goto("/meldungen");
   await office.getByRole("radio", { name: /Bedenken/ }).check();
@@ -286,14 +282,14 @@ test("Meldungen Büro: neue Art Bedenken, Filter, In Arbeit, Erinnerung", async 
 });
 
 test("Meldungen Büro: Tafel ab Desktop-Breite, Filter bleiben, Statuswechsel per Knopf", async ({
-  browser,
+  newContext,
   baseURL,
 }) => {
   test.setTimeout(180_000);
   const base = baseURL ?? "";
   const run = `${test.info().project.name} ${Date.now()}`;
   const text = `Zugang versperrt (${run})`;
-  const phone = await newPhone(browser, base, "aoffice@example.test", "192.0.2.14");
+  const phone = await newPhone(newContext, base, "aoffice@example.test");
   await phone.goto("/meldungen");
   await phone.getByRole("radio", { name: /Behinderung/ }).check();
   await phone.getByLabel("Was ist los?").fill(text);
@@ -301,10 +297,9 @@ test("Meldungen Büro: Tafel ab Desktop-Breite, Filter bleiben, Statuswechsel pe
   await expect(phone.getByText("Danke! Die Meldung ist angekommen.")).toBeVisible({ timeout: 30_000 });
 
   // Desktop-Fenster: eigener Kontext ohne Handy-Eigenschaften.
-  const context = await browser.newContext({
+  const context = await newContext({
     baseURL: base,
     viewport: { width: 1440, height: 900 },
-    extraHTTPHeaders: { "x-forwarded-for": "192.0.2.15" },
   });
   const page = await context.newPage();
   await signIn(context, page, "aoffice@example.test", base);

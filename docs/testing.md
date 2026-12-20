@@ -89,6 +89,14 @@ Demo-Daten (`packages/db/src/demo.ts`, `pnpm db:demo`, `pnpm dev --demo`) sind n
 
 Playwright installiert Browser über `pnpm --filter @malerhub/web exec playwright install chromium webkit`. Ist ein Chromium schon vorhanden: `PLAYWRIGHT_CHROMIUM_PATH=/pfad/zu/chrome pnpm e2e` (gilt nur für das Projekt `android`). E2E über `pnpm e2e` starten (nicht `pnpm exec playwright`): Die Helfer rufen pnpm-Skripte auf und brauchen unter Windows den Aufruf über ein pnpm-Skript.
 
+## E2E: Test-IP je Test (Rate-Limit)
+
+Die Anmeldeschicht begrenzt z. B. `POST /invite/start` auf 10 Aufrufe je 5 Minuten und IP (aktiv, weil `next start` = Produktion). Alle E2E-Specs laufen seriell gegen einen Server; mit einer gemeinsamen IP reißt das Limit irgendwann. Darum:
+
+- **Immer aus `./fixtures` importieren** (`test`, `expect`, Typen, `currentPhone`), nie aus `@playwright/test`. Jeder Test bekommt dort automatisch eine eigene Client-IP (`x-forwarded-for`, Bereich 198.18.0.0/15, abgeleitet aus Test-ID und Wiederholung) für `context`, `page` und `request`.
+- **Weitere Kontexte nur über die Fixture `newContext(options)`** (z. B. zweites Handy), nie `browser.newContext`. Jeder bekommt eine eigene IP und wird am Testende geschlossen.
+- Keine festen `x-forwarded-for`-Werte in Specs, das Limit wird nicht gelockert oder abgeschaltet. Strukturtest `apps/web/src/e2e-structure.test.ts` prüft alle drei Regeln; `e2e/rate-limit.spec.ts` beweist, dass das Limit weiter wirkt (11. Aufruf je IP: 429, anderer Kontext frei).
+
 ## Jobs und Module
 
 - Job-Handler sind reine Funktionen: in Vitest direkt aufrufen, mit `t.jobs` (Rolle `job_service`), In-Memory-Speicher, `createFakeMailer()` und einem Push-Fake; Zeit über `now` steuern. Idempotenz testen: zweimal (und parallel) laufen lassen, jede Benachrichtigung genau einmal.

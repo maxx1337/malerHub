@@ -1,9 +1,10 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { addVirtualAuthenticator, operatorInvite } from "./helpers";
 
 test("Büro: Einladung → Passkey → Team → Mitarbeiter einladen → ab- und wieder anmelden", async ({
   page,
   context,
+  newContext,
   baseURL,
 }) => {
   await addVirtualAuthenticator(context, page);
@@ -51,11 +52,7 @@ test("Büro: Einladung → Passkey → Team → Mitarbeiter einladen → ab- und
   await expect(page.getByText("ungültig oder abgelaufen")).toBeVisible();
 
   // Mitarbeiter richtet sich auf seinem eigenen Handy ein (neuer Browser-Kontext).
-  const workerContext = await page
-    .context()
-    .browser()
-    ?.newContext({ ...test.info().project.use, baseURL });
-  if (!workerContext) throw new Error("Kein Browser");
+  const workerContext = await newContext({ ...test.info().project.use, baseURL });
   const workerPage = await workerContext.newPage();
   await addVirtualAuthenticator(workerContext, workerPage);
   await workerPage.goto(workerLink);
