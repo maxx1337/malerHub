@@ -6,6 +6,7 @@
  * erst Schlüssel (Hash) finden, dann `app.tenant_id` auf dessen Betrieb setzen.
  * Danach greifen die Policies wie bei `withTenant` – nur für die Import-Tabellen.
  */
+import { isOptionalImportEntity } from "@malerhub/shared/winworker-import";
 import { and, desc, eq, lt, ne, sql } from "drizzle-orm";
 import { importApiKeys, importRuns, importStagingRows, tenants } from "./schema";
 import type { AnyDatabase, TenantTx } from "./types";
@@ -108,7 +109,10 @@ export async function receiveChunk(tx: TenantTx, tenantId: string, input: ChunkI
     )
     .orderBy(desc(importRuns.completedAt))
     .limit(1);
+  // Seit Vertrag v1.1 optionale Entitäten (Einteilung, Leistungen …) schwanken von Natur aus und
+  // deaktivieren nichts: kein „held“-Schutz.
   const held =
+    !isOptionalImportEntity(run.entity) &&
     previous !== undefined &&
     previous.rowCount >= HOLD_MIN_PREVIOUS_ROWS &&
     rowCount < previous.rowCount * HOLD_BELOW_RATIO;
