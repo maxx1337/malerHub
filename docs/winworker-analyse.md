@@ -121,7 +121,9 @@ im Projektnamen steht (die Anonymisierung behandelt `sProjekt` als Adresse), im 
 
 Weitere Verweise: `lMABaustelle` (1-mal gesetzt), `lMASachbearbeiter` → `Personal.LohnEmpfaenger.StammIndex`
 (belegt, keine Verweise ins Leere). `KundenIndex` = `lEndkunde` bei 4568 von 4589.
-`Projekte.MitarbeiterEinteilung` ist leer (Einteilung wird nicht genutzt).
+Einteilung: gepflegt wird `Projekte.RessourcenEinteilung` (Plantafel), nicht `MitarbeiterEinteilung`
+(1.780 Zeilen, aber nur eine Sammelbuchung vom 2026-12-03 mit `lMAIndex = 0`; früher hier als „leer“ notiert,
+siehe Abschnitt 4a).
 
 ### employees ← `Personal.LohnEmpfaenger` (70 Spalten)
 
@@ -170,13 +172,91 @@ zusätzlich die DB `Positionen`.
 `LMaterial` ist **nicht** der Artikelstamm, sondern Material innerhalb von Leistungen (`LeistungsIndex`, `MaterialIndex`).
 `DatanormOtf` enthält Lieferantenkataloge (nicht der eigene Stamm).
 
+## 4a. Einteilung, Ansprechpartner, Leistungen, Material (Vertrag v1.1)
+
+Analyse am Testserver 2026-12-20 (nur Lese-Login, nur Strukturen und Aggregate; Inhalte nicht dokumentiert).
+Ergebnis: Einteilung, Ansprechpartner, Leistungen und Material sind eindeutig bestimmbar, aber nur für den
+Teil der Baustellen, bei dem WinWorker die Daten führt (Zahlen unten). Nichts wird geraten.
+
+### assignments ← `Projekte.RessourcenEinteilung` (belegt)
+
+| Befund | Wert |
+|---|---|
+| Plantafel | `RessourcenEinteilung` (5.956 Zeilen, `cItemId` eindeutig). Einträge bis 2026-12-18, davon 5.955 mit `eRessourcenTyp = 1` (Person), 1 ohne Typ. Geräte (`gGeraetID`) kommen nicht vor. |
+| `MitarbeiterEinteilung` | 1.780 Zeilen, alle am 2026-12-03 in einem Vorgang geschrieben, `lMAIndex = 0` bei allen, 89 Projekte. Ungenutzt, wird nicht gelesen. Die Notiz „leer“ stimmte nicht. |
+| Wer / wo | `lMitarbeiterIndex` → `Personal.LohnEmpfaenger.StammIndex` (2 von 5.956 ohne Ziel), `lProjektIndex` → `Projekte.ProjektIndex` (134 ohne Ziel). Keine Einträge ohne Projekt. |
+| Wann | **Maßgeblich sind `dzRealerStartTermin` und `dzRealerEndTermin`**: immer derselbe Tag (Differenz 0 bei allen Zeilen), mit realen Arbeitszeiten (z. B. 07:00 bis 15:30). `dzItemStart`/`dzItemEnde` sind Darstellungswerte der Plantafel (Start 00:00, Ende 01:30 am Folgetag) und weichen bei 4.440 Zeilen vom realen Ende ab. |
+| Ganztägig/halbtags | Nur über die Uhrzeit der realen Termine ableitbar (z. B. 07:00 bis 13:00). Nicht im Vertrag, Datum genügt. |
+| Eindeutigkeit | `cItemId` (int) ist eindeutig, `gID` nicht (5.955 von 5.956). Pro Person und Tag praktisch ein Eintrag (2 Doppelte seit November). |
+| Datenstand | 5 bis 18 Einträge je Werktag bis 2026-12-09, danach 1 je Tag; für **heute (2026-12-20) und später gibt es keine Einträge**. Im Zeitfenster heute −7 bis +28 Tage, nur laufende Baustellen, nur aktive Personen: **5 Einträge, 1 Person, 1 Baustelle**. Im Zeitraum der letzten 35 Tage: 219 Einträge, 19 Personen, 19 Baustellen. |
+| Fazit | Die Plantafel wird gepflegt, aber kurzfristig (nur wenige Tage im Voraus). Die App zeigt nur, was WinWorker liefert; ein leerer Zukunftsplan ist normal. |
+
+Vertrag: `externalId` = `cItemId`, `siteExternalId` = `lProjektIndex`, `employeeExternalId` = `lMitarbeiterIndex`,
+`startDate`/`endDate` = Datum der realen Termine. Fenster heute −7 bis heute +28 Tage, nur Personen, nur laufende
+Baustellen, nur aktive Mitarbeitende (wie `employees`).
+
+### siteContacts ← `Adressen.Ansprechpartner` über `Projekte.lKundeASP` (belegt)
+
+- `Projekte` hat vier Verweise: `lKundeASP`, `lObjektASP`, `lPlanungASP`, `lLeistungsempfaengerASP`, dazu den Freitext
+  `sObjAnsprechpartner`. Bei den 91 laufenden Baustellen ist **nur `lKundeASP` gepflegt (7 Baustellen)**; die anderen
+  Verweise und der Freitext sind leer. Insgesamt 377 von 4.589 Projekten.
+- Der Ansprechpartner gehört in allen 7 Fällen zur Kundenadresse (`lAdrIndex = KundenIndex`), 4 verschiedene
+  Ansprechpartner (einer an bis zu 3 Baustellen).
+- Spalten: `sVorname`, `sName`, Telefon `sMobil` (2 von 7), sonst `sTelefon` (7 von 7). `sPTelefon` leer, wird nicht
+  gelesen. Alle Telefonwerte bestehen nur aus Ziffern und `+ / ( ) -` und Leerzeichen. **Nicht gelesen:** E-Mail,
+  Fax, Adresse, Funktion, Memo.
+- Vertrag: `externalId` = `ProjektIndex` + `:` + `StammIndex` des Ansprechpartners, Name = „Vorname Name“, Telefon =
+  Mobil, sonst Festnetz, sonst leer. Nur laufende Baustellen.
+- Fazit: Das Feld wird selten gepflegt. Ohne Ansprechpartner zeigt die App nichts an (keine Kunden-Telefonnummer ersatzweise).
+
+### siteItems ← `Positionen.AngPos` (belegt, mit Einschränkung)
+
+- Belegarten (`Buchart`, über die Beleg-Tabellen zugeordnet): 0 Kalkulation, 2 Angebot, 3 Auftragsbestätigung,
+  4 Blankett, 5 Lieferschein, 6 Abschlagsrechnung, 7 Rechnung, 8 Gutschrift, 13 Mahnung, 14 Aufmaß, 15 Nachtragsangebot,
+  16 Bestellung, 17 Auftragssteuerung, 19 Stornorechnung. Positionen hängen über `gBuchID` = `Projekte.Bücher.gID` am Beleg
+  (lückenlos); `uUniquePosId` allein ist je Beleg nicht eindeutig, eindeutig ist `lCounter`.
+- **Maßgeblicher Beleg einer laufenden Baustelle:** das erteilte Hauptangebot (`Bücher.Buchart = 2`, nicht storniert,
+  `Angebot.AuftragErteilt = 1`, `bIstNachtrag = 0`). Es gibt höchstens eines je Projekt, und es existiert genau dann,
+  wenn `Projekte.AuftragErteilt = 1` (34 von 34, geprüft). Auftragsbestätigungen (Art 3) gibt es nur bei 3 laufenden
+  Baustellen, 35 von 37 haben zusätzlich das erteilte Angebot: der Inhalt wäre doppelt, die AB wird **nicht** gelesen.
+- **Einschränkung:** nur **34 von 91** laufenden Baustellen haben einen erteilten Auftrag. 43 haben nur offene
+  Angebote, 14 gar keinen Beleg (46 haben trotzdem Rechnungen). Für diese 57 gibt es keine eindeutige Leistung; sie
+  werden nicht geraten (kein „neuestes Angebot“) und bleiben leer.
+- **Nachträge:** erteilte Angebote mit `bIstNachtrag = 1` (bei 8 bis 9 laufenden Baustellen) und Nachtragsangebote
+  (Art 15, 24 Belege) sind kein eindeutiger Zusatz zum Hauptauftrag (Platzhalter, keine Erteilungskennung bei Art 15).
+  **Nicht übernommen**, im Büro klären, ob Nachträge auf der Baustelle sichtbar sein sollen.
+- Zeilen in `AngPos` (Beleg des Hauptangebots, laufende Baustellen): `ClassType 0` = Titel (`sPosition` „Titel 01“,
+  `sTitelTxt1` = Titelname), `ClassType 1` = Position (`sPosition` = Ordnungszahl, `sKurztext`, `dBelegMasse` = Menge,
+  `sEinheit`, `sTitelTxt1` = Titel der Gliederung), `ClassType 4` = reine Textzeile, `ClassType 2` = unklar (24 Zeilen).
+  Unterpositionen heißen z. B. `01.2U1`. Gelesen werden nur `ClassType 1` ohne `bAlternativ` und ohne `bBeiBedarf`.
+  Reihenfolge = `lCounter`. **Preise (EP, GP, Zuschläge, Kosten) werden nie gelesen.** Langtext (`AngPos_Text`) ist nicht
+  im Vertrag (Datensparsamkeit, oft sehr lang); Kurztext genügt für die Baustelle.
+- Größe: etwa 900 Positionen für 34 Baustellen.
+
+### siteMaterials ← `Positionen.AngPos_Material` (belegt)
+
+- Gleicher Beleg wie bei den Leistungen (`gBuchID`). 798 Materialzeilen in den Hauptangeboten laufender Baustellen,
+  davon 287 mit Artikel (`StammIndex`, alle auflösbar in `Stammdaten.Material`) und 556 mit Text; `dPlanMenge` =
+  Positionsmenge × `fPlanVerbrauchProEinheit` (798 von 798 stimmen), Einheit `sEinheit`.
+- Dasselbe Material kommt in mehreren Positionen vor. Im Vertrag wird je Baustelle nach Artikel (bzw. Text) und
+  Einheit **aufsummiert** (Einkaufsliste). Nicht gelesen: Preise (`dEK`, `dVK`, `cLieferEK` …), Lieferant, Hersteller,
+  Gewicht, Fläche. Materialzeilen zu Alternativ-/Bedarfspositionen werden ausgelassen.
+- Gilt wie die Leistungen nur für die 34 Baustellen mit erteiltem Auftrag.
+
+### Offen
+
+- [ ] Nachträge auf der Baustelle zeigen? (Büro fragen)
+- [ ] Baustellen ohne erteilten Auftrag (43 mit offenem Angebot): Soll das Büro den Auftrag in WinWorker erteilen,
+  oder wird später ein manueller Bezug möglich?
+- [ ] Ansprechpartner: nur `lKundeASP` gepflegt. Wird `lObjektASP` im Betrieb später genutzt, hier ergänzen.
+
 ## 5. Für spätere Module interessant
 
 | Thema | Tabellen | Hinweis |
 |---|---|---|
 | Zeiterfassung | `Mitschreibung.Stundenmitschreibung` (87), `StundenmitschreibungUnverarbeitet` (48) | enthält Start-/End-Geokoordinaten |
 | Material auf Baustelle | `Mitschreibung.Materialmitschreibung` | |
-| Personaleinteilung | `Projekte.MitarbeiterEinteilung`, `RessourcenEinteilung` | |
+| Personaleinteilung | `Projekte.RessourcenEinteilung` (Plantafel, gepflegt) | `MitarbeiterEinteilung` ist ungenutzt, Abschnitt 4a |
 | Geräte/Fahrzeuge | `Ressourcen.Ressourcen`, `Fahrzeuge`, `Ressourcen_Reservierungen` | |
 | Termine | `Adressen.Termine`, `Termine_Mitarbeiter`, `Ressourcen.Termine` | |
 | Pläne/Fotos | `Projekte.Plaene`, `Plaene_Markierungen_Medien` | Dateien in AWS S3 (`sAwsKeyName`) |

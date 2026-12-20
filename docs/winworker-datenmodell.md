@@ -99,7 +99,7 @@ fast nur über die Stundenmitschreibung; `lMABaustelle` ist einmal gesetzt, `lMA
 | Projekt/Baustelle | `Projekte.Projekte` | `ProjektIndex` | Nummer `sProjektNummer`, Name `sProjekt`; aktiv = `bAktiv`; intern = `bUnproduktiv` |
 | Adressblöcke je Projekt | `Projekte.[Projekt Info]` | `lProjektIndex` | Blöcke R(echnung), O(bjekt), P(lanung), L(eistungsempfänger): Verweis `l?Adr` + Textzeilen `s?1…7` |
 | Beleg (Angebot, Auftrag, Rechnung …) | `Projekte.Bücher` | `gID` | `ProjektIndex` → Projekt; viele Tabellen verweisen per `gBuchID` |
-| LV-Position | `Positionen.AngPos` (+ `AngPos_Material`, `_Lohn`, `_Text` …) | `uUniquePosId` | `PrjIndex` → Projekt; Art in `ItemClassID`, `Buchart` (Codes noch unklar); zu einer Position gehören viele Materialzeilen |
+| LV-Position | `Positionen.AngPos` (+ `AngPos_Material`, `_Lohn`, `_Text` …) | `uUniquePosId` | `PrjIndex` → Projekt; Art in `ItemClassID`, `Buchart` (Codes siehe unten); zu einer Position gehören viele Materialzeilen |
 | Aufmaßposition | `Positionen.AufPos` | `uUniquePosId` | |
 | Artikel | `Stammdaten.Material` | `StammIndex` | Artikelnummer `sCalcDNArtikelNr` (Datanorm, nicht eindeutig) |
 | Leistung | `Stammdaten.LMaterial` u. a. | `LeistungsIndex` | Material innerhalb einer Leistung |
@@ -133,8 +133,15 @@ fast nur über die Stundenmitschreibung; `lMABaustelle` ist einmal gesetzt, `lMA
 - **Suchbaum:** `sSuchbaum1…10` = frei belegbare Kategorien.
 - **Sortierungen:** meist `Latin1_General_CI_AS`, einzelne Spalten und DBs `SQL_Latin1_General_CP1_CI_AS`.
   Text-Vergleiche oder `UNION` über DB-Grenzen brauchen `COLLATE DATABASE_DEFAULT` (sonst Fehler 451).
-- **Leer, also nicht genutzt** (Testkopie): `Projekte.MitarbeiterEinteilung`, `Rapport_Positionen`,
-  `Materialanforderungen`, `Personal.GehaltsEmpfaenger`, `Statistik.ProtokollLagerbewegungen`.
+- **Leer, also nicht genutzt** (Testkopie): `Rapport_Positionen`, `Materialanforderungen`,
+  `Personal.GehaltsEmpfaenger`, `Statistik.ProtokollLagerbewegungen`.
+- **Einteilung:** gepflegt ist `Projekte.RessourcenEinteilung` (Plantafel, reale Termine in `dzRealerStartTermin`/
+  `dzRealerEndTermin`). `Projekte.MitarbeiterEinteilung` hat 1.780 Zeilen, aber nur eine Sammelbuchung (`lMAIndex = 0`)
+  und ist ungenutzt (früher irrtümlich als leer geführt). Einzelheiten: [winworker-analyse.md](winworker-analyse.md), Abschnitt 4a.
+- **Belegarten (`Buchart`):** 0 Kalkulation, 2 Angebot, 3 Auftragsbestätigung, 4 Blankett, 5 Lieferschein,
+  6 Abschlagsrechnung, 7 Rechnung, 8 Gutschrift, 13 Mahnung, 14 Aufmaß, 15 Nachtragsangebot, 16 Bestellung,
+  17 Auftragssteuerung, 19 Stornorechnung (über die Beleg-Tabellen der DB `Projekte` zugeordnet). Positionen hängen
+  über `gBuchID` am Beleg; `AngPos.uUniquePosId` ist je Beleg nicht eindeutig, `lCounter` schon.
 
 ## Datenschutz
 
