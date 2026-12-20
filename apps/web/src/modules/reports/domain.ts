@@ -78,6 +78,29 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 /** Ab wann eine erledigte Meldung gelöscht wird. */
 export const deleteDoneBefore = (now: Date): Date => new Date(now.getTime() - DONE_RETENTION_DAYS * DAY_MS);
 
+/** Tafel (Büro): erledigte Meldungen nur der letzten Tage, ältere stehen in der Liste. */
+export const BOARD_DONE_DAYS = 7;
+
+/** Ab wann eine erledigte Meldung noch in der Tafel steht. */
+export const boardDoneSince = (now: Date): Date => new Date(now.getTime() - BOARD_DONE_DAYS * DAY_MS);
+
+/** Zeitspanne als Text im Dativ („5 Stunden“, „3 Tagen“), passend nach „seit“ und „vor“. */
+export function formatSpan(from: Date, now: Date): string {
+  const hours = Math.floor(Math.max(0, now.getTime() - from.getTime()) / (60 * 60 * 1000));
+  if (hours < 1) return "weniger als 1 Stunde";
+  if (hours < 24) return hours === 1 ? "1 Stunde" : `${hours} Stunden`;
+  const days = Math.floor(hours / 24);
+  if (days < 14) return days === 1 ? "1 Tag" : `${days} Tagen`;
+  const weeks = Math.floor(days / 7);
+  return `${weeks} Wochen`;
+}
+
+/** „seit 3 Tagen“ (Alter einer offenen Meldung). */
+export const formatAge = (createdAt: Date, now: Date): string => `seit ${formatSpan(createdAt, now)}`;
+
+/** „vor 2 Tagen“. */
+export const formatAgo = (at: Date, now: Date): string => `vor ${formatSpan(at, now)}`;
+
 /** Felder einer neuen Meldung (aus dem Outbox-Formular, alles Text). */
 export const reportInput = z.object({
   kind: z.enum(REPORT_KINDS),

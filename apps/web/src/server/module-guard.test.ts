@@ -53,6 +53,7 @@ const CALLS: { moduleId: string; exports: Record<string, unknown>; skip: string[
       clearReminder: () => reports.clearReminder(t.app, worker, id),
       listSiteReports: () => reports.listSiteReports(t.app, admin, id),
       listReports: () => reports.listReports(t.app, admin, { status: "open" }),
+      listReportBoard: () => reports.listReportBoard(t.app, admin, {}),
       setReportStatus: () => reports.setReportStatus(t.app, admin, { reportId: id, status: "done" }),
       reportPhotoKey: () => reports.reportPhotoKey(t.app, admin, id),
     }),
