@@ -11,7 +11,7 @@ import { requirePermission } from "@/server/session";
 
 export type ActionState = Result | null;
 
-/** Meldung erledigen bzw. wieder öffnen (Admin, Büro). */
+/** Status ändern: in Arbeit nehmen, erledigen, wieder öffnen (Admin, Büro). */
 export async function setStatusAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   let ctx: Awaited<ReturnType<typeof requirePermission>>["ctx"];
   try {
@@ -23,7 +23,7 @@ export async function setStatusAction(_prev: ActionState, form: FormData): Promi
   await requireModule(ctx, MODULE_ID);
   const parsed = statusInput.safeParse({
     reportId: form.get("reportId"),
-    done: form.get("done") === "1",
+    status: form.get("status"),
     reply: form.get("reply") ?? undefined,
   });
   if (!parsed.success)
@@ -33,7 +33,7 @@ export async function setStatusAction(_prev: ActionState, form: FormData): Promi
     revalidatePath("/meldungen", "layout");
     publishAfterResponse(ctx.tenantId, "reports");
     // Meldende Person über das Erledigen informieren (Push nur aus Jobs).
-    if (parsed.data.done) await triggerReportsRun();
+    if (parsed.data.status === "done") await triggerReportsRun();
   }
   return result;
 }

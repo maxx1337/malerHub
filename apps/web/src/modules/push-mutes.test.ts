@@ -102,7 +102,7 @@ describe("Benachrichtigungen je Person", () => {
 
     // Erledigt: nur aWorker1, aWorker2 hat es abgeschaltet.
     const all = await t.owner.select({ id: reports.id }).from(reports);
-    for (const r of all) await setReportStatus(t.app, ctx("aOffice"), { reportId: r.id, done: true });
+    for (const r of all) await setReportStatus(t.app, ctx("aOffice"), { reportId: r.id, status: "done" });
     fake = pushFake();
     const summary = await runReportsTick({ jobs: t.jobs, storage, push: fake.push });
     expect(summary.doneNotified).toBe(2); // vermerkt, auch ohne Push

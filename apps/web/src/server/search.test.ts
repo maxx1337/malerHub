@@ -124,7 +124,7 @@ describe("searchAll", () => {
     const [row] = await t.owner.select({ id: reports.id }).from(reports);
     await setReportStatus(t.app, ctx("aOffice"), {
       reportId: row?.id ?? "",
-      done: true,
+      status: "done",
       reply: "Lieferung Montag",
     });
 
