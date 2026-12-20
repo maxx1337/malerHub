@@ -2,7 +2,7 @@ import { auditLog, customers, sites } from "@malerhub/db";
 import { createTestDatabase, SEED, seedContext, type TestDatabase } from "@malerhub/db/testing";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { listSites } from "./sites";
+import { getSite, listSites } from "./sites";
 
 let t: TestDatabase;
 const A = SEED.tenants.a.id;
@@ -115,5 +115,40 @@ describe("Baustellen-Liste", () => {
     await listSites(t.app, seedContext("aWorker1"));
     expect(await viewsOf("aOffice")).toEqual([{ details: { count: 1 } }]);
     expect(await viewsOf("aWorker1")).toEqual([]);
+  });
+});
+
+describe("Baustellen-Detail", () => {
+  const idOf = async (externalId: string, tenantId = A) => {
+    const [row] = await t.owner
+      .select({ id: sites.id })
+      .from(sites)
+      .where(and(eq(sites.tenantId, tenantId), eq(sites.externalId, externalId)));
+    if (!row) throw new Error("Baustelle fehlt");
+    return row.id;
+  };
+
+  it("Büro sieht Adresse und Kunde (protokolliert), Baustelle ohne Straße und Kunde", async () => {
+    const id = await idOf("S9");
+    const office = await getSite(t.app, seedContext("aOffice"), id);
+    expect(office).toMatchObject({
+      street: "Musterweg 12",
+      customerName: "Kunde Eins",
+      addressHidden: false,
+    });
+    const worker = await getSite(t.app, seedContext("aWorker1"), id);
+    expect(worker).toMatchObject({ street: null, postalCode: null, customerName: null, addressHidden: true });
+    const views = await t.owner
+      .select({ id: auditLog.id })
+      .from(auditLog)
+      .where(and(eq(auditLog.entityType, "customer"), eq(auditLog.action, "view")));
+    expect(views.length).toBeGreaterThan(0);
+  });
+
+  it("inaktive Baustelle für die Baustelle und fremde Mandanten: nicht gefunden", async () => {
+    expect(await getSite(t.app, seedContext("aWorker1"), await idOf("S8"))).toBeNull();
+    expect(await getSite(t.app, seedContext("aOffice"), await idOf("S8"))).not.toBeNull();
+    expect(await getSite(t.app, seedContext("aOffice"), await idOf("S1", B))).toBeNull();
+    expect(await getSite(t.app, seedContext("aOffice"), "kein-uuid")).toBeNull();
   });
 });

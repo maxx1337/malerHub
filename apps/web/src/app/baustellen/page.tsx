@@ -1,6 +1,6 @@
 import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
-import { DataTable, SortTh, Td } from "@/components/data-table";
+import { DataTable, RowTh, SortTh, Td } from "@/components/data-table";
 import { NoAccess, Page } from "@/components/page";
 import { Notice } from "@/components/ui";
 import { readSort, sortLink } from "@/lib/table-sort";
@@ -104,7 +104,11 @@ export default async function SitesPage({
                   className={`rounded-xl border-2 p-4 ${site.active ? "border-line" : "border-line bg-surface-2 text-muted"}`}
                 >
                   <p className="text-base font-semibold text-muted">Nr. {site.number}</p>
-                  <h2 className="text-xl font-bold">{site.name}</h2>
+                  <h2 className="text-xl font-bold">
+                    <Link href={`/baustellen/${site.id}`} className="underline">
+                      {site.name}
+                    </Link>
+                  </h2>
                   {address && <p className="text-lg">{address}</p>}
                   {site.customerName && <p className="text-base text-muted">Kunde: {site.customerName}</p>}
                   {when && <p className="text-base text-muted">{when}</p>}
@@ -131,8 +135,12 @@ export default async function SitesPage({
                   .join(", ");
                 return (
                   <tr key={site.id} className={site.active ? undefined : "bg-surface-2 text-muted"}>
-                    <Td className="whitespace-nowrap font-semibold">{site.number}</Td>
-                    <Td className="font-semibold">{site.name}</Td>
+                    <RowTh>{site.number}</RowTh>
+                    <Td className="font-semibold">
+                      <Link href={`/baustellen/${site.id}`} className="underline">
+                        {site.name}
+                      </Link>
+                    </Td>
                     <Td>{address || "–"}</Td>
                     {mayShowInactive && <Td>{site.customerName ?? "–"}</Td>}
                     <Td className="whitespace-nowrap">{period(site) ?? "–"}</Td>
