@@ -9,6 +9,7 @@ import { cn } from "@/lib/utils";
  *
  * Eingebaut: Zeilen abwechselnd hinterlegt und beim Überfahren hervorgehoben. Spaltenköpfe sind
  * `SortTh` (sortierbar); `Th` verlangt einen Grund, warum eine Spalte nicht sortierbar ist.
+ * Die Zelle, die eine Zeile benennt (Person, Baustelle), ist `RowTh` (Zeilenkopf, bricht nicht um).
  * Strukturtest: `data-table.test.ts`.
  */
 export function DataTable({ label, className, ...props }: ComponentProps<"table"> & { label: string }) {
@@ -70,6 +71,23 @@ export function SortTh({
   );
 }
 
+const cellClass = "border-b border-line px-4 py-3 align-top";
+
 export function Td({ className, ...props }: ComponentProps<"td">) {
-  return <td className={cn("border-b border-line px-4 py-3 align-top", className)} {...props} />;
+  return <td className={cn(cellClass, className)} {...props} />;
+}
+
+/**
+ * Erste Zelle einer Zeile, die sie benennt (Person, Baustelle): Zeilenkopf für Screenreader
+ * (`scope="row"`, WCAG 1.3.1) und ohne Umbruch, damit Namen auf dem Rechner einzeilig bleiben.
+ * Bei Platzmangel scrollt die Tabelle waagerecht (`DataTable`).
+ */
+export function RowTh({ className, ...props }: ComponentProps<"th">) {
+  return (
+    <th
+      scope="row"
+      className={cn(cellClass, "whitespace-nowrap text-left font-semibold", className)}
+      {...props}
+    />
+  );
 }
