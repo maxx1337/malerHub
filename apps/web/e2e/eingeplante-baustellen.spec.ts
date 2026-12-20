@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { type Browser, expect, type Page, test } from "@playwright/test";
-import { ownerSql, signIn } from "./helpers";
+import { ownerSql, signInWithSession } from "./helpers";
 
 /**
  * Eingeplante Baustellen (ADR 0032, PR 2b): „Heute auf der Baustelle“, „Meine Woche“, Ansprechpartner,
@@ -64,7 +64,7 @@ async function shot(page: Page, name: string) {
 async function openAs(browser: Browser, email: string, baseURL: string) {
   const context = await browser.newContext();
   const page = await context.newPage();
-  await signIn(context, page, email, baseURL);
+  await signInWithSession(context, page, email, baseURL);
   return { context, page };
 }
 
