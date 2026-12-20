@@ -280,3 +280,78 @@ test("Meldungen Büro: neue Art Bedenken, Filter, In Arbeit, Erinnerung", async 
   await card.getByRole("button", { name: "Erledigt" }).click();
   await expect(card).toHaveCount(0);
 });
+
+test("Meldungen Büro: Tafel ab Desktop-Breite, Filter bleiben, Statuswechsel per Knopf", async ({
+  browser,
+  baseURL,
+}) => {
+  test.setTimeout(180_000);
+  const base = baseURL ?? "";
+  const run = `${test.info().project.name} ${Date.now()}`;
+  const text = `Zugang versperrt (${run})`;
+  const phone = await newPhone(browser, base, "aoffice@example.test", "192.0.2.14");
+  await phone.goto("/meldungen");
+  await phone.getByRole("radio", { name: /Behinderung/ }).check();
+  await phone.getByLabel("Was ist los?").fill(text);
+  await phone.getByRole("button", { name: "Meldung abschicken" }).click();
+  await expect(phone.getByText("Danke! Die Meldung ist angekommen.")).toBeVisible({ timeout: 30_000 });
+
+  // Desktop-Fenster: eigener Kontext ohne Handy-Eigenschaften.
+  const context = await browser.newContext({
+    baseURL: base,
+    viewport: { width: 1440, height: 900 },
+    extraHTTPHeaders: { "x-forwarded-for": "192.0.2.15" },
+  });
+  const page = await context.newPage();
+  await signIn(context, page, "aoffice@example.test", base);
+  await page.goto(`/meldungen/alle?art=obstruction&q=${encodeURIComponent(run)}`);
+  const views = page.getByRole("navigation", { name: "Ansicht" });
+  await expect(views.getByRole("link", { name: "Liste" })).toHaveAttribute("aria-current", "page");
+  await views.getByRole("link", { name: "Tafel" }).click();
+  await expect(page).toHaveURL(/ansicht=tafel/);
+  await expect(page).toHaveURL(/art=obstruction/);
+  await expect(page.getByRole("navigation", { name: "Status" })).toBeHidden();
+
+  const column = (name: RegExp) => page.getByRole("region", { name });
+  const card = (name: RegExp) => column(name).getByRole("listitem").filter({ hasText: text });
+  await expect(card(/^Offen/)).toContainText("Behinderung");
+  await expect(card(/^Offen/)).toContainText("seit");
+  await expect(column(/^Offen/).getByRole("heading")).toContainText("1");
+
+  // Statuswechsel per Knopf (kein Ziehen nötig), Filter und Ansicht bleiben.
+  await card(/^Offen/)
+    .getByRole("button", { name: "In Arbeit nehmen" })
+    .click();
+  await expect(card(/^In Arbeit/)).toBeVisible({ timeout: 15_000 });
+  await expect(card(/^Offen/)).toHaveCount(0);
+  await expect(page).toHaveURL(/ansicht=tafel/);
+  await expect(page.getByLabel("Suche")).toHaveValue(run);
+  await card(/^In Arbeit/)
+    .getByRole("button", { name: "Erledigt" })
+    .click();
+  await expect(card(/^Erledigt/)).toBeVisible({ timeout: 15_000 });
+  await expect(column(/^Erledigt/)).toContainText("Ältere erledigte in der Liste");
+  await card(/^Erledigt/)
+    .getByRole("button", { name: "Wieder öffnen" })
+    .click();
+  await expect(card(/^Offen/)).toBeVisible({ timeout: 15_000 });
+
+  // Klick auf den Text öffnet die Detailansicht in der Liste, Filter bleiben.
+  await card(/^Offen/)
+    .getByRole("link", { name: text })
+    .click();
+  await expect(page).toHaveURL(/[?&]m=/);
+  await expect(page).not.toHaveURL(/ansicht=tafel/);
+  await expect(page).toHaveURL(/art=obstruction/);
+  await expect(page.getByRole("region", { name: "Meldung (Detail)" })).toContainText(text);
+
+  // Unter Desktop-Breite gibt es keinen Umschalter; der Parameter wird ignoriert.
+  await page.goto(`/meldungen/alle?ansicht=tafel&q=${encodeURIComponent(run)}`);
+  await expect(page.getByRole("region", { name: /^Offen/ })).toBeVisible();
+  await page.setViewportSize({ width: 412, height: 800 });
+  await expect(views).toBeHidden();
+  await expect(page.getByRole("region", { name: /^Offen/ })).toBeHidden();
+  await expect(page.getByRole("navigation", { name: "Status" })).toBeVisible();
+  await expect(page.getByRole("list", { name: "Offene Meldungen" })).toContainText(text);
+  await context.close();
+});

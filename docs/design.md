@@ -51,7 +51,7 @@ Umgesetzt (Stand Dezember 2026):
 | Aktionen zu einem Eintrag | `ActionMenu` (`components/action-menu.tsx`) | Bottom-Sheet | Menü | Menü |
 | Rückfrage, Auswahl | `DialogSheet`, `ConfirmDialog` (`components/dialog-sheet.tsx`) | Bottom-Sheet | Dialog | Dialog |
 
-Seiten mit Tabelle, Raster oder Liste mit Detail setzen `wide` am `Page` (Tablet quer 1024 px reicht dann für 800 px Container). Liste mit Detail nur, wo es ein eigenes Detail gibt (Meldungen); Aushänge zeigen ihren Text schon in der Karte und bekommen deshalb ein Raster. Nur `md:` und `xl:` für Seitenstufen, kein `lg:` (Strukturtest `layout-stufen.test.ts`); E2E: `ansichten.spec.ts` prüft Handy, Tablet hoch, Tablet quer und Desktop.
+Seiten mit Tabelle, Raster oder Liste mit Detail setzen `wide` am `Page` (Tablet quer 1024 px reicht dann für 800 px Container). Liste mit Detail nur, wo es ein eigenes Detail gibt (Meldungen); Aushänge zeigen ihren Text schon in der Karte und bekommen deshalb ein Raster. Nur `md:` und `xl:` für Seitenstufen, kein `lg:` (Strukturtest `layout-stufen.test.ts`); E2E: `ansichten.spec.ts` prüft Handy, Tablet hoch, Tablet quer und Desktop. Die Meldungen haben zusätzlich eine umschaltbare Tafel (Kanban, nur ab `xl:`, Statuswechsel per Knopf, kein Ziehen wegen WCAG 2.5.7); unter `xl` gilt immer die Liste.
 
 Komponenten reagieren per Container-Query (`@container`), nicht per Bildschirmbreite. Keine Weichen nach User-Agent für das Layout. Feste Leisten halten Abstand mit `env(safe-area-inset-*)`.
 
