@@ -48,6 +48,7 @@ const ROLE_CHECKED: Record<
   { permission: Permission; call: (ctx: TenantContext) => Promise<unknown> }
 > = {
   "reports.siteOptions": { permission: "sites.view", call: (c) => reports.siteOptions(t.app, c) },
+  "sites.getSite": { permission: "sites.view", call: (c) => sites.getSite(t.app, c, id()) },
   "reports.reportSiteFilterOptions": {
     permission: "reports.view",
     call: (c) => reports.reportSiteFilterOptions(t.app, c, "open"),
@@ -150,6 +151,9 @@ const OWN_DATA = [
   "reports.createReport",
   "reports.myReports",
   "reports.listSiteReports",
+  "reports.myReminders",
+  "reports.setReminder",
+  "reports.clearReminder",
   "licenseCheck.myCheck",
   "licenseCheck.photoUploadTarget",
   "licenseCheck.recordPhoto",

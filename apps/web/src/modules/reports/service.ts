@@ -3,6 +3,7 @@ import {
   type AppDatabase,
   type ReportKind,
   type ReportStatus,
+  reminders,
   reports,
   sites,
   type TenantContext,
@@ -12,6 +13,7 @@ import {
 import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { withModule } from "@/server/module-guard";
 import { escapeLike, MODULE_ID, type ReportInput, STATUS_TRANSITIONS } from "./domain";
+import { isValidRemindAt, type ReminderPreset, remindAtFor } from "./reminders";
 
 /**
  * Anwendungsfälle der Meldungen. Erste Schicht: `authorize` (Rolle) bzw. Besitz; zweite Schicht:
@@ -266,6 +268,8 @@ export async function setReportStatus(
       .where(and(eq(reports.id, input.reportId), inArray(reports.status, from)))
       .returning({ id: reports.id });
     if (rows.length === 0) return { ok: false, message: "Die Meldung wurde inzwischen geändert." };
+    // Erledigt: die eigene Erinnerung ist überflüssig (fremde löscht der Job beim nächsten Lauf, RLS).
+    if (input.status === "done") await tx.delete(reminders).where(eq(reminders.reportId, input.reportId));
     await writeAudit(tx, {
       action: "update",
       entityType: "report",
@@ -305,4 +309,55 @@ export async function reportPhotoKey(
     }
     return variant === "thumb" ? (row.thumbKey ?? row.key) : row.key;
   });
+}
+
+/**
+ * Eigene Erinnerungen an Meldungen („Erinnere mich in …“): Zeitpunkt je Meldung. Nur eigene Daten
+ * (RLS), kein Audit nötig; es werden keine Inhalte gespeichert oder geloggt.
+ */
+export async function myReminders(
+  db: AppDatabase,
+  ctx: TenantContext,
+  reportIds: readonly string[],
+): Promise<Map<string, Date>> {
+  if (reportIds.length === 0) return new Map();
+  const rows = await withModule(db, ctx, MODULE_ID, (tx) =>
+    tx
+      .select({ reportId: reminders.reportId, remindAt: reminders.remindAt })
+      .from(reminders)
+      .where(and(eq(reminders.userId, ctx.userId), inArray(reminders.reportId, [...reportIds]))),
+  );
+  return new Map(rows.flatMap((r) => (r.reportId ? [[r.reportId, r.remindAt] as const] : [])));
+}
+
+/** Erinnerung setzen (ersetzt eine bestehende) für eine Meldung, die die Person sehen darf. */
+export async function setReminder(
+  db: AppDatabase,
+  ctx: TenantContext,
+  input: { reportId: string; preset: ReminderPreset },
+  now = new Date(),
+): Promise<Result<{ remindAt: Date }>> {
+  const remindAt = remindAtFor(input.preset, now);
+  if (!isValidRemindAt(remindAt, now)) return { ok: false, message: "Dieser Zeitpunkt ist nicht möglich." };
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
+    const [report] = await tx
+      .select({ status: reports.status })
+      .from(reports)
+      .where(eq(reports.id, input.reportId));
+    if (!report) return { ok: false, message: "Die Meldung gibt es nicht mehr." };
+    if (report.status === "done") return { ok: false, message: "Die Meldung ist schon erledigt." };
+    await tx
+      .insert(reminders)
+      .values({ tenantId: ctx.tenantId, userId: ctx.userId, reportId: input.reportId, remindAt })
+      .onConflictDoUpdate({ target: [reminders.userId, reminders.reportId], set: { remindAt } });
+    return { ok: true, data: { remindAt } };
+  });
+}
+
+/** Eigene Erinnerung an die Meldung entfernen. */
+export async function clearReminder(db: AppDatabase, ctx: TenantContext, reportId: string): Promise<Result> {
+  await withModule(db, ctx, MODULE_ID, (tx) =>
+    tx.delete(reminders).where(and(eq(reminders.userId, ctx.userId), eq(reminders.reportId, reportId))),
+  );
+  return { ok: true, data: undefined };
 }

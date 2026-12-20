@@ -6,6 +6,7 @@ import { ListDetail, ListRow } from "@/components/list-detail";
 import { LiveRefresh } from "@/components/live-refresh";
 import { NoAccess, Page } from "@/components/page";
 import { Button, EmptyState, LinkButton, Notice } from "@/components/ui";
+import { ReminderControl } from "@/modules/reports/components/reminder-control";
 import { ReportCard } from "@/modules/reports/components/report-card";
 import { StatusButton } from "@/modules/reports/components/status-button";
 import {
@@ -15,7 +16,13 @@ import {
   MODULE_ID,
   REPORT_KINDS,
 } from "@/modules/reports/domain";
-import { listReports, REPORT_LIST_LIMIT, reportSiteFilterOptions } from "@/modules/reports/service";
+import { formatRemindAt } from "@/modules/reports/reminders";
+import {
+  listReports,
+  myReminders,
+  REPORT_LIST_LIMIT,
+  reportSiteFilterOptions,
+} from "@/modules/reports/service";
 import { db } from "@/server/db";
 import { requireModule } from "@/server/modules";
 import { requireUser } from "@/server/session";
@@ -56,6 +63,12 @@ export default async function AllReportsPage({ searchParams }: { searchParams: P
     listReports(db(), ctx, { status, kind, siteId, q }),
     reportSiteFilterOptions(db(), ctx, status),
   ]);
+  const reminderAt = await myReminders(
+    db(),
+    ctx,
+    list.map((r) => r.id),
+  );
+  const now = new Date();
   const mayManage = can(ctx, "reports.manage");
   const key = signedUrlKey();
   const selected = list.find((r) => r.id === one(params.m)) ?? list[0];
@@ -80,6 +93,12 @@ export default async function AllReportsPage({ searchParams }: { searchParams: P
       reporterName={r.reporterName}
       thumbUrl={r.hasPhoto ? signPath(key, `/api/meldungen/fotos/${r.id}/vorschau`) : null}
     >
+      {r.status !== "done" && (
+        <ReminderControl
+          reportId={r.id}
+          current={reminderAt.has(r.id) ? formatRemindAt(reminderAt.get(r.id) as Date, now) : null}
+        />
+      )}
       {mayManage && <StatusButton reportId={r.id} status={r.status} />}
     </ReportCard>
   );

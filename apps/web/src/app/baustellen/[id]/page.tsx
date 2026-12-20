@@ -6,9 +6,11 @@ import { notFound } from "next/navigation";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
 import { EmptyState, LinkButton, Notice } from "@/components/ui";
+import { ReminderControl } from "@/modules/reports/components/reminder-control";
 import { ReportCard } from "@/modules/reports/components/report-card";
 import { KIND_LABEL, MODULE_ID as REPORTS } from "@/modules/reports/domain";
-import { listSiteReports } from "@/modules/reports/service";
+import { formatRemindAt } from "@/modules/reports/reminders";
+import { listSiteReports, myReminders } from "@/modules/reports/service";
 import { db } from "@/server/db";
 import { tenantModules } from "@/server/modules";
 import { requireUser } from "@/server/session";
@@ -38,6 +40,12 @@ export default async function SitePage({
   const reportsOn = (await tenantModules(ctx)).includes(REPORTS);
   const view = reportsOn && ansicht === "fotos" ? "fotos" : "meldungen";
   const reportList = reportsOn ? await listSiteReports(db(), ctx, id) : [];
+  const reminderAt = await myReminders(
+    db(),
+    ctx,
+    reportList.map((r) => r.id),
+  );
+  const now = new Date();
   const withPhoto = reportList.filter((r) => r.hasPhoto);
   const key = signedUrlKey();
 
@@ -117,7 +125,16 @@ export default async function SitePage({
                     report={r}
                     reporterName={can(ctx, "reports.view") ? r.reporterName : undefined}
                     thumbUrl={r.hasPhoto ? signPath(key, `/api/meldungen/fotos/${r.id}/vorschau`) : null}
-                  />
+                  >
+                    {r.status !== "done" && (
+                      <ReminderControl
+                        reportId={r.id}
+                        current={
+                          reminderAt.has(r.id) ? formatRemindAt(reminderAt.get(r.id) as Date, now) : null
+                        }
+                      />
+                    )}
+                  </ReportCard>
                 ))}
               </ul>
             ))}

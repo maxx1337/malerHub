@@ -20,6 +20,7 @@ export {
 export { PUSH_TOPICS, type PushTopic, pushMutes } from "./push-mutes";
 export { DEFAULT_QUIET_HOURS, pushQuietHours } from "./push-quiet-hours";
 export { pushSubscriptions } from "./push-subscriptions";
+export { reminders } from "./reminders";
 export {
   REPORT_KINDS,
   REPORT_STATUSES,

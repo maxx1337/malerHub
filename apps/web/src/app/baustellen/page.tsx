@@ -1,5 +1,6 @@
 import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
+import Link from "next/link";
 import { DataTable, RowTh, SortTh, Td } from "@/components/data-table";
 import { NoAccess, Page } from "@/components/page";
 import { Notice } from "@/components/ui";

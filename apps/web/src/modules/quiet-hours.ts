@@ -110,6 +110,15 @@ async function settingsOf(tx: TenantTx, ids: readonly string[]) {
 }
 
 /**
+ * Für Jobs: Wer hat gerade Ruhezeit? Nur lesen, nichts vermerken (anders als `holdQuiet`). Für
+ * Erinnerungen: Sie bleiben fällig und kommen nach der Ruhezeit.
+ */
+export async function quietNow(tx: TenantTx, ids: readonly string[], now: Date): Promise<Set<string>> {
+  const settings = await settingsOf(tx, ids);
+  return new Set(ids.filter((id) => isQuietAt(settings.get(id) ?? DEFAULT_QUIET, now)));
+}
+
+/**
  * Für Jobs: Wer gerade Ruhezeit hat, bekommt jetzt keinen Push; vermerkt wird nur „seit wann etwas
  * wartet“ (`held_at`, erster Zeitpunkt bleibt). Gibt die Personen zurück, die jetzt einen Push bekommen.
  */
