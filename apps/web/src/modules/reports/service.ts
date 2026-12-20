@@ -2,15 +2,18 @@ import { authorize, can } from "@malerhub/auth";
 import {
   type AppDatabase,
   type ReportKind,
+  type ReportStatus,
+  reminders,
   reports,
   sites,
   type TenantContext,
   users,
   writeAudit,
 } from "@malerhub/db";
-import { and, desc, eq, sql } from "drizzle-orm";
+import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
 import { withModule } from "@/server/module-guard";
-import { MODULE_ID, type ReportInput } from "./domain";
+import { escapeLike, MODULE_ID, type ReportInput, STATUS_TRANSITIONS } from "./domain";
+import { isValidRemindAt, type ReminderPreset, remindAtFor } from "./reminders";
 
 /**
  * Anwendungsfälle der Meldungen. Erste Schicht: `authorize` (Rolle) bzw. Besitz; zweite Schicht:
@@ -93,13 +96,13 @@ export interface ReportItem {
   id: string;
   kind: ReportKind;
   text: string;
-  status: "open" | "done";
+  status: ReportStatus;
   createdAt: Date;
   doneAt: Date | null;
   /** Antwort des Büros an die meldende Person. */
   reply: string | null;
   hasPhoto: boolean;
-  site: { number: string; name: string } | null;
+  site: { id: string; number: string; name: string } | null;
 }
 
 export type ReportListItem = ReportItem & { reporterName: string | null };
@@ -113,17 +116,22 @@ const itemColumns = {
   doneAt: reports.doneAt,
   reply: reports.reply,
   hasPhoto: sql<boolean>`${reports.photoKey} is not null`,
+  siteId: reports.siteId,
   siteNumber: sites.number,
   siteName: sites.name,
 };
 
-const toItem = <T extends { siteNumber: string | null; siteName: string | null }>({
+const toItem = <T extends { siteId: string | null; siteNumber: string | null; siteName: string | null }>({
+  siteId,
   siteNumber,
   siteName,
   ...rest
 }: T) => ({
   ...rest,
-  site: siteNumber !== null && siteName !== null ? { number: siteNumber, name: siteName } : null,
+  site:
+    siteId !== null && siteNumber !== null && siteName !== null
+      ? { id: siteId, number: siteNumber, name: siteName }
+      : null,
 });
 
 /** Eigene Meldungen (neueste zuerst). */
@@ -140,25 +148,44 @@ export async function myReports(db: AppDatabase, ctx: TenantContext): Promise<Re
   return rows.map(toItem);
 }
 
+export interface ReportFilter {
+  status: ReportStatus;
+  kind?: ReportKind;
+  siteId?: string;
+  /** Freitext: Meldungstext, Baustellennummer oder -name. */
+  q?: string;
+}
+
 /**
- * Alle Meldungen des Betriebs (Büro, Geschäftsführung, Admin), offene oder erledigte.
+ * Alle Meldungen des Betriebs (Büro, Geschäftsführung, Admin) nach Status, Art, Baustelle und Text.
  * Bewusst ohne Auswertung je Person (keine Zählung, kein Filter nach Person).
  * Das Ansehen fremder Meldungen (Text, Namen) wird protokolliert, nur mit Anzahl.
  */
 export async function listReports(
   db: AppDatabase,
   ctx: TenantContext,
-  opts: { status: "open" | "done" },
+  opts: ReportFilter,
 ): Promise<ReportListItem[]> {
   authorize(ctx, "reports.view");
+  const q = opts.q?.trim();
+  const pattern = q ? `%${escapeLike(q)}%` : null;
   const rows = await withModule(db, ctx, MODULE_ID, async (tx) => {
     const rows = await tx
       .select({ ...itemColumns, createdBy: reports.createdBy, reporterName: users.displayName })
       .from(reports)
       .leftJoin(sites, eq(sites.id, reports.siteId))
       .leftJoin(users, eq(users.id, reports.createdBy))
-      .where(eq(reports.status, opts.status))
-      .orderBy(opts.status === "open" ? desc(reports.createdAt) : desc(reports.doneAt))
+      .where(
+        and(
+          eq(reports.status, opts.status),
+          opts.kind ? eq(reports.kind, opts.kind) : undefined,
+          opts.siteId ? eq(reports.siteId, opts.siteId) : undefined,
+          pattern
+            ? or(ilike(reports.text, pattern), ilike(sites.number, pattern), ilike(sites.name, pattern))
+            : undefined,
+        ),
+      )
+      .orderBy(opts.status === "done" ? desc(reports.doneAt) : desc(reports.createdAt))
       .limit(REPORT_LIST_LIMIT);
     const others = rows.filter((r) => r.createdBy !== ctx.userId).length;
     if (others > 0)
@@ -168,29 +195,88 @@ export async function listReports(
   return rows.map(({ createdBy: _, ...row }) => toItem(row));
 }
 
-/** Als erledigt markieren oder wieder öffnen (Admin, Büro). Protokolliert. */
+/** Baustellen mit Meldungen im Status (für die Auswahl im Filter). */
+export async function reportSiteFilterOptions(
+  db: AppDatabase,
+  ctx: TenantContext,
+  status: ReportStatus,
+): Promise<{ id: string; label: string }[]> {
+  authorize(ctx, "reports.view");
+  const rows = await withModule(db, ctx, MODULE_ID, (tx) =>
+    tx
+      .selectDistinct({ id: sites.id, number: sites.number, name: sites.name })
+      .from(reports)
+      .innerJoin(sites, eq(sites.id, reports.siteId))
+      .where(eq(reports.status, status))
+      .orderBy(sites.number)
+      .limit(500),
+  );
+  return rows.map((r) => ({ id: r.id, label: `${r.number} – ${r.name}` }));
+}
+
+/**
+ * Meldungen einer Baustelle (Büro: alle, sonst nur eigene, das begrenzt RLS), offene zuerst.
+ * Fremde Meldungen ansehen wird protokolliert (nur Anzahl).
+ */
+export async function listSiteReports(
+  db: AppDatabase,
+  ctx: TenantContext,
+  siteId: string,
+): Promise<ReportListItem[]> {
+  const rows = await withModule(db, ctx, MODULE_ID, async (tx) => {
+    const rows = await tx
+      .select({ ...itemColumns, createdBy: reports.createdBy, reporterName: users.displayName })
+      .from(reports)
+      .leftJoin(sites, eq(sites.id, reports.siteId))
+      .leftJoin(users, eq(users.id, reports.createdBy))
+      .where(eq(reports.siteId, siteId))
+      .orderBy(sql`(${reports.status} = 'done')`, desc(reports.createdAt))
+      .limit(REPORT_LIST_LIMIT);
+    const others = rows.filter((r) => r.createdBy !== ctx.userId).length;
+    if (others > 0)
+      await writeAudit(tx, { action: "view", entityType: "report", details: { count: others } });
+    return rows;
+  });
+  return rows.map(({ createdBy: _, reporterName, ...row }) => ({
+    ...toItem(row),
+    reporterName: can(ctx, "reports.view") ? reporterName : null,
+  }));
+}
+
+/**
+ * Status ändern (Admin, Büro): offen, in Arbeit, erledigt (mit freiwilliger Antwort), wieder öffnen.
+ * Nur erlaubte Übergänge (`STATUS_TRANSITIONS`); der Ausgangsstatus steht in der WHERE-Bedingung,
+ * so überschreiben sich zwei gleichzeitige Änderungen nicht. Protokolliert.
+ */
 export async function setReportStatus(
   db: AppDatabase,
   ctx: TenantContext,
-  input: { reportId: string; done: boolean; reply?: string | null },
+  input: { reportId: string; status: ReportStatus; reply?: string | null },
 ): Promise<Result> {
   authorize(ctx, "reports.manage");
+  const from = (Object.keys(STATUS_TRANSITIONS) as ReportStatus[]).filter((s) =>
+    STATUS_TRANSITIONS[s].includes(input.status),
+  );
   return withModule(db, ctx, MODULE_ID, async (tx) => {
     const rows = await tx
       .update(reports)
       .set(
-        input.done
+        input.status === "done"
           ? { status: "done", doneAt: sql`now()`, reply: input.reply ?? null, updatedAt: sql`now()` }
-          : { status: "open", doneAt: null, reply: null, updatedAt: sql`now()` },
+          : { status: input.status, doneAt: null, reply: null, updatedAt: sql`now()` },
       )
-      .where(and(eq(reports.id, input.reportId), eq(reports.status, input.done ? "open" : "done")))
+      .where(and(eq(reports.id, input.reportId), inArray(reports.status, from)))
       .returning({ id: reports.id });
     if (rows.length === 0) return { ok: false, message: "Die Meldung wurde inzwischen geändert." };
+    // Erledigt: die eigene Erinnerung ist überflüssig (fremde löscht der Job beim nächsten Lauf, RLS).
+    if (input.status === "done") await tx.delete(reminders).where(eq(reminders.reportId, input.reportId));
     await writeAudit(tx, {
       action: "update",
       entityType: "report",
       entityId: input.reportId,
-      details: { fields: input.done && input.reply ? ["status", "reply"] : ["status"] },
+      details: {
+        fields: input.status === "done" && input.reply ? ["status", "reply"] : ["status"],
+      },
     });
     return { ok: true, data: undefined };
   });
@@ -223,4 +309,55 @@ export async function reportPhotoKey(
     }
     return variant === "thumb" ? (row.thumbKey ?? row.key) : row.key;
   });
+}
+
+/**
+ * Eigene Erinnerungen an Meldungen („Erinnere mich in …“): Zeitpunkt je Meldung. Nur eigene Daten
+ * (RLS), kein Audit nötig; es werden keine Inhalte gespeichert oder geloggt.
+ */
+export async function myReminders(
+  db: AppDatabase,
+  ctx: TenantContext,
+  reportIds: readonly string[],
+): Promise<Map<string, Date>> {
+  if (reportIds.length === 0) return new Map();
+  const rows = await withModule(db, ctx, MODULE_ID, (tx) =>
+    tx
+      .select({ reportId: reminders.reportId, remindAt: reminders.remindAt })
+      .from(reminders)
+      .where(and(eq(reminders.userId, ctx.userId), inArray(reminders.reportId, [...reportIds]))),
+  );
+  return new Map(rows.flatMap((r) => (r.reportId ? [[r.reportId, r.remindAt] as const] : [])));
+}
+
+/** Erinnerung setzen (ersetzt eine bestehende) für eine Meldung, die die Person sehen darf. */
+export async function setReminder(
+  db: AppDatabase,
+  ctx: TenantContext,
+  input: { reportId: string; preset: ReminderPreset },
+  now = new Date(),
+): Promise<Result<{ remindAt: Date }>> {
+  const remindAt = remindAtFor(input.preset, now);
+  if (!isValidRemindAt(remindAt, now)) return { ok: false, message: "Dieser Zeitpunkt ist nicht möglich." };
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
+    const [report] = await tx
+      .select({ status: reports.status })
+      .from(reports)
+      .where(eq(reports.id, input.reportId));
+    if (!report) return { ok: false, message: "Die Meldung gibt es nicht mehr." };
+    if (report.status === "done") return { ok: false, message: "Die Meldung ist schon erledigt." };
+    await tx
+      .insert(reminders)
+      .values({ tenantId: ctx.tenantId, userId: ctx.userId, reportId: input.reportId, remindAt })
+      .onConflictDoUpdate({ target: [reminders.userId, reminders.reportId], set: { remindAt } });
+    return { ok: true, data: { remindAt } };
+  });
+}
+
+/** Eigene Erinnerung an die Meldung entfernen. */
+export async function clearReminder(db: AppDatabase, ctx: TenantContext, reportId: string): Promise<Result> {
+  await withModule(db, ctx, MODULE_ID, (tx) =>
+    tx.delete(reminders).where(and(eq(reminders.userId, ctx.userId), eq(reminders.reportId, reportId))),
+  );
+  return { ok: true, data: undefined };
 }

@@ -4,6 +4,7 @@ import { runAnnouncementsTick } from "@/modules/announcements/jobs";
 import { runLicenseCheckTick } from "@/modules/license-check/jobs";
 import { runQuietRelease } from "@/modules/quiet-release-job";
 import { runReportsTick } from "@/modules/reports/jobs";
+import { runRemindersTick } from "@/modules/reports/reminders-job";
 import { runCleanup } from "./cleanup-job";
 import { jobsDb, newJobQueue, type PgBoss } from "./db";
 import { serverEnv } from "./env";
@@ -25,6 +26,7 @@ export const QUEUES = {
   reports: "reports-tick",
   announcements: "announcements-tick",
   quietRelease: "quiet-hours-release",
+  reminders: "reminders-tick",
 } as const;
 
 const TZ = "Europe/Berlin";
@@ -81,6 +83,9 @@ async function start(): Promise<PgBoss> {
     retryDelay: 60,
   });
   await boss.schedule(QUEUES.quietRelease, "*/15 * * * *", null, { tz: TZ });
+  // Erinnerungen „Erinnere mich in …“: fällige alle 5 min zustellen.
+  await boss.createQueue(QUEUES.reminders, { policy: "singleton", retryLimit: RETRY_LIMIT, retryDelay: 60 });
+  await boss.schedule(QUEUES.reminders, "*/5 * * * *", null, { tz: TZ });
 
   await work(QUEUES.licenseCheck, async () => {
     const summary = await runLicenseCheckTick({
@@ -128,6 +133,14 @@ async function start(): Promise<PgBoss> {
     // Nur Anzahlen, keine Personen oder Inhalte.
     console.info(
       `Jobs: Meldungen – ${summary.tenants} Betrieb(e), ${summary.notified} neu, ${summary.doneNotified} erledigt gemeldet, ${summary.pushed} Push, ${summary.deleted} gelöscht, ${summary.photosDeleted} Foto(s) gelöscht`,
+    );
+  });
+  await work(QUEUES.reminders, async () => {
+    const summary = await runRemindersTick({ jobs: jobsDb(), push: webPushSender() });
+    if (summary.due === 0 && summary.dropped === 0) return;
+    // Nur Anzahlen, keine Personen oder Inhalte.
+    console.info(
+      `Jobs: Erinnerungen – ${summary.tenants} Betrieb(e), ${summary.due} fällig, ${summary.pushed} Push, ${summary.dropped} ohne Push gelöscht`,
     );
   });
   await work(QUEUES.announcements, async () => {

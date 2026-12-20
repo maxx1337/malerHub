@@ -102,6 +102,47 @@ export async function listSites(
   });
 }
 
+export type SiteDetail = SiteListItem & {
+  /** Straße und PLZ sind für die Baustelle verborgen (Wohnadressen von Privatkunden, ADR 0024). */
+  addressHidden: boolean;
+};
+
+/**
+ * Eine Baustelle für die Detailseite. `null` = unbekannt oder kein Zugriff (RLS: Baustelle nur
+ * aktive; Kunde nur Büro, Geschäftsführung, Admin). Kundenname ansehen wird protokolliert.
+ */
+export async function getSite(db: AppDatabase, ctx: TenantContext, id: string): Promise<SiteDetail | null> {
+  authorize(ctx, "sites.view");
+  if (!/^[0-9a-f-]{36}$/i.test(id)) return null;
+  const withAddress = ctx.role !== "worker";
+  return db.withTenant(ctx, async (tx) => {
+    const [row] = await tx
+      .select({
+        id: sites.id,
+        number: sites.number,
+        name: sites.name,
+        street: withAddress ? sites.street : sql<string | null>`null`,
+        postalCode: withAddress ? sites.postalCode : sql<string | null>`null`,
+        city: sites.city,
+        active: sites.active,
+        startDate: sites.startDate,
+        endDate: sites.endDate,
+        customerName: customers.name,
+      })
+      .from(sites)
+      .leftJoin(
+        customers,
+        and(eq(customers.tenantId, sites.tenantId), eq(customers.externalId, sites.customerExternalId)),
+      )
+      .where(eq(sites.id, id));
+    if (!row) return null;
+    if (row.customerName !== null) {
+      await writeAudit(tx, { action: "view", entityType: "customer", details: { count: 1 } });
+    }
+    return { ...row, addressHidden: !withAddress };
+  });
+}
+
 export interface SiteHit {
   id: string;
   number: string;

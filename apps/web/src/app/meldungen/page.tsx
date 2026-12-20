@@ -4,11 +4,13 @@ import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
 import { OfflineSnapshot } from "@/modules/reports/components/offline-snapshot";
 import { PendingReports } from "@/modules/reports/components/pending-reports";
+import { ReminderControl } from "@/modules/reports/components/reminder-control";
 import { ReportCard } from "@/modules/reports/components/report-card";
 import { ReportForm } from "@/modules/reports/components/report-form";
 import { MODULE_ID } from "@/modules/reports/domain";
 import { firstNameOf } from "@/modules/reports/offline-store";
-import { myReports, siteOptions } from "@/modules/reports/service";
+import { formatRemindAt } from "@/modules/reports/reminders";
+import { myReminders, myReports, siteOptions } from "@/modules/reports/service";
 import { db } from "@/server/db";
 import { requireModule } from "@/server/modules";
 import { requireUser } from "@/server/session";
@@ -21,6 +23,12 @@ export default async function ReportsPage() {
   const { ctx, displayName } = await requireUser();
   await requireModule(ctx, MODULE_ID);
   const [sites, mine] = await Promise.all([siteOptions(db(), ctx), myReports(db(), ctx)]);
+  const reminderAt = await myReminders(
+    db(),
+    ctx,
+    mine.map((r) => r.id),
+  );
+  const now = new Date();
   const key = signedUrlKey();
 
   return (
@@ -49,7 +57,14 @@ export default async function ReportsPage() {
                 key={r.id}
                 report={r}
                 thumbUrl={r.hasPhoto ? signPath(key, `/api/meldungen/fotos/${r.id}/vorschau`) : null}
-              />
+              >
+                {r.status !== "done" && (
+                  <ReminderControl
+                    reportId={r.id}
+                    current={reminderAt.has(r.id) ? formatRemindAt(reminderAt.get(r.id) as Date, now) : null}
+                  />
+                )}
+              </ReportCard>
             ))}
           </ul>
         )}

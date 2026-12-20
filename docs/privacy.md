@@ -51,6 +51,8 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - Fotos und Vorschaubilder nur über signierte URLs (120 s) mit Anmeldung; Ansehen fremder Meldungsfotos wird protokolliert (nur ID). Listen laden das Vorschaubild, die Detailansicht das Original.
 - Push an Admin/Büro nur mit Anzahl, ohne Inhalt und ohne Namen.
 - Beim Erledigen kann das Büro eine freiwillige Antwort (max. 500 Zeichen) an die meldende Person schreiben; sie sieht sie nur in der App, gelöscht wird sie mit der Meldung (oder beim Wieder öffnen). Die meldende Person bekommt einen Push „Das Büro hat Ihre Meldung erledigt.“ ohne Inhalt, ohne Antworttext und ohne Namen.
+- **Erinnerungen („Erinnere mich in …“):** Tabelle `reminders` speichert nur Person, Meldung und Zeitpunkt (keine Inhalte). Nur die Person selbst sieht und ändert ihre Erinnerungen (RLS); höchstens 30 Tage in die Zukunft. **Löschfrist:** mit dem Zustellen (Push „Erinnerung“ ohne Meldungstext und ohne Namen, nur Baustellennummer), beim Erledigen der Meldung, beim Entfernen, sowie mit Meldung oder Person (cascade).
+- Status „In Arbeit“ ist ein Zustand der Meldung ohne Personenbezug (wer es gesetzt hat, steht nur im Audit-Log).
 - **Löschfrist:** erledigte Meldungen 90 Tage nach dem Erledigen samt Foto und Vorschaubild (Job, auch bei gesperrtem Betrieb oder ausgeschaltetem Modul). Wird die meldende Person gelöscht, bleibt die Meldung ohne Personenbezug.
 
 ### Offline-Erfassung

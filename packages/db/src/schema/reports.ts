@@ -15,7 +15,17 @@ import { users } from "./users";
 const viewer = permitted("reports.view", "admin", "office", "management");
 const manager = permitted("reports.manage", "admin", "office");
 
-export const REPORT_KINDS = ["defect", "damage", "material", "other"] as const;
+export const REPORT_KINDS = [
+  "material",
+  "defect",
+  "damage",
+  "concern",
+  "obstruction",
+  "extra",
+  "other",
+] as const;
+export const REPORT_STATUSES = ["open", "in_progress", "done"] as const;
+export type ReportStatus = (typeof REPORT_STATUSES)[number];
 export type ReportKind = (typeof REPORT_KINDS)[number];
 
 export const reports = pgTable(
@@ -34,9 +44,7 @@ export const reports = pgTable(
      * bleibt die Meldung ohne Personenbezug stehen.
      */
     createdBy: uuid("created_by").references(() => users.id, { onDelete: "set null" }),
-    status: text("status", { enum: ["open", "done"] })
-      .notNull()
-      .default("open"),
+    status: text("status", { enum: REPORT_STATUSES }).notNull().default("open"),
     /** Speicherschlüssel des Fotos (optional, höchstens eins). */
     photoKey: text("photo_key").unique(),
     photoByteSize: integer("photo_byte_size"),

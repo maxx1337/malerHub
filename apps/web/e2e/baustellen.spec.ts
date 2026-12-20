@@ -1,5 +1,5 @@
 import { expect, test } from "@playwright/test";
-import { signInWithInvite } from "./helpers";
+import { signInWithSession } from "./helpers";
 
 test("Baustelle sieht aktive Baustellen ohne Kunden, Büro sucht mit Kunden und Abgeschlossenen", async ({
   browser,
@@ -7,7 +7,7 @@ test("Baustelle sieht aktive Baustellen ohne Kunden, Büro sucht mit Kunden und 
 }) => {
   const worker = await browser.newContext();
   const workerPage = await worker.newPage();
-  await signInWithInvite(worker, workerPage, "aworker1@example.test", baseURL ?? "");
+  await signInWithSession(worker, workerPage, "aworker1@example.test", baseURL ?? "");
   await workerPage
     .getByRole("navigation", { name: "Hauptnavigation" })
     .getByRole("link", { name: "Baustellen" })
@@ -24,7 +24,7 @@ test("Baustelle sieht aktive Baustellen ohne Kunden, Büro sucht mit Kunden und 
 
   const office = await browser.newContext();
   const page = await office.newPage();
-  await signInWithInvite(office, page, "aoffice@example.test", baseURL ?? "");
+  await signInWithSession(office, page, "aoffice@example.test", baseURL ?? "");
   await page.goto("/baustellen");
   await page.getByLabel("Suchen (Nummer, Name, Ort, Straße)").fill("beispielhausen");
   await page.getByRole("button", { name: "Suchen" }).click();
@@ -40,4 +40,34 @@ test("Baustelle sieht aktive Baustellen ohne Kunden, Büro sucht mit Kunden und 
   await expect(list.getByRole("listitem")).toHaveCount(3);
   await expect(list.getByRole("listitem").last()).toContainText("Abgeschlossen");
   await office.close();
+});
+
+test("Baustellenseite: Reiter Meldungen und Fotos, Navigation nur mit sichtbarer Adresse", async ({
+  browser,
+  baseURL,
+}) => {
+  const office = await browser.newContext();
+  const page = await office.newPage();
+  await signInWithSession(office, page, "aoffice@example.test", baseURL ?? "");
+  await page.goto("/baustellen");
+  await page.getByRole("link", { name: "Treppenhaus streichen" }).first().click();
+  await expect(page.getByRole("heading", { name: /Treppenhaus streichen/ })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Navigation starten" })).toHaveAttribute(
+    "href",
+    /google\.com\/maps\/dir\/\?api=1&destination=/,
+  );
+  await expect(page.getByRole("link", { name: "Meldung zu dieser Baustelle" })).toBeVisible();
+  await page.getByRole("link", { name: /^Fotos \(/ }).click();
+  await expect(page).toHaveURL(/ansicht=fotos/);
+  await office.close();
+
+  // Baustelle: nur Ort, keine Straße, daher keine Navigation.
+  const worker = await browser.newContext();
+  const workerPage = await worker.newPage();
+  await signInWithSession(worker, workerPage, "aworker1@example.test", baseURL ?? "");
+  await workerPage.goto("/baustellen");
+  await workerPage.getByRole("link", { name: "Treppenhaus streichen" }).first().click();
+  await expect(workerPage.getByRole("link", { name: "Navigation starten" })).toHaveCount(0);
+  await expect(workerPage.getByText("bekommen Sie vom Büro")).toBeVisible();
+  await worker.close();
 });

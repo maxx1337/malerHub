@@ -1,5 +1,6 @@
 import Link from "next/link";
-import { formatDateTime, KIND_LABEL } from "../domain";
+import { Notice } from "@/components/ui";
+import { formatDateTime, KIND_LABEL, NOTICE_HINT, STATUS_LABEL } from "../domain";
 import type { ReportItem } from "../service";
 
 /**
@@ -24,7 +25,7 @@ export function ReportCard({
   return (
     <li
       id={anchorId}
-      className={`flex scroll-mt-4 flex-col gap-2 rounded-xl border-2 p-4 ${report.status === "open" ? "border-line" : "border-line bg-surface-2"}`}
+      className={`flex scroll-mt-4 flex-col gap-2 rounded-xl border-2 p-4 ${report.status === "done" ? "border-line bg-surface-2" : "border-line"}`}
     >
       <p className="flex flex-wrap items-center justify-between gap-2">
         <span className="rounded-lg bg-accent-subtle px-2 py-1 text-base font-semibold text-fg">
@@ -33,8 +34,17 @@ export function ReportCard({
         <span className="text-base text-muted">{formatDateTime(report.createdAt)}</span>
       </p>
       <p className="text-base font-semibold text-muted">
-        {report.site ? `Baustelle ${report.site.number} – ${report.site.name}` : "Ohne Baustelle"}
+        {report.site ? (
+          <Link href={`/baustellen/${report.site.id}`} className="underline">
+            Baustelle {report.site.number} – {report.site.name}
+          </Link>
+        ) : (
+          "Ohne Baustelle"
+        )}
       </p>
+      {reporterName !== undefined && report.status !== "done" && NOTICE_HINT[report.kind] && (
+        <Notice tone="warning">{NOTICE_HINT[report.kind]}</Notice>
+      )}
       <p className="whitespace-pre-line text-lg">{report.text}</p>
       {reporterName !== undefined && (
         <p className="text-base text-muted">Gemeldet von: {reporterName ?? "(gelöscht)"}</p>
@@ -56,9 +66,9 @@ export function ReportCard({
         </Link>
       )}
       <p className="text-base font-semibold">
-        {report.status === "open"
-          ? "Offen"
-          : `Erledigt${report.doneAt ? ` am ${formatDateTime(report.doneAt)}` : ""}`}
+        {report.status === "done" && report.doneAt
+          ? `${STATUS_LABEL.done} am ${formatDateTime(report.doneAt)}`
+          : STATUS_LABEL[report.status]}
       </p>
       {report.reply && (
         <div className="rounded-xl border-2 border-line-strong bg-surface p-3">

@@ -105,7 +105,7 @@ describe("Wirkung", () => {
     const after = await sessionContext("aWorker1");
     const open = await listReports(t.app, after, { status: "open" });
     expect(open.map((r) => r.text)).toContain("Farbe fehlt");
-    expect((await setReportStatus(t.app, after, { reportId: report.id, done: true })).ok).toBe(true);
+    expect((await setReportStatus(t.app, after, { reportId: report.id, status: "done" })).ok).toBe(true);
 
     // Andere Baustelle ohne Freischaltung: weiter nur eigene.
     await expect(listReports(t.app, await sessionContext("aWorker2"), { status: "open" })).rejects.toThrow(

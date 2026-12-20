@@ -48,13 +48,18 @@ const ROLE_CHECKED: Record<
   { permission: Permission; call: (ctx: TenantContext) => Promise<unknown> }
 > = {
   "reports.siteOptions": { permission: "sites.view", call: (c) => reports.siteOptions(t.app, c) },
+  "sites.getSite": { permission: "sites.view", call: (c) => sites.getSite(t.app, c, id()) },
+  "reports.reportSiteFilterOptions": {
+    permission: "reports.view",
+    call: (c) => reports.reportSiteFilterOptions(t.app, c, "open"),
+  },
   "reports.listReports": {
     permission: "reports.view",
     call: (c) => reports.listReports(t.app, c, { status: "open" }),
   },
   "reports.setReportStatus": {
     permission: "reports.manage",
-    call: (c) => reports.setReportStatus(t.app, c, { reportId: id(), done: true }),
+    call: (c) => reports.setReportStatus(t.app, c, { reportId: id(), status: "done" }),
   },
   "licenseCheck.overview": { permission: "license.view", call: (c) => licenseCheck.overview(t.app, c) },
   "licenseCheck.exportOverview": {
@@ -145,6 +150,10 @@ const OWN_DATA = [
   "reports.isDuplicate",
   "reports.createReport",
   "reports.myReports",
+  "reports.listSiteReports",
+  "reports.myReminders",
+  "reports.setReminder",
+  "reports.clearReminder",
   "licenseCheck.myCheck",
   "licenseCheck.photoUploadTarget",
   "licenseCheck.recordPhoto",

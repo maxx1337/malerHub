@@ -164,20 +164,22 @@ describe("Ansehen und erledigen", () => {
     const [report] = await listReports(t.app, ctx("aOffice"), { status: "open" });
     if (!report) throw new Error("keine Meldung");
     await expect(
-      setReportStatus(t.app, ctx("aManagement"), { reportId: report.id, done: true }),
+      setReportStatus(t.app, ctx("aManagement"), { reportId: report.id, status: "done" }),
     ).rejects.toThrow(ForbiddenError);
 
-    expect(await setReportStatus(t.app, ctx("aOffice"), { reportId: report.id, done: true })).toEqual({
+    expect(await setReportStatus(t.app, ctx("aOffice"), { reportId: report.id, status: "done" })).toEqual({
       ok: true,
       data: undefined,
     });
     // Doppelt erledigen (z. B. zwei Personen gleichzeitig) meldet einen Hinweis.
-    expect((await setReportStatus(t.app, ctx("aAdmin"), { reportId: report.id, done: true })).ok).toBe(false);
+    expect((await setReportStatus(t.app, ctx("aAdmin"), { reportId: report.id, status: "done" })).ok).toBe(
+      false,
+    );
     const done = await listReports(t.app, ctx("aOffice"), { status: "done" });
     expect(done.map((r) => r.id)).toEqual([report.id]);
     expect(done[0]?.doneAt).toBeInstanceOf(Date);
 
-    expect((await setReportStatus(t.app, ctx("aOffice"), { reportId: report.id, done: false })).ok).toBe(
+    expect((await setReportStatus(t.app, ctx("aOffice"), { reportId: report.id, status: "open" })).ok).toBe(
       true,
     );
     expect(await listReports(t.app, ctx("aOffice"), { status: "done" })).toEqual([]);
@@ -258,7 +260,7 @@ describe("Job", () => {
     await runReportsTick({ jobs: t.jobs, storage, push: null }); // Büro über neue informiert (ohne Push)
 
     const done = (id: string, reply?: string) =>
-      setReportStatus(t.app, ctx("aOffice"), { reportId: id, done: true, reply });
+      setReportStatus(t.app, ctx("aOffice"), { reportId: id, status: "done", reply });
     expect(await done(first.data.id, "Kommt morgen mit der Lieferung")).toEqual({
       ok: true,
       data: undefined,
@@ -277,7 +279,7 @@ describe("Job", () => {
     expect(mine.find((r) => r.id === second.data.id)?.reply).toBeNull();
     // Kein zweites Mal; nach Wieder öffnen und Erledigen wieder, Antwort dabei neu.
     expect((await runReportsTick({ jobs: t.jobs, storage, push })).doneNotified).toBe(0);
-    await setReportStatus(t.app, ctx("aOffice"), { reportId: first.data.id, done: false });
+    await setReportStatus(t.app, ctx("aOffice"), { reportId: first.data.id, status: "open" });
     expect((await myReports(t.app, ctx("aWorker1"))).find((r) => r.id === first.data.id)?.reply).toBeNull();
     await done(first.data.id);
     expect((await runReportsTick({ jobs: t.jobs, storage, push })).doneNotified).toBe(1);
