@@ -4,7 +4,8 @@ import { signInWithInvite } from "./helpers";
 /**
  * Kompletter Ablauf der Führerscheinkontrolle auf dem Android-Viewport:
  * Büro trägt Fahrer ein → Fahrer fotografiert (Kamera, ohne Netz, Outbox) → Büro prüft →
- * Fotos sind gelöscht → PDF-Nachweis. Nur erfundene Seed-Personen.
+ * Fotos sind gelöscht → PDF-Nachweis. Dazu: eigener Stand des Büros oben, Grund am Namen (Issue #88).
+ * Nur erfundene Seed-Personen.
  */
 async function newPhone(browser: Browser, baseURL: string, email: string): Promise<Page> {
   const context = await browser.newContext({ ...devices["Pixel 7"], baseURL });
@@ -35,8 +36,20 @@ test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, 
   await expect(office.getByRole("heading", { name: "Fahrer", exact: true })).toBeVisible();
   await office.getByRole("link", { name: "Fahrer eintragen und Einstellungen" }).click();
   await office.getByLabel("Person").selectOption({ label: "Willi Werker" });
+  await office.getByRole("checkbox", { name: "BE", exact: true }).check();
   await office.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(office.getByText("Gespeichert. Die Person bekommt die Aufgabe in der App.")).toBeVisible();
+
+  // Das Büro fährt selbst: eigener Stand steht oben, ohne Scrollen sichtbar (Issue #88).
+  await office.getByLabel("Person").selectOption({ label: "Bea Büro" });
+  await office.getByRole("button", { name: "Speichern", exact: true }).click();
+  await expect(office.getByRole("listitem").filter({ hasText: "Bea Büro" })).toBeVisible();
+  await office.goto("/fuehrerschein");
+  const mine = office.getByRole("region", { name: "Mein Führerschein", exact: true });
+  await expect(mine).toContainText("Offen");
+  await expect(mine).toBeInViewport();
+  await mine.getByRole("link", { name: "Jetzt fotografieren" }).click();
+  await expect(office.getByRole("heading", { name: "Mein Führerschein fotografieren" })).toBeInViewport();
 
   // 2. Fahrer fotografiert Vorder- und Rückseite – die Rückseite ohne Netz.
   const worker = await newPhone(browser, base, "aworker1@example.test");
@@ -89,9 +102,13 @@ test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, 
   expect((await worker.request.get(photoUrl)).status()).toBe(403);
 
   await office.getByLabel("Gültig bis").fill("2034-05-31");
+  // Im Führerschein fehlt BE: nach der Prüfung steht der Grund direkt am Namen.
+  await office.getByRole("checkbox", { name: "BE", exact: true }).uncheck();
   await office.getByRole("button", { name: "Bestätigen und Fotos löschen" }).click();
   await expect(office.getByText("Geprüft. Die Fotos wurden gelöscht.")).toBeVisible();
-  await expect(office.getByRole("listitem").filter({ hasText: "Willi Werker" })).toContainText("Geprüft");
+  const checked = office.getByRole("listitem").filter({ hasText: "Willi Werker" });
+  await expect(checked).toContainText("Geprüft");
+  await expect(checked).toContainText("Klasse BE fehlt");
 
   // 4. Fotos sind gelöscht: dieselbe (noch gültige) URL liefert nichts mehr.
   expect((await office.request.get(photoUrl)).status()).toBe(404);
@@ -105,4 +122,13 @@ test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, 
   // 6. Fahrer: erledigt
   await worker.reload();
   await expect(worker.getByText("Alles erledigt.")).toBeVisible();
+
+  // 7. Büro wieder austragen: kein eigener Stand mehr oben.
+  await office.goto("/fuehrerschein/fahrer");
+  const bea = office.getByRole("listitem").filter({ hasText: "Bea Büro" });
+  await bea.getByRole("button", { name: "Darf nicht mehr fahren" }).click();
+  await bea.getByRole("button", { name: "Ja, austragen" }).click();
+  await office.goto("/fuehrerschein");
+  await expect(office.getByRole("heading", { name: "Fahrer", exact: true })).toBeVisible();
+  await expect(office.getByRole("region", { name: "Mein Führerschein", exact: true })).toHaveCount(0);
 });
