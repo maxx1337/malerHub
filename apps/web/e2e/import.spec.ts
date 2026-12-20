@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { operatorImportKey } from "./helpers";
 
 const url = "/api/import/winworker/v1";

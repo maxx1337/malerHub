@@ -1,4 +1,4 @@
-import { _android, type AndroidDevice, expect, test } from "@playwright/test";
+import { _android, type AndroidDevice, expect, test } from "./fixtures";
 import { signInWithSession, waitForOfflineData } from "./helpers";
 
 /**

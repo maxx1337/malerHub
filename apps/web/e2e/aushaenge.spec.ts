@@ -1,15 +1,15 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { signInWithSession } from "./helpers";
 
 test("Aushänge: Büro schreibt, Baustelle sieht ihn unter Heute als neu, Büro ändert und löscht", async ({
-  browser,
+  newContext,
   baseURL,
 }) => {
   const base = baseURL ?? "";
   const run = Date.now().toString(36);
   const title = `Betriebsurlaub ${run}`;
 
-  const officeContext = await browser.newContext();
+  const officeContext = await newContext();
   const office = await officeContext.newPage();
   await signInWithSession(officeContext, office, "aoffice@example.test", base);
   await office.goto(`${base}/aushaenge`);
@@ -25,7 +25,7 @@ test("Aushänge: Büro schreibt, Baustelle sieht ihn unter Heute als neu, Büro 
   await expect(list.getByRole("article", { name: title })).not.toContainText("Neu");
 
   // Baustelle: Aufgabe unter „Heute“, führt zur Liste, danach nicht mehr neu.
-  const workerContext = await browser.newContext();
+  const workerContext = await newContext();
   const worker = await workerContext.newPage();
   await signInWithSession(workerContext, worker, "aworker1@example.test", base);
   const task = worker.getByRole("list", { name: "Heute" }).getByRole("link", { name: /neuer Aushang/ });

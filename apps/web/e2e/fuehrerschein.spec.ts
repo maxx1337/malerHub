@@ -1,4 +1,4 @@
-import { type Browser, devices, expect, type Page, test } from "@playwright/test";
+import { devices, expect, type NewContext, type Page, test } from "./fixtures";
 import { signInWithInvite } from "./helpers";
 
 /**
@@ -7,8 +7,8 @@ import { signInWithInvite } from "./helpers";
  * Fotos sind gelöscht → PDF-Nachweis. Dazu: eigener Stand des Büros oben, Grund am Namen (Issue #88).
  * Nur erfundene Seed-Personen.
  */
-async function newPhone(browser: Browser, baseURL: string, email: string): Promise<Page> {
-  const context = await browser.newContext({ ...devices["Pixel 7"], baseURL });
+async function newPhone(newContext: NewContext, baseURL: string, email: string): Promise<Page> {
+  const context = await newContext({ ...devices["Pixel 7"], baseURL });
   await context.grantPermissions(["camera"]);
   const page = await context.newPage();
   await signInWithInvite(context, page, email, baseURL);
@@ -23,14 +23,14 @@ async function takePhoto(page: Page, side: "Vorderseite" | "Rückseite") {
 }
 
 test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, Fotos gelöscht, Nachweis", async ({
-  browser,
+  newContext,
   baseURL,
 }) => {
   test.setTimeout(180_000);
   const base = baseURL ?? "";
 
   // 1. Büro trägt eine Person als Fahrer ein.
-  const office = await newPhone(browser, base, "aoffice@example.test");
+  const office = await newPhone(newContext, base, "aoffice@example.test");
   await office.getByRole("link", { name: "Führerscheinkontrolle" }).click();
   // Büro sieht sofort die Fahrerliste (noch leer) und den Weg zum Eintragen.
   await expect(office.getByRole("heading", { name: "Fahrer", exact: true })).toBeVisible();
@@ -52,7 +52,7 @@ test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, 
   await expect(office.getByRole("heading", { name: "Mein Führerschein fotografieren" })).toBeInViewport();
 
   // 2. Fahrer fotografiert Vorder- und Rückseite – die Rückseite ohne Netz.
-  const worker = await newPhone(browser, base, "aworker1@example.test");
+  const worker = await newPhone(newContext, base, "aworker1@example.test");
   await worker.getByRole("link", { name: "Führerscheinkontrolle" }).click();
   await expect(worker.locator('input[type="file"]')).toHaveCount(0); // keine Galerie
   await takePhoto(worker, "Vorderseite");

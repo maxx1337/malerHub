@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 
 test("ohne Anmeldung führt die Startseite zur Anmeldung", async ({ page }) => {
   await page.goto("/");

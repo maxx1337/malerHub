@@ -1,12 +1,12 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { signInWithSession } from "./helpers";
 
 test("Suche: Strg+K öffnet die Suche, Treffer führen zur Baustelle; Baustelle findet keine abgeschlossenen", async ({
-  browser,
+  newContext,
   baseURL,
 }) => {
   const base = baseURL ?? "";
-  const context = await browser.newContext();
+  const context = await newContext();
   const page = await context.newPage();
   await signInWithSession(context, page, "aoffice@example.test", base);
 
@@ -36,7 +36,7 @@ test("Suche: Strg+K öffnet die Suche, Treffer führen zur Baustelle; Baustelle 
   await expect(page.getByRole("list", { name: "Baustellen" })).toContainText("Treppenhaus streichen");
 
   // Baustelle: über „Mehr“ erreichbar, nur aktive Baustellen.
-  const workerContext = await browser.newContext();
+  const workerContext = await newContext();
   const worker = await workerContext.newPage();
   await signInWithSession(workerContext, worker, "aworker2@example.test", base);
   await worker

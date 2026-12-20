@@ -1,18 +1,18 @@
 import { readFile } from "node:fs/promises";
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { signInWithSession } from "./helpers";
 
 test("Mein Konto: Darstellung wählen, eigene Daten sehen, andere Geräte abmelden", async ({
-  browser,
+  newContext,
   baseURL,
 }) => {
   const base = baseURL ?? "";
   // Zweites Gerät derselben Person.
-  const otherContext = await browser.newContext();
+  const otherContext = await newContext();
   const otherPage = await otherContext.newPage();
   await signInWithSession(otherContext, otherPage, "aworker2@example.test", base);
 
-  const context = await browser.newContext({ colorScheme: "light" });
+  const context = await newContext({ colorScheme: "light" });
   const page = await context.newPage();
   await signInWithSession(context, page, "aworker2@example.test", base);
   await page

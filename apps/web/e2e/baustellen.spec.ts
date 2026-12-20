@@ -1,11 +1,11 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { signInWithSession } from "./helpers";
 
 test("Baustelle sieht aktive Baustellen ohne Kunden, Büro sucht mit Kunden und Abgeschlossenen", async ({
-  browser,
+  newContext,
   baseURL,
 }) => {
-  const worker = await browser.newContext();
+  const worker = await newContext();
   const workerPage = await worker.newPage();
   await signInWithSession(worker, workerPage, "aworker1@example.test", baseURL ?? "");
   await workerPage
@@ -22,7 +22,7 @@ test("Baustelle sieht aktive Baustellen ohne Kunden, Büro sucht mit Kunden und 
   await expect(workerPage.getByLabel("Auch abgeschlossene zeigen")).toHaveCount(0);
   await worker.close();
 
-  const office = await browser.newContext();
+  const office = await newContext();
   const page = await office.newPage();
   await signInWithSession(office, page, "aoffice@example.test", baseURL ?? "");
   await page.goto("/baustellen");
@@ -43,10 +43,10 @@ test("Baustelle sieht aktive Baustellen ohne Kunden, Büro sucht mit Kunden und 
 });
 
 test("Baustellenseite: Reiter Meldungen und Fotos, Navigation nur mit sichtbarer Adresse", async ({
-  browser,
+  newContext,
   baseURL,
 }) => {
-  const office = await browser.newContext();
+  const office = await newContext();
   const page = await office.newPage();
   await signInWithSession(office, page, "aoffice@example.test", baseURL ?? "");
   await page.goto("/baustellen");
@@ -62,7 +62,7 @@ test("Baustellenseite: Reiter Meldungen und Fotos, Navigation nur mit sichtbarer
   await office.close();
 
   // Baustelle: nur Ort, keine Straße, daher keine Navigation.
-  const worker = await browser.newContext();
+  const worker = await newContext();
   const workerPage = await worker.newPage();
   await signInWithSession(worker, workerPage, "aworker1@example.test", baseURL ?? "");
   await workerPage.goto("/baustellen");
