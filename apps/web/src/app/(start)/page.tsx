@@ -1,13 +1,19 @@
+import { can } from "@malerhub/auth";
 import { NavLink } from "@/app/nav-link";
 import { SignOutButton } from "@/app/sign-out-button";
 import { InstallBanner } from "@/components/install-guide";
 import { LiveRefresh } from "@/components/live-refresh";
+import { TodaySites } from "@/components/my-assignments";
 import { Page } from "@/components/page";
 import { TodayList } from "@/components/today-list";
 import { LinkButton } from "@/components/ui";
+import { OfflineSnapshot } from "@/modules/reports/components/offline-snapshot";
 import { MODULE_ID as REPORTS_MODULE } from "@/modules/reports/domain";
+import { firstNameOf } from "@/modules/reports/offline-store";
+import { siteOptions } from "@/modules/reports/service";
 import { db } from "@/server/db";
 import { tenantModules } from "@/server/modules";
+import { loadMyWeek } from "@/server/my-sites";
 import { navItems } from "@/server/nav";
 import { requireUser } from "@/server/session";
 import { todayTasks } from "@/server/today";
@@ -26,7 +32,13 @@ const dayFormat = new Intl.DateTimeFormat("de-DE", {
 export default async function Home() {
   const { ctx, displayName } = await requireUser();
   const [items, modules] = await Promise.all([navItems(ctx), tenantModules(ctx)]);
-  const tasks = await todayTasks(db(), ctx, modules);
+  const reportsOn = modules.includes(REPORTS_MODULE);
+  const [tasks, week, siteList] = await Promise.all([
+    todayTasks(db(), ctx, modules),
+    loadMyWeek(db(), ctx, 1),
+    // Damit „Meldung“ bei der Baustelle auch auf einem frisch eingerichteten Handy ohne Netz geht (ADR 0026).
+    reportsOn && can(ctx, "sites.view") ? siteOptions(db(), ctx) : null,
+  ]);
   return (
     <Page title="Heute">
       <LiveRefresh topics={["reports", "license-check"]} />
@@ -35,6 +47,10 @@ export default async function Home() {
         <span className="text-muted">{dayFormat.format(new Date())}</span>
       </p>
       <InstallBanner />
+      {siteList && (
+        <OfflineSnapshot ownerId={ctx.userId} firstName={firstNameOf(displayName)} sites={siteList} />
+      )}
+      <TodaySites week={week} reportsOn={reportsOn} />
       <TodayList tasks={tasks} />
       {modules.includes(REPORTS_MODULE) && (
         <LinkButton href="/meldungen" variant="secondary" className="md:w-auto md:self-start">

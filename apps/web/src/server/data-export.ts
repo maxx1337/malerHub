@@ -1,5 +1,6 @@
 import {
   type AppDatabase,
+  employeeLinks,
   licenseCheckPhotos,
   licenseChecks,
   licenseDrivers,
@@ -7,6 +8,7 @@ import {
   pushQuietHours,
   pushSubscriptions,
   reports,
+  siteAssignments,
   sites,
   type TenantContext,
   userPermissions,
@@ -30,7 +32,8 @@ const day = (d: Date | null) => d?.toISOString() ?? null;
  * MalerHub zur angemeldeten Person selbst gespeichert hat, als JSON. Nur eigene Zeilen, auch wenn
  * die Rolle per RLS mehr sehen dürfte. Nicht enthalten: Zeitpunkte von Anmeldungen (die App darf sie
  * nicht lesen), Fotos (nur Anzahl, Fotos sieht die Person in der App), das Audit-Log (vollständige
- * Auskunft über den Betrieb). Der Download wird protokolliert (ohne Inhalte).
+ * Auskunft über den Betrieb). Enthalten sind auch die Zuordnung zu einem WinWorker-Mitarbeiter und die
+ * eigene Einteilung auf Baustellen. Der Download wird protokolliert (ohne Inhalte).
  */
 export async function myDataExport(db: AppDatabase, ctx: TenantContext, sessionId: string, now = new Date()) {
   const account = await myAccount(db, ctx, sessionId);
@@ -96,6 +99,30 @@ export async function myDataExport(db: AppDatabase, ctx: TenantContext, sessionI
       .select({ permission: userPermissions.permission })
       .from(userPermissions)
       .where(eq(userPermissions.userId, ctx.userId));
+    // WinWorker-Zuordnung und eigene Einteilung (Zeitfenster aus dem letzten Abgleich, ADR 0032).
+    const [link] = await tx
+      .select({ employeeExternalId: employeeLinks.employeeExternalId, createdAt: employeeLinks.createdAt })
+      .from(employeeLinks)
+      .where(eq(employeeLinks.userId, ctx.userId));
+    const assignments = link
+      ? await tx
+          .select({
+            startDate: siteAssignments.startDate,
+            endDate: siteAssignments.endDate,
+            siteNumber: sites.number,
+            siteName: sites.name,
+          })
+          .from(siteAssignments)
+          .leftJoin(
+            sites,
+            and(
+              eq(sites.tenantId, siteAssignments.tenantId),
+              eq(sites.externalId, siteAssignments.siteExternalId),
+            ),
+          )
+          .where(eq(siteAssignments.employeeExternalId, link.employeeExternalId))
+          .orderBy(asc(siteAssignments.startDate), asc(siteAssignments.siteExternalId))
+      : [];
     await writeAudit(tx, { action: "export", entityType: "user", entityId: ctx.userId });
 
     return {
@@ -144,6 +171,17 @@ export async function myDataExport(db: AppDatabase, ctx: TenantContext, sessionI
               gueltigBis: c.licenseExpiresOn,
               abgelehntAm: day(c.rejectedAt),
               ablehnungsgrund: c.rejectionReason,
+            })),
+          }
+        : null,
+      winworker: link
+        ? {
+            mitarbeiterSchluessel: link.employeeExternalId,
+            zugeordnetSeit: day(link.createdAt),
+            einteilung: assignments.map((a) => ({
+              baustelle: a.siteNumber ? `${a.siteNumber} – ${a.siteName}` : null,
+              von: a.startDate,
+              bis: a.endDate,
             })),
           }
         : null,

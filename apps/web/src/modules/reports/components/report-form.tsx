@@ -56,12 +56,18 @@ export function ReportForm({
 
   const photoUrl = usePreviewUrl(photo);
 
-  // Baustellenseite: `?baustelle=<id>` wählt die Baustelle vor. Clientseitig gelesen, weil die Seite
-  // offline ohne Serverdaten aus dem Cache kommt (ADR 0026).
+  // Baustellenseite: `?baustelle=<id>` wählt die Baustelle vor, `art` und `text` füllen Art und Text vor
+  // (z. B. „Material fehlt“ aus der Materialliste). Clientseitig gelesen, weil die Seite offline ohne
+  // Serverdaten aus dem Cache kommt (ADR 0026).
   // biome-ignore lint/correctness/useExhaustiveDependencies: nur einmal beim Laden der Seite
   useEffect(() => {
-    const wanted = new URLSearchParams(window.location.search).get("baustelle");
+    const query = new URLSearchParams(window.location.search);
+    const wanted = query.get("baustelle");
     if (wanted && sites.some((s) => s.id === wanted)) setSiteId(wanted);
+    const art = REPORT_KINDS.find((k) => k === query.get("art"));
+    if (art) setKind(art);
+    const prefill = query.get("text")?.trim();
+    if (prefill) setText(prefill.slice(0, MAX_TEXT_LENGTH));
   }, []);
 
   const refreshPending = useCallback(async () => {

@@ -1,19 +1,29 @@
 import { can } from "@malerhub/auth";
-import { Camera, MapPin } from "lucide-react";
+import { Camera, MapPin, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
 import { EmptyState, LinkButton, Notice } from "@/components/ui";
+import { OfflineSnapshot } from "@/modules/reports/components/offline-snapshot";
 import { ReminderControl } from "@/modules/reports/components/reminder-control";
 import { ReportCard } from "@/modules/reports/components/report-card";
 import { KIND_LABEL, MODULE_ID as REPORTS } from "@/modules/reports/domain";
+import { firstNameOf } from "@/modules/reports/offline-store";
 import { formatRemindAt } from "@/modules/reports/reminders";
-import { listSiteReports, myReminders } from "@/modules/reports/service";
+import { listSiteReports, myReminders, siteOptions } from "@/modules/reports/service";
+import {
+  formatQuantity,
+  groupByTitle,
+  missingMaterialHref,
+  navigationUrl,
+  telHref,
+} from "@/modules/site-plan";
 import { db } from "@/server/db";
 import { tenantModules } from "@/server/modules";
 import { requireUser } from "@/server/session";
+import { siteContactsFor, siteItemsFor, siteMaterialsFor } from "@/server/site-plan";
 import { getSite } from "@/server/sites";
 import { signedUrlKey } from "@/server/storage";
 import { signPath } from "@/server/storage/signed-url";
@@ -21,6 +31,14 @@ import { signPath } from "@/server/storage/signed-url";
 export const metadata: Metadata = { title: "Baustelle – MalerHub" };
 
 const formatDate = (d: string | null) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString("de-DE") : null);
+
+type View = "meldungen" | "fotos" | "leistungen" | "material";
+const VIEW_LABEL: Record<View, string> = {
+  meldungen: "Meldungen",
+  fotos: "Fotos",
+  leistungen: "Leistungen",
+  material: "Material",
+};
 
 const tab = (active: boolean) =>
   `flex min-h-14 flex-1 items-center justify-center rounded-xl border-2 px-2 text-center text-lg font-semibold ${active ? "border-accent bg-accent text-on-accent" : "border-line-strong"}`;
@@ -33,12 +51,25 @@ export default async function SitePage({
   searchParams: Promise<{ ansicht?: string | string[] }>;
 }) {
   const { id } = await params;
-  const { ctx } = await requireUser();
+  const { ctx, displayName } = await requireUser();
   const site = await getSite(db(), ctx, id);
   if (!site) notFound();
   const { ansicht } = await searchParams;
   const reportsOn = (await tenantModules(ctx)).includes(REPORTS);
-  const view = reportsOn && ansicht === "fotos" ? "fotos" : "meldungen";
+  // Damit „Meldung“ und „Fehlt“ auch auf einem frisch eingerichteten Handy ohne Netz gehen (ADR 0026).
+  const siteList = reportsOn ? await siteOptions(db(), ctx) : null;
+  const [contacts, items, materials] = await Promise.all([
+    siteContactsFor(db(), ctx, id),
+    siteItemsFor(db(), ctx, id),
+    siteMaterialsFor(db(), ctx, id),
+  ]);
+  // Reiter nur mit Inhalt: Meldungen und Fotos mit dem Modul, Leistungen und Material mit Daten aus WinWorker.
+  const views: View[] = [
+    ...(reportsOn ? (["meldungen", "fotos"] as const) : []),
+    ...(items.length > 0 ? (["leistungen"] as const) : []),
+    ...(materials.length > 0 ? (["material"] as const) : []),
+  ];
+  const view = views.find((v) => v === (typeof ansicht === "string" ? ansicht : "")) ?? views[0];
   const reportList = reportsOn ? await listSiteReports(db(), ctx, id) : [];
   const reminderAt = await myReminders(
     db(),
@@ -47,11 +78,17 @@ export default async function SitePage({
   );
   const now = new Date();
   const withPhoto = reportList.filter((r) => r.hasPhoto);
+  const counts: Record<View, number> = {
+    meldungen: reportList.length,
+    fotos: withPhoto.length,
+    leistungen: items.length,
+    material: materials.length,
+  };
   const key = signedUrlKey();
 
   const city = [site.postalCode, site.city].filter(Boolean).join(" ");
   const address = [site.street, city].filter(Boolean).join(", ");
-  const destination = site.street ? address : "";
+  const navigation = navigationUrl(site);
   const from = formatDate(site.startDate);
   const to = formatDate(site.endDate);
   const period = from && to ? `${from} bis ${to}` : from ? `ab ${from}` : to ? `bis ${to}` : null;
@@ -60,6 +97,9 @@ export default async function SitePage({
   return (
     <Page title={`${site.number} ${site.name}`} back={{ href: "/baustellen", label: "Baustellen" }} wide>
       {reportsOn && <LiveRefresh topics={["reports"]} />}
+      {siteList && (
+        <OfflineSnapshot ownerId={ctx.userId} firstName={firstNameOf(displayName)} sites={siteList} />
+      )}
       <section
         aria-label="Angaben zur Baustelle"
         className="flex flex-col gap-3 rounded-xl border-2 border-line p-4"
@@ -73,9 +113,9 @@ export default async function SitePage({
         ) : null}
         {site.customerName && <p className="text-base text-muted">Kunde: {site.customerName}</p>}
         {period && <p className="text-base text-muted">Zeitraum: {period}</p>}
-        {destination ? (
+        {navigation ? (
           <LinkButton
-            href={`https://www.google.com/maps/dir/?api=1&destination=${encodeURIComponent(destination)}`}
+            href={navigation}
             target="_blank"
             rel="noopener noreferrer"
             className="sm:w-auto sm:self-start"
@@ -91,27 +131,114 @@ export default async function SitePage({
         )}
       </section>
 
+      {contacts.length > 0 && (
+        <section
+          aria-labelledby="ansprechpartner"
+          className="flex flex-col gap-3 rounded-xl border-2 border-line p-4"
+        >
+          <h2 id="ansprechpartner" className="text-xl font-bold">
+            Ansprechpartner
+          </h2>
+          <ul className="flex flex-col gap-3">
+            {contacts.map((c) => {
+              const tel = c.phone ? telHref(c.phone) : null;
+              return (
+                <li key={c.id} className="flex flex-col gap-1">
+                  <span className="text-lg font-semibold">{c.name}</span>
+                  {c.phone &&
+                    (tel ? (
+                      <a
+                        href={tel}
+                        className="-ml-2 flex min-h-12 w-fit items-center gap-2 rounded-xl px-2 text-lg font-semibold text-accent underline hover:bg-accent-subtle focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
+                      >
+                        <Phone aria-hidden="true" className="size-5 shrink-0" />
+                        <span>
+                          <span className="sr-only">Anrufen: </span>
+                          {c.phone}
+                        </span>
+                      </a>
+                    ) : (
+                      <span className="text-lg">{c.phone}</span>
+                    ))}
+                </li>
+              );
+            })}
+          </ul>
+        </section>
+      )}
+
+      {reportsOn && (
+        <LinkButton href={reportsHref} variant="secondary" className="xl:w-auto xl:self-start">
+          Meldung zu dieser Baustelle
+        </LinkButton>
+      )}
+      {views.length > 1 && (
+        <nav className="grid grid-cols-2 gap-2 md:flex" aria-label="Ansicht">
+          {views.map((v) => (
+            <Link
+              key={v}
+              href={v === views[0] ? `/baustellen/${site.id}` : `/baustellen/${site.id}?ansicht=${v}`}
+              className={tab(view === v)}
+              aria-current={view === v ? "page" : undefined}
+            >
+              {VIEW_LABEL[v]} ({counts[v]})
+            </Link>
+          ))}
+        </nav>
+      )}
+      {view === "leistungen" && (
+        <section aria-label="Leistungen" className="flex flex-col gap-5">
+          {groupByTitle(items).map((group) => (
+            <div key={group.items[0]?.id} className="flex flex-col gap-2">
+              {group.title && <h2 className="text-xl font-bold">{group.title}</h2>}
+              <ul className="flex flex-col divide-y divide-line rounded-xl border-2 border-line">
+                {group.items.map((item) => {
+                  const amount = formatQuantity(item.quantity, item.unit);
+                  return (
+                    <li key={item.id} className="flex items-start justify-between gap-4 p-4">
+                      <span className="min-w-0 text-lg">
+                        <span className="text-base text-muted">{item.position} </span>
+                        {item.shortText}
+                      </span>
+                      {amount && <span className="shrink-0 text-lg font-semibold">{amount}</span>}
+                    </li>
+                  );
+                })}
+              </ul>
+            </div>
+          ))}
+        </section>
+      )}
+      {view === "material" && (
+        <ul
+          className="flex flex-col divide-y divide-line rounded-xl border-2 border-line"
+          aria-label="Material"
+        >
+          {materials.map((m) => {
+            const amount = formatQuantity(m.quantity, m.unit);
+            return (
+              <li key={m.id} className="flex items-center justify-between gap-3 p-4">
+                <span className="flex min-w-0 flex-col">
+                  <span className="text-lg font-semibold">{m.name}</span>
+                  {amount && <span className="text-base text-muted">{amount}</span>}
+                </span>
+                {reportsOn && (
+                  <LinkButton
+                    href={missingMaterialHref(site.id, m.name)}
+                    variant="secondary"
+                    aria-label={`Fehlt melden: ${m.name}`}
+                    className="w-auto shrink-0"
+                  >
+                    Fehlt
+                  </LinkButton>
+                )}
+              </li>
+            );
+          })}
+        </ul>
+      )}
       {reportsOn && (
         <>
-          <LinkButton href={reportsHref} variant="secondary" className="xl:w-auto xl:self-start">
-            Meldung zu dieser Baustelle
-          </LinkButton>
-          <nav className="flex gap-2" aria-label="Ansicht">
-            <Link
-              href={`/baustellen/${site.id}`}
-              className={tab(view === "meldungen")}
-              aria-current={view === "meldungen" ? "page" : undefined}
-            >
-              Meldungen ({reportList.length})
-            </Link>
-            <Link
-              href={`/baustellen/${site.id}?ansicht=fotos`}
-              className={tab(view === "fotos")}
-              aria-current={view === "fotos" ? "page" : undefined}
-            >
-              Fotos ({withPhoto.length})
-            </Link>
-          </nav>
           {view === "meldungen" &&
             (reportList.length === 0 ? (
               <EmptyState title="Noch keine Meldungen zu dieser Baustelle">

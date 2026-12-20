@@ -102,7 +102,7 @@ Nach [ADR 0028](adr/0028-aushaenge.md):
 - Die Einteilung dient nur der Anzeige und der Sichtbarkeit. **Keine Auswertung je Person**, keine Zähler, Ranglisten oder Stunden; Geodaten und Zeiterfassung werden nicht gelesen.
 - Adresse: Straße und PLZ sehen Mitarbeitende nur, wenn sie heute oder in den nächsten 7 Tagen auf der Baustelle eingeplant sind. Die Spalten sind auf Datenbankebene für die Baustelle lesbar (Zeile = aktive Baustelle) und werden von den Service-Funktionen verborgen; der Ansprechpartner ist zusätzlich per RLS auf eingeplante Baustellen begrenzt.
 - Nicht übernommen: E-Mail, Fax, Adresse und Funktion der Ansprechpartner, Telefonnummern von Kollegen, Stunden, Preise.
-- Offen: „Meine Daten herunterladen“ (Auskunft) enthält die Zuordnung und die eigene Einteilung noch nicht.
+- „Meine Daten herunterladen“ (Auskunft) enthält die Zuordnung zum WinWorker-Mitarbeiter und die eigene Einteilung (nur eigene Zeilen).
 
 ## Audit-Log
 

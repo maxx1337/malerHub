@@ -149,12 +149,12 @@ Signatur wie bisher `(db, ctx, input)`; Berechtigung (`authorize`) innerhalb der
 
 ### B10 · PR 2: WinWorker-Import erweitern (vom Menschen freigegeben)
 
-**Stand:** PR 2a (Daten) umgesetzt: Analyse ([winworker-analyse.md](winworker-analyse.md), Abschnitt 4a), Vertrag v1.1, Sync, Tabellen, Zuordnung im Team, Service-Funktionen, [ADR 0032](adr/0032-adresse-fuer-eingeplante-baustellen.md). Offen: PR 2b (Ansichten, Punkt 2), Nachträge klären, Auskunft („Meine Daten herunterladen“) um Zuordnung und Einteilung erweitern.
+**Stand:** PR 2a (Daten) umgesetzt: Analyse ([winworker-analyse.md](winworker-analyse.md), Abschnitt 4a), Vertrag v1.1, Sync, Tabellen, Zuordnung im Team, Service-Funktionen, [ADR 0032](adr/0032-adresse-fuer-eingeplante-baustellen.md). PR 2b (Ansichten) umgesetzt: Heute auf der Baustelle, Meine Woche (`/baustellen/meine`), Ansprechpartner, Reiter Leistungen und Material mit „Fehlt“; Auskunft („Meine Daten herunterladen“) enthält Zuordnung und eigene Einteilung (erledigt). Offen: Nachträge klären.
 
 Einteilung und Ansprechpartner dürfen übernommen werden. Die Baustellenadresse wird künftig im Projekt in WinWorker gepflegt.
 
 1. Import-Vertrag additiv erweitern (neue Entitäten, alte Sync-Dienste schicken sie nicht; Reihenfolge: erst App, dann Sync): Einteilung (`Projekte.RessourcenEinteilung`), Ansprechpartner der Baustelle (`Projekte.lKundeASP` → `Adressen.Ansprechpartner`, nur Name und Telefon), Leistungen (`Positionen.AngPos`/`AngPos_Text`, ohne Preise), Material je Baustelle (`AngPos_Material`).
-2. Ansichten: „Heute / Meine Woche“ (B2), Reiter Leistungen (B3), Material (B4), Ansprechpartner (B5) auf der Baustellenseite.
+2. ~~Ansichten: „Heute / Meine Woche“, Reiter Leistungen, Material, Ansprechpartner auf der Baustellenseite~~ (erledigt in PR 2b).
 3. ~~Vorher Spalten in der Testkopie prüfen~~ (erledigt: `MitarbeiterEinteilung` ist eine ungenutzte Sammelbuchung, gepflegt wird `RessourcenEinteilung`).
 4. Danach: Materialliste abhaken bestellt/geliefert (M4), PDF je Baustelle (M6), Büro-Übersicht (B6), Wochenplan (B7), Geräte (B8).
 
