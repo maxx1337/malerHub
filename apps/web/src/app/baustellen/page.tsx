@@ -1,7 +1,7 @@
 import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
 import { DataTable, SortTh, Td } from "@/components/data-table";
-import { Page } from "@/components/page";
+import { NoAccess, Page } from "@/components/page";
 import { Notice } from "@/components/ui";
 import { readSort, sortLink } from "@/lib/table-sort";
 import { db } from "@/server/db";
@@ -32,13 +32,7 @@ export default async function SitesPage({
   }>;
 }) {
   const { ctx } = await requireUser();
-  if (!can(ctx, "sites.view")) {
-    return (
-      <Page title="Baustellen" back={{ href: "/", label: "Start" }}>
-        <Notice tone="error">Dafür haben Sie keine Berechtigung.</Notice>
-      </Page>
-    );
-  }
+  if (!can(ctx, "sites.view")) return <NoAccess title="Baustellen" />;
   const params = await searchParams;
   const query = typeof params.q === "string" ? params.q : "";
   // Büro: auch abgeschlossene und Straße; Baustelle nur aktive, ohne Straße/PLZ (Wohnadressen von Privatkunden).

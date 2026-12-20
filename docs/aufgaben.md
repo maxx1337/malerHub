@@ -122,7 +122,7 @@ Signatur wie bisher `(db, ctx, input)`; Berechtigung (`authorize`) innerhalb der
 **Fertig, wenn:** Test/Lint schlägt bei einem Verstoß fehl.
 
 ### B5 · Einheitliche Rollenprüfung
-**Status:** offen
+**Status:** erledigt (Regel in [architecture.md](architecture.md#rollenprüfung-regel), Test `server/roles.test.ts`, Seiten ohne Recht zeigen `NoAccess`)
 **Umfang:** Für jede Service-Funktion festlegen, ob sie `authorize` selbst aufruft (Regel: Funktionen, die fremde Daten lesen oder ändern, immer). Seiten mit `requireUser()` + `can()` ([baustellen](../apps/web/src/app/baustellen/page.tsx), [importe](../apps/web/src/app/verwaltung/importe/page.tsx), [protokoll](../apps/web/src/app/verwaltung/protokoll/page.tsx)) vereinheitlichen.
 **Fertig, wenn:** Regel in [architecture.md](architecture.md) dokumentiert, Tests je Rolle.
 

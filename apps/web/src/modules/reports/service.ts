@@ -32,6 +32,7 @@ export async function siteOptions(
   db: AppDatabase,
   ctx: TenantContext,
 ): Promise<{ id: string; label: string }[]> {
+  authorize(ctx, "sites.view");
   return withModule(db, ctx, MODULE_ID, async (tx) => {
     const rows = await tx
       .select({ id: sites.id, number: sites.number, name: sites.name })

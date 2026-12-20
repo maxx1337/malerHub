@@ -152,6 +152,7 @@ export async function overview(
 
 /** Daten für den PDF-Nachweis samt Name des Betriebs (protokolliert als Export). */
 export async function exportOverview(db: AppDatabase, ctx: TenantContext, now = new Date()) {
+  authorize(ctx, "license.view");
   const result = await overview(db, ctx, now);
   const tenantName = await withModule(db, ctx, MODULE_ID, async (tx) => {
     await writeAudit(tx, {

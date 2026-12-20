@@ -2,7 +2,7 @@ import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DataTable, SortTh, Td } from "@/components/data-table";
-import { Page } from "@/components/page";
+import { NoAccess, Page } from "@/components/page";
 import { Notice } from "@/components/ui";
 import { readSort, sortLink } from "@/lib/table-sort";
 import {
@@ -29,13 +29,7 @@ export default async function AuditPage({
   searchParams: Promise<{ seite?: string; aktion?: string; bereich?: string; sort?: string; ab?: string }>;
 }) {
   const { ctx } = await requireUser();
-  if (!can(ctx, "audit.view")) {
-    return (
-      <Page title="Protokoll" back={{ href: "/", label: "Start" }}>
-        <Notice tone="error">Dafür haben Sie keine Berechtigung.</Notice>
-      </Page>
-    );
-  }
+  if (!can(ctx, "audit.view")) return <NoAccess title="Protokoll" />;
   const params = await searchParams;
   const page = Math.max(1, Math.min(1000, Number.parseInt(params.seite ?? "1", 10) || 1));
   const action = isAuditAction(params.aktion) ? params.aktion : undefined;
