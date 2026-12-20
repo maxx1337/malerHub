@@ -12,6 +12,7 @@ import {
 } from "@malerhub/db";
 import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type * as z from "zod";
+import { withModule } from "@/server/module-guard";
 import type { FileStorage } from "@/server/storage/types";
 import {
   type approveInput,
@@ -22,6 +23,7 @@ import {
   expiresSoon,
   isSubmitted,
   type LicenseSettings,
+  MODULE_ID,
   missingClasses,
   needsNewCheck,
   type rejectInput,
@@ -39,7 +41,7 @@ import {
 
 /**
  * Anwendungsfälle der Führerscheinkontrolle. Erste Schicht: `authorize` (Rolle) und Besitzprüfung;
- * zweite Schicht: RLS über `db.withTenant`. Gibt Speicherschlüssel verworfener Fotos zurück, die
+ * zweite Schicht: RLS über `withModule` (prüft zuerst den Modulschalter des Betriebs). Gibt Speicherschlüssel verworfener Fotos zurück, die
  * der Aufrufer nach dem Commit mit `purgeDiscardedPhotos` löscht.
  */
 
@@ -79,7 +81,7 @@ export async function overview(
   now = new Date(),
 ): Promise<{ rows: OverviewRow[]; settings: LicenseSettings }> {
   authorize(ctx, "license.view");
-  return db.withTenant(ctx, async (tx) => {
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
     const settings = await loadSettings(tx);
     const drivers = await tx
       .select({
@@ -150,7 +152,7 @@ export async function overview(
 /** Daten für den PDF-Nachweis (protokolliert als Export). */
 export async function exportOverview(db: AppDatabase, ctx: TenantContext, now = new Date()) {
   const result = await overview(db, ctx, now);
-  await db.withTenant(ctx, (tx) =>
+  await withModule(db, ctx, MODULE_ID, (tx) =>
     writeAudit(tx, {
       action: "export",
       entityType: "license_check_report",
@@ -180,7 +182,7 @@ export async function myCheck(
   ctx: TenantContext,
   now = new Date(),
 ): Promise<MyCheck | null> {
-  return db.withTenant(ctx, async (tx) => {
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
     const [driver] = await tx
       .select({ requiredClasses: licenseDrivers.requiredClasses })
       .from(licenseDrivers)
@@ -244,7 +246,7 @@ export async function saveDriver(
   now = new Date(),
 ): Promise<Result> {
   authorize(ctx, "license.manage");
-  return db.withTenant(ctx, async (tx) => {
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
     if (!(await activeUser(tx, input.userId))) return { ok: false, message: "Person nicht gefunden." };
     const [row] = await tx
       .insert(licenseDrivers)
@@ -272,7 +274,7 @@ export async function removeDriver(
   userId: string,
 ): Promise<Result<{ discardedKeys: string[] }>> {
   authorize(ctx, "license.manage");
-  return db.withTenant(ctx, async (tx) => {
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
     const [driver] = await tx
       .select({ id: licenseDrivers.id })
       .from(licenseDrivers)
@@ -305,7 +307,7 @@ export async function saveSettings(
   input: z.infer<typeof settingsInput>,
 ): Promise<Result> {
   authorize(ctx, "license.manage");
-  return db.withTenant(ctx, async (tx) => {
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
     if (input.responsibleUserId) {
       const person = await activeUser(tx, input.responsibleUserId);
       if (!person || !["admin", "office"].includes(person.roleKey)) {
@@ -339,7 +341,7 @@ export async function photoUploadTarget(
   checkId: string,
   idempotencyKey: string,
 ): Promise<UploadTarget> {
-  return db.withTenant(ctx, async (tx) => {
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
     const [dup] = await tx
       .select({ id: licenseCheckPhotos.id })
       .from(licenseCheckPhotos)
@@ -373,7 +375,7 @@ export async function recordPhoto(
   ctx: TenantContext,
   input: { checkId: string; side: Side; idempotencyKey: string; storageKey: string; byteSize: number },
 ): Promise<{ target: UploadTarget; discardedKeys: string[] }> {
-  return db.withTenant(ctx, async (tx) => {
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
     // Sperre zuerst: gleichzeitige Uploads und eine laufende Prüfung warten aufeinander.
     await lockCheckPhotos(tx, input.checkId);
     const [check] = await tx
@@ -429,7 +431,7 @@ export async function reviewData(
   checkId: string,
 ): Promise<ReviewData | null> {
   authorize(ctx, "license.review");
-  return db.withTenant(ctx, async (tx) => {
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
     const [row] = await tx
       .select({
         checkId: licenseChecks.id,
@@ -481,7 +483,7 @@ export async function photoForReview(
   photoId: string,
 ): Promise<string | null> {
   authorize(ctx, "license.review");
-  return db.withTenant(ctx, async (tx) => {
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
     const [row] = await tx
       .select({ key: licenseCheckPhotos.storageKey })
       .from(licenseCheckPhotos)
@@ -533,7 +535,7 @@ export async function approveCheck(
   input: z.infer<typeof approveInput>,
 ): Promise<Result<{ discardedKeys: string[] }>> {
   authorize(ctx, "license.review");
-  return db.withTenant(ctx, async (tx) => {
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
     const check = await lockReviewable(tx, ctx, input.checkId);
     if (!check) return { ok: false, message: "Diese Kontrolle kann nicht (mehr) geprüft werden." };
     const sides = (await sidesByCheck(tx, [check.id])).get(check.id) ?? new Set<Side>();
@@ -575,7 +577,7 @@ export async function rejectCheck(
   input: z.infer<typeof rejectInput>,
 ): Promise<Result<{ discardedKeys: string[] }>> {
   authorize(ctx, "license.review");
-  return db.withTenant(ctx, async (tx) => {
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
     const check = await lockReviewable(tx, ctx, input.checkId);
     if (!check) return { ok: false, message: "Diese Kontrolle kann nicht (mehr) geprüft werden." };
     await tx
@@ -610,7 +612,7 @@ export function purgeDiscardedPhotos(
 
 export async function managementData(db: AppDatabase, ctx: TenantContext) {
   authorize(ctx, "license.manage");
-  return db.withTenant(ctx, async (tx) => {
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
     const people = await tx
       .select({ id: users.id, displayName: users.displayName, roleKey: users.roleKey })
       .from(users)

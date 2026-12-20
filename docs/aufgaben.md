@@ -102,7 +102,7 @@ Abarbeitbare Aufgaben aus der Architektur-Analyse vom 2026-12-15. Grundsatzentsc
 **Fertig, wenn:** RLS-Tests, Job-Tests (Export vollständig, Löschung restlos inkl. Storage), Doku in [operations.md](operations.md) und [privacy.md](privacy.md).
 
 ### B2 · Use-Case-Schicht: Modulprüfung in die Services
-**Status:** offen
+**Status:** erledigt (`withModule` in `server/module-guard.ts`, in allen Service-Funktionen von `reports`, `license-check` und `announcements`; Test `server/module-guard.test.ts`)
 **Warum:** Der Modulschalter wird nur in Seiten/Actions/Routen geprüft (`requireModule`, `tenantModules`), nicht in `modules/*/service.ts`. Ein späterer MCP-Adapter würde ihn umgehen.
 **Umfang:** Hilfsfunktion zur Modulprüfung innerhalb von `withTenant`; in allen Service-Funktionen von `reports` und `license-check` aufrufen. Seiten behalten `requireModule` für die 404-Antwort.
 **Fertig, wenn:** Tests: jede Service-Funktion lehnt bei ausgeschaltetem Modul ab.

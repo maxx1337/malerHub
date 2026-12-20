@@ -21,7 +21,7 @@ packages/db/test/<modul>.rls.test.ts         # RLS-Tests
 apps/web/src/modules/<modul>/
   module.ts        # Registry-Eintrag (ModuleDefinition): id, name, href, permission, entryFor
   domain.ts        # Typen, Zod-Schemas, Texte; auch im Browser genutzt, daher nur zod/@malerhub/shared/Typen
-  service.ts       # Use-Cases: authorize(ctx, "<modul>.<aktion>") + db.withTenant(ctx, …) + writeAudit
+  service.ts       # Use-Cases: authorize(ctx, "<modul>.<aktion>") + withModule(db, ctx, MODULE_ID, …) + writeAudit
   today.ts         # Aufgaben für die Startseite „Heute“ (nur Anzahlen oder eigene Aufgaben)
   search.ts        # Treffer für /suche (optional)
   jobs.ts          # pg-boss-Handler (optional)
@@ -34,7 +34,7 @@ apps/web/e2e/<route>.spec.ts                 # E2E auf Android-Viewport
 ## Schritte
 
 1. Schema, Migration, RLS-Tests: Skill `db-migration`.
-2. Service: zuerst `authorize(ctx, "<modul>.<aktion>")` (neues Recht in `packages/auth/src/permissions.ts`) bzw. Besitz prüfen, dann `db.withTenant(ctx, fn)`. Sensible Zugriffe mit `writeAudit(...)` (nur IDs); neuen `entityType` mit deutschem Namen in `AUDIT_ENTITIES` (`server/audit-view.ts`) eintragen.
+2. Service: zuerst `authorize(ctx, "<modul>.<aktion>")` (neues Recht in `packages/auth/src/permissions.ts`) bzw. Besitz prüfen, dann `withModule(db, ctx, MODULE_ID, fn)` (`server/module-guard.ts`: prüft den Modulschalter in derselben Transaktion; neue Funktionen in `server/module-guard.test.ts` eintragen). Sensible Zugriffe mit `writeAudit(...)` (nur IDs); neuen `entityType` mit deutschem Namen in `AUDIT_ENTITIES` (`server/audit-view.ts`) eintragen.
 3. Eingaben mit Zod in `domain.ts` validieren.
 4. Seiten: `requireUser()` bzw. `requirePermission()`, `requireModule(ctx, id)`, `Page` mit `back`, `loading.tsx` mit `PageSkeleton`, Tabellen über `DataTable` mit sortierbaren Spalten, PDFs über `buildTableReport`. Neuer Bereich: Icon und Kurztext in `META` (`components/app-shell.tsx`).
 5. Registry: `modules/registry.ts` (`MODULES`), Aktivierung pro Betrieb in `tenants.settings.modules`; Seed aktiviert das Modul für die Test-Betriebe; Betreiber: `pnpm db:module`.
