@@ -1,8 +1,7 @@
 import { assignableRoles, can } from "@malerhub/auth";
 import type { Metadata } from "next";
 import { ContainerQuery, cardGrid } from "@/components/list-detail";
-import { Page } from "@/components/page";
-import { Notice } from "@/components/ui";
+import { NoAccess, Page } from "@/components/page";
 import { db } from "@/server/db";
 import { requireUser } from "@/server/session";
 import { listTeam } from "@/server/team";
@@ -14,13 +13,7 @@ export const metadata: Metadata = { title: "Team – MalerHub" };
 
 export default async function TeamPage() {
   const { ctx } = await requireUser();
-  if (!can(ctx, "users.view")) {
-    return (
-      <Page title="Team" back={{ href: "/", label: "Start" }}>
-        <Notice tone="error">Dafür haben Sie keine Berechtigung.</Notice>
-      </Page>
-    );
-  }
+  if (!can(ctx, "users.view")) return <NoAccess title="Team" />;
   const mayInvite = can(ctx, "invitations.create");
 
   const { members, roles: roleList } = await listTeam(db(), ctx);

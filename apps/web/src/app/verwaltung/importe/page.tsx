@@ -1,7 +1,7 @@
 import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
 import { ContainerQuery, cardGrid } from "@/components/list-detail";
-import { Page } from "@/components/page";
+import { NoAccess, Page } from "@/components/page";
 import { Notice } from "@/components/ui";
 import { db } from "@/server/db";
 import { type ImportEntity, listImportRuns } from "@/server/imports";
@@ -22,13 +22,7 @@ const formatTime = (d: Date | null) =>
 
 export default async function ImportsPage() {
   const { ctx } = await requireUser();
-  if (!can(ctx, "imports.manage")) {
-    return (
-      <Page title="WinWorker-Importe" back={{ href: "/", label: "Start" }}>
-        <Notice tone="error">Dafür haben Sie keine Berechtigung.</Notice>
-      </Page>
-    );
-  }
+  if (!can(ctx, "imports.manage")) return <NoAccess title="WinWorker-Importe" />;
   const runs = await listImportRuns(db(), ctx);
   const entities = Object.keys(ENTITY_LABELS) as (keyof typeof ENTITY_LABELS)[];
 

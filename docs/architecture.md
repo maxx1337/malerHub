@@ -34,6 +34,19 @@
 
 `admin`, `office` (Büro), `management` (Geschäftsführung), `worker` (Baustelle). Eine Rolle pro Person ([ADR 0011](adr/0011-rollen.md)).
 
+### Rollenprüfung (Regel)
+
+Rechte stehen zentral in `packages/auth/src/permissions.ts`. Geprüft wird an zwei Stellen, zusätzlich zu RLS:
+
+| Schicht | Regel |
+|---|---|
+| Service-Funktion `(db, ctx, input)` | Liest oder ändert sie fremde Daten, die nicht jede Rolle sehen darf: zuerst `authorize(ctx, "<recht>")` (wirft `ForbiddenError`). Nur eigene Zeilen (Filter auf `ctx.userId` + RLS): kein Recht. Für jede Rolle lesbar (z. B. Aushänge): kein Recht. Eigene und fremde Daten gemischt: fremde nur mit `can(...)`. Sammelfunktionen (Startseite, Suche, Zähler) zeigen je Teil nur, was `can(...)` erlaubt, ohne Fehler. |
+| Seite | `requireUser()`, dann `if (!can(ctx, "<recht>")) return <NoAccess title="…" />`. Kein eigener Hinweistext. |
+| Server Action | `permittedContext("<recht>")`, ohne Recht freundliche Meldung statt Fehler. |
+| Route Handler | ohne Anmeldung 401, ohne Recht oder Modul 403/404. |
+
+Die Zuordnung jeder Service-Funktion prüft `apps/web/src/server/roles.test.ts` (je Rolle gegen `PERMISSIONS`; neue Funktionen dort eintragen).
+
 ## Module
 
 Feature-Ordner `apps/web/src/modules/<modul>`, eingetragen in der Registry `apps/web/src/modules/registry.ts`, pro Mandant aktivierbar über `tenants.settings.modules` (Betreiber: `pnpm db:module --tenant <slug> --enable <id>`). Seiten prüfen das mit `requireModule()` (`src/server/modules.ts`, sonst 404). Zusätzlich prüfen die Service-Funktionen der Module den Schalter selbst (`withModule` aus `src/server/module-guard.ts`, sonst `ModuleDisabledError`), damit ein weiterer Zugang wie MCP ein ausgeschaltetes Modul nicht nutzen kann.
