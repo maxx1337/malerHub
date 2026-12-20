@@ -10,9 +10,9 @@ import {
   users,
   writeAudit,
 } from "@malerhub/db";
-import { and, desc, eq, ilike, inArray, or, sql } from "drizzle-orm";
+import { and, count, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
 import { withModule } from "@/server/module-guard";
-import { escapeLike, MODULE_ID, type ReportInput, STATUS_TRANSITIONS } from "./domain";
+import { boardDoneSince, escapeLike, MODULE_ID, type ReportInput, STATUS_TRANSITIONS } from "./domain";
 import { isValidRemindAt, type ReminderPreset, remindAtFor } from "./reminders";
 
 /**
@@ -156,6 +156,19 @@ export interface ReportFilter {
   q?: string;
 }
 
+/** Bedingungen aus Art, Baustelle und Freitext (die Tabelle `sites` muss mit `leftJoin` eingebunden sein). */
+function filterConditions(opts: Omit<ReportFilter, "status">) {
+  const q = opts.q?.trim();
+  const pattern = q ? `%${escapeLike(q)}%` : null;
+  return and(
+    opts.kind ? eq(reports.kind, opts.kind) : undefined,
+    opts.siteId ? eq(reports.siteId, opts.siteId) : undefined,
+    pattern
+      ? or(ilike(reports.text, pattern), ilike(sites.number, pattern), ilike(sites.name, pattern))
+      : undefined,
+  );
+}
+
 /**
  * Alle Meldungen des Betriebs (Büro, Geschäftsführung, Admin) nach Status, Art, Baustelle und Text.
  * Bewusst ohne Auswertung je Person (keine Zählung, kein Filter nach Person).
@@ -167,24 +180,13 @@ export async function listReports(
   opts: ReportFilter,
 ): Promise<ReportListItem[]> {
   authorize(ctx, "reports.view");
-  const q = opts.q?.trim();
-  const pattern = q ? `%${escapeLike(q)}%` : null;
   const rows = await withModule(db, ctx, MODULE_ID, async (tx) => {
     const rows = await tx
       .select({ ...itemColumns, createdBy: reports.createdBy, reporterName: users.displayName })
       .from(reports)
       .leftJoin(sites, eq(sites.id, reports.siteId))
       .leftJoin(users, eq(users.id, reports.createdBy))
-      .where(
-        and(
-          eq(reports.status, opts.status),
-          opts.kind ? eq(reports.kind, opts.kind) : undefined,
-          opts.siteId ? eq(reports.siteId, opts.siteId) : undefined,
-          pattern
-            ? or(ilike(reports.text, pattern), ilike(sites.number, pattern), ilike(sites.name, pattern))
-            : undefined,
-        ),
-      )
+      .where(and(eq(reports.status, opts.status), filterConditions(opts)))
       .orderBy(opts.status === "done" ? desc(reports.doneAt) : desc(reports.createdAt))
       .limit(REPORT_LIST_LIMIT);
     const others = rows.filter((r) => r.createdBy !== ctx.userId).length;
@@ -195,11 +197,68 @@ export async function listReports(
   return rows.map(({ createdBy: _, ...row }) => toItem(row));
 }
 
-/** Baustellen mit Meldungen im Status (für die Auswahl im Filter). */
+export interface ReportBoardColumn {
+  items: ReportItem[];
+  /** Alle Treffer der Spalte (Anzeige ist auf `REPORT_LIST_LIMIT` begrenzt). */
+  total: number;
+}
+export type ReportBoard = Record<ReportStatus, ReportBoardColumn>;
+
+/**
+ * Tafel (Büro): die Meldungen in drei Spalten nach Status, gefiltert wie die Liste. Erledigte nur der
+ * letzten `BOARD_DONE_DAYS` Tage. Ohne Angaben zur meldenden Person (keine Auswertung je Person).
+ * Das Ansehen fremder Meldungen wird protokolliert, nur mit Anzahl.
+ */
+export async function listReportBoard(
+  db: AppDatabase,
+  ctx: TenantContext,
+  opts: Omit<ReportFilter, "status">,
+  now = new Date(),
+): Promise<ReportBoard> {
+  authorize(ctx, "reports.view");
+  const doneSince = boardDoneSince(now);
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
+    let others = 0;
+    const column = async (status: ReportStatus): Promise<ReportBoardColumn> => {
+      const where = and(
+        eq(reports.status, status),
+        status === "done" ? gte(reports.doneAt, doneSince) : undefined,
+        filterConditions(opts),
+      );
+      const rows = await tx
+        .select({ ...itemColumns, createdBy: reports.createdBy })
+        .from(reports)
+        .leftJoin(sites, eq(sites.id, reports.siteId))
+        .where(where)
+        .orderBy(status === "done" ? desc(reports.doneAt) : desc(reports.createdAt))
+        .limit(REPORT_LIST_LIMIT);
+      const [counted] = await tx
+        .select({ total: count() })
+        .from(reports)
+        .leftJoin(sites, eq(sites.id, reports.siteId))
+        .where(where);
+      others += rows.filter((r) => r.createdBy !== ctx.userId).length;
+      return {
+        items: rows.map(({ createdBy: _, ...row }) => toItem(row)),
+        total: counted?.total ?? 0,
+      };
+    };
+    const board = {
+      open: await column("open"),
+      in_progress: await column("in_progress"),
+      done: await column("done"),
+    };
+    if (others > 0)
+      await writeAudit(tx, { action: "view", entityType: "report", details: { count: others } });
+    return board;
+  });
+}
+
+/** Baustellen mit Meldungen im Status (`"all"`: in jedem Status, für die Tafel), für die Auswahl im Filter. */
 export async function reportSiteFilterOptions(
   db: AppDatabase,
   ctx: TenantContext,
-  status: ReportStatus,
+  status: ReportStatus | "all",
 ): Promise<{ id: string; label: string }[]> {
   authorize(ctx, "reports.view");
   const rows = await withModule(db, ctx, MODULE_ID, (tx) =>
@@ -207,7 +266,7 @@ export async function reportSiteFilterOptions(
       .selectDistinct({ id: sites.id, number: sites.number, name: sites.name })
       .from(reports)
       .innerJoin(sites, eq(sites.id, reports.siteId))
-      .where(eq(reports.status, status))
+      .where(status === "all" ? undefined : eq(reports.status, status))
       .orderBy(sites.number)
       .limit(500),
   );

@@ -1,0 +1,14 @@
+# Zeilenenden im Repo und im Arbeitsverzeichnis immer LF (passt zu Biome).
+# Verhindert Zeilenenden-Rauschen unter Windows mit core.autocrlf=true.
+* text=auto eol=lf
+
+# Binärdateien nie umwandeln
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.ico binary
+*.pdf binary
+*.woff binary
+*.woff2 binary
+*.dat binary

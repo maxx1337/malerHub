@@ -59,6 +59,10 @@ const ROLE_CHECKED: Record<
     permission: "reports.view",
     call: (c) => reports.listReports(t.app, c, { status: "open" }),
   },
+  "reports.listReportBoard": {
+    permission: "reports.view",
+    call: (c) => reports.listReportBoard(t.app, c, {}),
+  },
   "reports.setReportStatus": {
     permission: "reports.manage",
     call: (c) => reports.setReportStatus(t.app, c, { reportId: id(), status: "done" }),
