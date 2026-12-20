@@ -137,7 +137,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
       </div>
       {params.geprueft && <Notice tone="success">Geprüft. Die Fotos wurden gelöscht.</Notice>}
       {params.abgelehnt && (
-        <Notice tone="success">Abgelehnt. Die Person wird gebeten, neu zu fotografieren.</Notice>
+        <Notice tone="success">Neue Fotos angefordert. Die Person bekommt Bescheid.</Notice>
       )}
       {allRows.length === 0 ? (
         <p className="text-lg">
