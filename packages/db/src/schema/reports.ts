@@ -1,6 +1,6 @@
 import { sql } from "drizzle-orm";
 import { check, index, integer, pgPolicy, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
-import { appUser, currentUserId, jobService, roleIn, sameTenant } from "./_rls";
+import { appUser, currentUserId, jobService, permitted, sameTenant } from "./_rls";
 import { sites } from "./sites";
 import { tenants } from "./tenants";
 import { users } from "./users";
@@ -11,8 +11,9 @@ import { users } from "./users";
  * Ablauf der Frist samt Foto gelöscht (Job, docs/privacy.md).
  */
 
-const viewer = roleIn("admin", "office", "management");
-const manager = roleIn("admin", "office");
+// Standard-Rollen oder freigeschaltet (ADR 0031).
+const viewer = permitted("reports.view", "admin", "office", "management");
+const manager = permitted("reports.manage", "admin", "office");
 
 export const REPORT_KINDS = ["defect", "damage", "material", "other"] as const;
 export type ReportKind = (typeof REPORT_KINDS)[number];
@@ -61,7 +62,7 @@ export const reports = pgTable(
     check("reports_reply_ck", sql`char_length(${t.reply}) between 1 and 500`),
     check("reports_photo_ck", sql`(${t.photoKey} is null) = (${t.photoByteSize} is null)`),
     check("reports_thumb_ck", sql`${t.thumbKey} is null or ${t.photoKey} is not null`),
-    // Büro, Geschäftsführung, Admin: alle Meldungen des Betriebs; alle anderen nur eigene.
+    // Büro, Geschäftsführung, Admin (oder freigeschaltet): alle Meldungen des Betriebs; sonst nur eigene.
     pgPolicy("reports_select", {
       for: "select",
       to: appUser,
@@ -74,7 +75,7 @@ export const reports = pgTable(
       to: appUser,
       withCheck: sql`${sameTenant(t.tenantId)} and ${t.createdBy} = ${currentUserId} and ${t.status} = 'open' and ${t.notifiedAt} is null and ${t.reply} is null and ${t.doneNotifiedAt} is null and (${t.siteId} is null or exists (select 1 from sites s where s.id = ${t.siteId}))`,
     }),
-    // Erledigt/wieder offen: Admin und Büro (Spalten begrenzt per GRANT).
+    // Erledigt/wieder offen: Admin und Büro oder freigeschaltet (Spalten begrenzt per GRANT).
     pgPolicy("reports_update", {
       for: "update",
       to: appUser,

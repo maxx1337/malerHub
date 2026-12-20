@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { auditLog, sessions } from "@malerhub/db";
+import { auditLog, sessions, userPermissions } from "@malerhub/db";
 import {
   createTestDatabase,
   SEED,
@@ -87,5 +87,24 @@ describe("myDataExport", () => {
     const data = await myDataExport(t.app, ctx("bWorker1"), await session("bWorker1"));
     expect(data?.meldungen).toEqual([]);
     expect(JSON.stringify(data)).not.toContain("Abdeckfolie");
+  });
+});
+
+describe("myDataExport: Zuständigkeiten", () => {
+  it("enthält eigene Zuständigkeiten (ADR 0031), nicht die anderer Personen", async () => {
+    await t.owner.insert(userPermissions).values([
+      { tenantId: SEED.tenants.a.id, userId: SEED.users.aWorker1.id, permission: "license.review" },
+      { tenantId: SEED.tenants.a.id, userId: SEED.users.aWorker2.id, permission: "announcements.manage" },
+    ]);
+    try {
+      const data = await myDataExport(t.app, ctx("aWorker1"), await session("aWorker1"));
+      expect(data?.zustaendigkeiten).toEqual(["Führerscheinkontrolle: Fotos prüfen"]);
+      const other = await myDataExport(t.app, ctx("aWorker2"), await session("aWorker2"));
+      expect(other?.zustaendigkeiten).toEqual(["Aushänge schreiben"]);
+      const none = await myDataExport(t.app, ctx("aOffice"), await session("aOffice"));
+      expect(none?.zustaendigkeiten).toEqual([]);
+    } finally {
+      await t.owner.delete(userPermissions);
+    }
   });
 });

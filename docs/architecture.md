@@ -106,6 +106,8 @@ Seiten mit Fremdänderungen (Meldungen, Führerschein) enthalten `LiveRefresh`: 
 | `operators`, `operator_sessions`, `operator_passkeys` | Betreiber-Konten und deren Anmeldung, global ohne `tenant_id` ([ADR 0021](adr/0021-betreiber-oberflaeche.md)) | App kein Zugriff; `auth_service`: Anmeldung; `operator_service`: nur eigene Zeile; Anlage per `pnpm auth:operator` |
 | `license_check_settings` | Führerschein: Prüfzeitraum, Fristen, zuständige Büro-Person (eine Zeile je Betrieb) | lesen alle; ändern `admin/office`; `job_service`: lesen |
 | `license_drivers` | wer fährt, welche Klassen nötig | `admin/office/management`: alle; `worker`: nur sich; pflegen `admin/office`; `job_service`: lesen |
+| `role_permissions` | zusätzlich freigeschaltete Rechte je Rolle (nur `management`/`worker`, nur Rechte aus `GRANTABLE_PERMISSIONS`, [ADR 0031](adr/0031-konfigurierbare-rechte.md)) | lesen alle im Betrieb; anlegen/löschen `admin`; CHECK auf Recht und Rolle |
+| `user_permissions` | Zuständigkeiten: zusätzlich freigeschaltete Rechte je Person (ADR 0031) | lesen eigene Person und `admin`; anlegen (nur Personen des Betriebs)/löschen `admin`; CHECK auf Recht |
 | `license_checks` | eine Prüfung je Fahrer und Zeitraum: Status, Erinnerungs-Zeitstempel, Ergebnis (Prüfdatum, Prüfer, Klassen, Ablaufdatum) | wie `license_drivers`; prüfen `admin/office`, nie die eigene; `job_service`: lesen, anlegen, Zeitstempel setzen, geprüfte nach Ablauf der Aufbewahrung löschen |
 | `license_check_photos` | Verweis auf Fotos (Speicherschlüssel), nur bis zur Bestätigung | Fahrer: eigene hochladen; `admin/office`: sehen, verwerfen; löschen nur verworfene; `job_service`: lesen/löschen |
 

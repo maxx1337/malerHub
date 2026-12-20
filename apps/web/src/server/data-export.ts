@@ -9,12 +9,16 @@ import {
   reports,
   sites,
   type TenantContext,
+  userPermissions,
   writeAudit,
 } from "@malerhub/db";
 import { and, asc, count, eq, isNull } from "drizzle-orm";
 import { formatMinute } from "@/modules/quiet-hours";
 import { KIND_LABEL } from "@/modules/reports/domain";
 import { myAccount } from "./account";
+import { GRANT_LABELS } from "./rights";
+
+const isGrantLabel = (p: string): p is keyof typeof GRANT_LABELS => Object.hasOwn(GRANT_LABELS, p);
 
 /** Dateiname des Downloads (ohne Namen der Person). */
 export const EXPORT_FILENAME = "malerhub-meine-daten.json";
@@ -88,6 +92,10 @@ export async function myDataExport(db: AppDatabase, ctx: TenantContext, sessionI
       .leftJoin(sites, eq(sites.id, reports.siteId))
       .where(eq(reports.createdBy, ctx.userId))
       .orderBy(asc(reports.createdAt));
+    const grants = await tx
+      .select({ permission: userPermissions.permission })
+      .from(userPermissions)
+      .where(eq(userPermissions.userId, ctx.userId));
     await writeAudit(tx, { action: "export", entityType: "user", entityId: ctx.userId });
 
     return {
@@ -100,6 +108,10 @@ export async function myDataExport(db: AppDatabase, ctx: TenantContext, sessionI
         rolle: account.roleLabel,
         betrieb: account.tenantName,
       },
+      // Zusätzlich freigeschaltete Rechte nur für diese Person (ADR 0031).
+      zustaendigkeiten: grants.flatMap((g) =>
+        isGrantLabel(g.permission) ? [GRANT_LABELS[g.permission].label] : [],
+      ),
       anmeldung: {
         angemeldeteGeraete: account.sessions.length,
         passkeys: account.passkeys.map((p) => ({

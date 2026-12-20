@@ -35,3 +35,4 @@ Neue Entscheidung = neue Datei; alte nicht umschreiben, sondern als „ersetzt d
 | 0028 | [Modul Aushänge (Infos vom Büro an alle)](0028-aushaenge.md) | vorgeschlagen |
 | 0029 | [Ruhezeiten für Benachrichtigungen](0029-ruhezeiten.md) | vorgeschlagen |
 | 0030 | [Base UI für Bedienmuster, shadcn/ui als Vorlage](0030-base-ui-und-shadcn.md) | vorgeschlagen |
+| 0031 | [Konfigurierbare Rechte: freischalten pro Rolle und Person](0031-konfigurierbare-rechte.md) | angenommen |
