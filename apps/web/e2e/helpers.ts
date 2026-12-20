@@ -2,8 +2,8 @@ import { execFileSync } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
 import { join } from "node:path";
 import { IMPORT_KEY_RE } from "@malerhub/shared/import-key";
-import { type BrowserContext, expect, type Page } from "@playwright/test";
 import { pnpmCommand } from "../../../scripts/pnpm-command";
+import { type BrowserContext, expect, type Page } from "./fixtures";
 import { E2E_AUTH_SECRET } from "./phones";
 
 const dbPort = Number(process.env.E2E_DB_PORT ?? 54330);

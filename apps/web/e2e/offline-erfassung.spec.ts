@@ -1,6 +1,5 @@
-import { expect, test } from "@playwright/test";
+import { currentPhone, expect, test } from "./fixtures";
 import { signIn, waitForOfflineData } from "./helpers";
-import { currentPhone } from "./phones";
 
 /**
  * Offline-Erfassung (ADR 0026), Android und iPhone (simuliert): einmal online „Meldungen“ öffnen, dann die App
@@ -8,15 +7,14 @@ import { currentPhone } from "./phones";
  * Abmelden löscht die Daten für die Erfassung ohne Netz. Nur erfundene Seed-Personen.
  */
 test("Meldung nach Kaltstart ohne Netz erfassen, kommt online genau einmal an", async ({
-  browser,
+  newContext,
   baseURL,
 }) => {
   test.setTimeout(180_000);
   const base = baseURL ?? "";
-  const context = await browser.newContext({
+  const context = await newContext({
     ...currentPhone(),
     baseURL: base,
-    extraHTTPHeaders: { "x-forwarded-for": "192.0.2.30" },
   });
   const first = await context.newPage();
   await signIn(context, first, "aworker2@example.test", base);

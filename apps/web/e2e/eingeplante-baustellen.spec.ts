@@ -1,6 +1,6 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
-import { type Browser, expect, type Page, test } from "@playwright/test";
+import { expect, type NewContext, type Page, test } from "./fixtures";
 import { ownerSql, signInWithSession } from "./helpers";
 
 /**
@@ -61,18 +61,18 @@ async function shot(page: Page, name: string) {
   if (original) await page.setViewportSize(original);
 }
 
-async function openAs(browser: Browser, email: string, baseURL: string) {
-  const context = await browser.newContext();
+async function openAs(newContext: NewContext, email: string, baseURL: string) {
+  const context = await newContext();
   const page = await context.newPage();
   await signInWithSession(context, page, email, baseURL);
   return { context, page };
 }
 
 test("Eingeteilte Person: Heute, Meine Woche, Kontakt, Leistungen und Material melden", async ({
-  browser,
+  newContext,
   baseURL,
 }) => {
-  const { context, page } = await openAs(browser, "aworker2@example.test", baseURL ?? "");
+  const { context, page } = await openAs(newContext, "aworker2@example.test", baseURL ?? "");
 
   // Heute auf der Baustelle mit Adresse, Navigation und Meldung.
   const section = page.getByRole("region", { name: "Heute auf der Baustelle" });
@@ -129,10 +129,10 @@ test("Eingeteilte Person: Heute, Meine Woche, Kontakt, Leistungen und Material m
 });
 
 test("Ohne Zuordnung: Hinweis unter Meine Woche, kein Kontakt ohne Einteilung", async ({
-  browser,
+  newContext,
   baseURL,
 }) => {
-  const { context, page } = await openAs(browser, "aworker1@example.test", baseURL ?? "");
+  const { context, page } = await openAs(newContext, "aworker1@example.test", baseURL ?? "");
   await expect(page.getByRole("heading", { name: "Heute auf der Baustelle" })).toHaveCount(0);
   await page.goto("/baustellen");
   await page.getByRole("link", { name: "Meine Woche" }).click();
@@ -151,10 +151,10 @@ test("Ohne Zuordnung: Hinweis unter Meine Woche, kein Kontakt ohne Einteilung", 
 });
 
 test("Büro: Ansprechpartner immer sichtbar, Meine Woche ohne Einteilung zeigt leeren Zustand", async ({
-  browser,
+  newContext,
   baseURL,
 }) => {
-  const { context, page } = await openAs(browser, "aoffice@example.test", baseURL ?? "");
+  const { context, page } = await openAs(newContext, "aoffice@example.test", baseURL ?? "");
   await page.goto("/baustellen/meine");
   await expect(page.getByText("Keine Einteilung in den nächsten Tagen")).toBeVisible();
   await shot(page, "woche-leer");

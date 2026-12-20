@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, test } from "./fixtures";
 import { ownerSql, signInWithInvite, signInWithSession } from "./helpers";
 
 test("Manifest, Icons und Service Worker werden ausgeliefert", async ({ request }) => {
@@ -61,7 +61,7 @@ test("Dieses Handy: Kamera prüfen und Benachrichtigungen anbieten", { tag: "@ka
 // Erwartet Android-Kennung (Chrome-Schritte), daher nur Projekt android (Tag wie der Test oben).
 test("Installationsanleitung: Hinweis auf der Startseite, Schritte je nach Handy", {
   tag: "@kamera",
-}, async ({ browser, page, context, baseURL }) => {
+}, async ({ newContext, page, context, baseURL }) => {
   // Test-Sitzung statt Einladung: die Einladungs-Schnittstelle ist auf 10 Aufrufe je 5 Minuten begrenzt.
   await signInWithSession(context, page, "aworker2@example.test", baseURL ?? "");
   // Startseite (Browser, nicht installiert): Hinweis führt zur Anleitung.
@@ -74,7 +74,7 @@ test("Installationsanleitung: Hinweis auf der Startseite, Schritte je nach Handy
   // iPhone ab iOS 26 (Safari meldet OS 18_6 und Version/26): Teilen steckt im Menü „•••“.
   const ios = (os: string, version: string) =>
     `Mozilla/5.0 (iPhone; CPU iPhone OS ${os} like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/${version} Mobile/15E148 Safari/604.1`;
-  const iphone = await browser.newContext({ userAgent: ios("18_6", "26.0") });
+  const iphone = await newContext({ userAgent: ios("18_6", "26.0") });
   const iphonePage = await iphone.newPage();
   await signInWithSession(iphone, iphonePage, "aworker2@example.test", baseURL ?? "");
   await iphonePage.goto("/geraet");
@@ -90,7 +90,7 @@ test("Installationsanleitung: Hinweis auf der Startseite, Schritte je nach Handy
   await iphone.close();
 
   // iPhone ab iOS 27: „Seitenmenü“ (drei Striche) in der Adressleiste.
-  const ios27 = await browser.newContext({ userAgent: ios("18_6", "27.0") });
+  const ios27 = await newContext({ userAgent: ios("18_6", "27.0") });
   const ios27Page = await ios27.newPage();
   await signInWithSession(ios27, ios27Page, "aworker2@example.test", baseURL ?? "");
   await ios27Page.goto("/geraet");
@@ -104,7 +104,7 @@ test("Installationsanleitung: Hinweis auf der Startseite, Schritte je nach Handy
   await ios27.close();
 
   // iPhone bis iOS 18: Teilen-Symbol direkt in der Leiste.
-  const old = await browser.newContext({ userAgent: ios("18_5", "18.5") });
+  const old = await newContext({ userAgent: ios("18_5", "18.5") });
   const oldPage = await old.newPage();
   await signInWithSession(old, oldPage, "aworker2@example.test", baseURL ?? "");
   await oldPage.goto("/geraet");
