@@ -1,3 +1,4 @@
+import { formatDay, today } from "./domain";
 import type { OverviewRow } from "./service";
 
 export const OVERVIEW_FILTERS = ["alle", "handeln"] as const;
@@ -12,6 +13,25 @@ export const isOverviewSort = (v: unknown): v is OverviewSort => OVERVIEW_SORTS.
 /** Braucht jemand im Büro etwas zu tun oder ist der Nachweis in Gefahr? */
 export function needsAttention(row: OverviewRow): boolean {
   return row.state !== "approved" || row.expiresSoon || row.missingClasses.length > 0;
+}
+
+/**
+ * Konkreter Grund neben dem Namen, zusätzlich zum Stand: welche Klasse fehlt (auch nach erfolgter
+ * Prüfung) und wann der Führerschein abläuft. Der Stand selbst steht im Chip daneben.
+ */
+export function attentionReasons(
+  row: Pick<OverviewRow, "missingClasses" | "expiresSoon" | "latestApproved">,
+  day: string = today(),
+): string[] {
+  const reasons: string[] = [];
+  const missing = row.missingClasses;
+  if (missing.length === 1) reasons.push(`Klasse ${missing[0]} fehlt`);
+  if (missing.length > 1) reasons.push(`Klassen ${missing.join(", ")} fehlen`);
+  const expires = row.latestApproved?.licenseExpiresOn;
+  if (row.expiresSoon && expires) {
+    reasons.push(expires < day ? `Abgelaufen am ${formatDay(expires)}` : `Läuft am ${formatDay(expires)} ab`);
+  }
+  return reasons;
 }
 
 /** Reihenfolge der Spalte „Stand“: was am dringendsten zu tun ist, zuerst. */

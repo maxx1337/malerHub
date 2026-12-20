@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { needsAttention, viewOverview } from "./overview-view";
+import { attentionReasons, needsAttention, viewOverview } from "./overview-view";
 import type { OverviewRow } from "./service";
 
 const row = (
@@ -116,5 +116,25 @@ describe("Führerschein-Übersicht: Ansicht", () => {
       "Anna",
       "Bert",
     ]);
+  });
+
+  it("Gründe am Namen: fehlende Klassen und Ablaufdatum, konkret statt allgemein", () => {
+    const day = "2026-12-20";
+    expect(
+      attentionReasons(row("Laura", { requiredClasses: ["B", "BE"], missingClasses: ["BE"] }), day),
+    ).toEqual(["Klasse BE fehlt"]);
+    expect(attentionReasons(row("X", { missingClasses: ["BE", "C"] }), day)).toEqual([
+      "Klassen BE, C fehlen",
+    ]);
+    expect(attentionReasons(row("Lena", { expiresSoon: true }, "2027-01-14"), day)).toEqual([
+      "Läuft am 14.01.2027 ab",
+    ]);
+    expect(attentionReasons(row("Alt", { expiresSoon: true }, "2026-12-01"), day)).toEqual([
+      "Abgelaufen am 01.12.2026",
+    ]);
+    expect(
+      attentionReasons(row("Beides", { expiresSoon: true, missingClasses: ["C"] }, "2027-01-14"), day),
+    ).toEqual(["Klasse C fehlt", "Läuft am 14.01.2027 ab"]);
+    expect(attentionReasons(row("Ok", {}, "2030-01-01"), day)).toEqual([]);
   });
 });
