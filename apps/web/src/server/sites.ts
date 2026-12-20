@@ -2,6 +2,7 @@ import { authorize } from "@malerhub/auth";
 import { type AppDatabase, customers, sites, type TenantContext, writeAudit } from "@malerhub/db";
 import { and, asc, desc, eq, ilike, or, type SQL, sql } from "drizzle-orm";
 import { likePattern } from "@/modules/search";
+import { assignedToSiteSql } from "./site-plan";
 
 export type SiteListItem = {
   id: string;
@@ -19,6 +20,10 @@ export type SiteListItem = {
 
 export const SITE_LIST_LIMIT = 200;
 
+/** Spalte nur für Baustellen, auf denen die Person eingeplant ist (heute bis in 7 Tagen), sonst `null`. */
+const visibleWhenAssigned = (column: typeof sites.street | typeof sites.postalCode, userId: string) =>
+  sql<string | null>`case when ${assignedToSiteSql(userId)} then ${column} end`;
+
 /** Spalten, nach denen die Büro-Tabelle sortiert werden kann. */
 export const SITE_SORTS = ["number", "name", "city", "customer", "period", "status"] as const;
 export type SiteSort = (typeof SITE_SORTS)[number];
@@ -29,7 +34,9 @@ export const isSiteSort = (v: unknown): v is SiteSort => SITE_SORTS.includes(v a
  * Was die Rolle sieht, begrenzt RLS: Baustelle nur aktive und ohne Kunden.
  *
  * Baustelle zusätzlich ohne Straße und PLZ (auch nicht als Suchfeld): Bei Privatkunden ist das die
- * Wohnadresse. Gilt, bis es eine Zuordnung „meine Baustellen“ gibt (ADR 0024).
+ * Wohnadresse. Ausnahme: Baustellen, auf denen die Person heute oder in den nächsten Tagen eingeplant ist
+ * (Zuordnung Konto ↔ WinWorker-Mitarbeiter, ADR 0032): dort Straße und PLZ in der Anzeige, aber weiter nicht
+ * als Suchfeld.
  * Werden Kundennamen angezeigt, wird das protokolliert (nur Anzahl, keine Namen oder IDs).
  */
 export async function listSites(
@@ -60,8 +67,8 @@ export async function listSites(
         id: sites.id,
         number: sites.number,
         name: sites.name,
-        street: withAddress ? sites.street : sql<string | null>`null`,
-        postalCode: withAddress ? sites.postalCode : sql<string | null>`null`,
+        street: withAddress ? sites.street : visibleWhenAssigned(sites.street, ctx.userId),
+        postalCode: withAddress ? sites.postalCode : visibleWhenAssigned(sites.postalCode, ctx.userId),
         city: sites.city,
         active: sites.active,
         startDate: sites.startDate,
@@ -103,7 +110,10 @@ export async function listSites(
 }
 
 export type SiteDetail = SiteListItem & {
-  /** Straße und PLZ sind für die Baustelle verborgen (Wohnadressen von Privatkunden, ADR 0024). */
+  /**
+   * Straße und PLZ sind verborgen (Wohnadressen von Privatkunden, ADR 0024), solange die Person nicht auf der
+   * Baustelle eingeplant ist (ADR 0032).
+   */
   addressHidden: boolean;
 };
 
@@ -121,13 +131,14 @@ export async function getSite(db: AppDatabase, ctx: TenantContext, id: string): 
         id: sites.id,
         number: sites.number,
         name: sites.name,
-        street: withAddress ? sites.street : sql<string | null>`null`,
-        postalCode: withAddress ? sites.postalCode : sql<string | null>`null`,
+        street: withAddress ? sites.street : visibleWhenAssigned(sites.street, ctx.userId),
+        postalCode: withAddress ? sites.postalCode : visibleWhenAssigned(sites.postalCode, ctx.userId),
         city: sites.city,
         active: sites.active,
         startDate: sites.startDate,
         endDate: sites.endDate,
         customerName: customers.name,
+        addressVisible: withAddress ? sql<boolean>`true` : sql<boolean>`${assignedToSiteSql(ctx.userId)}`,
       })
       .from(sites)
       .leftJoin(
@@ -139,7 +150,8 @@ export async function getSite(db: AppDatabase, ctx: TenantContext, id: string): 
     if (row.customerName !== null) {
       await writeAudit(tx, { action: "view", entityType: "customer", details: { count: 1 } });
     }
-    return { ...row, addressHidden: !withAddress };
+    const { addressVisible, ...site } = row;
+    return { ...site, addressHidden: !addressVisible };
   });
 }
 
