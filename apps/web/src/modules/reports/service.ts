@@ -9,11 +9,13 @@ import {
   writeAudit,
 } from "@malerhub/db";
 import { and, desc, eq, sql } from "drizzle-orm";
-import type { ReportInput } from "./domain";
+import { withModule } from "@/server/module-guard";
+import { MODULE_ID, type ReportInput } from "./domain";
 
 /**
  * Anwendungsfälle der Meldungen. Erste Schicht: `authorize` (Rolle) bzw. Besitz; zweite Schicht:
- * RLS über `db.withTenant` (Baustelle sieht nur eigene Meldungen und nur aktive Baustellen).
+ * RLS über `withModule` (prüft zuerst, ob das Modul im Betrieb eingeschaltet ist; Baustelle sieht nur
+ * eigene Meldungen und nur aktive Baustellen).
  */
 
 export type Result<T = undefined> = { ok: true; data: T } | { ok: false; message: string };
@@ -30,7 +32,8 @@ export async function siteOptions(
   db: AppDatabase,
   ctx: TenantContext,
 ): Promise<{ id: string; label: string }[]> {
-  return db.withTenant(ctx, async (tx) => {
+  authorize(ctx, "sites.view");
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
     const rows = await tx
       .select({ id: sites.id, number: sites.number, name: sites.name })
       .from(sites)
@@ -43,7 +46,7 @@ export async function siteOptions(
 
 /** Gibt es die Meldung zu diesem Outbox-Upload schon? (vor dem Speichern des Fotos prüfen) */
 export async function isDuplicate(db: AppDatabase, ctx: TenantContext, idempotencyKey: string) {
-  const [row] = await db.withTenant(ctx, (tx) =>
+  const [row] = await withModule(db, ctx, MODULE_ID, (tx) =>
     tx.select({ id: reports.id }).from(reports).where(eq(reports.idempotencyKey, idempotencyKey)),
   );
   return row !== undefined;
@@ -59,7 +62,7 @@ export async function createReport(
   ctx: TenantContext,
   input: ReportInput & { idempotencyKey: string; photo: { key: string; byteSize: number } | null },
 ): Promise<{ created: boolean; withoutSite: boolean }> {
-  return db.withTenant(ctx, async (tx) => {
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
     let siteId = input.siteId;
     if (siteId) {
       const [site] = await tx
@@ -125,7 +128,7 @@ const toItem = <T extends { siteNumber: string | null; siteName: string | null }
 
 /** Eigene Meldungen (neueste zuerst). */
 export async function myReports(db: AppDatabase, ctx: TenantContext): Promise<ReportItem[]> {
-  const rows = await db.withTenant(ctx, (tx) =>
+  const rows = await withModule(db, ctx, MODULE_ID, (tx) =>
     tx
       .select(itemColumns)
       .from(reports)
@@ -148,7 +151,7 @@ export async function listReports(
   opts: { status: "open" | "done" },
 ): Promise<ReportListItem[]> {
   authorize(ctx, "reports.view");
-  const rows = await db.withTenant(ctx, async (tx) => {
+  const rows = await withModule(db, ctx, MODULE_ID, async (tx) => {
     const rows = await tx
       .select({ ...itemColumns, createdBy: reports.createdBy, reporterName: users.displayName })
       .from(reports)
@@ -172,7 +175,7 @@ export async function setReportStatus(
   input: { reportId: string; done: boolean; reply?: string | null },
 ): Promise<Result> {
   authorize(ctx, "reports.manage");
-  return db.withTenant(ctx, async (tx) => {
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
     const rows = await tx
       .update(reports)
       .set(
@@ -206,7 +209,7 @@ export async function reportPhotoKey(
   variant: "photo" | "thumb" = "photo",
   opts: { audit?: boolean } = {},
 ): Promise<string | null> {
-  return db.withTenant(ctx, async (tx) => {
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
     const [row] = await tx
       .select({ key: reports.photoKey, thumbKey: reports.thumbKey, createdBy: reports.createdBy })
       .from(reports)

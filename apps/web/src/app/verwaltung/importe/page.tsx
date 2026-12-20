@@ -1,17 +1,16 @@
 import { can } from "@malerhub/auth";
-import { importRuns } from "@malerhub/db";
-import { desc, ne } from "drizzle-orm";
 import type { Metadata } from "next";
 import { ContainerQuery, cardGrid } from "@/components/list-detail";
-import { Page } from "@/components/page";
+import { NoAccess, Page } from "@/components/page";
 import { Notice } from "@/components/ui";
 import { db } from "@/server/db";
+import { type ImportEntity, listImportRuns } from "@/server/imports";
 import { requireUser } from "@/server/session";
 import { HeldRunActions } from "./held-run-actions";
 
 export const metadata: Metadata = { title: "WinWorker-Importe – MalerHub" };
 
-const ENTITY_LABELS: Record<(typeof importRuns.$inferSelect)["entity"], string> = {
+const ENTITY_LABELS: Record<ImportEntity, string> = {
   customers: "Kunden",
   sites: "Baustellen",
   employees: "Mitarbeitende",
@@ -23,28 +22,8 @@ const formatTime = (d: Date | null) =>
 
 export default async function ImportsPage() {
   const { ctx } = await requireUser();
-  if (!can(ctx, "imports.manage")) {
-    return (
-      <Page title="WinWorker-Importe" back={{ href: "/", label: "Start" }}>
-        <Notice tone="error">Dafür haben Sie keine Berechtigung.</Notice>
-      </Page>
-    );
-  }
-  // Nur Laufstatus; die Inhalte (Staging-Zeilen) sind für die App nicht lesbar.
-  const runs = await db().withTenant(ctx, (tx) =>
-    tx
-      .select({
-        id: importRuns.id,
-        entity: importRuns.entity,
-        status: importRuns.status,
-        rowCount: importRuns.rowCount,
-        completedAt: importRuns.completedAt,
-        appliedAt: importRuns.appliedAt,
-      })
-      .from(importRuns)
-      .where(ne(importRuns.status, "receiving"))
-      .orderBy(desc(importRuns.completedAt)),
-  );
+  if (!can(ctx, "imports.manage")) return <NoAccess title="WinWorker-Importe" />;
+  const runs = await listImportRuns(db(), ctx);
   const entities = Object.keys(ENTITY_LABELS) as (keyof typeof ENTITY_LABELS)[];
 
   return (

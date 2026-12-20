@@ -1,6 +1,6 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
-import { MAX_PHOTO_SIDE } from "@/lib/photo-normalize";
+import { MAX_PHOTO_SIDE, withoutJpegMetadata } from "@/lib/photo-normalize";
 import { Button, Notice } from "./ui";
 
 type State =
@@ -12,7 +12,8 @@ type State =
 
 /**
  * Foto direkt mit der Kamera aufnehmen – bewusst **ohne** Galerie-Auswahl.
- * Das Bild wird über ein Canvas neu erzeugt (JPEG): keine EXIF-Daten, also auch kein Aufnahmeort.
+ * Das Bild wird über ein Canvas neu erzeugt (JPEG), danach werden Metadaten entfernt (Safari schreibt
+ * selbst einen EXIF-Block): keine EXIF-Daten, also auch kein Aufnahmeort.
  * Die Kamera startet erst nach einem Tipp und wird nach der Aufnahme sofort beendet.
  */
 export function CameraCapture({
@@ -72,7 +73,10 @@ export function CameraCapture({
     canvas.width = Math.round(video.videoWidth * scale);
     canvas.height = Math.round(video.videoHeight * scale);
     canvas.getContext("2d")?.drawImage(video, 0, 0, canvas.width, canvas.height);
-    const photo = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, "image/jpeg", quality));
+    const encoded = await new Promise<Blob | null>((resolve) =>
+      canvas.toBlob(resolve, "image/jpeg", quality),
+    );
+    const photo = encoded ? await withoutJpegMetadata(encoded).catch(() => null) : null;
     // Pixelspeicher sofort freigeben (iPhone begrenzt Canvas-Speicher).
     canvas.width = 0;
     canvas.height = 0;

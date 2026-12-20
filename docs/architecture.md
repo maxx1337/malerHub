@@ -34,9 +34,22 @@
 
 `admin`, `office` (Büro), `management` (Geschäftsführung), `worker` (Baustelle). Eine Rolle pro Person ([ADR 0011](adr/0011-rollen.md)).
 
+### Rollenprüfung (Regel)
+
+Rechte stehen zentral in `packages/auth/src/permissions.ts`. Geprüft wird an zwei Stellen, zusätzlich zu RLS:
+
+| Schicht | Regel |
+|---|---|
+| Service-Funktion `(db, ctx, input)` | Liest oder ändert sie fremde Daten, die nicht jede Rolle sehen darf: zuerst `authorize(ctx, "<recht>")` (wirft `ForbiddenError`). Nur eigene Zeilen (Filter auf `ctx.userId` + RLS): kein Recht. Für jede Rolle lesbar (z. B. Aushänge): kein Recht. Eigene und fremde Daten gemischt: fremde nur mit `can(...)`. Sammelfunktionen (Startseite, Suche, Zähler) zeigen je Teil nur, was `can(...)` erlaubt, ohne Fehler. |
+| Seite | `requireUser()`, dann `if (!can(ctx, "<recht>")) return <NoAccess title="…" />`. Kein eigener Hinweistext. |
+| Server Action | `permittedContext("<recht>")`, ohne Recht freundliche Meldung statt Fehler. |
+| Route Handler | ohne Anmeldung 401, ohne Recht oder Modul 403/404. |
+
+Die Zuordnung jeder Service-Funktion prüft `apps/web/src/server/roles.test.ts` (je Rolle gegen `PERMISSIONS`; neue Funktionen dort eintragen).
+
 ## Module
 
-Feature-Ordner `apps/web/src/modules/<modul>`, eingetragen in der Registry `apps/web/src/modules/registry.ts`, pro Mandant aktivierbar über `tenants.settings.modules` (Betreiber: `pnpm db:module --tenant <slug> --enable <id>`). Seiten prüfen das mit `requireModule()` (`src/server/modules.ts`, sonst 404).
+Feature-Ordner `apps/web/src/modules/<modul>`, eingetragen in der Registry `apps/web/src/modules/registry.ts`, pro Mandant aktivierbar über `tenants.settings.modules` (Betreiber: `pnpm db:module --tenant <slug> --enable <id>`). Seiten prüfen das mit `requireModule()` (`src/server/modules.ts`, sonst 404). Zusätzlich prüfen die Service-Funktionen der Module den Schalter selbst (`withModule` aus `src/server/module-guard.ts`, sonst `ModuleDisabledError`), damit ein weiterer Zugang wie MCP ein ausgeschaltetes Modul nicht nutzen kann.
 
 Startseite „Heute“: Jedes Modul kann Aufgaben liefern (`modules/<modul>/today.ts`, Typ `TodayTask` in `modules/today.ts`), gesammelt in `server/today.ts` (dort auch WinWorker-Freigaben). Nur Anzahlen und eigene Aufgaben, keine Namen und keine Auswertung pro Person; Daten mit den Rechten der Person (RLS).
 
@@ -123,7 +136,7 @@ Jede Seite/Server Action: `requireUser()`/`requirePermission()` → `TenantConte
 | Foto aus Galerie/Kamera-App neu erzeugen (ohne EXIF, höchstens 4096 px) | `src/lib/photo-normalize.ts` |
 | Vorschaubild (480 px, `sharp`) | `src/server/thumbnail.ts`, erzeugt vom Meldungen-Job |
 | Sync-Zustand je Eintrag („wird gesendet“, „nicht gesendet“) | `src/lib/outbox/sync-state.ts`, `modules/reports/components/pending-reports.tsx` |
-| Web Push | Client `src/app/geraet/push-settings.tsx`, Server `src/server/push.ts` + `push-actions.ts`, Prüfung `src/lib/push/subscription.ts` |
+| Web Push | Client `src/app/geraet/push-settings.tsx`, Server `src/server/push.ts` (Versand), `push-subscriptions.ts` (Abos) + `push-actions.ts` (Adapter), Prüfung `src/lib/push/subscription.ts` |
 | Seite „Dieses Handy“ | `/geraet`: installieren, Benachrichtigungen, Kamera prüfen, wartende Uploads |
 
 Foto hochladen in einem Modul (Foto optional, z. B. Meldungen: `readPhotoUpload(request, ctx.userId, { optional: true })`, Client `enqueueUpload` ohne `file`):

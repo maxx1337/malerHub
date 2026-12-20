@@ -1,8 +1,9 @@
 import { authorize } from "@malerhub/auth";
 import { type AppDatabase, announcements, type TenantContext, writeAudit } from "@malerhub/db";
 import { desc, eq, sql } from "drizzle-orm";
+import { withModule } from "@/server/module-guard";
 import { markAnnouncementsSeen, seenAtOf } from "./badge";
-import { type AnnouncementInput, announcementInput, berlinDay, isCurrent } from "./domain";
+import { type AnnouncementInput, announcementInput, berlinDay, isCurrent, MODULE_ID } from "./domain";
 
 export type Result<T = undefined> = { ok: true; data: T } | { ok: false; message: string };
 
@@ -23,7 +24,7 @@ export async function listAnnouncements(
   ctx: TenantContext,
   now = new Date(),
 ): Promise<AnnouncementItem[]> {
-  return db.withTenant(ctx, async (tx) => {
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
     const rows = await tx
       .select({
         id: announcements.id,
@@ -43,7 +44,7 @@ export async function listAnnouncements(
 
 export async function getAnnouncement(db: AppDatabase, ctx: TenantContext, id: string) {
   authorize(ctx, "announcements.manage");
-  const [row] = await db.withTenant(ctx, (tx) =>
+  const [row] = await withModule(db, ctx, MODULE_ID, (tx) =>
     tx
       .select({
         id: announcements.id,
@@ -77,7 +78,7 @@ export async function createAnnouncement(
   authorize(ctx, "announcements.manage");
   const valid = validate(input, now);
   if (!valid.ok) return valid;
-  return db.withTenant(ctx, async (tx) => {
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
     const [row] = await tx
       .insert(announcements)
       .values({ tenantId: ctx.tenantId, ...valid.data })
@@ -101,7 +102,7 @@ export async function updateAnnouncement(
   authorize(ctx, "announcements.manage");
   const valid = validate(input, now);
   if (!valid.ok) return valid;
-  return db.withTenant(ctx, async (tx) => {
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
     const changed = await tx
       .update(announcements)
       .set({ ...valid.data, updatedAt: sql`now()` })
@@ -115,7 +116,7 @@ export async function updateAnnouncement(
 
 export async function deleteAnnouncement(db: AppDatabase, ctx: TenantContext, id: string): Promise<Result> {
   authorize(ctx, "announcements.manage");
-  return db.withTenant(ctx, async (tx) => {
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
     const deleted = await tx
       .delete(announcements)
       .where(eq(announcements.id, id))

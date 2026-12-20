@@ -56,8 +56,9 @@ export async function normalizePhoto<T extends DecodedPhoto>(
     let size = fitWithin(decoded.width, decoded.height);
     for (let attempt = 0; attempt < 3; attempt++) {
       for (const quality of QUALITIES) {
-        const out = await codec.encode(decoded, size.width, size.height, quality);
-        if (!out) throw new PhotoError("failed");
+        const encoded = await codec.encode(decoded, size.width, size.height, quality);
+        if (!encoded) throw new PhotoError("failed");
+        const out = await withoutJpegMetadata(encoded);
         if (out.size <= MAX_PHOTO_BYTES) return out;
       }
       size = fitWithin(size.width * SHRINK, size.height * SHRINK, MAX_PHOTO_SIDE);
@@ -66,6 +67,60 @@ export async function normalizePhoto<T extends DecodedPhoto>(
   } finally {
     decoded.close();
   }
+}
+
+/** Segmente, die beim Bereinigen bleiben: JFIF (APP0), Farbprofil (APP2), Adobe-Farbmodell (APP14). */
+const KEPT_APP_SEGMENTS = new Set([0xe0, 0xe2, 0xee]);
+
+/**
+ * Metadaten aus einem JPEG entfernen: EXIF/XMP (APP1), IPTC (APP13), Kommentare und alle
+ * übrigen APP-Segmente außer JFIF, Farbprofil und Adobe. Nötig, weil Safari beim Erzeugen über
+ * das Canvas selbst einen EXIF-Block schreibt (ohne Ort, aber die Regel ist „ohne EXIF“).
+ * Die Bilddaten bleiben unverändert. Kein gültiges JPEG: `PhotoError("failed")`.
+ */
+export function stripJpegMetadata(bytes: Uint8Array): Uint8Array {
+  const at = (index: number) => bytes[index] ?? 0;
+  if (bytes.length < 4 || at(0) !== 0xff || at(1) !== 0xd8) throw new PhotoError("failed");
+  const parts: Uint8Array[] = [bytes.subarray(0, 2)];
+  let pos = 2;
+  while (pos + 4 <= bytes.length) {
+    if (at(pos) !== 0xff) throw new PhotoError("failed");
+    const marker = at(pos + 1);
+    // Füllbytes 0xFF vor einem Marker überspringen.
+    if (marker === 0xff) {
+      pos++;
+      continue;
+    }
+    // Ab dem Scan (SOS) folgen nur noch Bilddaten: Rest unverändert übernehmen.
+    if (marker === 0xda) {
+      parts.push(bytes.subarray(pos));
+      return concat(parts);
+    }
+    const length = (at(pos + 2) << 8) | at(pos + 3);
+    const end = pos + 2 + length;
+    if (length < 2 || end > bytes.length) throw new PhotoError("failed");
+    const isApp = marker >= 0xe0 && marker <= 0xef;
+    const drop = (isApp && !KEPT_APP_SEGMENTS.has(marker)) || marker === 0xfe;
+    if (!drop) parts.push(bytes.subarray(pos, end));
+    pos = end;
+  }
+  throw new PhotoError("failed");
+}
+
+function concat(parts: Uint8Array[]): Uint8Array {
+  const out = new Uint8Array(parts.reduce((sum, part) => sum + part.length, 0));
+  let offset = 0;
+  for (const part of parts) {
+    out.set(part, offset);
+    offset += part.length;
+  }
+  return out;
+}
+
+/** `stripJpegMetadata` für einen Blob (Ergebnis wieder `image/jpeg`). */
+export async function withoutJpegMetadata(photo: Blob): Promise<Blob> {
+  const bytes = stripJpegMetadata(new Uint8Array(await photo.arrayBuffer()));
+  return new Blob([bytes as Uint8Array<ArrayBuffer>], { type: "image/jpeg" });
 }
 
 /** Browser: `createImageBitmap` (Drehung aus EXIF) und Canvas. */
