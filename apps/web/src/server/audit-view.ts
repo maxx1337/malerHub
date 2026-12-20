@@ -21,6 +21,8 @@ export const AUDIT_ENTITIES: Record<string, string> = {
   login: "Zugang (Passkeys, Sitzungen)",
   invitation: "Einladungslink",
   tenant: "Betrieb (Name, Status, Module)",
+  tenant_domain: "Eigene Adresse",
+  customer: "Kunden",
   entra_config: "Microsoft-Anmeldung",
   import_api_key: "Import-Schlüssel",
   import_run: "WinWorker-Import",
