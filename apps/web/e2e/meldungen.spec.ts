@@ -267,8 +267,12 @@ test("Meldungen Büro: neue Art Bedenken, Filter, In Arbeit, Erinnerung", async 
   // Erinnerung setzen und entfernen.
   await office.goto(`/meldungen/alle?q=${encodeURIComponent(run)}`);
   await card.getByText("Erinnern", { exact: true }).click();
+  // Ab 23 Uhr (Berlin) liegt „in 1 Stunde“ schon am nächsten Tag.
+  const berlinDay = (d: Date) => d.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin" });
+  const now = new Date();
+  const day = berlinDay(new Date(now.getTime() + 60 * 60 * 1000)) === berlinDay(now) ? "heute" : "morgen";
   await office.getByText("In 1 Stunde").click();
-  await expect(card).toContainText("Erinnerung: heute", { timeout: 15_000 });
+  await expect(card).toContainText(`Erinnerung: ${day}`, { timeout: 15_000 });
   await card.getByRole("button", { name: "Entfernen" }).click();
   await expect(card).not.toContainText("Erinnerung:", { timeout: 15_000 });
 
