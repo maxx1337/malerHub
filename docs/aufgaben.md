@@ -108,7 +108,7 @@ Abarbeitbare Aufgaben aus der Architektur-Analyse vom 2026-12-15. Grundsatzentsc
 **Fertig, wenn:** Tests: jede Service-Funktion lehnt bei ausgeschaltetem Modul ab.
 
 ### B3 · Inline-Datenbankzugriffe aus Seiten und Actions herauslösen
-**Status:** erledigt: Protokoll [server/audit-view.ts](../apps/web/src/server/audit-view.ts), Team [server/team.ts](../apps/web/src/server/team.ts), Importe [server/imports.ts](../apps/web/src/server/imports.ts), Push-Abos [server/push-subscriptions.ts](../apps/web/src/server/push-subscriptions.ts), Betriebsname im Führerschein-Nachweis in `exportOverview`. In `app/**` gibt es kein `withTenant`/`writeAudit` mehr.
+**Status:** erledigt: Protokoll [server/audit-view.ts](../apps/web/src/server/audit-view.ts), Team [server/team.ts](../apps/web/src/server/team.ts), Importe [server/imports.ts](../apps/web/src/server/imports.ts), Push-Abos [server/push-subscriptions.ts](../apps/web/src/server/push-subscriptions.ts), Betriebsname im Führerschein-Nachweis in `exportOverview`. In `app/**` gibt es kein `withTenant`/`writeAudit` mehr (PR #75).
 **Umfang:** Abfragen und `writeAudit` in Server-Module verschieben:
 - [team/page.tsx](../apps/web/src/app/team/page.tsx), [team/actions.ts](../apps/web/src/app/team/actions.ts) (`createUser`, `createInvite`, `resetLogin`) → [server/team.ts](../apps/web/src/server/team.ts)
 - [verwaltung/importe/page.tsx](../apps/web/src/app/verwaltung/importe/page.tsx) → neues Server-Modul
@@ -117,7 +117,7 @@ Signatur wie bisher `(db, ctx, input)`; Berechtigung (`authorize`) innerhalb der
 **Fertig, wenn:** Verhalten unverändert (bestehende Tests grün), neue Service-Tests für Rechte.
 
 ### B4 · Strukturregel für die Use-Case-Schicht
-**Status:** offen · **Voraussetzung:** B3
+**Status:** erledigt (Strukturtest `app/use-case-layer.test.ts`, Regel in AGENTS.md) · **Voraussetzung:** B3
 **Umfang:** Biome-Regel oder Strukturtest: `withTenant` und `writeAudit` nicht in `apps/web/src/app/**`. Regel in [AGENTS.md](../AGENTS.md) ergänzen.
 **Fertig, wenn:** Test/Lint schlägt bei einem Verstoß fehl.
 
