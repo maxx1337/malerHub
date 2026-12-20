@@ -502,12 +502,18 @@ export async function photoForReview(
   });
 }
 
-async function discardPhotos(tx: TenantTx, checkIds: string[]): Promise<string[]> {
+async function discardPhotos(tx: TenantTx, checkIds: string[], sides?: readonly Side[]): Promise<string[]> {
   if (checkIds.length === 0) return [];
   const rows = await tx
     .update(licenseCheckPhotos)
     .set({ discardedAt: sql`now()` })
-    .where(and(inArray(licenseCheckPhotos.checkId, checkIds), isNull(licenseCheckPhotos.discardedAt)))
+    .where(
+      and(
+        inArray(licenseCheckPhotos.checkId, checkIds),
+        isNull(licenseCheckPhotos.discardedAt),
+        sides ? inArray(licenseCheckPhotos.side, [...sides]) : undefined,
+      ),
+    )
     .returning({ key: licenseCheckPhotos.storageKey });
   return rows.map((r) => r.key);
 }
@@ -574,11 +580,14 @@ export async function approveCheck(
   });
 }
 
-/** Ablehnen mit Grund: Fotos verwerfen, die Person fotografiert neu. */
+/**
+ * Neue Fotos anfordern (ablehnen) mit Grund: die gewählten Seiten verwerfen, die Person fotografiert
+ * nur diese neu. Die übrigen Fotos bleiben bis zur nächsten Prüfung.
+ */
 export async function rejectCheck(
   db: AppDatabase,
   ctx: TenantContext,
-  input: z.infer<typeof rejectInput>,
+  input: z.input<typeof rejectInput>,
 ): Promise<Result<{ discardedKeys: string[] }>> {
   authorize(ctx, "license.review");
   return withModule(db, ctx, MODULE_ID, async (tx) => {
@@ -588,7 +597,7 @@ export async function rejectCheck(
       .update(licenseChecks)
       .set({ rejectionReason: input.reason, rejectedAt: sql`now()`, updatedAt: sql`now()` })
       .where(eq(licenseChecks.id, check.id));
-    const discardedKeys = await discardPhotos(tx, [check.id]);
+    const discardedKeys = await discardPhotos(tx, [check.id], input.sides);
     await writeAudit(tx, {
       action: "update",
       entityType: "license_check",

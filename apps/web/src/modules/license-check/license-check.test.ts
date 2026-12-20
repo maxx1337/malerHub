@@ -294,6 +294,31 @@ describe("Ablauf (App-Schicht + RLS)", () => {
     expect(mine?.check).toMatchObject({ state: "rejected", rejectionReason: "Foto unscharf", sides: [] });
   });
 
+  it("Neue Fotos nur für eine Seite anfordern: die andere Seite bleibt, nur die gewählte wird neu fotografiert", async () => {
+    const checkId = await openCheckId("aWorker2");
+    await upload("aWorker2", checkId, "front");
+    await upload("aWorker2", checkId, "back");
+    const before = storage.files.size;
+    const result = await rejectCheck(t.app, ctx("aOffice"), {
+      checkId,
+      reason: "Rückseite unscharf",
+      sides: ["back"],
+    });
+    if (!result.ok) throw new Error(result.message);
+    expect(result.data.discardedKeys).toHaveLength(1);
+    await purgeDiscardedPhotos(t.app, ctx("aOffice"), storage, result.data.discardedKeys);
+    expect(storage.files.size).toBe(before - 1);
+    expect((await myCheck(t.app, ctx("aWorker2")))?.check).toMatchObject({
+      state: "rejected",
+      rejectionReason: "Rückseite unscharf",
+      sides: ["front"],
+    });
+    // Prüfende sehen bis zum neuen Foto nur die Vorderseite.
+    expect((await reviewData(t.app, ctx("aOffice"), checkId))?.photos.map((p) => p.side)).toEqual(["front"]);
+    await upload("aWorker2", checkId, "back");
+    expect((await myCheck(t.app, ctx("aWorker2")))?.check?.state).toBe("submitted");
+  });
+
   it("Fahrer austragen entfernt offene Kontrolle und Fotos, Nachweise bleiben", async () => {
     const checkId = await openCheckId("aWorker2");
     await upload("aWorker2", checkId, "front");
