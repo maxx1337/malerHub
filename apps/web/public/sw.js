@@ -21,7 +21,7 @@
  * Uploads ohne Netz übernimmt die Outbox in der Seite (IndexedDB), nicht der Service Worker.
  * Bei Änderungen an dieser Datei VERSION erhöhen.
  */
-const VERSION = "5";
+const VERSION = "6";
 const STATIC_CACHE = `malerhub-static-v${VERSION}`;
 const REPORT_CACHE = `malerhub-report-v${VERSION}`;
 const OFFLINE_URL = "/offline.html";

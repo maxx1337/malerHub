@@ -13,6 +13,7 @@ import * as auditView from "./audit-view";
 import * as dataExport from "./data-export";
 import * as imports from "./imports";
 import * as pushSubscriptions from "./push-subscriptions";
+import * as sitePlan from "./site-plan";
 import * as sites from "./sites";
 import * as team from "./team";
 
@@ -31,6 +32,7 @@ const SOURCES: Record<string, { path: string; exports: Record<string, unknown> }
   licenseCheck: { path: "../modules/license-check/service.ts", exports: licenseCheck },
   announcements: { path: "../modules/announcements/service.ts", exports: announcements },
   sites: { path: "./sites.ts", exports: sites },
+  sitePlan: { path: "./site-plan.ts", exports: sitePlan },
   team: { path: "./team.ts", exports: team },
   imports: { path: "./imports.ts", exports: imports },
   auditView: { path: "./audit-view.ts", exports: auditView },
@@ -144,6 +146,23 @@ const ROLE_CHECKED: Record<
     call: (c) => imports.reviewHeldRun(t.app, c, id(), "discard"),
   },
   "auditView.listAuditLog": { permission: "audit.view", call: (c) => auditView.listAuditLog(t.app, c, {}) },
+  "sitePlan.myAssignments": {
+    permission: "sites.view",
+    call: (c) => sitePlan.myAssignments(t.app, c, { from: "2027-01-01", to: "2027-01-07" }),
+  },
+  "sitePlan.siteAssignmentFor": {
+    permission: "sites.view",
+    call: (c) => sitePlan.siteAssignmentFor(t.app, c, id()),
+  },
+  "sitePlan.siteContactsFor": {
+    permission: "sites.view",
+    call: (c) => sitePlan.siteContactsFor(t.app, c, id()),
+  },
+  "sitePlan.siteItemsFor": { permission: "sites.view", call: (c) => sitePlan.siteItemsFor(t.app, c, id()) },
+  "sitePlan.siteMaterialsFor": {
+    permission: "sites.view",
+    call: (c) => sitePlan.siteMaterialsFor(t.app, c, id()),
+  },
 };
 
 const OWN_DATA = [
@@ -172,6 +191,8 @@ const HELPERS = [
   "auditView.isAuditAction",
   "auditView.isAuditEntity",
   "sites.isSiteSort",
+  // SQL-Baustein für Policies und Abfragen, kein Datenzugriff.
+  "sitePlan.assignedToSiteSql",
   // Löscht nur Dateien, deren Schlüssel ein geprüfter Aufruf geliefert hat.
   "licenseCheck.purgeDiscardedPhotos",
   // Läuft in der Transaktion einer geprüften Funktion.

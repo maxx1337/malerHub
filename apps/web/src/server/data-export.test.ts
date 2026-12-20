@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { auditLog, sessions, userPermissions } from "@malerhub/db";
+import { auditLog, employeeLinks, sessions, siteAssignments, sites, userPermissions } from "@malerhub/db";
 import {
   createTestDatabase,
   SEED,
@@ -87,6 +87,41 @@ describe("myDataExport", () => {
     const data = await myDataExport(t.app, ctx("bWorker1"), await session("bWorker1"));
     expect(data?.meldungen).toEqual([]);
     expect(JSON.stringify(data)).not.toContain("Abdeckfolie");
+  });
+});
+
+describe("myDataExport: WinWorker-Zuordnung und Einteilung", () => {
+  it("enthält die eigene Zuordnung und Einteilung, nie die anderer Personen oder Betriebe", async () => {
+    const A = SEED.tenants.a.id;
+    const [site] = await t.owner
+      .insert(sites)
+      .values({ tenantId: A, externalId: "EX-S1", number: "77", name: "Export-Baustelle" })
+      .returning({ id: sites.id });
+    await t.owner.insert(employeeLinks).values([
+      { tenantId: A, userId: SEED.users.aWorker1.id, employeeExternalId: "EX-M1" },
+      { tenantId: A, userId: SEED.users.aWorker2.id, employeeExternalId: "EX-M2" },
+    ]);
+    const base = { tenantId: A, siteExternalId: "EX-S1", startDate: "2027-01-11", endDate: "2027-01-12" };
+    await t.owner.insert(siteAssignments).values([
+      { ...base, externalId: "EX-E1", employeeExternalId: "EX-M1" },
+      { ...base, externalId: "EX-E2", employeeExternalId: "EX-M2", startDate: "2027-02-01" },
+    ]);
+    try {
+      const data = await myDataExport(t.app, ctx("aWorker1"), await session("aWorker1"));
+      expect(data?.winworker).toEqual({
+        mitarbeiterSchluessel: "EX-M1",
+        zugeordnetSeit: expect.any(String),
+        einteilung: [{ baustelle: "77 – Export-Baustelle", von: "2027-01-11", bis: "2027-01-12" }],
+      });
+      expect(JSON.stringify(data)).not.toContain("EX-M2");
+      // Nicht zugeordnet: kein Abschnitt, keine fremde Einteilung (auch nicht für Büro mit Lesezugriff auf alles).
+      expect((await myDataExport(t.app, ctx("aOffice"), await session("aOffice")))?.winworker).toBeNull();
+      expect((await myDataExport(t.app, ctx("bWorker1"), await session("bWorker1")))?.winworker).toBeNull();
+    } finally {
+      await t.owner.delete(siteAssignments);
+      await t.owner.delete(employeeLinks);
+      await t.owner.delete(sites).where(eq(sites.id, site?.id ?? ""));
+    }
   });
 });
 

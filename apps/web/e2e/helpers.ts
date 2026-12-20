@@ -1,5 +1,6 @@
 import { execFileSync } from "node:child_process";
 import { createHmac, randomBytes } from "node:crypto";
+import { join } from "node:path";
 import { IMPORT_KEY_RE } from "@malerhub/shared/import-key";
 import { type BrowserContext, expect, type Page } from "@playwright/test";
 import { pnpmCommand } from "../../../scripts/pnpm-command";
@@ -140,8 +141,13 @@ export function ownerSql(statement: string): void {
   const script =
     "const sql = require('postgres')(process.env.MIGRATION_DATABASE_URL, { max: 1, onnotice: () => {} });" +
     "sql.unsafe(process.argv[1]).then(() => sql.end(), (e) => { console.error(e.message); process.exit(1); });";
-  runPnpm(["--silent", "--filter", "@malerhub/db", "exec", "node", "-e", script, statement], {
-    ...process.env,
-    MIGRATION_DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`,
+  // Node direkt im Paket `packages/db` (dort liegt `postgres`), ohne Shell: Anführungszeichen, Leerzeichen
+  // und Umlaute im Statement bleiben unter Windows heil (über `pnpm` mit Shell würde das Argument zerlegt).
+  execFileSync(process.execPath, ["-e", script, statement], {
+    cwd: join(process.cwd(), "..", "..", "packages", "db"),
+    env: {
+      ...process.env,
+      MIGRATION_DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`,
+    },
   });
 }

@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DataTable, RowTh, SortTh, Td } from "@/components/data-table";
 import { NoAccess, Page } from "@/components/page";
-import { Notice } from "@/components/ui";
+import { LinkButton, Notice } from "@/components/ui";
 import { readSort, sortLink } from "@/lib/table-sort";
 import { db } from "@/server/db";
 import { requireUser } from "@/server/session";
@@ -50,6 +50,11 @@ export default async function SitesPage({
 
   return (
     <Page title="Baustellen" back={{ href: "/", label: "Start" }} wide>
+      {ctx.role === "worker" && (
+        <LinkButton href="/baustellen/meine" variant="secondary" className="md:w-auto md:self-start">
+          Meine Woche
+        </LinkButton>
+      )}
       <search>
         <form method="get" className="flex flex-col gap-3 xl:max-w-2xl">
           <label htmlFor="q" className="text-lg font-semibold">
