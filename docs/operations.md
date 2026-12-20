@@ -183,6 +183,7 @@ Alle mit `no-new-privileges`. Updates: neuen Tag prüfen (Kuma nur stabile 2.x, 
      | `reports-tick` | alle 15 min (plus nach jeder Meldung) | 20 min |
      | `announcements-tick` | alle 15 min (plus nach jedem Aushang) | 20 min |
      | `quiet-hours-release` | alle 15 min | 20 min |
+     | `reminders-tick` | alle 5 min | 10 min |
      | `cleanup-daily` | täglich 03:15 | 25 h |
 
      Uptime Kuma zeigt je Monitor die Push-URL (`https://<MONITOR_DOMAIN>/api/push/<token>?status=up&msg=OK&ping=`).

@@ -242,3 +242,41 @@ test("Meldung mit Galeriefoto: Neu-Erzeugung ohne GPS, Vorschaubild in der Liste
   await worker.getByRole("button", { name: "Vergrößern" }).click();
   await expect.poll(async () => (await full.boundingBox())?.width ?? 0).toBeGreaterThan(before * 2);
 });
+
+test("Meldungen Büro: neue Art Bedenken, Filter, In Arbeit, Erinnerung", async ({ browser, baseURL }) => {
+  test.setTimeout(180_000);
+  const base = baseURL ?? "";
+  const run = `${test.info().project.name} ${Date.now()}`;
+  const text = `Untergrund feucht (${run})`;
+  const office = await newPhone(browser, base, "aoffice@example.test", "192.0.2.13");
+
+  await office.goto("/meldungen");
+  await office.getByRole("radio", { name: /Bedenken/ }).check();
+  await office.getByLabel("Was ist los?").fill(text);
+  await office.getByRole("button", { name: "Meldung abschicken" }).click();
+  await expect(office.getByText("Danke! Die Meldung ist angekommen.")).toBeVisible({ timeout: 30_000 });
+
+  // Filter nach Art und Text; Hinweis zur Anzeigepflicht.
+  await office.goto(`/meldungen/alle?art=concern&q=${encodeURIComponent(run)}`);
+  const card = office.getByRole("listitem").filter({ hasText: text });
+  await expect(card).toContainText("Frist beachten");
+  await expect(office.getByText(/1 Meldung \(Offen\)/)).toBeVisible();
+  await office.goto(`/meldungen/alle?art=defect&q=${encodeURIComponent(run)}`);
+  await expect(office.getByText("Keine Treffer für diese Filter")).toBeVisible();
+
+  // Erinnerung setzen und entfernen.
+  await office.goto(`/meldungen/alle?q=${encodeURIComponent(run)}`);
+  await card.getByText("Erinnern", { exact: true }).click();
+  await office.getByText("In 1 Stunde").click();
+  await expect(card).toContainText("Erinnerung: heute", { timeout: 15_000 });
+  await card.getByRole("button", { name: "Entfernen" }).click();
+  await expect(card).not.toContainText("Erinnerung:", { timeout: 15_000 });
+
+  // In Arbeit nehmen: wandert in den Reiter „In Arbeit“.
+  await card.getByRole("button", { name: "In Arbeit nehmen" }).click();
+  await expect(card).toHaveCount(0);
+  await office.goto(`/meldungen/alle?status=in_progress&q=${encodeURIComponent(run)}`);
+  await expect(card).toContainText("In Arbeit");
+  await card.getByRole("button", { name: "Erledigt" }).click();
+  await expect(card).toHaveCount(0);
+});
