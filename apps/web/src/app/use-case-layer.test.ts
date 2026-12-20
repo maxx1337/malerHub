@@ -40,6 +40,14 @@ describe("Use-Case-Schicht", () => {
     expect(violations).toEqual([]);
   });
 
+  it("Seiten ohne Recht zeigen `NoAccess` statt eines eigenen Hinweises (B5)", () => {
+    const own = sourceFiles(appDir)
+      .filter((file) => file.endsWith("page.tsx"))
+      .filter((file) => readFileSync(file, "utf8").includes("keine Berechtigung"))
+      .map((file) => relative(appDir, file));
+    expect(own).toEqual([]);
+  });
+
   it("die Prüfung erkennt Verstöße", () => {
     expect(forbiddenCalls("const rows = await db().withTenant(ctx, (tx) => tx.select());")).toEqual([
       "withTenant",
