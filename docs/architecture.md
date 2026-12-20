@@ -36,7 +36,7 @@
 
 ## Module
 
-Feature-Ordner `apps/web/src/modules/<modul>`, eingetragen in der Registry `apps/web/src/modules/registry.ts`, pro Mandant aktivierbar über `tenants.settings.modules` (Betreiber: `pnpm db:module --tenant <slug> --enable <id>`). Seiten prüfen das mit `requireModule()` (`src/server/modules.ts`, sonst 404).
+Feature-Ordner `apps/web/src/modules/<modul>`, eingetragen in der Registry `apps/web/src/modules/registry.ts`, pro Mandant aktivierbar über `tenants.settings.modules` (Betreiber: `pnpm db:module --tenant <slug> --enable <id>`). Seiten prüfen das mit `requireModule()` (`src/server/modules.ts`, sonst 404). Zusätzlich prüfen die Service-Funktionen der Module den Schalter selbst (`withModule` aus `src/server/module-guard.ts`, sonst `ModuleDisabledError`), damit ein weiterer Zugang wie MCP ein ausgeschaltetes Modul nicht nutzen kann.
 
 Startseite „Heute“: Jedes Modul kann Aufgaben liefern (`modules/<modul>/today.ts`, Typ `TodayTask` in `modules/today.ts`), gesammelt in `server/today.ts` (dort auch WinWorker-Freigaben). Nur Anzahlen und eigene Aufgaben, keine Namen und keine Auswertung pro Person; Daten mit den Rechten der Person (RLS).
 
