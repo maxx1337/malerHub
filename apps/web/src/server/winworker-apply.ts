@@ -1,5 +1,24 @@
-import { customers, importRuns, importStagingRows, sites, type TenantTx } from "@malerhub/db";
-import { importCustomerSchema, importSiteSchema } from "@malerhub/shared/winworker-import";
+import {
+  customers,
+  employees,
+  importRuns,
+  importStagingRows,
+  siteAssignments,
+  siteContacts,
+  siteItems,
+  siteMaterials,
+  sites,
+  type TenantTx,
+} from "@malerhub/db";
+import {
+  importAssignmentSchema,
+  importCustomerSchema,
+  importEmployeeSchema,
+  importSiteContactSchema,
+  importSiteItemSchema,
+  importSiteMaterialSchema,
+  importSiteSchema,
+} from "@malerhub/shared/winworker-import";
 import { and, desc, eq, isNull, notInArray, sql } from "drizzle-orm";
 import { errorName } from "@/lib/error-name";
 import type { JobsDatabase } from "./db";
@@ -33,7 +52,7 @@ const chunks = <T>(items: T[]) =>
  * Lauf (samt Staging-Zeilen) löschen will, wartet. Sonst sähe die Prüfung „fehlt im Stand“ plötzlich
  * keine Zeilen mehr und würde alles inaktiv setzen bzw. löschen.
  */
-async function pendingRun(tx: TenantTx, entity: "customers" | "sites") {
+async function pendingRun(tx: TenantTx, entity: ApplyEntity) {
   const [latest] = await tx
     .select({ id: importRuns.id, appliedAt: importRuns.appliedAt })
     .from(importRuns)
@@ -68,8 +87,12 @@ async function markApplied(tx: TenantTx, runId: string) {
   if (marked.length !== 1) throw new Error("Import-Lauf während der Übernahme verändert");
 }
 
+/** Entitäten, die der Job in Fachtabellen übernimmt (in dieser Reihenfolge). */
+export type ApplyEntity =
+  "customers" | "sites" | "employees" | "assignments" | "siteContacts" | "siteItems" | "siteMaterials";
+
 /** Nur für Tests: wird nach dem Einspielen und vor „Fehlendes entfernen“ aufgerufen. */
-export type ApplyHooks = { beforeRemoveMissing?: (entity: "customers" | "sites") => Promise<void> };
+export type ApplyHooks = { beforeRemoveMissing?: (entity: ApplyEntity) => Promise<void> };
 
 async function applyCustomers(
   tx: TenantTx,
@@ -177,10 +200,229 @@ async function applySites(
   summary.deactivated += deactivated.length;
 }
 
+/** Gültige Zeilen eines Laufs; ungültige zählen in `summary.invalid`. */
+async function validRows<T>(
+  tx: TenantTx,
+  runId: string,
+  summary: ApplySummary,
+  schema: { safeParse(data: unknown): { success: true; data: T } | { success: false } },
+): Promise<T[]> {
+  const rows: T[] = [];
+  for (const { data } of await stagedRows(tx, runId)) {
+    const parsed = schema.safeParse(data);
+    if (parsed.success) rows.push(parsed.data);
+    else summary.invalid += 1;
+  }
+  return rows;
+}
+
+/** `(spalten) is distinct from (excluded.spalten)`: nur schreiben, was sich wirklich ändert. */
+const differs = (table: string, fields: string[]) =>
+  sql`(${sql.raw(fields.map((f) => `"${table}"."${f}"`).join(", "))}) is distinct from (${sql.raw(fields.map((f) => `excluded."${f}"`).join(", "))})`;
+
+/** Mengen als Dezimaltext für `numeric` (kein Gleitkomma-Rauschen). */
+const decimal = (value: number | null) => (value === null ? null : String(value));
+
+/**
+ * Mitarbeitende (Vertrag v1): Schnappschuss ersetzen. Wer fehlt (ausgeschieden), wird gelöscht
+ * (Datensparsamkeit). Die Zuordnung zu App-Konten (`employee_links`) bleibt davon unberührt.
+ */
+async function applyEmployees(
+  tx: TenantTx,
+  tenantId: string,
+  runId: string,
+  summary: ApplySummary,
+  hooks: ApplyHooks,
+) {
+  const rows = await validRows(tx, runId, summary, importEmployeeSchema);
+  const fields = ["personnel_number", "first_name", "last_name", "active"];
+  for (const part of chunks(rows)) {
+    const changed = await tx
+      .insert(employees)
+      .values(
+        part.map((r) => ({
+          tenantId,
+          externalId: r.externalId,
+          personnelNumber: r.personnelNumber,
+          firstName: r.firstName,
+          lastName: r.lastName,
+          active: r.active,
+        })),
+      )
+      .onConflictDoUpdate({
+        target: [employees.tenantId, employees.externalId],
+        set: {
+          personnelNumber: sql`excluded.personnel_number`,
+          firstName: sql`excluded.first_name`,
+          lastName: sql`excluded.last_name`,
+          active: sql`excluded.active`,
+          updatedAt: sql`now()`,
+        },
+        setWhere: differs("employees", fields),
+      })
+      .returning({ id: employees.id });
+    summary.changed += changed.length;
+  }
+  await hooks.beforeRemoveMissing?.("employees");
+  const deleted = await tx
+    .delete(employees)
+    .where(notInArray(employees.externalId, stagedIds(tx, runId)))
+    .returning({ id: employees.id });
+  summary.deleted += deleted.length;
+}
+
+/** Einteilung (Vertrag v1.1): Schnappschuss ersetzen, Fehlendes löschen. */
+async function applyAssignments(
+  tx: TenantTx,
+  tenantId: string,
+  runId: string,
+  summary: ApplySummary,
+  hooks: ApplyHooks,
+) {
+  const rows = await validRows(tx, runId, summary, importAssignmentSchema);
+  const fields = ["site_external_id", "employee_external_id", "start_date", "end_date"];
+  for (const part of chunks(rows)) {
+    const changed = await tx
+      .insert(siteAssignments)
+      .values(part.map((r) => ({ tenantId, ...r })))
+      .onConflictDoUpdate({
+        target: [siteAssignments.tenantId, siteAssignments.externalId],
+        set: {
+          siteExternalId: sql`excluded.site_external_id`,
+          employeeExternalId: sql`excluded.employee_external_id`,
+          startDate: sql`excluded.start_date`,
+          endDate: sql`excluded.end_date`,
+          updatedAt: sql`now()`,
+        },
+        setWhere: differs("site_assignments", fields),
+      })
+      .returning({ id: siteAssignments.id });
+    summary.changed += changed.length;
+  }
+  await hooks.beforeRemoveMissing?.("assignments");
+  const deleted = await tx
+    .delete(siteAssignments)
+    .where(notInArray(siteAssignments.externalId, stagedIds(tx, runId)))
+    .returning({ id: siteAssignments.id });
+  summary.deleted += deleted.length;
+}
+
+/** Ansprechpartner (Vertrag v1.1): Schnappschuss ersetzen, Fehlendes löschen. */
+async function applySiteContacts(
+  tx: TenantTx,
+  tenantId: string,
+  runId: string,
+  summary: ApplySummary,
+  hooks: ApplyHooks,
+) {
+  const rows = await validRows(tx, runId, summary, importSiteContactSchema);
+  const fields = ["site_external_id", "name", "phone"];
+  for (const part of chunks(rows)) {
+    const changed = await tx
+      .insert(siteContacts)
+      .values(part.map((r) => ({ tenantId, ...r })))
+      .onConflictDoUpdate({
+        target: [siteContacts.tenantId, siteContacts.externalId],
+        set: {
+          siteExternalId: sql`excluded.site_external_id`,
+          name: sql`excluded.name`,
+          phone: sql`excluded.phone`,
+          updatedAt: sql`now()`,
+        },
+        setWhere: differs("site_contacts", fields),
+      })
+      .returning({ id: siteContacts.id });
+    summary.changed += changed.length;
+  }
+  await hooks.beforeRemoveMissing?.("siteContacts");
+  const deleted = await tx
+    .delete(siteContacts)
+    .where(notInArray(siteContacts.externalId, stagedIds(tx, runId)))
+    .returning({ id: siteContacts.id });
+  summary.deleted += deleted.length;
+}
+
+/** Leistungen (Vertrag v1.1): Schnappschuss ersetzen, Fehlendes löschen. */
+async function applySiteItems(
+  tx: TenantTx,
+  tenantId: string,
+  runId: string,
+  summary: ApplySummary,
+  hooks: ApplyHooks,
+) {
+  const rows = await validRows(tx, runId, summary, importSiteItemSchema);
+  const fields = ["site_external_id", "position", "title", "short_text", "quantity", "unit", "sort_order"];
+  for (const part of chunks(rows)) {
+    const changed = await tx
+      .insert(siteItems)
+      .values(part.map((r) => ({ tenantId, ...r, quantity: decimal(r.quantity) })))
+      .onConflictDoUpdate({
+        target: [siteItems.tenantId, siteItems.externalId],
+        set: {
+          siteExternalId: sql`excluded.site_external_id`,
+          position: sql`excluded.position`,
+          title: sql`excluded.title`,
+          shortText: sql`excluded.short_text`,
+          quantity: sql`excluded.quantity`,
+          unit: sql`excluded.unit`,
+          sortOrder: sql`excluded.sort_order`,
+          updatedAt: sql`now()`,
+        },
+        setWhere: differs("site_items", fields),
+      })
+      .returning({ id: siteItems.id });
+    summary.changed += changed.length;
+  }
+  await hooks.beforeRemoveMissing?.("siteItems");
+  const deleted = await tx
+    .delete(siteItems)
+    .where(notInArray(siteItems.externalId, stagedIds(tx, runId)))
+    .returning({ id: siteItems.id });
+  summary.deleted += deleted.length;
+}
+
+/** Material (Vertrag v1.1): Schnappschuss ersetzen, Fehlendes löschen. */
+async function applySiteMaterials(
+  tx: TenantTx,
+  tenantId: string,
+  runId: string,
+  summary: ApplySummary,
+  hooks: ApplyHooks,
+) {
+  const rows = await validRows(tx, runId, summary, importSiteMaterialSchema);
+  const fields = ["site_external_id", "material_external_id", "name", "quantity", "unit"];
+  for (const part of chunks(rows)) {
+    const changed = await tx
+      .insert(siteMaterials)
+      .values(part.map((r) => ({ tenantId, ...r, quantity: decimal(r.quantity) })))
+      .onConflictDoUpdate({
+        target: [siteMaterials.tenantId, siteMaterials.externalId],
+        set: {
+          siteExternalId: sql`excluded.site_external_id`,
+          materialExternalId: sql`excluded.material_external_id`,
+          name: sql`excluded.name`,
+          quantity: sql`excluded.quantity`,
+          unit: sql`excluded.unit`,
+          updatedAt: sql`now()`,
+        },
+        setWhere: differs("site_materials", fields),
+      })
+      .returning({ id: siteMaterials.id });
+    summary.changed += changed.length;
+  }
+  await hooks.beforeRemoveMissing?.("siteMaterials");
+  const deleted = await tx
+    .delete(siteMaterials)
+    .where(notInArray(siteMaterials.externalId, stagedIds(tx, runId)))
+    .returning({ id: siteMaterials.id });
+  summary.deleted += deleted.length;
+}
+
 /**
  * Übernahme-Job (ADR 0024): überträgt je Betrieb den neuesten vollständigen WinWorker-Schnappschuss
- * von Kunden und Baustellen in die Fachtabellen. Fehlende Baustellen werden inaktiv gesetzt, fehlende
- * Kunden gelöscht. Zurückgehaltene Läufe (`held`) bleiben liegen, bis ein Admin sie freigibt. Idempotent:
+ * von Kunden, Baustellen, Mitarbeitenden und (seit Vertrag v1.1) Einteilung, Ansprechpartnern, Leistungen und
+ * Material in die Fachtabellen. Fehlende Baustellen werden inaktiv gesetzt, fehlende Kunden und alles andere
+ * gelöscht. Fehlt eine Entität im Lauf (alter Sync-Dienst), bleibt ihr Stand unverändert (kein Lauf, nichts zu tun). Zurückgehaltene Läufe (`held`) bleiben liegen, bis ein Admin sie freigibt. Idempotent:
  * übernommene Läufe tragen `applied_at`; geändert wird nur, was sich wirklich unterscheidet.
  * Ein Fehler in einem Betrieb hält die anderen nicht auf (wird gezählt, nächster Lauf versucht es erneut).
  */
@@ -202,6 +444,11 @@ export async function runWinworkerApply(jobs: JobsDatabase, hooks: ApplyHooks = 
     for (const [entity, apply] of [
       ["customers", applyCustomers],
       ["sites", applySites],
+      ["employees", applyEmployees],
+      ["assignments", applyAssignments],
+      ["siteContacts", applySiteContacts],
+      ["siteItems", applySiteItems],
+      ["siteMaterials", applySiteMaterials],
     ] as const) {
       // Zähler erst nach dem Commit übernehmen (bei Rollback zählt nichts).
       const part: ApplySummary = {

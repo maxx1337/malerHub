@@ -15,6 +15,10 @@ const ENTITY_LABELS: Record<ImportEntity, string> = {
   sites: "Baustellen",
   employees: "Mitarbeitende",
   materials: "Material",
+  assignments: "Einteilung",
+  siteContacts: "Ansprechpartner",
+  siteItems: "Leistungen",
+  siteMaterials: "Baustellenmaterial",
 };
 
 const formatTime = (d: Date | null) =>

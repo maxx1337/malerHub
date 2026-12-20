@@ -1,5 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { customers, importRuns, importStagingRows, sites } from "@malerhub/db";
+import {
+  customers,
+  employees,
+  importRuns,
+  importStagingRows,
+  siteAssignments,
+  siteContacts,
+  siteItems,
+  siteMaterials,
+  sites,
+} from "@malerhub/db";
 import { createTestDatabase, SEED, type TestDatabase } from "@malerhub/db/testing";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -9,7 +19,8 @@ let t: TestDatabase;
 const A = SEED.tenants.a.id;
 const B = SEED.tenants.b.id;
 
-type Entity = "customers" | "sites";
+type Entity =
+  "customers" | "sites" | "employees" | "assignments" | "siteContacts" | "siteItems" | "siteMaterials";
 let completedOffset = 0;
 
 /** Legt einen Lauf samt Staging-Zeilen an, wie ihn die Import-API hinterlässt. */
@@ -78,6 +89,11 @@ beforeEach(async () => {
   await t.owner.delete(importRuns);
   await t.owner.delete(customers);
   await t.owner.delete(sites);
+  await t.owner.delete(employees);
+  await t.owner.delete(siteAssignments);
+  await t.owner.delete(siteContacts);
+  await t.owner.delete(siteItems);
+  await t.owner.delete(siteMaterials);
 });
 afterAll(async () => {
   await t?.close();
@@ -204,8 +220,8 @@ describe("WinWorker-Übernahme", () => {
     expect(await runWinworkerApply(jobs)).toMatchObject({
       runs: 1,
       changed: 1,
-      failed: ["TypeError", "TypeError"],
-      // Kunden und Baustellen desselben Betriebs: ein betroffener Betrieb (für den Alarm).
+      // Eine Fehlermeldung je Entität (7) desselben Betriebs: ein betroffener Betrieb (für den Alarm).
+      failed: Array.from({ length: 7 }, () => "TypeError"),
       failedTenants: 1,
     });
     expect(await customersOf(B)).toEqual([{ externalId: "K1", name: "Kunde in B" }]);
@@ -219,5 +235,130 @@ describe("WinWorker-Übernahme", () => {
 
     expect(await runWinworkerApply(t.jobs)).toMatchObject({ runs: 0, deactivated: 0 });
     expect((await sitesOf(A)).map((s) => s.active)).toEqual([true, true]);
+  });
+});
+
+const assignment = (externalId: string, over: Record<string, unknown> = {}) => ({
+  externalId,
+  siteExternalId: "S1",
+  employeeExternalId: "M1",
+  startDate: "2026-12-21",
+  endDate: "2026-12-21",
+  ...over,
+});
+const item = (externalId: string, over: Record<string, unknown> = {}) => ({
+  externalId,
+  siteExternalId: "S1",
+  position: "01.1",
+  title: "Vorbereitung",
+  shortText: "Wand spachteln",
+  quantity: 12.5,
+  unit: "m²",
+  sortOrder: 0,
+  ...over,
+});
+const assignmentsOf = (tenantId: string) =>
+  t.owner
+    .select({ externalId: siteAssignments.externalId, employee: siteAssignments.employeeExternalId })
+    .from(siteAssignments)
+    .where(eq(siteAssignments.tenantId, tenantId))
+    .orderBy(siteAssignments.externalId);
+
+describe("WinWorker-Übernahme: Mitarbeitende, Einteilung, Leistungen, Material (Vertrag v1.1)", () => {
+  it("übernimmt alle neuen Entitäten je Betrieb, zählt ungültige Zeilen und ändert beim zweiten Mal nichts", async () => {
+    await snapshot(A, "employees", [
+      { externalId: "M1", personnelNumber: "7", firstName: "Kim", lastName: "Muster", active: true },
+      { externalId: "M2", personnelNumber: null, firstName: "Lee", lastName: "Probe", active: true },
+    ]);
+    await snapshot(A, "assignments", [assignment("E1"), assignment("E2", { employeeExternalId: "M2" })]);
+    await snapshot(A, "siteContacts", [
+      { externalId: "S1:5", siteExternalId: "S1", name: "Pat Beispiel", phone: null },
+      { externalId: "S1:6", name: "ohne Baustelle" },
+    ]);
+    await snapshot(A, "siteItems", [
+      item("L1"),
+      item("L2", { position: "01.2", quantity: null, sortOrder: 1 }),
+    ]);
+    await snapshot(A, "siteMaterials", [
+      {
+        externalId: "S1:A1:Eimer",
+        siteExternalId: "S1",
+        materialExternalId: "A1",
+        name: "Farbe",
+        quantity: 3,
+        unit: "Eimer",
+      },
+    ]);
+    await snapshot(B, "assignments", [assignment("E1", { employeeExternalId: "M9" })]);
+
+    expect(await runWinworkerApply(t.jobs)).toMatchObject({
+      runs: 6,
+      changed: 9,
+      invalid: 1,
+      failed: [],
+      failedTenants: 0,
+    });
+    expect(await assignmentsOf(A)).toEqual([
+      { externalId: "E1", employee: "M1" },
+      { externalId: "E2", employee: "M2" },
+    ]);
+    expect(await assignmentsOf(B)).toEqual([{ externalId: "E1", employee: "M9" }]);
+    const items = await t.owner
+      .select({ e: siteItems.externalId, q: siteItems.quantity, u: siteItems.unit })
+      .from(siteItems)
+      .orderBy(siteItems.externalId);
+    expect(items).toEqual([
+      { e: "L1", q: "12.500", u: "m²" },
+      { e: "L2", q: null, u: "m²" },
+    ]);
+    expect((await t.owner.select().from(employees)).map((e) => e.lastName).sort()).toEqual([
+      "Muster",
+      "Probe",
+    ]);
+    expect((await t.owner.select().from(siteContacts)).map((c) => c.externalId)).toEqual(["S1:5"]);
+    expect((await t.owner.select().from(siteMaterials)).map((m) => m.name)).toEqual(["Farbe"]);
+
+    expect(await runWinworkerApply(t.jobs)).toMatchObject({ runs: 0, changed: 0, deleted: 0 });
+  });
+
+  it("neuer Stand ersetzt den alten: Geändertes wird aktualisiert, Fehlendes gelöscht, leerer Stand leert", async () => {
+    await snapshot(A, "assignments", [assignment("E1"), assignment("E2"), assignment("E3")]);
+    await snapshot(A, "siteItems", [item("L1"), item("L2")]);
+    await runWinworkerApply(t.jobs);
+
+    await snapshot(A, "assignments", [assignment("E1", { employeeExternalId: "M5" }), assignment("E2")]);
+    await snapshot(A, "siteItems", []);
+    expect(await runWinworkerApply(t.jobs)).toMatchObject({ runs: 2, changed: 1, deleted: 3 });
+    expect(await assignmentsOf(A)).toEqual([
+      { externalId: "E1", employee: "M5" },
+      { externalId: "E2", employee: "M1" },
+    ]);
+    expect(await t.owner.select().from(siteItems)).toEqual([]);
+  });
+
+  it("Lauf eines alten Sync-Dienstes ohne die neuen Entitäten lässt deren Stand unverändert", async () => {
+    await snapshot(A, "assignments", [assignment("E1")]);
+    await snapshot(A, "siteItems", [item("L1")]);
+    await snapshot(A, "siteContacts", [
+      { externalId: "S1:5", siteExternalId: "S1", name: "Pat", phone: null },
+    ]);
+    await runWinworkerApply(t.jobs);
+
+    // Nur Kunden und Baustellen (und Mitarbeitende) im neuen Lauf, wie bei einem Sync-Dienst vor v1.1.
+    await snapshot(A, "customers", [{ externalId: "K1", name: "Kunde Eins" }]);
+    await snapshot(A, "sites", [site("S1")]);
+    await snapshot(A, "employees", [
+      { externalId: "M1", personnelNumber: null, firstName: "Kim", lastName: "Muster", active: true },
+    ]);
+    expect(await runWinworkerApply(t.jobs)).toMatchObject({ runs: 3, deleted: 0, failed: [] });
+    expect(await assignmentsOf(A)).toEqual([{ externalId: "E1", employee: "M1" }]);
+    expect(await t.owner.select().from(siteItems)).toHaveLength(1);
+    expect(await t.owner.select().from(siteContacts)).toHaveLength(1);
+  });
+
+  it("zurückgehaltene Läufe der neuen Entitäten werden nicht übernommen", async () => {
+    await snapshot(A, "assignments", [assignment("E1")], "held");
+    expect(await runWinworkerApply(t.jobs)).toMatchObject({ runs: 0, changed: 0 });
+    expect(await assignmentsOf(A)).toEqual([]);
   });
 });

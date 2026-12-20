@@ -1,15 +1,20 @@
-import { DEMO_CUSTOMERS, demoSites } from "@malerhub/shared/demo-data";
+import { DEMO_CUSTOMERS, demoAssignments, demoSites } from "@malerhub/shared/demo-data";
 import { and, eq, isNotNull } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { type DemoSummary, demoEmail, loadDemo } from "../src/demo";
 import {
   announcements,
   customers,
+  employeeLinks,
   importRuns,
   licenseCheckPhotos,
   licenseChecks,
   licenseDrivers,
   reports,
+  siteAssignments,
+  siteContacts,
+  siteItems,
+  siteMaterials,
   sites,
   users,
 } from "../src/schema";
@@ -74,6 +79,19 @@ describe("Demo-Daten", () => {
       (c) => c.externalId,
     );
     expect(customerIds).toEqual(expect.arrayContaining(DEMO_CUSTOMERS.map((c) => c.externalId)));
+  });
+
+  it("legt Zuordnung, Einteilung, Ansprechpartner, Leistungen und Material an", async () => {
+    expect((await t.owner.select().from(employeeLinks).where(eq(employeeLinks.tenantId, A))).length).toBe(15);
+    const assigned = await t.owner.select().from(siteAssignments).where(eq(siteAssignments.tenantId, A));
+    // Ein späterer Lauf (Idempotenztest) ergänzt weitere Tage, daher „enthält“.
+    const ids = assigned.map((a) => a.externalId);
+    const expected = demoAssignments("2026-12-17").map((a) => a.externalId);
+    expect(expected.length).toBeGreaterThan(0);
+    expect(ids).toEqual(expect.arrayContaining(expected));
+    expect((await t.owner.select().from(siteContacts)).length).toBeGreaterThan(0);
+    expect((await t.owner.select().from(siteItems)).length).toBeGreaterThan(0);
+    expect((await t.owner.select().from(siteMaterials)).length).toBeGreaterThan(0);
   });
 
   it("Baustelle sieht nur eigene Meldungen, das Büro alle", async () => {
