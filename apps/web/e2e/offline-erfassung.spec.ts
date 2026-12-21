@@ -78,8 +78,13 @@ test("Meldung nach Kaltstart ohne Netz erfassen, kommt online genau einmal an", 
 
   // 4. Abmelden löscht die Daten: ohne Netz nur noch der Hinweis, kein Formular.
   await phone.goto("/");
-  await phone.getByRole("button", { name: "Abmelden" }).click();
-  await expect(phone).toHaveURL(/\/anmelden$/);
+  // Erst nach der Hydrierung reagiert der Knopf (WebKit unter Windows klickt sonst ins Leere); wiederholen.
+  await expect(async () => {
+    if (!/\/anmelden$/.test(phone.url())) {
+      await phone.getByRole("button", { name: "Abmelden" }).click({ timeout: 2_000 });
+    }
+    await expect(phone).toHaveURL(/\/anmelden$/, { timeout: 3_000 });
+  }).toPass({ timeout: 20_000 });
   await context.setOffline(true);
   await phone.goto("/meldungen/neu");
   await expect(phone.getByText("fehlen noch die Daten")).toBeVisible();
