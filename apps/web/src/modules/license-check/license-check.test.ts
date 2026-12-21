@@ -242,6 +242,18 @@ describe("Ablauf (App-Schicht + RLS)", () => {
     expect(result.ok).toBe(false);
   });
 
+  it("Bestätigen nur mit allen nötigen Klassen (Issue #88); sonst bleibt die Kontrolle offen", async () => {
+    const checkId = await openCheckId("aWorker1");
+    const result = await approveCheck(t.app, ctx("aOffice"), {
+      checkId,
+      licenseClasses: ["BE"],
+      licenseExpiresOn: "2033-05-01",
+      checkedOn: today(),
+    });
+    expect(result).toEqual({ ok: false, message: "Zum Bestätigen fehlt die Klasse B." });
+    expect((await myCheck(t.app, ctx("aWorker1")))?.check?.state).toBe("submitted");
+  });
+
   it("Bestätigen löscht die Fotos nachweislich; es bleiben nur Prüfdatum, Prüfer, Klassen, Ablaufdatum, Ergebnis", async () => {
     const checkId = await openCheckId("aWorker1");
     const review = await reviewData(t.app, ctx("aOffice"), checkId);

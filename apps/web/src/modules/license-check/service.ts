@@ -536,7 +536,7 @@ async function lockReviewable(tx: TenantTx, ctx: TenantContext, checkId: string)
 }
 
 /**
- * Bestätigen: Ergebnis speichern, Fotos verwerfen. Gespeichert bleiben nur Prüfdatum, Prüfer,
+ * Bestätigen (nur mit allen nötigen Klassen): Ergebnis speichern, Fotos verwerfen. Gespeichert bleiben nur Prüfdatum, Prüfer,
  * Klassen, Ablaufdatum und Ergebnis.
  */
 export async function approveCheck(
@@ -550,6 +550,19 @@ export async function approveCheck(
     if (!check) return { ok: false, message: "Diese Kontrolle kann nicht (mehr) geprüft werden." };
     const sides = (await sidesByCheck(tx, [check.id])).get(check.id) ?? new Set<Side>();
     if (!isSubmitted({ sides })) return { ok: false, message: "Es fehlen noch Fotos." };
+    // Bestätigt wird nur mit allen nötigen Klassen (Issue #88). Fehlt eine wirklich, ändert das Büro
+    // die nötigen Klassen des Fahrers.
+    const [driver] = await tx
+      .select({ requiredClasses: licenseDrivers.requiredClasses })
+      .from(licenseDrivers)
+      .where(eq(licenseDrivers.userId, check.userId));
+    const missing = missingClasses(driver?.requiredClasses ?? [], input.licenseClasses);
+    if (missing.length > 0) {
+      return {
+        ok: false,
+        message: `Zum Bestätigen ${missing.length === 1 ? "fehlt die Klasse" : "fehlen die Klassen"} ${missing.join(", ")}.`,
+      };
+    }
     const [reviewer] = await tx
       .select({ displayName: users.displayName })
       .from(users)
