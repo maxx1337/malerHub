@@ -58,6 +58,21 @@ test("Dieses Handy: Kamera prüfen und Benachrichtigungen anbieten", { tag: "@ka
   await expect(page.getByText("Alle Fotos sind hochgeladen.")).toBeVisible();
 });
 
+// Regression: Die App fragt 4K an. Das simulierte Gerät (Windows) fiel dabei aus und blieb danach für
+// den ganzen Browser verschwunden (fixtures.ts, FAKE_CAMERA_LIMIT). Mehrere Aufnahmen hintereinander.
+test("Kamera: mehrere Aufnahmen hintereinander", { tag: "@kamera" }, async ({ page, context, baseURL }) => {
+  await context.grantPermissions(["camera"]);
+  await signInWithSession(context, page, "aworker2@example.test", baseURL ?? "");
+  await page.goto("/geraet");
+  await page.getByRole("button", { name: "Kamera öffnen" }).click();
+  for (let round = 0; round < 3; round++) {
+    await page.getByRole("button", { name: "Foto aufnehmen" }).click();
+    await expect(page.getByRole("img", { name: "Aufgenommenes Foto" })).toBeVisible();
+    if (round < 2) await page.getByRole("button", { name: "Neu aufnehmen" }).click();
+  }
+  await expect(page.getByText("Keine Kamera gefunden.")).toHaveCount(0);
+});
+
 // Erwartet Android-Kennung (Chrome-Schritte), daher nur Projekt android (Tag wie der Test oben).
 test("Installationsanleitung: Hinweis auf der Startseite, Schritte je nach Handy", {
   tag: "@kamera",
