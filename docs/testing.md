@@ -4,7 +4,7 @@
 |---|---|---|---|
 | Unit/Integration | Vitest | `pnpm test` | PGlite im Speicher, frisch pro Testdatei |
 | DB gegen echtes Postgres | Vitest | `TEST_DATABASE_URL=postgres://… pnpm test:pg` | eigene DB pro Testdatei, wird danach gelöscht |
-| E2E | Playwright, Projekte `android` („Pixel 7“, Chromium) und `iphone` („iPhone 15“, WebKit) | `pnpm e2e` (ein Projekt: `pnpm e2e --project=iphone`) | PGlite-Socket-Server (`.pgdata-e2e`) |
+| E2E | Playwright, Projekte `android` („Pixel 7“, Chromium) und `iphone` („iPhone 15“, WebKit) | `pnpm e2e` (ein Projekt: `pnpm e2e --project=iphone`) | PGlite-Socket-Server im Speicher (`memory://`), jeder Lauf beginnt leer, migriert und geseedet |
 | E2E im Android-Emulator | Playwright `_android`, echtes Chrome | nur CI, nachts (`.github/workflows/android-emulator.yml`) | wie E2E |
 
 ## DB-Tests schreiben

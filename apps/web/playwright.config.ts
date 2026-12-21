@@ -55,7 +55,8 @@ export default defineConfig({
   webServer: [
     {
       command: `pnpm --filter @malerhub/db dev-server`,
-      env: { PGLITE_PORT: String(dbPort), PGLITE_DATA_DIR: "../../.pgdata-e2e" },
+      // Im Speicher: jeder Lauf beginnt mit leerer, frisch migrierter und geseedeter DB (keine Altdaten).
+      env: { PGLITE_PORT: String(dbPort), PGLITE_DATA_DIR: "memory://" },
       port: dbPort,
       reuseExistingServer: false,
       timeout: 60_000,

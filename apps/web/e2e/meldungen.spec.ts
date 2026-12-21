@@ -251,9 +251,16 @@ test("Meldungen Büro: neue Art Bedenken, Filter, In Arbeit, Erinnerung", async 
   await office.getByLabel("Was ist los?").fill(text);
   await office.getByRole("button", { name: "Meldung abschicken" }).click();
   await expect(office.getByText("Danke! Die Meldung ist angekommen.")).toBeVisible({ timeout: 30_000 });
+  await expect(
+    office.getByRole("list", { name: "Meine Meldungen" }).getByRole("listitem").filter({ hasText: text }),
+  ).toBeVisible({ timeout: 15_000 });
 
   // Filter nach Art und Text; Hinweis zur Anzeigepflicht.
-  await office.goto(`/meldungen/alle?art=concern&q=${encodeURIComponent(run)}`);
+  // Nach der Ankunft lädt die Seite neu (Formular und LiveRefresh, router.refresh). In WebKit unterbricht
+  // das ein gleichzeitiges goto („interrupted by another navigation“), daher bei Bedarf wiederholen.
+  await expect(async () => {
+    await office.goto(`/meldungen/alle?art=concern&q=${encodeURIComponent(run)}`);
+  }).toPass({ timeout: 15_000 });
   const card = office.getByRole("listitem").filter({ hasText: text });
   await expect(card).toContainText("Frist beachten");
   await expect(office.getByText(/1 Meldung \(Offen\)/)).toBeVisible();
