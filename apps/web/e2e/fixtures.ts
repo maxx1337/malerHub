@@ -19,9 +19,42 @@ export function testIp(testId: string, retry: number, index: number): string {
   return `198.${18 + (n >> 16)}.${(n >> 8) & 0xff}.${n & 0xff}`;
 }
 
+/**
+ * Simulierte Kamera (`--use-fake-device-for-media-stream`): Chromium unter Windows verträgt keine
+ * Auflösung über Full HD. Die App fragt 4K an (`camera-capture.tsx`, ideal); das Testgerät liefert dann
+ * ein Bild mit 2x2 Pixeln und ist danach für den ganzen Browser verschwunden: jede weitere Aufnahme
+ * scheitert mit „Keine Kamera gefunden“ (NotFoundError), auch in späteren Tests. Darum wird der Wunsch
+ * (nur `ideal`, nur im Test) auf 1920x1080 begrenzt. Echte Handys und die App bleiben unverändert.
+ */
+const FAKE_CAMERA_LIMIT = `(() => {
+  const md = navigator.mediaDevices;
+  if (!md?.getUserMedia) return;
+  const original = md.getUserMedia.bind(md);
+  const cap = (value, max) =>
+    value && typeof value === "object" && typeof value.ideal === "number"
+      ? { ...value, ideal: Math.min(value.ideal, max) }
+      : typeof value === "number"
+        ? Math.min(value, max)
+        : value;
+  md.getUserMedia = (constraints) => {
+    const video = constraints?.video;
+    if (!video || typeof video !== "object") return original(constraints);
+    return original({ ...constraints, video: { ...video, width: cap(video.width, 1920), height: cap(video.height, 1080) } });
+  };
+})();`;
+
 export type NewContext = (options?: BrowserContextOptions) => Promise<BrowserContext>;
 
-export const test = base.extend<{ newContext: NewContext }>({
+export const test = base.extend<{ newContext: NewContext; fakeCameraLimit: undefined }>({
+  // Für den Standard-Kontext (automatisch in jedem Test), weitere Kontexte siehe `newContext`.
+  fakeCameraLimit: [
+    async ({ context }, use) => {
+      await context.addInitScript(FAKE_CAMERA_LIMIT);
+      await use(undefined);
+    },
+    { auto: true },
+  ],
+
   // Standard-Kontext (`context`, `page`, `request`) mit eigener IP, vorhandene Header bleiben.
   extraHTTPHeaders: async ({ extraHTTPHeaders }, use, testInfo) => {
     await use({ ...extraHTTPHeaders, "x-forwarded-for": testIp(testInfo.testId, testInfo.retry, 0) });
@@ -38,6 +71,7 @@ export const test = base.extend<{ newContext: NewContext }>({
         ...options,
         extraHTTPHeaders: { ...options.extraHTTPHeaders, "x-forwarded-for": ip },
       });
+      await context.addInitScript(FAKE_CAMERA_LIMIT);
       created.push(context);
       return context;
     });
