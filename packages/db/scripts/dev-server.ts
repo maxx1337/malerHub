@@ -19,7 +19,8 @@ import { serializeExtendedProtocol } from "./socket-db";
 const dataDir = process.env.PGLITE_DATA_DIR ?? fileURLToPath(new URL("../../../.pgdata", import.meta.url));
 const port = Number(process.env.PGLITE_PORT ?? 54329);
 
-mkdirSync(dataDir, { recursive: true });
+// `memory://` (E2E): Datenbank nur im Speicher, jeder Start beginnt leer.
+if (!dataDir.startsWith("memory://")) mkdirSync(dataDir, { recursive: true });
 const { pg, db } = await openPglite(dataDir);
 await migratePgliteDb(db);
 if (process.env.PGLITE_SEED !== "0") await seed(db);
