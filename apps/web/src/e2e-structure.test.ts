@@ -40,4 +40,11 @@ describe("E2E-Struktur (Test-IP je Test)", () => {
   it("keine festen x-forwarded-for-Werte außerhalb der Fixtures", () => {
     expect(offenders((name, src) => name !== "fixtures.ts" && /x-forwarded-for/i.test(src))).toEqual([]);
   });
+
+  // Simulierte Kamera unter Windows: Auflösung über Full HD lässt das Testgerät verschwinden.
+  it("Fixtures begrenzen die Kamera-Auflösung für den Standard-Kontext und jeden weiteren Kontext", () => {
+    const fixtures = readFileSync(join(e2eDir, "fixtures.ts"), "utf8");
+    expect(fixtures.match(/addInitScript\(FAKE_CAMERA_LIMIT\)/g)?.length).toBe(2);
+    expect(fixtures).toMatch(/auto:\s*true/);
+  });
 });
