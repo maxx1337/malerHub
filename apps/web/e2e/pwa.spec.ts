@@ -128,20 +128,30 @@ test("Installationsanleitung: Hinweis auf der Startseite, Schritte je nach Handy
   await old.close();
 });
 
-test("Neue Version: Hinweis nach Deployment, Laden auf Tipp", async ({ page, context, baseURL }) => {
-  await signInWithSession(context, page, "aworker2@example.test", baseURL ?? "");
-  await expect(page.getByText("Neue Version verfügbar.")).toHaveCount(0);
-  // Server meldet einen anderen Build (wie nach einem Deployment).
-  await page.route("/api/version", (route) => route.fulfill({ json: { build: "neuer-build" } }));
-  await page.evaluate(() => {
-    (window as Window & { beforeReload?: boolean }).beforeReload = true;
-    document.dispatchEvent(new Event("visibilitychange"));
+test.describe("Neue Version (Build-Abgleich)", () => {
+  // Geprüft wird der Weg über `/api/version`, nicht der Service Worker. Steuert er die Seite, laufen
+  // ihre Anfragen in WebKit an `route` vorbei (je nach Tempo, lokal unter Windows immer), und der
+  // Test sähe den echten Build. Daher hier ohne Service Worker.
+  test.use({ serviceWorkers: "block" });
+
+  test("Neue Version: Hinweis nach Deployment, Laden auf Tipp", async ({ page, context, baseURL }) => {
+    await signInWithSession(context, page, "aworker2@example.test", baseURL ?? "");
+    await expect(page.getByText("Neue Version verfügbar.")).toHaveCount(0);
+    // Server meldet einen anderen Build (wie nach einem Deployment).
+    await page.route("/api/version", (route) => route.fulfill({ json: { build: "neuer-build" } }));
+    await page.evaluate(() => {
+      (window as Window & { beforeReload?: boolean }).beforeReload = true;
+    });
+    // Zurück in die App; wiederholen, falls die Seite den Listener noch nicht angehängt hat (Hydrierung).
+    await expect(async () => {
+      await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+      await expect(page.getByText("Neue Version verfügbar.")).toBeVisible({ timeout: 1_000 });
+    }).toPass({ timeout: 15_000 });
+    await page.getByRole("button", { name: "Jetzt laden" }).click();
+    await expect
+      .poll(() => page.evaluate(() => (window as Window & { beforeReload?: boolean }).beforeReload ?? false))
+      .toBe(false);
   });
-  await expect(page.getByText("Neue Version verfügbar.")).toBeVisible();
-  await page.getByRole("button", { name: "Jetzt laden" }).click();
-  await expect
-    .poll(() => page.evaluate(() => (window as Window & { beforeReload?: boolean }).beforeReload ?? false))
-    .toBe(false);
 });
 
 test("Zähler am App-Symbol: Büro sieht neue Meldungen, Ansehen der Liste setzt zurück", async ({

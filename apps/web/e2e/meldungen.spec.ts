@@ -42,7 +42,8 @@ test("Meldungen: Baustelle meldet (mit Foto, auch offline), Büro sieht und erle
   await worker.getByRole("button", { name: "Kamera öffnen" }).click();
   await worker.getByRole("button", { name: "Foto aufnehmen" }).click();
   await worker.getByRole("button", { name: "Foto verwenden" }).click();
-  await expect(worker.getByRole("img", { name: "Foto zur Meldung" })).toBeVisible();
+  // exact: nur die Vorschau im Formular, nicht die Bilder früherer Meldungen („Foto zur Meldung: …“).
+  await expect(worker.getByRole("img", { name: "Foto zur Meldung", exact: true })).toBeVisible();
   await worker.getByRole("button", { name: "Meldung abschicken" }).click();
   const mine = worker.getByRole("list", { name: "Meine Meldungen" });
   await expect(mine.getByRole("listitem").filter({ hasText: "Wand im 2. OG" })).toContainText(
@@ -121,10 +122,10 @@ test("Meldungen ohne Foto: Baustelle meldet (auch offline), Büro sieht jede gen
   await worker.getByLabel("Was ist los?").fill(`Fensterbank beschädigt (${run})`);
   await worker.getByRole("button", { name: "Meldung abschicken" }).click();
   const mine = worker.getByRole("list", { name: "Meine Meldungen" });
-  await expect(mine.getByRole("listitem").filter({ hasText: "Fensterbank beschädigt" })).toContainText(
-    "Baustelle 2026-041",
-    { timeout: 30_000 },
-  );
+  // Mit Lauf-Kennung: dieselbe Person meldet auch im anderen Projekt (gleiche DB).
+  await expect(
+    mine.getByRole("listitem").filter({ hasText: `Fensterbank beschädigt (${run})` }),
+  ).toContainText("Baustelle 2026-041", { timeout: 30_000 });
 
   // 2. Ohne Netz: wartet in der Outbox und kommt online genau einmal an.
   await worker.context().setOffline(true);
@@ -134,7 +135,9 @@ test("Meldungen ohne Foto: Baustelle meldet (auch offline), Büro sieht jede gen
   await expect(worker.getByText("1 Meldung wartet")).toBeVisible();
   await worker.context().setOffline(false);
   await worker.evaluate(() => window.dispatchEvent(new Event("online")));
+  // Keine wartende Meldung mehr (auch nicht „2 Meldungen warten“, falls die erste nicht ankam).
   await expect(worker.getByText("1 Meldung wartet")).toHaveCount(0, { timeout: 30_000 });
+  await expect(worker.getByText("Meldungen warten")).toHaveCount(0);
   await worker.reload();
   await expect(mine.getByRole("listitem").filter({ hasText: `Spachtel fehlt (${run})` })).toHaveCount(1);
 
