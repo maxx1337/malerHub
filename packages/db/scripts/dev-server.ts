@@ -2,8 +2,9 @@
  * Lokaler Postgres ohne Docker: PGlite mit Daten in ./.pgdata (Repo-Root),
  * erreichbar über das Postgres-Protokoll. Migriert und seedet beim Start (mit `PGLITE_DEMO=1` zusätzlich
  * Demo-Daten, siehe `src/demo.ts`).
- * Mehrere Verbindungen sind möglich (z. B. App + `pnpm auth:invite`); der Socket-Server
- * reiht Abfragen ein und hält offene Transaktionen einer Verbindung zusammen.
+ * Mehrere Verbindungen sind möglich (z. B. App-Pools, pg-boss, `pnpm auth:invite`); der Socket-Server
+ * reiht Abfragen ein und hält offene Transaktionen einer Verbindung zusammen, `serializeExtendedProtocol`
+ * zusätzlich jede Folge Parse/Bind/Execute bis Sync (sonst mischen sich unbenannte Abfragen).
  * Die App nutzt trotzdem Pool-Größe 1.
  */
 import { mkdirSync } from "node:fs";
@@ -13,6 +14,7 @@ import { migratePgliteDb, openPglite } from "../src/admin";
 import { loadDemo } from "../src/demo";
 import { seed } from "../src/seed";
 import { localPhotoWriter } from "./demo-storage";
+import { serializeExtendedProtocol } from "./socket-db";
 
 const dataDir = process.env.PGLITE_DATA_DIR ?? fileURLToPath(new URL("../../../.pgdata", import.meta.url));
 const port = Number(process.env.PGLITE_PORT ?? 54329);
@@ -27,7 +29,12 @@ if (process.env.PGLITE_DEMO === "1") {
   console.log(`Demo-Daten geladen (neu: ${summary.users} Personen, ${summary.reports} Meldungen).`);
 }
 
-const server = new PGLiteSocketServer({ db: pg, port, host: "127.0.0.1", maxConnections: 4 });
+const server = new PGLiteSocketServer({
+  db: serializeExtendedProtocol(pg),
+  port,
+  host: "127.0.0.1",
+  maxConnections: 4,
+});
 await server.start();
 console.log(`PGlite läuft: postgres://postgres:postgres@127.0.0.1:${port}/postgres (Daten: ${dataDir})`);
 
