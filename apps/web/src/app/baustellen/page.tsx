@@ -171,7 +171,7 @@ export default async function SitesPage({
                         <span className="block font-normal @min-[800px]:hidden">Abgeschlossen</span>
                       )}
                     </Td>
-                    <Td>{address.replace(/(\d{5}) /, "$1\u00a0")}</Td>
+                    <Td>{address}</Td>
                     {mayShowInactive && <Td>{site.customerName}</Td>}
                     {/* Umbruch nur vor „bis“, nie zwischen „bis“/„ab“ und Datum (schmale Tabelle bei 1024 px). */}
                     <Td>{period(site)?.replace(/(ab|bis) /g, "$1\u00a0")}</Td>
