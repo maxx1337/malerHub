@@ -101,6 +101,13 @@ describe("Aushänge (App-Schicht + RLS)", () => {
     expect(past.ok).toBe(false);
     const long = await createAnnouncement(t.app, ctx("aOffice"), input("x".repeat(121)));
     expect(long.ok).toBe(false);
+    // Browser senden Zeilenumbrüche als \r\n, das Feld zählt sie einfach.
+    const body = `${"x".repeat(3990)}${"\r\n".repeat(9)}y`;
+    expect((await createAnnouncement(t.app, ctx("aOffice"), input("x", { body }))).ok).toBe(true);
+    expect(await createAnnouncement(t.app, ctx("aOffice"), input("x", { body: "x".repeat(4001) }))).toEqual({
+      ok: false,
+      message: "Der Text ist zu lang (höchstens 4000 Zeichen).",
+    });
   });
 
   it("neu nur für die anderen; Ansehen setzt zurück; abgelaufene zählen nicht", async () => {

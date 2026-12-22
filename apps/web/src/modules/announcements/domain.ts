@@ -19,7 +19,13 @@ export const isCurrent = (expiresOn: string | null, day: string) => expiresOn ==
 
 export const announcementInput = z.object({
   title: z.string().trim().min(1, "Bitte eine Überschrift eingeben.").max(MAX_TITLE_LENGTH),
-  body: z.string().trim().min(1, "Bitte einen Text eingeben.").max(MAX_BODY_LENGTH),
+  // Formulare senden Zeilenumbrüche als \r\n, das Textfeld zählt sie als ein Zeichen.
+  body: z
+    .string()
+    .overwrite((text) => text.replace(/\r\n/g, "\n"))
+    .trim()
+    .min(1, "Bitte einen Text eingeben.")
+    .max(MAX_BODY_LENGTH, `Der Text ist zu lang (höchstens ${MAX_BODY_LENGTH} Zeichen).`),
   pinned: z.boolean(),
   expiresOn: z.iso.date().nullable(),
 });
