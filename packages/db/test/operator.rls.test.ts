@@ -2,7 +2,15 @@ import { generateImportKey } from "@malerhub/shared/import-key";
 import { eq, type SQL, sql } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { OperatorAccessError } from "../src/operator-db";
-import { auditLog, entraConfigs, importApiKeys, invitations, operators } from "../src/schema";
+import {
+  auditLog,
+  entraConfigs,
+  importApiKeys,
+  importRuns,
+  importStagingRows,
+  invitations,
+  operators,
+} from "../src/schema";
 import { createTestDatabase, expectDbError, queryRows, SEED, type TestDatabase } from "../src/testing";
 
 let t: TestDatabase;
@@ -164,6 +172,69 @@ describe("Betriebsdaten nur im gewählten Betrieb, ohne Geheimnisse", () => {
       ),
       /row-level security/,
     );
+  });
+});
+
+describe("Sync-Läufe (ADR 0033)", () => {
+  const runA = "00000000-0000-4000-8000-0000000000a1";
+  const runB = "00000000-0000-4000-8000-0000000000b1";
+
+  beforeAll(async () => {
+    const [a] = await t.owner
+      .insert(importRuns)
+      .values({
+        tenantId: A,
+        runId: runA,
+        entity: "customers",
+        chunksTotal: 3,
+        receivedChunks: [0, 1],
+        rowCount: 7,
+      })
+      .returning({ id: importRuns.id });
+    await t.owner.insert(importStagingRows).values({
+      tenantId: A,
+      importRunId: a?.id ?? "",
+      externalId: "K1",
+      data: { name: "Erfundene Kundin" },
+    });
+    await t.owner.insert(importRuns).values({
+      tenantId: B,
+      runId: runB,
+      entity: "sites",
+      chunksTotal: 1,
+      receivedChunks: [0],
+      status: "held",
+    });
+  });
+
+  it("sieht Laufdaten nur im gewählten Betrieb", async () => {
+    const a = await t.operator.syncRuns(operatorId, A, 50);
+    expect(a).toHaveLength(1);
+    expect(a[0]).toMatchObject({
+      entity: "customers",
+      status: "receiving",
+      chunksTotal: 3,
+      chunksReceived: 2,
+      rowCount: 7,
+      appliedAt: null,
+    });
+    expect((await t.operator.syncRuns(operatorId, B, 50)).map((r) => r.status)).toEqual(["held"]);
+    expect(await asOperator(A, sql`select tenant_id from import_runs`)).toEqual([{ tenant_id: A }]);
+    expect(await asOperator(null, sql`select id from import_runs`)).toEqual([]);
+  });
+
+  it("liest keine Zeilen und ändert keine Läufe", async () => {
+    await expectDbError(asOperator(A, sql`select data from import_staging_rows`), /permission denied/);
+    await expectDbError(asOperator(A, sql`select run_id from import_runs`), /permission denied/);
+    await expectDbError(
+      asOperator(A, sql`update import_runs set status = 'complete' where tenant_id = ${A}`),
+      /permission denied/,
+    );
+    await expectDbError(asOperator(A, sql`delete from import_runs`), /permission denied/);
+  });
+
+  it("gesperrter Betreiber sieht keine Läufe", async () => {
+    await expect(t.operator.syncRuns(disabledOperatorId, A, 10)).rejects.toBeInstanceOf(OperatorAccessError);
   });
 });
 

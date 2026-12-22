@@ -13,6 +13,7 @@ import {
   auditLog,
   entraConfigs,
   importApiKeys,
+  importRuns,
   invitations,
   operators,
   tenantDomains,
@@ -53,6 +54,19 @@ export interface OperatorTenantDetails {
     /** Hat einen Einladungslink eingelöst (Passkey eingerichtet). Microsoft-Anmeldung sieht der Betreiber nicht. */
     inviteUsed: boolean;
   }[];
+}
+
+/** Ein Sync-Lauf (eine Entität) ohne Inhalte: nur Art, Umfang und Zeitpunkte (ADR 0033). */
+export interface OperatorSyncRun {
+  id: string;
+  entity: (typeof importRuns.$inferSelect)["entity"];
+  status: (typeof importRuns.$inferSelect)["status"];
+  chunksTotal: number;
+  chunksReceived: number;
+  rowCount: number;
+  createdAt: Date;
+  completedAt: Date | null;
+  appliedAt: Date | null;
 }
 
 type AuditAction = (typeof auditLog.$inferInsert)["action"];
@@ -119,6 +133,8 @@ export interface OperatorDatabase {
     input: { name: string; status: "active" | "suspended"; modules: string[] },
   ): Promise<void>;
   tenantDetails(operatorId: string, tenantId: string): Promise<OperatorTenantDetails>;
+  /** Letzte Sync-Läufe des Betriebs, neueste zuerst (höchstens `limit`, 1–200). */
+  syncRuns(operatorId: string, tenantId: string, limit: number): Promise<OperatorSyncRun[]>;
   createImportKey(
     operatorId: string,
     tenantId: string,
@@ -277,6 +293,28 @@ export function toOperatorDatabase(db: AnyDatabase): OperatorDatabase {
           .where(eq(tenantDomains.tenantId, tenantId));
         return { importKeys, entra: entra ?? null, domain: domain ?? null, admins };
       });
+    },
+
+    async syncRuns(operatorId, tenantId, limit) {
+      const rows = await run(db, operatorId, tenantId, (tx) =>
+        tx
+          .select({
+            id: importRuns.id,
+            entity: importRuns.entity,
+            status: importRuns.status,
+            chunksTotal: importRuns.chunksTotal,
+            chunksReceived: sql<number>`cardinality(${importRuns.receivedChunks})`,
+            rowCount: importRuns.rowCount,
+            createdAt: importRuns.createdAt,
+            completedAt: importRuns.completedAt,
+            appliedAt: importRuns.appliedAt,
+          })
+          .from(importRuns)
+          .where(eq(importRuns.tenantId, tenantId))
+          .orderBy(desc(importRuns.createdAt), asc(importRuns.entity))
+          .limit(Math.min(Math.max(Math.trunc(limit), 1), 200)),
+      );
+      return rows.map((r) => ({ ...r, chunksReceived: Number(r.chunksReceived) }));
     },
 
     async createImportKey(operatorId, tenantId, input) {

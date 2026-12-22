@@ -54,7 +54,7 @@ export function OperatorInviteSetup() {
     return (
       <div className="flex flex-col gap-5">
         <Notice tone="success">Passkey eingerichtet, Sie sind angemeldet.</Notice>
-        <LinkButton href="/betreiber">Zu den Betrieben</LinkButton>
+        <LinkButton href="/betreiber">Zur Übersicht</LinkButton>
       </div>
     );
   }

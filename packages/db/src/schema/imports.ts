@@ -152,6 +152,12 @@ export const importRuns = pgTable(
       using: sql`${sameTenant(t.tenantId)} and ${t.status} = 'complete'`,
       withCheck: sql`${sameTenant(t.tenantId)} and ${t.status} = 'complete'`,
     }),
+    // Betreiber-Übersicht (ADR 0033): Laufdaten im gewählten Betrieb lesen, nie die Zeilen selbst.
+    pgPolicy("import_runs_select_operator", {
+      for: "select",
+      to: operatorService,
+      using: sameTenant(t.tenantId),
+    }),
     pgPolicy("import_runs_all_import_service", {
       for: "all",
       to: importService,

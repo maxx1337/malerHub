@@ -39,7 +39,9 @@ test("Betreiber: Einladung → Passkey → Betrieb anlegen → Modul, Schlüssel
   await expect(page.getByText("Hallo")).toContainText("E2E Betreiber");
   await expect(page).toHaveURL(/\/betreiber\/einladung$/);
   await page.getByRole("button", { name: "Passkey einrichten" }).click();
-  await page.getByRole("link", { name: "Zu den Betrieben" }).click();
+  await page.getByRole("link", { name: "Zur Übersicht" }).click();
+  await expect(page.getByRole("heading", { name: "Übersicht" })).toBeVisible();
+  await page.getByRole("link", { name: "Betriebe", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Betriebe" })).toBeVisible();
   await expect(page.getByRole("link", { name: /Muster Malerbetrieb/ })).toBeVisible();
 
@@ -47,7 +49,7 @@ test("Betreiber: Einladung → Passkey → Betrieb anlegen → Modul, Schlüssel
   await page.getByLabel("Name").fill("E2E Testbetrieb");
   await page.getByLabel("Kürzel").fill(slug);
   await page.getByRole("button", { name: "Betrieb anlegen" }).click();
-  await expect(page).toHaveURL(new RegExp(`/betreiber/betriebe/${slug}$`));
+  await expect(page).toHaveURL(new RegExp(`/betreiber/tenants/${slug}$`));
   await expect(page.getByRole("heading", { name: "E2E Testbetrieb" })).toBeVisible();
 
   await page.getByLabel("Führerscheinkontrolle").check();
@@ -74,8 +76,42 @@ test("Betreiber: Einladung → Passkey → Betrieb anlegen → Modul, Schlüssel
   await page.getByRole("button", { name: "Abmelden" }).click();
   await expect(page).toHaveURL(/\/betreiber\/anmelden$/);
   await page.getByRole("button", { name: "Mit Passkey anmelden" }).click();
-  await expect(page.getByRole("heading", { name: "Betriebe" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Übersicht" })).toBeVisible();
+  await page.getByRole("link", { name: "Betriebe", exact: true }).click();
   await expect(page.getByRole("link", { name: /E2E Testbetrieb/ })).toBeVisible();
+});
+
+test("Betreiber-Übersicht: Jobs, Zeitpläne, Sync und System ohne Inhalte", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  const operatorUrl = (baseURL ?? "").replace("//localhost", "//betreiber.localhost");
+  await addVirtualAuthenticator(context, page);
+  await page.goto(newOperator(operatorUrl));
+  await page.getByRole("button", { name: "Passkey einrichten" }).click();
+  await page.getByRole("link", { name: "Zur Übersicht" }).click();
+
+  // E2E läuft im Produktionsmodus: Jobs an, Mail nur Protokoll, kein Alarm-Webhook.
+  await expect(page.getByRole("heading", { name: "Jobs nach Warteschlange" })).toBeVisible();
+  await expect(
+    page.getByRole("listitem").filter({ hasText: "Mailversand: nur Protokoll, keine Zustellung" }),
+  ).toBeVisible();
+  await expect(page.getByRole("listitem").filter({ hasText: "WinWorker-Übernahme" })).toBeVisible();
+
+  await page.getByRole("link", { name: "Jobs und Zeitpläne", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Jobs und Zeitpläne" })).toBeVisible();
+  const reports = page.getByRole("listitem").filter({ hasText: "reports-tick" });
+  await expect(reports).toContainText("alle 15 Min.");
+  await reports.getByRole("button", { name: "reports-tick ausführen" }).click();
+  await expect(reports.getByRole("status")).toHaveText("Angestoßen. Der Lauf startet in wenigen Sekunden.");
+
+  await page.getByRole("link", { name: "Sync-Läufe", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Sync-Läufe" })).toBeVisible();
+
+  await page.getByRole("link", { name: "System", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Prüfungen" })).toBeVisible();
+  await expect(page.getByText(/erreichbar, \d+ ms/)).toBeVisible();
 });
 
 test("Eigene Adresse: eintragen, bestätigen, Einladung und Passkey auf der Domain des Betriebs", async ({
@@ -90,7 +126,8 @@ test("Eigene Adresse: eintragen, bestätigen, Einladung und Passkey auf der Doma
   await addVirtualAuthenticator(context, page);
   await page.goto(newOperator(operatorUrl));
   await page.getByRole("button", { name: "Passkey einrichten" }).click();
-  await page.getByRole("link", { name: "Zu den Betrieben" }).click();
+  await page.getByRole("link", { name: "Zur Übersicht" }).click();
+  await page.getByRole("link", { name: "Betriebe", exact: true }).click();
   const slug = `e2e-${randomBytes(3).toString("hex")}`;
   await page.getByLabel("Name").fill("E2E Domainbetrieb");
   await page.getByLabel("Kürzel").fill(slug);
