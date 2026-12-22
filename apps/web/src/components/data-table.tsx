@@ -3,18 +3,19 @@ import type { ComponentProps } from "react";
 import { cn } from "@/lib/utils";
 
 /**
- * Tabelle für den Rechner im Büro (Muster „Datentabelle“, docs/qualitaet.md). Nur ab `xl` (1280 px) sichtbar:
+ * Tabelle für den Rechner im Büro (Muster „Datentabelle“, docs/qualitaet.md). Nur ab `xl` (1024 px) sichtbar:
  * Am Handy bleibt die Kartenliste der Seite, die Tabelle ist dort ausgeblendet (und damit auch für
  * Screenreader nicht vorhanden).
  *
  * Eingebaut: Zeilen abwechselnd hinterlegt und beim Überfahren hervorgehoben. Spaltenköpfe sind
  * `SortTh` (sortierbar); `Th` verlangt einen Grund, warum eine Spalte nicht sortierbar ist.
  * Die Zelle, die eine Zeile benennt (Person, Baustelle), ist `RowTh` (Zeilenkopf, bricht nicht um).
- * Strukturtest: `data-table.test.ts`.
+ * Unter 800 px Platz (Fenster ab 1024 px neben der Seitenleiste) rücken die Spalten enger zusammen; passt
+ * es dann noch nicht, scrollt nur die Tabelle, nie die Seite. Strukturtest: `data-table.test.ts`.
  */
 export function DataTable({ label, className, ...props }: ComponentProps<"table"> & { label: string }) {
   return (
-    <div className="hidden overflow-x-auto rounded-xl border-2 border-line xl:block">
+    <div className="@container hidden overflow-x-auto rounded-xl border border-line bg-surface shadow-card xl:block">
       <table
         aria-label={label}
         className={cn(
@@ -28,7 +29,7 @@ export function DataTable({ label, className, ...props }: ComponentProps<"table"
   );
 }
 
-const headClass = "whitespace-nowrap border-b-2 border-line bg-surface-2 font-semibold";
+const headClass = "whitespace-nowrap border-b border-line bg-surface-2 font-semibold";
 
 /**
  * Spaltenkopf ohne Sortierung. Nur, wenn die Spalte keine sinnvolle Ordnung hat (z. B. reine
@@ -39,7 +40,7 @@ export function Th({
   unsortable: _reason,
   ...props
 }: ComponentProps<"th"> & { unsortable: string }) {
-  return <th scope="col" className={cn(headClass, "px-4 py-3", className)} {...props} />;
+  return <th scope="col" className={cn(headClass, "px-3 py-3 @min-[800px]:px-4", className)} {...props} />;
 }
 
 /** Spaltenkopf mit Sortierlink. `direction` ist die aktuelle Richtung dieser Spalte (sonst `null`). */
@@ -60,7 +61,7 @@ export function SortTh({
     >
       <Link
         href={href}
-        className="flex min-h-12 items-center gap-1 px-4 hover:bg-line focus-visible:outline-3 focus-visible:outline-accent"
+        className="flex min-h-12 items-center gap-1 px-3 hover:bg-line focus-visible:outline-3 focus-visible:outline-accent @min-[800px]:px-4"
       >
         {label}
         <span aria-hidden="true" className={direction ? "text-fg" : "text-muted"}>
@@ -71,7 +72,7 @@ export function SortTh({
   );
 }
 
-const cellClass = "border-b border-line px-4 py-3 align-top";
+const cellClass = "border-b border-line px-3 py-3 align-top @min-[800px]:px-4";
 
 export function Td({ className, ...props }: ComponentProps<"td">) {
   return <td className={cn(cellClass, className)} {...props} />;
