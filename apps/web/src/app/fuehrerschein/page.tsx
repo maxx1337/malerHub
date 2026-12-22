@@ -6,6 +6,7 @@ import { DataTable, RowTh, SortTh, Td, Th } from "@/components/data-table";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
 import { LinkButton, Notice } from "@/components/ui";
+import { card } from "@/lib/card";
 import { readSort, sortLink } from "@/lib/table-sort";
 import { cn } from "@/lib/utils";
 import { MyCheck } from "@/modules/license-check/components/my-check";
@@ -120,7 +121,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
   );
 
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="fahrer">
+    <section className="flex flex-col gap-4 border-t border-line pt-6" aria-labelledby="fahrer">
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <h2 id="fahrer" className="text-2xl font-bold">
           Fahrer
@@ -170,7 +171,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
           </nav>
           <ul className="flex flex-col gap-3 xl:hidden" aria-label="Fahrer">
             {rows.map((row) => (
-              <li key={row.userId} className="flex flex-col gap-3 rounded-xl border-2 border-line p-4">
+              <li key={row.userId} className={cn(card, "flex min-w-0 flex-col gap-3 break-words p-4")}>
                 {/* Passt beides nicht in eine Zeile, rutscht der Stand darunter statt den Namen zu brechen. */}
                 <div className="flex flex-col gap-1">
                   <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
