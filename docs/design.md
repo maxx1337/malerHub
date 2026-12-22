@@ -36,12 +36,12 @@ CSS-Variablen in `apps/web/src/app/globals.css`, als Tailwind-Klassen über `@th
 
 | | Handy (< 768 px) | Tablet (768 bis 1279 px) | Desktop (≥ 1280 px) |
 |---|---|---|---|
-| Navigation | obere Leiste mit Menü, Bottom-Navigation (max. 4 + „Mehr“) | obere Leiste mit Menü | Sidebar, einklappbar |
+| Navigation | Bottom-Navigation (4 + „Mehr“), keine obere Leiste | obere Leiste mit Menü | Sidebar, einklappbar |
 | Liste mit Detail | Liste, Tipp öffnet Route | quer (Container ≥ 800 px): Liste + Detail | Liste + Detail |
 | Aktionen | Bottom-Sheet | Menü | Menü, Rechtsklick, Tastenkürzel |
 | Bestätigen | Bottom-Sheet | Dialog | Dialog |
 
-Umsetzung: `components/app-shell.tsx` (Bereiche aus `server/nav.ts`, Icon und Kurztext je Bereich dort in `META`). Bottom-Navigation zeigt Start und die ersten drei Bereiche, der Rest liegt im Bottom-Sheet „Mehr“ (Base UI Drawer, wischbar) samt Abmelden. Die obere Leiste (Handy 58 px, Tablet 64 px, dort klebend) zeigt Menü-Knopf, „MalerHub“ und den Namen; das Menü öffnet von links alle Bereiche und Abmelden. Sidebar 232 px, eingeklappt 104 px; Einklappen merkt sich das Cookie `sidebar`. In der Sidebar scrollen nur die Bereiche, „Abmelden“ bleibt sichtbar. Neue Bereiche brauchen einen Eintrag in `META`, sonst erscheinen sie mit Punkte-Icon. Der Zurück-Link nach „Start“ entfällt ab Tablet. Tastatur: Strg+K (Mac: Cmd+K) oder „/“ öffnet überall die Suche `/suche` (auf der Suchseite: Feld fokussieren).
+Umsetzung: `components/app-shell.tsx` (Bereiche aus `server/nav.ts`, Icon und Kurztext je Bereich dort in `META`). Am Handy ist die Bottom-Navigation die einzige globale Navigation: Start, die ersten drei Bereiche (lange Namen als `phoneTab` gekürzt, vorgelesen wird der volle Name) und immer „Mehr“ (Base UI Drawer, wischbar) mit „MalerHub“, Namen, den übrigen Bereichen und Abmelden. Seiten beginnen dort mit der Überschrift (16 px Rand, oben 16 px plus Safe Area). Die obere Leiste (nur Tablet, 64 px, klebend) zeigt Menü-Knopf, „MalerHub“ und den Namen; das Menü öffnet von links alle Bereiche und Abmelden. Sidebar 232 px, eingeklappt 104 px; Einklappen merkt sich das Cookie `sidebar`. In der Sidebar scrollen nur die Bereiche, „Abmelden“ bleibt sichtbar. Neue Bereiche brauchen einen Eintrag in `META`, sonst erscheinen sie mit Punkte-Icon. Der Zurück-Link nach „Start“ entfällt auf jeder Breite, Unterseiten behalten ihren Zurück-Link. Tastatur: Strg+K (Mac: Cmd+K) oder „/“ öffnet überall die Suche `/suche` (auf der Suchseite: Feld fokussieren).
 
 Umgesetzt (Stand Dezember 2026):
 

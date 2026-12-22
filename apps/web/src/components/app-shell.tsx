@@ -35,10 +35,10 @@ export interface ShellItem {
 }
 
 /** Icon und sehr kurzer Text (Bottom-Navigation, Rail) je Bereich. Unbekannte Bereiche: Punkte. */
-const META: { prefix: string; icon: LucideIcon; tab: string }[] = [
+const META: { prefix: string; icon: LucideIcon; tab: string; phoneTab?: string }[] = [
   { prefix: "/baustellen", icon: Building2, tab: "Baustellen" },
   { prefix: "/meldungen", icon: MessageSquareWarning, tab: "Meldungen" },
-  { prefix: "/fuehrerschein", icon: IdCard, tab: "Führerschein" },
+  { prefix: "/fuehrerschein", icon: IdCard, tab: "Führerschein", phoneTab: "Führersch." },
   { prefix: "/aushaenge", icon: Megaphone, tab: "Aushänge" },
   { prefix: "/team", icon: Users, tab: "Team" },
   { prefix: "/verwaltung/importe", icon: FileDown, tab: "Importe" },
@@ -51,7 +51,7 @@ const META: { prefix: string; icon: LucideIcon; tab: string }[] = [
 ];
 const START = { href: "/", label: "Start", match: "/" };
 
-function meta(item: ShellItem): { icon: LucideIcon; tab: string } {
+function meta(item: ShellItem): { icon: LucideIcon; tab: string; phoneTab?: string } {
   if (item.href === "/") return { icon: House, tab: "Start" };
   const base = item.match ?? item.href;
   return (
@@ -68,13 +68,14 @@ function isActive(pathname: string, item: ShellItem): boolean {
   return pathname === base || pathname.startsWith(`${base}/`);
 }
 
-/** Höchstens so viele Ziele in der Bottom-Navigation (inkl. „Mehr“). */
-const MAX_TABS = 5;
+/** Ziele in der Bottom-Navigation neben „Mehr“. */
+const MAX_TABS = 4;
 
 /**
  * App-Rahmen in drei Stufen (docs/design.md), gesteuert nur über CSS-Breakpoints:
- * Handy und Tablet: obere Leiste mit Menü (alle Bereiche, Abmelden) und Namen; am Handy zusätzlich
- * die Bottom-Navigation (Daumenzone) mit „Mehr“ als Bottom-Sheet. Desktop (ab 1280 px): Sidebar,
+ * Handy: nur die Bottom-Navigation (Daumenzone). „Mehr“ ist immer da und zeigt als Bottom-Sheet Namen,
+ * übrige Bereiche und Abmelden. Tablet: obere Leiste mit Menü (alle Bereiche, Abmelden) und Namen.
+ * Desktop (ab 1280 px): Sidebar,
  * einklappbar zur Rail (Cookie, damit der Server gleich richtig rendert). Feste Leisten halten Abstand zu Notch und Home-Indikator.
  */
 export function AppShell({
@@ -95,8 +96,9 @@ export function AppShell({
   const [collapsed, setCollapsed] = useState(initialCollapsed);
   useSearchShortcut(pathname);
   const all = [START, ...items];
-  const tabs = all.length <= MAX_TABS ? all : all.slice(0, MAX_TABS - 1);
-  const more = all.length <= MAX_TABS ? [] : all.slice(MAX_TABS - 1);
+  // „Mehr“ steht immer da: am Handy gibt es Namen und Abmelden nur dort.
+  const tabs = all.slice(0, MAX_TABS);
+  const more = all.slice(MAX_TABS);
 
   const toggle = () => {
     const next = !collapsed;
@@ -107,10 +109,9 @@ export function AppShell({
 
   return (
     <div className="flex min-h-dvh flex-col xl:flex-row" data-sidebar={collapsed ? "collapsed" : "open"}>
-      {/* Ab Tablet klebt die Leiste oben (am Handy bleibt die Bottom-Navigation stehen). `z-5`: unter dem
-          Offline- und Update-Hinweis aus `PwaClient` (`z-10`). */}
-      <header className="z-5 border-b border-line bg-surface-2 pt-[env(safe-area-inset-top)] md:sticky md:top-0 xl:hidden">
-        <div className="flex h-14.5 items-center gap-2 pr-[max(1rem,env(safe-area-inset-right))] pl-[max(0.375rem,env(safe-area-inset-left))] md:h-16 md:pr-[max(1.5rem,env(safe-area-inset-right))] md:pl-[max(0.875rem,env(safe-area-inset-left))]">
+      {/* Nur Tablet: klebt oben. `z-5`: unter dem Offline- und Update-Hinweis aus `PwaClient` (`z-10`). */}
+      <header className="sticky top-0 z-5 hidden border-b border-line bg-surface-2 pt-[env(safe-area-inset-top)] md:block xl:hidden">
+        <div className="flex h-16 items-center gap-2 pr-[max(1.5rem,env(safe-area-inset-right))] pl-[max(0.875rem,env(safe-area-inset-left))]">
           <MenuDrawer items={all} pathname={pathname} displayName={displayName} footer={footer} />
           <p className="text-xl font-bold tracking-tight">MalerHub</p>
           <p className="ml-auto min-w-0 truncate text-base text-muted">{displayName}</p>
@@ -192,17 +193,16 @@ export function AppShell({
       >
         <ul className="flex">
           {tabs.map((item) => {
-            const { icon: Icon, tab } = meta(item);
+            const { icon: Icon, tab, phoneTab } = meta(item);
             const active = isActive(pathname, item);
             return (
               <li key={item.href} className="min-w-0 flex-1">
                 <Link
                   href={item.href}
+                  // Abgekürzter Text: vorgelesen wird der volle Name.
+                  aria-label={phoneTab ? item.label : undefined}
                   aria-current={active ? "page" : undefined}
-                  className={cn(
-                    "flex min-h-16 flex-col items-center justify-center gap-1 px-1 text-xs font-semibold focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-accent",
-                    active ? "text-accent" : "text-muted",
-                  )}
+                  className={cn(tabClass, active ? "font-bold text-accent" : "text-muted")}
                 >
                   <span
                     className={cn(
@@ -212,23 +212,21 @@ export function AppShell({
                   >
                     <Icon aria-hidden="true" className="size-6" strokeWidth={active ? 2.5 : 2} />
                   </span>
-                  <span className="max-w-full truncate">{tab}</span>
+                  <span className="max-w-full truncate">{phoneTab ?? tab}</span>
                 </Link>
               </li>
             );
           })}
-          {more.length > 0 && (
-            <li className="min-w-0 flex-1">
-              <MoreSheet items={more} pathname={pathname} footer={footer} />
-            </li>
-          )}
+          <li className="min-w-0 flex-1">
+            <MoreSheet items={more} pathname={pathname} displayName={displayName} footer={footer} />
+          </li>
         </ul>
       </nav>
     </div>
   );
 }
 
-/** Menü der oberen Leiste (Handy, Tablet): alle Bereiche wie in der Sidebar, unten Abmelden. */
+/** Menü der oberen Leiste (Tablet): alle Bereiche wie in der Sidebar, unten Abmelden. */
 function MenuDrawer({
   items,
   pathname,
@@ -299,6 +297,10 @@ function MenuDrawer({
 
 const SEARCH_HREF = "/suche";
 
+/** Ziel der Bottom-Navigation (mindestens 64 px hoch). */
+const tabClass =
+  "flex min-h-16 flex-col items-center justify-center gap-1 text-[min(0.75rem,3.5vw)] font-semibold focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-accent";
+
 /** Tastatur am Rechner: Strg+K (Mac: Cmd+K) oder „/“ (außerhalb von Eingabefeldern) öffnet die Suche. */
 function useSearchShortcut(pathname: string) {
   const router = useRouter();
@@ -326,22 +328,19 @@ function useSearchShortcut(pathname: string) {
 function MoreSheet({
   items,
   pathname,
+  displayName,
   footer,
 }: {
   items: ShellItem[];
   pathname: string;
+  displayName: string;
   footer: React.ReactNode;
 }) {
   const active = items.some((i) => isActive(pathname, i));
   const [open, setOpen] = useState(false);
   return (
     <Drawer.Root open={open} onOpenChange={setOpen}>
-      <Drawer.Trigger
-        className={cn(
-          "flex min-h-16 w-full flex-col items-center justify-center gap-1 px-1 text-xs font-semibold focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-accent",
-          active ? "text-accent" : "text-muted",
-        )}
-      >
+      <Drawer.Trigger className={cn(tabClass, "w-full", active ? "font-bold text-accent" : "text-muted")}>
         <span
           className={cn(
             "flex h-8 w-14 items-center justify-center rounded-full",
@@ -357,6 +356,10 @@ function MoreSheet({
         <Drawer.Viewport className="fixed inset-0 z-30 flex items-end justify-center">
           <Drawer.Popup className="max-h-[85svh] w-full overflow-y-auto overscroll-contain rounded-t-xl bg-surface px-4 pt-3 pb-[calc(1.5rem+env(safe-area-inset-bottom))] shadow-float outline-none [transform:translateY(var(--drawer-swipe-movement-y))] transition-transform duration-[240ms] ease-[cubic-bezier(0.2,0,0,1)] data-ending-style:[transform:translateY(100%)] data-starting-style:[transform:translateY(100%)] data-swiping:select-none motion-reduce:transition-none">
             <div aria-hidden="true" className="mx-auto mb-3 h-1.5 w-10 rounded-full bg-line" />
+            <div className="mb-3 border-b border-line px-2 pb-3">
+              <p className="text-2xl font-bold tracking-tight">MalerHub</p>
+              <p className="text-base text-muted [overflow-wrap:anywhere]">{displayName}</p>
+            </div>
             <Drawer.Title className="px-2 pb-2 text-xl font-bold">Mehr</Drawer.Title>
             <ul className="flex flex-col gap-1">
               {items.map((item) => {

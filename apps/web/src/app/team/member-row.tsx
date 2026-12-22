@@ -35,30 +35,43 @@ const avatarTones = [
   "bg-avatar-3-subtle text-avatar-3",
 ] as const;
 
-function MemberIdentity({ name, role, index }: { name: string; role: string; index: number }) {
+/** `status` steht in der Handy-Karte direkt unter der Rolle, ab `@tablet` im Bereich „Zugang“. */
+function MemberIdentity({
+  name,
+  role,
+  index,
+  status,
+}: {
+  name: string;
+  role: string;
+  index: number;
+  status: React.ReactNode;
+}) {
   return (
-    <div className="flex min-w-0 items-center gap-3 @tablet:gap-3.5">
+    <div className="flex min-w-0 items-start gap-3 @tablet:items-center @tablet:gap-3.5">
       {/* Farbe ohne Bedeutung, nur zum Unterscheiden benachbarter Einträge. */}
       <span
         aria-hidden="true"
         className={cn(
-          "flex size-[2.625rem] shrink-0 items-center justify-center rounded-full text-base font-semibold @tablet:size-[2.875rem]",
+          "flex size-14 shrink-0 items-center justify-center rounded-full text-lg font-semibold @tablet:size-[2.875rem] @tablet:text-base",
           avatarTones[index % avatarTones.length],
         )}
       >
         {initials(name)}
       </span>
-      <div className="min-w-0 hyphens-auto [overflow-wrap:anywhere]">
-        <h2 className="text-[1.0625rem] leading-snug font-semibold @tablet:text-lg @tablet:leading-snug">
-          {name}
-        </h2>
-        <p className="text-[0.9375rem] leading-snug text-muted">{role}</p>
+      <div className="min-w-0 flex-1 hyphens-auto [overflow-wrap:anywhere]">
+        {/* Platz für den Menüknopf in der Ecke der Karte. */}
+        <div className="pr-12 @desktop:pr-0">
+          <h2 className="text-lg leading-snug font-bold @tablet:font-semibold">{name}</h2>
+          <p className="text-base leading-snug text-muted @tablet:text-[0.9375rem]">{role}</p>
+        </div>
+        {status && <div className="mt-2 @tablet:hidden">{status}</div>}
       </div>
     </div>
   );
 }
 
-const sectionTitle = "text-[0.9375rem] font-semibold @tablet:text-base @desktop:sr-only";
+const sectionTitle = "text-base font-bold @tablet:font-semibold @desktop:sr-only";
 
 /** Eine Person der Teamliste: Karte (Handy, Tablet) oder Zeile (Desktop), siehe `list-layout.ts`. */
 export function MemberRow({
@@ -122,12 +135,17 @@ export function MemberRow({
       <div
         className={cn(
           "col-span-full row-start-1 @desktop:col-span-1 @desktop:col-start-1",
-          // Platz für den Menüknopf in der Ecke der Karte.
-          "min-h-11 pr-14 @desktop:min-h-0 @desktop:pr-0",
-          (showAccess || m.employee) && "border-b border-line pb-3.5 @desktop:border-0 @desktop:pb-0",
+          "min-h-11 @desktop:min-h-0",
+          (showAccess || m.employee) && "@tablet:border-b @tablet:border-line @tablet:pb-3.5",
+          "@desktop:border-0 @desktop:pb-0",
         )}
       >
-        <MemberIdentity name={m.displayName} role={m.roleLabel} index={index} />
+        <MemberIdentity
+          name={m.displayName}
+          role={m.roleLabel}
+          index={index}
+          status={showAccess && <AccessStatus disabled={m.disabled} hasLogin={m.hasLogin} />}
+        />
       </div>
 
       {showAccess && (
@@ -135,10 +153,12 @@ export function MemberRow({
           className={cn(
             "flex min-w-0 flex-col gap-2.5 pt-3.5 @tablet:gap-3 @tablet:pt-4 @desktop:gap-2.5 @desktop:col-span-1 @desktop:col-start-2 @desktop:row-start-1 @desktop:p-0",
             m.employee ? "@tablet:pr-5" : "@tablet:col-span-full",
+            // Am Handy steht der Status oben: ohne Knopf bliebe der Bereich leer.
+            !m.mayInvite && !openInvite && "hidden @tablet:flex",
           )}
         >
-          <div className="flex items-start justify-between gap-3 @tablet:flex-col @tablet:justify-start @tablet:gap-2">
-            <h3 className={cn(sectionTitle, "pt-0.5 @tablet:pt-0")}>Zugang</h3>
+          <div className="hidden flex-col items-start gap-2 @tablet:flex">
+            <h3 className={sectionTitle}>Zugang</h3>
             <AccessStatus disabled={m.disabled} hasLogin={m.hasLogin} />
           </div>
           {m.mayInvite && !openInvite && (

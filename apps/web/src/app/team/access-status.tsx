@@ -28,7 +28,7 @@ function StatusBadge({ state }: { state: keyof typeof states }) {
  */
 export function AccessStatus({ disabled, hasLogin }: { disabled: boolean; hasLogin: boolean | null }) {
   return (
-    <div className="flex flex-col items-end gap-1.5 @tablet:items-start">
+    <div className="flex flex-col items-start gap-1.5">
       {disabled && <StatusBadge state="locked" />}
       {hasLogin !== null && <StatusBadge state={hasLogin ? "ready" : "missing"} />}
     </div>

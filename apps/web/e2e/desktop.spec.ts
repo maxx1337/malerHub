@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 import { signInWithSession } from "./helpers";
 
-test("App-Rahmen: Handy Bottom-Navigation mit Mehr, Tablet obere Leiste mit Menü, Rechner Seitenleiste", async ({
+test("App-Rahmen: Handy nur Bottom-Navigation mit Mehr, Tablet obere Leiste mit Menü, Rechner Seitenleiste", async ({
   page,
   context,
   baseURL,
@@ -19,18 +19,32 @@ test("App-Rahmen: Handy Bottom-Navigation mit Mehr, Tablet obere Leiste mit Men�
   const phoneWidth = (await page.locator("main").boundingBox())?.width ?? 0;
   expect(phoneWidth).toBeLessThanOrEqual(448);
 
-  // Weitere Bereiche im Bottom-Sheet „Mehr“; Auswahl schließt es und navigiert.
+  // Am Handy gibt es keine obere Leiste: die Seite beginnt mit der Überschrift.
+  const topbar = page.getByRole("banner");
+  await expect(topbar).toBeHidden();
+  await expect(page.getByRole("button", { name: "Menü öffnen" })).toBeHidden();
+  const title = await page.getByRole("heading", { level: 1 }).boundingBox();
+  expect(title?.y ?? 99).toBeLessThan(32);
+  // Abgekürzter Text in der Leiste, voller Name für Screenreader.
+  await expect(bottom.getByRole("link", { name: "Führerscheinkontrolle" })).toHaveText("Führersch.");
+
+  // „Mehr“: Wortmarke, Name, übrige Bereiche und Abmelden; Auswahl schließt es und navigiert.
   await bottom.getByRole("button", { name: "Mehr" }).click();
   const sheet = page.getByRole("dialog", { name: "Mehr" });
   await expect(sheet).toBeVisible();
+  await expect(sheet.getByText("MalerHub", { exact: true })).toBeVisible();
+  await expect(sheet.getByText("Alex Admin")).toBeVisible();
+  await expect(sheet.getByRole("button", { name: "Abmelden" })).toBeVisible();
   await sheet.getByRole("link", { name: "Protokoll" }).click();
   await expect(page).toHaveURL(/\/verwaltung\/protokoll$/);
   await expect(sheet).toBeHidden();
 
-  // Obere Leiste am Handy: Menü mit allen Bereichen, aktive Seite markiert; Escape gibt den Fokus zurück.
+  // Tablet: nur die obere Leiste mit Menü, aktive Seite markiert; Escape gibt den Fokus zurück.
   // Erst nach dem Laden: das Skelett hat einen eigenen Rahmen, der Wechsel zur Seite schließt das Menü.
   await expect(page.getByText("Wird geladen …")).toHaveCount(0);
-  const topbar = page.getByRole("banner");
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await expect(bottom).toBeHidden();
+  await expect(sidebar).toBeHidden();
   await expect(topbar).toContainText("Alex Admin");
   await topbar.getByRole("button", { name: "Menü öffnen" }).click();
   const menu = page.getByRole("dialog", { name: "MalerHub" });
@@ -39,11 +53,7 @@ test("App-Rahmen: Handy Bottom-Navigation mit Mehr, Tablet obere Leiste mit Men�
   await page.keyboard.press("Escape");
   await expect(menu).toBeHidden();
   await expect(topbar.getByRole("button", { name: "Menü öffnen" })).toBeFocused();
-
-  // Tablet: nur die obere Leiste, sie bleibt beim Scrollen stehen; Auswahl schließt das Menü und navigiert.
-  await page.setViewportSize({ width: 820, height: 1180 });
-  await expect(bottom).toBeHidden();
-  await expect(sidebar).toBeHidden();
+  // Auswahl schließt das Menü und navigiert.
   await topbar.getByRole("button", { name: "Menü öffnen" }).click();
   await menu.getByRole("link", { name: "Team" }).click();
   await expect(page).toHaveURL(/\/team$/);

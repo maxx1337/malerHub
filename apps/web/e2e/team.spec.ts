@@ -70,15 +70,18 @@ test("Team: Zustände und Aktionen je Person in allen Layouts", async ({ page, c
 
       // Sperre und Zugang sind zwei Angaben; keine Einladung, aber Zuordnung und Menü.
       const gesperrt = row(page, GESPERRT);
-      await expect(gesperrt.getByText("Gesperrt", { exact: true })).toBeVisible();
-      await expect(gesperrt.getByText("Noch kein Zugang")).toBeVisible();
+      await expect(gesperrt.getByText("Gesperrt", { exact: true }).filter({ visible: true })).toHaveCount(1);
+      await expect(gesperrt.getByText("Noch kein Zugang").filter({ visible: true })).toHaveCount(1);
       await expect(gesperrt.getByRole("button", { name: /einladen|Einladungslink/ })).toHaveCount(0);
       await expect(gesperrt.getByRole("button", { name: "WinWorker-Mitarbeiter zuordnen" })).toBeVisible();
       await expect(menuButton(page, GESPERRT)).toBeVisible();
 
       // Büro verwaltet keine Admins: Status ja, Aktionen und WinWorker nein.
       const admin = row(page, "Alex Admin");
-      await expect(admin.getByText("Zugang", { exact: true })).toBeVisible();
+      // Die Zeile „Zugang“ entfällt am Handy, der Status steht unter der Rolle.
+      await expect(admin.getByRole("heading", { name: "Zugang" })).toBeVisible({
+        visible: size.layout !== "handy",
+      });
       await expect(admin.getByRole("button")).toHaveCount(0);
       await expect(admin.getByText("WinWorker")).toHaveCount(0);
 
@@ -94,6 +97,10 @@ test("Team: Zustände und Aktionen je Person in allen Layouts", async ({ page, c
       const menu = await box(menuButton(page, OHNE));
       expect(name.x + name.width, "Name unter dem Menüknopf").toBeLessThanOrEqual(menu.x);
       if (size.layout === "handy") {
+        const status = await box(ohne.getByText("Noch kein Zugang").filter({ visible: true }));
+        expect(status.y, "Status unter dem Namen").toBeGreaterThan(name.y + name.height);
+        expect(status.y + status.height, "Status über dem Knopf").toBeLessThan(zugang.y);
+        expect(status.x, "Status in der Textspalte").toBeGreaterThan(zugang.x + 40);
         expect(winworker.y).toBeGreaterThan(zugang.y + zugang.height);
         expect(Math.abs(winworker.width - zugang.width)).toBeLessThan(2);
       } else {

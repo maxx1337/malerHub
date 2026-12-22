@@ -8,8 +8,8 @@ import { getCurrentUser } from "@/server/session";
 import { AppShell } from "./app-shell";
 
 /**
- * App-Rahmen für angemeldete Seiten: obere Leiste mit Menü (Handy, Tablet), Bottom-Navigation
- * (Handy), Sidebar (Desktop), siehe `AppShell`. Ohne Anmeldung nur der Inhalt.
+ * App-Rahmen für angemeldete Seiten: Bottom-Navigation (Handy), obere Leiste mit Menü (Tablet),
+ * Sidebar (Desktop), siehe `AppShell`. Ohne Anmeldung nur der Inhalt.
  */
 async function Shell({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
@@ -50,7 +50,8 @@ export function BackLink({ href, children }: { href: string; children: React.Rea
 }
 
 /**
- * Seitenrahmen. Handy: eine schmale Spalte zwischen oberer Leiste und Bottom-Navigation. Ab `md`
+ * Seitenrahmen. Handy: eine schmale Spalte über der Bottom-Navigation, ohne obere Leiste; die Seite
+ * beginnt mit der Überschrift. Ab `md`
  * (Tablet, 768 px): obere Leiste mit Menü, Inhalt breiter. Ab `xl` (Desktop, 1280 px): Sidebar, Tabellen und Raster. `shell={false}` für Seiten ohne Anmeldung und die statische Offline-Seite
  * (ADR 0026: darf keine Serverdaten lesen).
  */
@@ -67,7 +68,7 @@ export function Page({
   shell?: boolean;
   /**
    * Breiterer Inhalt ab Tablet quer und am Rechner, für Tabellen, Raster und Liste mit Detail.
-   * `"full"`: auf jeder Breite der ganze Platz mit schmalem Rand (16/24 px), ohne Zurück-Link zum Start.
+   * `"full"`: auf jeder Breite der ganze Platz mit schmalem Rand (16/24 px).
    */
   wide?: boolean | "full";
   /** Hauptaktion der Seite rechts neben der Überschrift; rutscht bei wenig Platz darunter. */
@@ -76,41 +77,37 @@ export function Page({
   back?: { href: string; label: string };
 }) {
   const full = wide === "full";
-  // Die Navigation führt ab Tablet zum Start, dort wäre „Start“ doppelt; bei `full` auf jeder Breite.
-  const hideBack = shell && back?.href === "/";
+  // Mit Rahmen führt die Navigation auf jeder Breite zum Start, „Start“ wäre doppelt.
+  const up = shell && back?.href === "/" ? undefined : back;
   const content = (
     <main
       className={cn(
-        "mx-auto flex w-full max-w-md flex-col gap-6 px-5 pb-8",
-        // Mit Rahmen hält unter `xl` die obere Leiste den Abstand zur Notch.
+        "mx-auto flex w-full max-w-md flex-col gap-6 pb-8",
+        // Mit Rahmen: am Handy Abstand zur Notch hier, am Tablet hält ihn die obere Leiste.
         shell
-          ? "flex-1 pt-6 xl:pt-[max(2.5rem,env(safe-area-inset-top))]"
-          : "min-h-dvh pt-[max(2rem,env(safe-area-inset-top))]",
+          ? "flex-1 px-4 pt-[calc(1rem+env(safe-area-inset-top))] md:pt-6 xl:pt-[max(2.5rem,env(safe-area-inset-top))]"
+          : "min-h-dvh px-5 pt-[max(2rem,env(safe-area-inset-top))]",
         shell && (wide ? "md:max-w-5xl md:px-8" : "md:max-w-3xl md:px-8"),
         shell && (wide ? "xl:max-w-7xl" : "xl:max-w-5xl"),
         shell && "xl:px-10",
         full &&
-          "max-w-none gap-5 px-4 pt-4 md:px-6 md:pt-5 xl:gap-6 xl:px-[clamp(1.5rem,20vw-14.5rem,3.5rem)] xl:pt-8",
+          "max-w-none gap-5 px-4 md:px-6 md:pt-5 xl:gap-6 xl:px-[clamp(1.5rem,20vw-14.5rem,3.5rem)] xl:pt-8",
       )}
     >
-      {back && !(hideBack && full) && (
-        <div className={cn(hideBack && "md:hidden")}>
-          <BackLink href={back.href}>{back.label}</BackLink>
+      {up && (
+        <div>
+          <BackLink href={up.href}>{up.label}</BackLink>
         </div>
       )}
       <div
         className={cn(
           "flex flex-wrap items-center justify-between gap-x-4 gap-y-2",
           full && "min-h-11",
-          back && !full && "-mt-4",
-          hideBack && !full && "md:mt-0",
+          up && !full && "-mt-4",
         )}
       >
         <h1
-          className={cn(
-            "text-3xl font-bold tracking-tight",
-            full && "text-[1.8125rem] leading-tight md:text-[2rem] xl:text-4xl",
-          )}
+          className={cn("text-3xl font-bold tracking-tight", full && "text-[2rem] leading-tight xl:text-4xl")}
         >
           {title}
         </h1>
