@@ -72,7 +72,8 @@ test("Ansichten: Aufklappbare Liste, Tabelle und Raster je nach Stufe", async ({
     await expect(page.getByText("Person und Rolle")).toBeVisible({ visible: mitSpalten });
 
     // Aktionen: am Handy Bottom-Sheet, ab Tablet Menü.
-    const aktionen = page.getByRole("button", { name: /^Weitere Aktionen für / }).first();
+    // Feste Person: Der eigene Eintrag (Alex Admin) hat keine Rollenwahl, und die Reihenfolge schwankt.
+    const aktionen = page.getByRole("button", { name: "Weitere Aktionen für Bea Büro" });
     await aktionen.click();
     if (stufe === "handy") {
       await expect(page.getByRole("dialog", { name: /^Weitere Aktionen für / })).toBeVisible();
@@ -95,10 +96,7 @@ test("Ansichten: Rückfrage und Rollenwahl als Dialog statt Browser-Dialog", asy
   await signInWithSession(context, page, "aadmin@example.test", baseURL ?? "");
   await page.setViewportSize(VIEWPORTS.tabletBreit);
   await page.goto("/team");
-  await page
-    .getByRole("button", { name: /^Weitere Aktionen für / })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Weitere Aktionen für Bea Büro" }).click();
   await page.getByRole("menuitem", { name: "Rolle ändern" }).click();
   const dialog = page.getByRole("dialog", { name: /^Rolle von / });
   await expect(dialog).toBeVisible();
