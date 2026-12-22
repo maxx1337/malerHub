@@ -3,6 +3,7 @@ import { authClient } from "@malerhub/auth/client";
 import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
+import { forgetLists } from "@/components/list-memory";
 import { Button, Notice } from "@/components/ui";
 import { applyBadge } from "@/lib/badge";
 import { unsubscribeThisDevice } from "@/lib/pwa";
@@ -35,6 +36,8 @@ export function SignOutButton() {
       clearOfflineSnapshot().catch(() => {}),
       applyBadge(0),
     ]);
+    // Gemerkte Suchbegriffe (auch Straßen) gehören nicht zur nächsten Anmeldung.
+    forgetLists();
     await authClient.signOut();
     router.replace("/anmelden");
     router.refresh();

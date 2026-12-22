@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
-import Link from "next/link";
 import { SignOutButton } from "@/app/sign-out-button";
+import { BackLink } from "@/components/back-link";
+import { RememberedBackLink } from "@/components/list-memory";
 import { LinkButton, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { navItems } from "@/server/nav";
@@ -23,28 +24,6 @@ async function Shell({ children }: { children: React.ReactNode }) {
   );
 }
 
-/** Zurück-Link über der Überschrift: Ziel steht im Text, Touch-Ziel 48 px. */
-export function BackLink({ href, children }: { href: string; children: React.ReactNode }) {
-  return (
-    <Link
-      href={href}
-      className="-ml-2 flex min-h-12 w-fit items-center gap-1 rounded-xl px-2 text-lg font-semibold text-accent hover:bg-accent-subtle focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
-    >
-      <svg
-        aria-hidden="true"
-        viewBox="0 0 24 24"
-        className="size-6"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="2.5"
-      >
-        <path d="M15 5l-7 7 7 7" strokeLinecap="round" strokeLinejoin="round" />
-      </svg>
-      {children}
-    </Link>
-  );
-}
-
 /**
  * Seitenrahmen. Handy: eine schmale Spalte über der Bottom-Navigation, ohne obere Leiste; die Seite
  * beginnt mit der Überschrift. Ab `md` (Tablet, 768 px): Inhalt breiter. Ab `xl` (Desktop, 1024 px): Sidebar, Tabellen und Raster. `shell={false}` für Seiten ohne Anmeldung und die statische Offline-Seite
@@ -53,6 +32,7 @@ export function BackLink({ href, children }: { href: string; children: React.Rea
 export function Page({
   title,
   subtitle,
+  titleInfo,
   children,
   shell = true,
   wide = false,
@@ -62,6 +42,8 @@ export function Page({
   title: string;
   /** Kurze Zeile unter der Überschrift, z. B. das Datum auf „Heute“. */
   subtitle?: React.ReactNode;
+  /** Dezente Angabe neben der Überschrift, z. B. die Trefferzahl. */
+  titleInfo?: string;
   children: React.ReactNode;
   shell?: boolean;
   /**
@@ -72,7 +54,8 @@ export function Page({
   /** Hauptaktion der Seite rechts neben der Überschrift; rutscht bei wenig Platz darunter. */
   action?: React.ReactNode;
   /** Weg eine Ebene höher, mit Ziel im Text („Start“, „Führerscheine“). */
-  back?: { href: string; label: string };
+  /** `remember`: Zurück führt zur Liste, wie sie verlassen wurde (`RememberList`). */
+  back?: { href: string; label: string; remember?: boolean };
 }) {
   const full = wide === "full";
   // Mit Rahmen führt die Navigation auf jeder Breite zum Start, „Start“ wäre doppelt.
@@ -95,7 +78,11 @@ export function Page({
     >
       {up && (
         <div>
-          <BackLink href={up.href}>{up.label}</BackLink>
+          {up.remember ? (
+            <RememberedBackLink path={up.href}>{up.label}</RememberedBackLink>
+          ) : (
+            <BackLink href={up.href}>{up.label}</BackLink>
+          )}
         </div>
       )}
       <div
@@ -106,7 +93,10 @@ export function Page({
         )}
       >
         <div className="min-w-0">
-          <h1 className="text-3xl leading-tight font-bold tracking-tight xl:text-4xl">{title}</h1>
+          <div className="flex flex-wrap items-baseline gap-x-3">
+            <h1 className="text-3xl leading-tight font-bold tracking-tight xl:text-4xl">{title}</h1>
+            {titleInfo && <p className="text-base text-muted">{titleInfo}</p>}
+          </div>
           {subtitle && <p className="mt-1 text-lg text-muted">{subtitle}</p>}
         </div>
         {action}

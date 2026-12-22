@@ -1,5 +1,5 @@
 import { CircleAlert, CircleCheck, CircleMinus, LoaderCircle, TriangleAlert } from "lucide-react";
-import { BackLink } from "@/components/page";
+import { BackLink } from "@/components/back-link";
 import { cn } from "@/lib/utils";
 import type { Health } from "@/server/operator-health";
 

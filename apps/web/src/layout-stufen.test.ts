@@ -83,4 +83,10 @@ describe("Layout-Stufen", () => {
     expect(step("desktop")).toBeGreaterThan(1024 - SIDEBAR - 48);
     expect(step("desktop")).toBeLessThanOrEqual(1280 - SIDEBAR - 48 - SCROLLBAR);
   });
+
+  it("Baustellen (`@site-table`): 1024 px Liste (auch mit eingeklappter Leiste), 1280 px Tabelle", () => {
+    const table = Number(css.match(/--container-site-table: (\d+)px/)?.[1]);
+    expect(table).toBeGreaterThan(1024 - RAIL - 2 * desktopPadding(1024));
+    expect(table).toBeLessThanOrEqual(desktopSpace(1280, SIDEBAR));
+  });
 });
