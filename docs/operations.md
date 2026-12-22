@@ -198,6 +198,21 @@ Alle mit `no-new-privileges`. Updates: neuen Tag prüfen (Kuma nur stabile 2.x, 
 
 **Reaktion bei Alarm:** siehe „Reaktion auf Alarme“ oben. Meldet Uptime Kuma alle Monitore gleichzeitig rot, zuerst den Monitoring-Server prüfen (`docker compose ps`, ausgehendes Netz).
 
+## Betreiber-Befehle
+
+Lokal aus dem Repo (`.env` erspart die `MIGRATION_DATABASE_URL=…`-Präfixe); auf dem Server über `infra/scripts/tool.sh` (siehe „Server einrichten“). Diese Befehle gehören zur Deploy-Oberfläche ([AGENTS.md](../AGENTS.md#codequalität)).
+
+| Zweck | Befehl |
+|---|---|
+| Einladungslink (Betreiber, z. B. erster Admin) | `MIGRATION_DATABASE_URL=… APP_URL=… pnpm auth:invite --tenant <slug> --email <mail>` bzw. `--new-admin "Name"` |
+| VAPID-Schlüssel für Web Push (optional) | `pnpm --filter @malerhub/web exec web-push generate-vapid-keys` |
+| Import-API-Schlüssel (Betreiber) | `MIGRATION_DATABASE_URL=… pnpm db:import-key --tenant <slug> --create "Büro"` (`--list`, `--revoke <präfix>`) |
+| Modul für Betrieb ein-/ausschalten | `MIGRATION_DATABASE_URL=… pnpm db:module --tenant <slug> --enable license-check` (`--disable <id>`, `--list`) |
+| Microsoft-Anmeldung für Betrieb einrichten | `ENTRA_CLIENT_SECRET=… MIGRATION_DATABASE_URL=… pnpm auth:entra --tenant <slug> --directory-id <uuid> --client-id <id>` (`--disable` schaltet ab) |
+| Betreiber-Konto (Betreiber-Oberfläche) | `MIGRATION_DATABASE_URL=… OPERATOR_URL=… pnpm auth:operator --new "Name"` (`--invite <id>`, `--disable <id>`, `--list`) |
+| Infra-Smoke-Test (Docker: Stack, Backup, Restore) | `infra/test/smoke.sh` |
+| Deployment (auf dem Server) | `infra/scripts/deploy.sh`, siehe „Deployment“ |
+
 ## Lokal testen
 
 `infra/test/smoke.sh` baut alle Images und startet den Stack mit einer S3-Attrappe (versitygw, eigene TLS-CA). Geprüft werden Rollen/RLS, Betreiber-Skripte, Einladung, Import-API, HTTPS/HSTS/CSP, WAL-Archiv, Full-Backup, `pg_dump`, Restore-Test mit PITR und dass der Restore-Test einen fehlenden Dump als Fehler meldet. Läuft in CI (Workflow „Infra“); dort liegen die Build-Schichten im GitHub-Actions-Cache (`infra/test/compose.ci.yaml`).
