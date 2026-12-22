@@ -1,5 +1,5 @@
 import { randomUUID } from "node:crypto";
-import { importRuns } from "@malerhub/db";
+import { importRuns, users } from "@malerhub/db";
 import {
   createTestDatabase,
   SEED,
@@ -7,9 +7,17 @@ import {
   seedContext,
   type TestDatabase,
 } from "@malerhub/db/testing";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { createAnnouncement } from "@/modules/announcements/service";
-import { myCheck, photoUploadTarget, recordPhoto, saveDriver } from "@/modules/license-check/service";
+import { viewOverview } from "@/modules/license-check/overview-view";
+import {
+  myCheck,
+  overview,
+  photoUploadTarget,
+  recordPhoto,
+  saveDriver,
+} from "@/modules/license-check/service";
 import { createReport } from "@/modules/reports/service";
 import { counted, sortTasks } from "@/modules/today";
 import { todayTasks } from "./today";
@@ -104,12 +112,27 @@ describe("Heute je Rolle", () => {
     expect(await titles("aWorker2", reportsOff)).toEqual([]);
     expect(await titles("aOffice", reportsOff)).toEqual([
       "action: 1 Führerschein prüfen",
-      "action: Führerscheinkontrolle: 1 Fahrer mit Handlungsbedarf",
+      // Dieselbe Zahl wie der Filter „Handlungsbedarf“: auch die Kontrolle zum Prüfen zählt mit.
+      "action: Führerscheinkontrolle: 2 Fahrer mit Handlungsbedarf",
     ]);
     expect(await titles("aAdmin", reportsOff)).toEqual(["action: 2 Führerscheine prüfen"]);
     // Keine Namen in den Aufgaben.
     const text = JSON.stringify(await tasks("aAdmin", reportsOff));
     for (const u of Object.values(SEED.users)) expect(text).not.toContain(u.displayName);
+  });
+
+  it("Führerschein: gesperrte Fahrer zählen wie in der Liste mit", async () => {
+    await saveDriver(t.app, ctx("aOffice"), { userId: SEED.users.aWorker1.id, requiredClasses: ["B"] });
+    const setStatus = (status: "active" | "disabled") =>
+      t.owner.update(users).set({ status }).where(eq(users.id, SEED.users.aWorker1.id));
+    await setStatus("disabled");
+    const { rows } = await overview(t.app, ctx("aManagement"));
+    const listed = viewOverview(rows, { filter: "handeln" });
+    expect(listed.some((r) => !r.active)).toBe(true);
+    expect(await titles("aManagement", ["license-check"])).toEqual([
+      `info: Führerscheinkontrolle: ${listed.length} Fahrer mit Handlungsbedarf`,
+    ]);
+    await setStatus("active");
   });
 
   it("WinWorker: zurückgehaltener Stand nur für Admin", async () => {
