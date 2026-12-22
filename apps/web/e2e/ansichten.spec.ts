@@ -38,7 +38,6 @@ test("Ansichten: Aufklappbare Liste, Tabelle und Raster je nach Stufe", async ({
     await page.setViewportSize(size);
     // Platz im Inhalt ab 800 px: bei 1024 px neben der Seitenleiste nicht, dort eine Spalte.
     const mitSpalten = stufe === "tabletBreit" || stufe === "desktop";
-    const rechner = stufe === "desktopKlein" || stufe === "desktop";
 
     // Meldungen (Büro): auf jeder Breite dieselbe aufklappbare Liste, der offene Eintrag steht in der Adresse.
     await page.goto("/meldungen/alle");
@@ -56,13 +55,13 @@ test("Ansichten: Aufklappbare Liste, Tabelle und Raster je nach Stufe", async ({
     await expect(inhalt("Spachtel fehlt")).toBeVisible();
     await expect(inhalt("Fensterbank beschädigt")).toBeHidden();
 
-    // Tabelle erst ab Desktop (1024 px), darunter Karten.
+    // Baustellen: Tabelle erst ab 960 px Platz im Inhalt (bei 1024 px neben der Seitenleiste Liste).
     await page.goto("/baustellen");
     await expect(page.getByRole("table", { name: "Baustellen (Tabelle)" })).toBeVisible({
-      visible: rechner,
+      visible: stufe === "desktop",
     });
     await expect(page.getByRole("list", { name: "Baustellen" })).toBeVisible({
-      visible: !rechner,
+      visible: stufe !== "desktop",
     });
 
     // Team: gleiche Einträge als Karten (Handy, Tablet hoch) oder Zeilen mit Spalten (ab 960 px Platz).

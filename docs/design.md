@@ -80,6 +80,7 @@ Umgesetzt (Stand Dezember 2026):
 | Muster | Baustein | Handy | Tablet (ab `md`) | Desktop (ab `xl`) |
 |---|---|---|---|---|
 | Tabelle | `DataTable` | Karten | Karten | Tabelle |
+| Baustellenliste | `app/baustellen/site-list.tsx`, `SortSelect`, `RememberList` | eine Liste mit Trennlinien, Sortierauswahl | ab 640 px Platz zwei Bereiche je Eintrag | ab 920 px Platz (Fenster ca. 1280 px) Tabelle mit festem Kopf, darunter Liste (auch bei 1024 px) |
 | Aufklappbare Liste (Meldungen im Büro) | `ReportEntry`, `EntryDetails` (`modules/reports/components`) | eine Spalte, Eintrag klappt auf | gleich | gleich, dazu umschaltbare Tafel |
 | Liste mit Detail (derzeit ohne Seite) | `ListDetail`, `ListRow` (`components/list-detail.tsx`) | Karten, Tipp öffnet Route | ab 800 px Containerbreite Auswahl und Detail, Auswahl in `?m=` | gleiche Regel: bei 1024 px neben der Sidebar eine Spalte, spätestens ab 1280 px zwei |
 | Personen mit Zustand und Aktionen (Team) | `app/team/list-layout.ts`, `MemberRow` | Karte, Bereiche untereinander | ab 640 px Platz Karte mit zwei Bereichen, ab 960 px Zeile mit Spalten | Zeile mit Spalten |
