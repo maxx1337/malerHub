@@ -114,8 +114,11 @@ export async function approveAction(_prev: ActionState, form: FormData): Promise
 export async function rejectAction(_prev: ActionState, form: FormData): Promise<ActionState> {
   const ctx = await guard("license.review");
   if (!ctx) return NO_PERMISSION;
-  const parsed = rejectInput.safeParse({ checkId: form.get("checkId"), reason: form.get("reason") });
-  if (!parsed.success) return { ok: false, message: "Bitte einen Grund angeben (mind. 3 Zeichen)." };
+  const sides = form.getAll("sides");
+  if (sides.length === 0)
+    return { ok: false, message: "Bitte wählen Sie, welche Seite neu fotografiert wird." };
+  const parsed = rejectInput.safeParse({ checkId: form.get("checkId"), reason: form.get("reason"), sides });
+  if (!parsed.success) return { ok: false, message: "Bitte eine Nachricht angeben (mind. 3 Zeichen)." };
   const result = await rejectCheck(db(), ctx, parsed.data);
   if (!result.ok) return result;
   await purge(ctx, result.data.discardedKeys);
