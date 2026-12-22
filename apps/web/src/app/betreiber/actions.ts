@@ -16,6 +16,7 @@ import * as z from "zod";
 import { MODULES } from "@/modules/registry";
 import { hasVerificationRecord, newVerificationToken } from "@/server/domain-verification";
 import { serverEnv } from "@/server/env";
+import { isAppQueue, runQueueNow } from "@/server/jobs";
 import { type CurrentOperator, requireOperator } from "@/server/operator";
 
 /*
@@ -39,7 +40,7 @@ async function tenantOf(
 }
 
 const done = (slug: string, message: string, secret?: string): OperatorResult => {
-  revalidatePath(`/betreiber/betriebe/${slug}`);
+  revalidatePath(`/betreiber/tenants/${slug}`);
   return { ok: true, message, secret };
 };
 
@@ -56,7 +57,7 @@ export async function createTenantAction(
   }
   const created = await operator.db.createTenant(operator.id, input.data);
   if (!created) return fail("Dieses Kürzel ist schon vergeben.");
-  redirect(`/betreiber/betriebe/${input.data.slug}`);
+  redirect(`/betreiber/tenants/${input.data.slug}`);
 }
 
 export async function updateTenantAction(
@@ -108,7 +109,7 @@ export async function revokeImportKeyAction(slug: string, form: FormData): Promi
   const keyId = z.uuid().safeParse(form.get("keyId"));
   if (!ctx || !keyId.success) return;
   await ctx.operator.db.revokeImportKey(ctx.operator.id, ctx.tenantId, keyId.data);
-  revalidatePath(`/betreiber/betriebe/${slug}`);
+  revalidatePath(`/betreiber/tenants/${slug}`);
 }
 
 export async function saveEntraAction(
@@ -147,7 +148,7 @@ export async function disableEntraAction(slug: string): Promise<void> {
   const ctx = await tenantOf(slug);
   if (!ctx) return;
   await ctx.operator.db.disableEntra(ctx.operator.id, ctx.tenantId);
-  revalidatePath(`/betreiber/betriebe/${slug}`);
+  revalidatePath(`/betreiber/tenants/${slug}`);
 }
 
 /** Neuer Einladungslink für einen Admin (alter offener Link wird ungültig). */
@@ -240,9 +241,24 @@ export async function verifyDomainAction(
   return done(slug, "Bestätigt. Das Zertifikat wird beim ersten Aufruf automatisch erstellt.");
 }
 
+/** Lauf einer Warteschlange sofort anstoßen (ADR 0033). Nur Namen der App, siehe `isAppQueue`. */
+export async function runQueueNowAction(
+  queue: string,
+  _prev: OperatorResult | null,
+  _form: FormData,
+): Promise<OperatorResult> {
+  await requireOperator();
+  if (!isAppQueue(queue)) return fail("Unbekannter Job.");
+  if (!(await runQueueNow(queue)))
+    return fail("Nicht möglich: Hintergrund-Jobs laufen auf diesem Server nicht.");
+  revalidatePath("/betreiber/jobs");
+  revalidatePath("/betreiber");
+  return { ok: true, message: "Angestoßen. Der Lauf startet in wenigen Sekunden." };
+}
+
 export async function removeDomainAction(slug: string): Promise<void> {
   const ctx = await tenantOf(slug);
   if (!ctx) return;
   await ctx.operator.db.removeDomain(ctx.operator.id, ctx.tenantId);
-  revalidatePath(`/betreiber/betriebe/${slug}`);
+  revalidatePath(`/betreiber/tenants/${slug}`);
 }

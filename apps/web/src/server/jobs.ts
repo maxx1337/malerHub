@@ -10,6 +10,7 @@ import { jobsDb, newJobQueue, type PgBoss } from "./db";
 import { serverEnv } from "./env";
 import { createJobMonitor, type JobRun, monitoredJob, unknownPingJobs } from "./job-monitor";
 import { mailer } from "./mail";
+import { type JobsOverview, toQueueInfos } from "./operator-health";
 import { webPushSender } from "./push";
 import { fileStorage } from "./storage";
 import { runWinworkerApply } from "./winworker-apply";
@@ -208,4 +209,57 @@ export function triggerReportsRun(): Promise<void> {
 /** Aushänge-Lauf anstoßen (neuer Aushang: alle benachrichtigen). Ohne Jobs: nichts. */
 export function triggerAnnouncementsRun(): Promise<void> {
   return trigger((boss) => boss.send(QUEUES.announcements, {}));
+}
+
+const QUEUE_NAMES: readonly string[] = Object.values(QUEUES);
+
+/** Name einer Warteschlange dieser App (alles andere lehnen Übersicht und Anstoßen ab). */
+export const isAppQueue = (name: string): boolean => QUEUE_NAMES.includes(name);
+
+/**
+ * Stand der Warteschlangen für die Betreiber-Übersicht (ADR 0033): Anzahlen, Zeitplan, letzter
+ * geplanter Lauf. Liest über die Verbindung von pg-boss (Rolle `job_queue`, keine App-Tabellen).
+ */
+export async function jobsOverview(): Promise<JobsOverview> {
+  if (!serverEnv().JOBS_ENABLED) return { state: "disabled" };
+  const boss = await globalForJobs.__malerhubJobs;
+  if (!boss) return { state: "unavailable" };
+  try {
+    const [queues, schedules] = await Promise.all([boss.getQueues([...QUEUE_NAMES]), boss.getSchedules()]);
+    const lastJobs = await Promise.all(
+      schedules
+        .filter((s) => s.lastJobId && isAppQueue(s.name))
+        .map(async (s) => (await boss.findJobs(s.name, { id: s.lastJobId ?? "" }))[0]),
+    );
+    return {
+      state: "ok",
+      queues: toQueueInfos(
+        QUEUE_NAMES,
+        queues,
+        schedules,
+        lastJobs.filter((j) => j !== undefined),
+      ),
+    };
+  } catch (error) {
+    console.warn(`Jobs: Übersicht fehlgeschlagen (${errorName(error)})`);
+    return { state: "unavailable" };
+  }
+}
+
+/**
+ * Lauf einer Warteschlange sofort anstoßen (Betreiber-Oberfläche). Handler sind idempotent;
+ * die Regeln der Queue (singleton/stately) verhindern doppelte Läufe. `false` ohne Jobs.
+ */
+export async function runQueueNow(name: string): Promise<boolean> {
+  if (!isAppQueue(name)) return false;
+  const boss = await globalForJobs.__malerhubJobs;
+  if (!boss) return false;
+  try {
+    await boss.send(name, {});
+    console.info(`Jobs: ${name} von Betreiber angestoßen`);
+    return true;
+  } catch (error) {
+    console.warn(`Jobs: Anstoßen fehlgeschlagen (${errorName(error)})`);
+    return false;
+  }
 }
