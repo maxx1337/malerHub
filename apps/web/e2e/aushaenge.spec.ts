@@ -75,7 +75,8 @@ test("Aushang formatieren: Knöpfe, Tastatur und Vorschau, Anzeige ohne Formatie
   await signInWithSession(context, page, "aoffice@example.test", base);
   await page.goto(`${base}/aushaenge/neu`);
   await page.getByLabel("Überschrift").fill(title);
-  const field = page.getByLabel("Text");
+  // Genau: „Angezeigter Text“ im Link-Dialog enthält das Wort auch.
+  const field = page.getByRole("textbox", { name: "Text", exact: true });
   const tools = page.getByRole("toolbar", { name: "Formatierung" });
   const preview = page.getByRole("region", { name: "Vorschau" });
 
@@ -105,9 +106,47 @@ test("Aushang formatieren: Knöpfe, Tastatur und Vorschau, Anzeige ohne Formatie
   await field.press("Enter");
   await page.keyboard.type("Danke");
   await expect(field).toHaveValue("Ab **Montag**\n- Farben\n- Leitern\n\nDanke");
+
+  // Link: Dialog fragt Adresse und Text ab, prüft die Adresse, lässt sich ändern und entfernen.
+  const withoutLink = await field.inputValue();
+  await field.press("Shift+Home");
+  await tools.getByRole("button", { name: "Link" }).click();
+  const insert = page.getByRole("dialog", { name: "Link einfügen" });
+  await expect(insert.getByLabel("Angezeigter Text")).toHaveValue("Danke");
+  await insert.getByLabel("Adresse").fill("kein Link");
+  await insert.getByRole("button", { name: "Link einfügen" }).click();
+  await expect(insert.getByLabel("Adresse")).toHaveAttribute("aria-invalid", "true");
+  await expect(insert.getByLabel("Adresse")).toBeFocused();
+  await insert.getByLabel("Adresse").fill("example.test/plan");
+  await insert.getByLabel("Adresse").press("Enter");
+  await expect(insert).toHaveCount(0);
+  await expect(field).toHaveValue(/\n\n\[Danke\]\(https:\/\/example\.test\/plan\)$/);
+  await expect(field).toBeFocused();
+  await expect(page).toHaveURL(/\/aushaenge\/neu$/);
+  await expect(preview.getByRole("link", { name: "Danke" })).toHaveAttribute(
+    "href",
+    "https://example.test/plan",
+  );
+  await tools.getByRole("button", { name: "Link" }).click();
+  await page
+    .getByRole("dialog", { name: "Link ändern" })
+    .getByRole("button", { name: "Link entfernen" })
+    .click();
+  await expect(field).toHaveValue(withoutLink);
+
   for (const button of await tools.getByRole("button").all()) {
     expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(48);
   }
+
+  // Zu langer Text wird nicht still gekürzt, sondern gemeldet und nicht gesendet.
+  const text = await field.inputValue();
+  await field.fill("x".repeat(4012));
+  await expect(page.getByText("12 Zeichen zu viel. Bitte den Text kürzen.")).toBeVisible();
+  await page.getByRole("button", { name: "Aushang veröffentlichen" }).click();
+  await expect(field).toBeFocused();
+  await expect(field).toHaveValue("x".repeat(4012));
+  await field.fill(text);
+  await expect(field).not.toHaveAttribute("aria-invalid", "true");
 
   // Abgelehnt (Datum vorbei, am Browser vorbei): die Eingaben bleiben stehen.
   await page.getByLabel("Gilt bis").evaluate((el) => el.removeAttribute("min"));

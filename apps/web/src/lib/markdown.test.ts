@@ -2,7 +2,7 @@ import { createElement } from "react";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it } from "vitest";
 import { FormattedText } from "@/components/formatted-text";
-import { hasFormatting, plainText, safeHref } from "./markdown";
+import { hasFormatting, plainText, safeHref, typedHref } from "./markdown";
 
 const html = (text: string) =>
   renderToStaticMarkup(createElement(FormattedText, { text })).replace(/ class="[^"]*"/g, "");
@@ -71,6 +71,14 @@ describe("safeHref", () => {
     ]) {
       expect(safeHref(bad)).toBeNull();
     }
+  });
+});
+
+describe("typedHref", () => {
+  it("ergänzt https:// bei getippten Adressen", () => {
+    expect(typedHref(" example.test/plan ")).toBe("https://example.test/plan");
+    expect(typedHref("javascript:alert(1)")).toBeNull();
+    expect(typedHref("Plan")).toBeNull();
   });
 });
 

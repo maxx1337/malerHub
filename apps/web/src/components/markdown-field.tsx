@@ -1,15 +1,24 @@
 "use client";
 import { Toolbar } from "@base-ui/react/toolbar";
-import { Bold, Heading, Italic, Link2, List, ListOrdered, type LucideIcon } from "lucide-react";
-import { type KeyboardEvent, useDeferredValue, useId, useMemo, useRef, useState } from "react";
+import { Bold, CircleAlert, Heading, Italic, Link2, List, ListOrdered, type LucideIcon } from "lucide-react";
+import { type KeyboardEvent, useDeferredValue, useEffect, useId, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { focusRing } from "@/lib/card";
 import { hasFormatting } from "@/lib/markdown";
-import { continueList, type Format, format, type TextEdit } from "@/lib/markdown-edit";
+import {
+  continueList,
+  type Format,
+  format,
+  type LinkTarget,
+  linkAt,
+  setLink,
+  type TextEdit,
+} from "@/lib/markdown-edit";
 import { cn } from "@/lib/utils";
 import { FormattedText } from "./formatted-text";
+import { LinkDialog } from "./link-dialog";
 
-const TOOLS: { kind: Format; label: string; icon: LucideIcon; keys?: string }[] = [
+const TOOLS: { kind: Format | "link"; label: string; icon: LucideIcon; keys?: string }[] = [
   { kind: "bold", label: "Fett", icon: Bold, keys: "b" },
   { kind: "italic", label: "Kursiv", icon: Italic, keys: "i" },
   { kind: "heading", label: "Zwischentitel", icon: Heading },
@@ -43,19 +52,24 @@ export function MarkdownField({
   const id = useId();
   const field = useRef<HTMLTextAreaElement>(null);
   const [value, setValue] = useState(defaultValue);
-  const [tooLong, setTooLong] = useState(false);
   const shown = useDeferredValue(value);
   const formatted = useMemo(() => hasFormatting(shown), [shown]);
+  const [link, setLinkTarget] = useState<LinkTarget | null>(null);
+  const [linkOpen, setLinkOpen] = useState(false);
+  /** Erst nach dem Schließen einsetzen: solange hält der Dialog den Fokus. */
+  const pending = useRef<TextEdit | null>(null);
   const remaining = maxLength - value.length;
+
+  // Kein `maxLength` am Feld: das kürzt eingefügten Text still. Stattdessen sperrt es das Absenden.
+  const tooLong = remaining < 0;
+  useEffect(() => {
+    field.current?.setCustomValidity(tooLong ? "Der Text ist zu lang. Bitte kürzen." : "");
+  }, [tooLong]);
 
   function apply(next: TextEdit) {
     const area = field.current;
     if (!area) return;
     area.focus();
-    if (next.value.length > maxLength) {
-      setTooLong(true);
-      return;
-    }
     replaceText(area, next.value, setValue);
     area.setSelectionRange(next.start, next.end);
   }
@@ -66,6 +80,14 @@ export function MarkdownField({
     end: area.selectionEnd,
   });
 
+  function use(kind: Format | "link") {
+    const area = field.current;
+    if (!area) return;
+    if (kind !== "link") return apply(format(kind, current(area)));
+    setLinkTarget(linkAt(current(area)));
+    setLinkOpen(true);
+  }
+
   function onKeyDown(event: KeyboardEvent<HTMLTextAreaElement>) {
     if (event.nativeEvent.isComposing || event.altKey) return;
     const area = event.currentTarget;
@@ -73,7 +95,7 @@ export function MarkdownField({
       const tool = TOOLS.find((t) => t.keys === event.key.toLowerCase());
       if (!tool) return;
       event.preventDefault();
-      apply(format(tool.kind, current(area)));
+      use(tool.kind);
     } else if (event.key === "Enter" && !event.shiftKey && area.selectionStart === area.selectionEnd) {
       const next = continueList(area.value, area.selectionStart);
       if (!next) return;
@@ -98,7 +120,7 @@ export function MarkdownField({
             aria-keyshortcuts={keys && `Control+${keys.toUpperCase()} Meta+${keys.toUpperCase()}`}
             // Fokus und Auswahl bleiben im Textfeld, die Bildschirmtastatur springt nicht.
             onMouseDown={(event) => event.preventDefault()}
-            onClick={() => field.current && apply(format(kind, current(field.current)))}
+            onClick={() => use(kind)}
             className={cn(
               "inline-flex min-h-12 items-center gap-2 rounded-lg border border-line-strong bg-surface px-3 text-base font-semibold hover:bg-surface-2",
               focusRing,
@@ -109,31 +131,54 @@ export function MarkdownField({
           </Toolbar.Button>
         ))}
       </Toolbar.Root>
+      <p id={`${id}-format`} className="text-base text-muted">
+        Text markieren und einen Knopf wählen. Zeichen wie ** oder ## gehören zur Formatierung, später sieht
+        man sie nicht.
+      </p>
       <textarea
         ref={field}
         id={`${id}-field`}
         name={name}
         required={required}
         rows={8}
-        maxLength={maxLength}
         value={value}
-        onChange={(event) => {
-          setValue(event.target.value);
-          setTooLong(false);
-        }}
+        onChange={(event) => setValue(event.target.value)}
+        aria-invalid={tooLong || undefined}
         onKeyDown={onKeyDown}
-        aria-describedby={`${id}-hint`}
-        className="w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-lg"
+        aria-describedby={hint ? `${id}-format ${id}-hint` : `${id}-format`}
+        className="w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-lg aria-invalid:border-danger"
       />
-      <div id={`${id}-hint`} className="flex flex-col gap-1 text-base text-muted">
-        {hint && <p>{hint}</p>}
-        <p>Zum Formatieren Text markieren und einen Knopf wählen. Nochmal wählen nimmt es zurück.</p>
-      </div>
-      <p role="status" className={cn("text-base font-semibold", tooLong ? "text-danger" : "text-muted")}>
+      {hint && (
+        <p id={`${id}-hint`} className="text-base text-muted">
+          {hint}
+        </p>
+      )}
+      <p
+        role="status"
+        className={cn(
+          "flex items-start gap-2 text-base font-semibold",
+          tooLong ? "text-danger" : "text-muted",
+        )}
+      >
+        {tooLong && <CircleAlert aria-hidden="true" className="mt-0.5 size-5 shrink-0" />}
         {tooLong
-          ? "Dafür ist kein Platz mehr. Bitte den Text kürzen."
+          ? `${-remaining} Zeichen zu viel. Bitte den Text kürzen.`
           : remaining <= SHOW_REMAINING && `Noch ${remaining} Zeichen`}
       </p>
+      <LinkDialog
+        open={linkOpen}
+        target={link}
+        finalFocus={field}
+        onCancel={() => setLinkOpen(false)}
+        onDone={(label, url) => {
+          if (link) pending.current = setLink(value, link, label, url);
+          setLinkOpen(false);
+        }}
+        onClosed={() => {
+          if (pending.current) apply(pending.current);
+          pending.current = null;
+        }}
+      />
       {formatted && (
         <section aria-labelledby={`${id}-preview`} className="rounded-xl bg-surface-2 p-4">
           <h2 id={`${id}-preview`} className="mb-2 text-base font-semibold text-muted">

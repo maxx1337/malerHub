@@ -8,7 +8,7 @@ export interface TextEdit {
   start: number;
   end: number;
 }
-export type Format = "bold" | "italic" | "heading" | "bullets" | "numbers" | "link";
+export type Format = "bold" | "italic" | "heading" | "bullets" | "numbers";
 
 const LIST = /^\s*(?:[-*]|\d+\.)\s+/;
 const LINE_PREFIX = /^\s*(?:(?:[-*]|\d+\.|#{1,6})\s+)?/;
@@ -22,7 +22,6 @@ const splice = (value: string, start: number, end: number, text: string) =>
   value.slice(0, start) + text + value.slice(end);
 
 export function format(kind: Format, edit: TextEdit): TextEdit {
-  if (kind === "link") return addLink(edit);
   if (kind === "bold" || kind === "italic") return toggleMark(kind, edit);
   return toggleLines(kind, edit);
 }
@@ -135,19 +134,45 @@ function toggleLines(kind: keyof typeof LINE_KIND, { value, start, end }: TextEd
   return { value: result, start: Math.max(at, start + shift), end: Math.max(at, end + shift) };
 }
 
-const LINK_TEXT = "Linktext";
+/** Was der Link-Dialog bearbeitet: Stelle im Text, bisherige Werte, `existing` bei einem Link am Cursor. */
+export interface LinkTarget {
+  start: number;
+  end: number;
+  label: string;
+  url: string;
+  existing: boolean;
+}
 
-function addLink({ value, start, end }: TextEdit): TextEdit {
+export function linkAt({ value, start, end }: TextEdit): LinkTarget {
+  for (const match of value.matchAll(/\[((?:\\.|[^\]\\\n])*)\]\(([^)\s]*)\)/g)) {
+    const to = match.index + match[0].length;
+    if (match.index <= start && end <= to) {
+      const label = (match[1] ?? "").replace(/\\(.)/g, "$1");
+      return { start: match.index, end: to, label, url: match[2] ?? "", existing: true };
+    }
+  }
   const selected = value.slice(start, end);
-  const chosen = selected.trim().replace(/\s+/g, " ");
-  const isUrl = /^(?:https?:\/\/|www\.)\S+$/i.test(chosen);
-  const at = start + (selected.length - selected.trimStart().length);
-  const label = isUrl || chosen === "" ? LINK_TEXT : chosen;
-  const url = isUrl ? chosen : "https://";
-  const result = splice(value, at, at + selected.trim().length, `[${label}](${url})`);
-  // Markiert ist, was noch fehlt: zuerst der Linktext, sonst die Adresse.
-  const pick = label === LINK_TEXT ? at + 1 : at + label.length + 3;
-  return { value: result, start: pick, end: pick + (label === LINK_TEXT ? label.length : url.length) };
+  const text = selected.trim();
+  const from = start + (selected.length - selected.trimStart().length);
+  const isUrl = /^(?:https?:\/\/|www\.)\S+$/i.test(text);
+  return {
+    start: from,
+    end: from + text.length,
+    label: isUrl ? "" : text.replace(/\s+/g, " "),
+    url: isUrl ? text : "",
+    existing: false,
+  };
+}
+
+/** Link einsetzen oder ändern; ohne Adresse bleibt nur der Text (Link entfernen). Cursor dahinter. */
+export function setLink(value: string, at: LinkTarget, label: string, url: string | null): TextEdit {
+  const clean = label.trim().replace(/\s+/g, " ");
+  const text =
+    url === null
+      ? clean
+      : `[${clean.replace(/[\\[\]]/g, "\\$&")}](${url.replace(/\(/g, "%28").replace(/\)/g, "%29")})`;
+  const cursor = at.start + text.length;
+  return { value: splice(value, at.start, at.end, text), start: cursor, end: cursor };
 }
 
 /** Enter in einer Liste: nächster Punkt, bei leerem Punkt Ende der Liste. Sonst `null` (normales Enter). */

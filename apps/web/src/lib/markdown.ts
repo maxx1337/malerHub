@@ -27,6 +27,11 @@ export function safeHref(raw: string): string | null {
   }
 }
 
+/** Adresse, wie jemand sie eintippt: „example.de/plan“ zählt als Webadresse. */
+export const typedHref = (raw: string) =>
+  safeHref(raw) ??
+  (/^[^\s@/:]+\.[^\s@/:]+(?:\/\S*)?$/.test(raw.trim()) ? safeHref(`https://${raw.trim()}`) : null);
+
 const BLOCKS = new Set(["paragraph", "heading", "thematicBreak"]);
 
 function collect(node: Nodes, depth: number): string {

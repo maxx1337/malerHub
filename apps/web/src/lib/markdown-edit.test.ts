@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { continueList, type Format, format } from "./markdown-edit";
+import { continueList, type Format, format, linkAt, setLink } from "./markdown-edit";
 
 /** `[` und `]` markieren die Auswahl, `|` den Cursor. */
 function run(kind: Format, marked: string): string {
@@ -52,10 +52,22 @@ describe("Zwischentitel und Listen", () => {
 });
 
 describe("Link", () => {
-  it("fragt nach dem fehlenden Teil", () => {
-    expect(run("link", "Siehe «Plan»")).toBe("Siehe [Plan](«https://»)");
-    expect(run("link", "«https://example.test/a»")).toBe("[«Linktext»](https://example.test/a)");
-    expect(run("link", "|")).toBe("[«Linktext»](https://)");
+  it("nimmt die Auswahl als Text oder Adresse und setzt den fertigen Link", () => {
+    const value = "Siehe Plan";
+    const target = linkAt({ value, start: 6, end: 10 });
+    expect(target).toMatchObject({ label: "Plan", url: "", existing: false });
+    expect(show(setLink(value, target, "Plan [neu]", "https://example.test/a_(b)"))).toBe(
+      "Siehe [Plan \\[neu\\]](https://example.test/a_%28b%29)|",
+    );
+    const url = "https://example.test/a";
+    expect(linkAt({ value: url, start: 0, end: url.length })).toMatchObject({ label: "", url });
+  });
+  it("erkennt den Link am Cursor zum Ändern und Entfernen", () => {
+    const value = "Siehe [Plan \\[neu\\]](https://example.test) hier";
+    const target = linkAt({ value, start: 9, end: 9 });
+    expect(target).toMatchObject({ label: "Plan [neu]", url: "https://example.test", existing: true });
+    expect(setLink(value, target, target.label, null).value).toBe("Siehe Plan [neu] hier");
+    expect(linkAt({ value, start: 2, end: 2 }).existing).toBe(false);
   });
 });
 
