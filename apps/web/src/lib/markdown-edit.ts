@@ -38,13 +38,14 @@ const starsAfter = (text: string) => /^\**/.exec(text)?.[0].length ?? 0;
 /** 1 = kursiv, 2 = fett, 3 = beides. */
 const has = (format: InlineFormat, stars: number) => (format === "bold" ? stars >= 2 : stars % 2 === 1);
 
-/** Eigene Zeichen innerhalb des Textes entfernen, Maße (`10*20`) und die andere Formatierung bleiben. */
+/** Eigene Zeichen innerhalb des Textes entfernen, Maße (`10*20`, `5 * 3`) und die andere Formatierung bleiben. */
 const withoutMarks = (text: string, format: InlineFormat) =>
   format === "bold"
     ? text.replaceAll("**", "")
     : text.replace(/\*+/g, (stars, at: number) => {
-        const dimension = /\d/.test(text[at - 1] ?? "") && /\d/.test(text[at + stars.length] ?? "");
-        return dimension || stars.length % 2 === 0 ? stars : stars.slice(1);
+        const around = (text[at - 1] ?? "") + (text[at + stars.length] ?? "");
+        const literal = /^(?:\d\d|\s\s)$/.test(around);
+        return literal || stars.length % 2 === 0 ? stars : stars.slice(1);
       });
 
 /** Fett oder kursiv um die Auswahl setzen, bei schon formatierter Auswahl wieder entfernen. */
@@ -95,8 +96,8 @@ export function toggleLines(value: string, start: number, end: number, format: L
   const lines = value.slice(from, to).split("\n");
   const filled = lines.filter((l) => l.trim() !== "");
   const remove = filled.length > 0 && filled.every((l) => OWN_MARK[format].test(l));
-  const previous = /(?:^|\n)(\d{1,9})[.)][ \t][^\n]*\n$/.exec(value.slice(0, from));
-  let number = previous ? Number(previous[1]) : 0;
+  const previous = LIST_NUMBER.exec(value.slice(0, from).split("\n").at(-2) ?? "");
+  let number = previous ? Number.parseInt(previous[0], 10) : 0;
   const mark = () => {
     if (format === "heading") return "## ";
     if (format === "bullets") return "- ";

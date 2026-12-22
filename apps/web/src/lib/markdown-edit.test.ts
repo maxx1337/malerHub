@@ -53,6 +53,7 @@ describe("mehrere formatierte Stellen in der Auswahl", () => {
     expect(bold("|**Montag** und **Dienstag**|")).toBe("**|Montag und Dienstag|**");
     expect(italic("|*Montag* und *Dienstag*|")).toBe("*|Montag und Dienstag|*");
     expect(italic("|**Montag** und Platte 10*20|")).toBe("*|**Montag** und Platte 10*20|*");
+    expect(italic("|Platte 5 * 3 m|")).toBe("*|Platte 5 * 3 m|*");
     expect(italic("|***Montag***|")).toBe("|**Montag**|");
   });
 });
@@ -77,6 +78,7 @@ describe("Überschrift und Listen", () => {
 
   it("Nummern zählen nach der Zeile davor weiter", () => {
     expect(numbers("1. eins\nzwei|")).toBe("1. eins\n2. zwei|");
+    expect(numbers("24. Dezember: zu\nLeitern|")).toBe("24. Dezember: zu\n1. Leitern|");
   });
 });
 
