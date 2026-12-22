@@ -63,3 +63,72 @@ test("Aushänge: Büro schreibt, Baustelle sieht ihn unter Heute als neu, Büro 
   await officeContext.close();
   await workerContext.close();
 });
+
+test("Aushang formatieren: Knöpfe, Tastatur und Vorschau, Anzeige ohne Formatierungszeichen", async ({
+  newContext,
+  baseURL,
+}) => {
+  const base = baseURL ?? "";
+  const title = `Inventur ${Date.now().toString(36)}`;
+  const context = await newContext();
+  const page = await context.newPage();
+  await signInWithSession(context, page, "aoffice@example.test", base);
+  await page.goto(`${base}/aushaenge/neu`);
+  await page.getByLabel("Überschrift").fill(title);
+  const field = page.getByLabel("Text");
+  const tools = page.getByRole("toolbar", { name: "Formatierung" });
+  const preview = page.getByRole("region", { name: "Vorschau" });
+
+  // Reiner Text braucht keine Vorschau.
+  await field.fill("Ab Montag");
+  await expect(preview).toHaveCount(0);
+
+  // Wort am Cursor fett, Rückgängig geht weiter.
+  await tools.getByRole("button", { name: "Fett" }).click();
+  await expect(field).toHaveValue("Ab **Montag**");
+  await expect(field).toBeFocused();
+  await expect(preview.getByText("Montag", { exact: true })).toHaveCSS("font-weight", "700");
+  await field.press("Control+z");
+  await expect(field).toHaveValue("Ab Montag");
+  await field.press("End");
+  await field.press("Control+b");
+  await expect(field).toHaveValue("Ab **Montag**");
+
+  // Liste: Enter setzt sie fort, Enter auf leerem Punkt beendet sie.
+  await field.press("End");
+  await field.press("Enter");
+  await tools.getByRole("button", { name: "Liste" }).click();
+  await page.keyboard.type("Farben");
+  await field.press("Enter");
+  await page.keyboard.type("Leitern");
+  await field.press("Enter");
+  await field.press("Enter");
+  await page.keyboard.type("Danke");
+  await expect(field).toHaveValue("Ab **Montag**\n- Farben\n- Leitern\n\nDanke");
+  for (const button of await tools.getByRole("button").all()) {
+    expect((await button.boundingBox())?.height).toBeGreaterThanOrEqual(48);
+  }
+
+  // Abgelehnt (Datum vorbei, am Browser vorbei): die Eingaben bleiben stehen.
+  await page.getByLabel("Gilt bis").evaluate((el) => el.removeAttribute("min"));
+  await page.getByLabel("Gilt bis").fill("2020-01-01");
+  await page.getByRole("button", { name: "Aushang veröffentlichen" }).click();
+  await expect(page.getByText("Das Ablaufdatum liegt in der Vergangenheit.")).toBeVisible();
+  await expect(page.getByLabel("Überschrift")).toHaveValue(title);
+  await expect(field).toHaveValue(/Leitern/);
+  await page.getByLabel("Gilt bis").fill("");
+  await page.getByRole("button", { name: "Aushang veröffentlichen" }).click();
+  await expect(page).toHaveURL(/\/aushaenge$/);
+
+  const article = page.getByRole("article", { name: title });
+  await expect(article.getByRole("listitem")).toHaveText(["Farben", "Leitern"]);
+  await expect(article.locator("strong")).toHaveText("Montag");
+  await expect(article).not.toContainText("**");
+
+  await page.getByRole("link", { name: `Bearbeiten: ${title}` }).click();
+  await expect(page.getByLabel("Text")).toHaveValue("Ab **Montag**\n- Farben\n- Leitern\n\nDanke");
+  await page.getByRole("button", { name: "Aushang löschen" }).click();
+  await page.getByRole("button", { name: "Ja, löschen" }).click();
+  await expect(page).toHaveURL(/\/aushaenge$/);
+  await context.close();
+});

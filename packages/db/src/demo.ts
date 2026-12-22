@@ -421,7 +421,7 @@ export async function loadDemo(db: AnyDatabase, options: DemoOptions = {}): Prom
         {
           n: 601,
           title: "Unterweisung Arbeitsschutz am Montag",
-          body: "Am Montag um 7 Uhr im Lager: jährliche Unterweisung Leitern und Gerüste, ca. 45 Minuten. Danach geht es normal auf die Baustellen.",
+          body: "Am **Montag um 7 Uhr** im Lager, ca. 45 Minuten. Danach geht es normal auf die Baustellen.\n\n## Themen\n\n- Leitern und Gerüste\n- Schutzausrüstung\n- Verhalten bei Unfällen\n\n**Bitte mitbringen:** Helm und Sicherheitsschuhe.",
           pinned: false,
           expiresOn: addDays(today, 4),
           createdAgo: 2 * DAY,

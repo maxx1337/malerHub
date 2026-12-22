@@ -107,6 +107,7 @@ const TOPICS: HelpTopic[] = [
     permission: "announcements.manage",
     lines: [
       "Unter „Aushänge“ auf „Neuer Aushang“ tippen. Wichtiges oben anheften. Mit „gilt bis“ verschwindet der Aushang danach von selbst.",
+      "Über dem Text sind Knöpfe für fett, kursiv, Zwischentitel, Listen und Links. Text markieren und Knopf antippen, nochmal antippen nimmt es zurück. Die Vorschau darunter zeigt, wie es aussieht.",
       "Alle bekommen eine Benachrichtigung ohne Inhalt. Es gibt keine Lesebestätigung.",
     ],
   },

@@ -139,6 +139,18 @@ describe("searchAll", () => {
     expect(worker?.hits[0]?.href).toBe(`/meldungen#meldung-${row?.id}`);
   });
 
+  it("Aushänge: formatierter Text wird gefunden und ohne Formatierungszeichen gezeigt", async () => {
+    await createAnnouncement(t.app, ctx("aOffice"), {
+      title: "Lager",
+      body: "## Inventur\n\nGeschlossen ab **Mittwoch** früh.\n\n- Schlüssel abgeben",
+      pinned: false,
+      expiresOn: null,
+    });
+    const groups = await searchAll(t.app, ctx("aWorker1"), ["announcements"], [], "ab Mittwoch");
+    const hits = groups.find((g) => g.id === "announcements")?.hits;
+    expect(hits?.map((h) => h.detail)).toEqual(["Inventur Geschlossen ab Mittwoch früh. Schlüssel abgeben"]);
+  });
+
   it("Aushänge: nur gültige; ausgeschaltete Module werden nicht durchsucht", async () => {
     await createAnnouncement(t.app, ctx("aOffice"), {
       title: "Betriebsurlaub",

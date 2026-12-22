@@ -101,6 +101,14 @@ describe("Aushänge (App-Schicht + RLS)", () => {
     expect(past.ok).toBe(false);
     const long = await createAnnouncement(t.app, ctx("aOffice"), input("x".repeat(121)));
     expect(long.ok).toBe(false);
+    const longBody = await createAnnouncement(t.app, ctx("aOffice"), input("x", { body: "x".repeat(4001) }));
+    expect(longBody).toEqual({ ok: false, message: "Der Text ist zu lang (höchstens 4000 Zeichen)." });
+  });
+
+  it("speichert Formatierung unverändert, Umbrüche einheitlich (zählen einmal)", async () => {
+    const id = await post("aOffice", "Liste", { body: `- a\r\n- **b**\r\n` });
+    expect((await getAnnouncement(t.app, ctx("aOffice"), id))?.body).toBe("- a\n- **b**");
+    await post("aOffice", "Lang", { body: `${"x\r\n".repeat(1999)}xx` });
   });
 
   it("neu nur für die anderen; Ansehen setzt zurück; abgelaufene zählen nicht", async () => {

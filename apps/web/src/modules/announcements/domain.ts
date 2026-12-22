@@ -17,9 +17,18 @@ export function berlinDay(now: Date = new Date()): string {
 /** Gilt der Aushang heute noch? Ohne Ablaufdatum immer. */
 export const isCurrent = (expiresOn: string | null, day: string) => expiresOn === null || expiresOn >= day;
 
+/** Formulare senden Umbrüche als CRLF: vereinheitlichen, sonst zählt jede Zeile doppelt. */
+const text = z.string().transform((value) => value.replace(/\r\n?/g, "\n").trim());
+
 export const announcementInput = z.object({
   title: z.string().trim().min(1, "Bitte eine Überschrift eingeben.").max(MAX_TITLE_LENGTH),
-  body: z.string().trim().min(1, "Bitte einen Text eingeben.").max(MAX_BODY_LENGTH),
+  /** Markdown-Teilmenge (lib/markdown.ts); die Zeichen zählen zur Länge. */
+  body: text.pipe(
+    z
+      .string()
+      .min(1, "Bitte einen Text eingeben.")
+      .max(MAX_BODY_LENGTH, `Der Text ist zu lang (höchstens ${MAX_BODY_LENGTH} Zeichen).`),
+  ),
   pinned: z.boolean(),
   expiresOn: z.iso.date().nullable(),
 });

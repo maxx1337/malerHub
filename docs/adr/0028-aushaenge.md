@@ -13,6 +13,8 @@
 - **Löschfrist:** Mit „gilt bis“ ab dem Folgetag nicht mehr sichtbar und vom Job gelöscht (Policy erlaubt dem Job nur abgelaufene). Ohne Datum bis zum Löschen durch Büro/Admin.
 - **Protokoll:** Anlegen, Ändern, Löschen (`announcement`, nur ID).
 
+- **Formatierter Text (Ergänzung 2026-12-22, #102):** Der Text darf eine einfache Markdown-Teilmenge enthalten: fett, kursiv, Zwischentitel, Listen, Links, Zitat, Trennlinie. Gespeichert wird weiter reiner Text (keine Migration, alte Aushänge bleiben lesbar, Zeilenumbrüche bleiben). Gelesen mit `mdast-util-from-markdown` (MIT), angezeigt nur über eine Positivliste (`components/formatted-text.tsx`): kein HTML, Links nur `http(s)`, `mailto`, `tel`, Bilder aus dem Netz werden nie geladen (nur als Link gezeigt). Das Formular hat Knöpfe und eine Vorschau, Markdown muss niemand kennen. Verworfen: WYSIWYG-Editor (z. B. Tiptap: deutlich mehr Code, am Handy anfälliger, HTML oder JSON in der DB), `react-markdown` (zusätzliche Zwischenstufe über HTML, für Suchauszüge trotzdem ein zweiter Parser).
+
 **Folgen:**
 - Migrationen 0033/0034, Recht `announcements.manage`, Modul in Seed und `pnpm db:module`, Live-Thema `announcements`.
 - Startseite „Heute“ zeigt „N neue Aushänge“ für jede Person.

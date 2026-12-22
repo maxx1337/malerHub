@@ -1,5 +1,6 @@
 import { type AppDatabase, announcements, type TenantContext } from "@malerhub/db";
-import { desc, ilike, or } from "drizzle-orm";
+import { desc, ilike, or, sql } from "drizzle-orm";
+import { plainText } from "@/lib/markdown";
 import { excerpt, likePattern, type SearchGroup } from "../search";
 import { berlinDay, isCurrent } from "./domain";
 
@@ -21,7 +22,14 @@ export async function searchAnnouncements(
         expiresOn: announcements.expiresOn,
       })
       .from(announcements)
-      .where(or(ilike(announcements.title, pattern), ilike(announcements.body, pattern)))
+      .where(
+        or(
+          ilike(announcements.title, pattern),
+          ilike(announcements.body, pattern),
+          // „ab Montag“ findet auch „ab **Montag**“.
+          ilike(sql`regexp_replace(${announcements.body}, '[*_]', '', 'g')`, pattern),
+        ),
+      )
       .orderBy(desc(announcements.pinned), desc(announcements.createdAt))
       .limit(200),
   );
@@ -35,7 +43,7 @@ export async function searchAnnouncements(
       .map((r) => ({
         id: r.id,
         title: r.title,
-        detail: excerpt(r.body, query),
+        detail: excerpt(plainText(r.body), query),
         href: `/aushaenge#aushang-${r.id}`,
       })),
   };
