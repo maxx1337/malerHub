@@ -50,7 +50,7 @@ Diese Abläufe prüft die CI bei jedem Pull Request auf simuliertem Android (Chr
 3. App schließen, wieder öffnen, erneut „Foto hinzufügen“.
 4. In den Android-Einstellungen die Kamera für die App sperren, erneut „Foto hinzufügen“.
 
-**Erwartet:** Live-Bild, keine Galerie-Auswahl. Nach Schritt 3 keine neue Abfrage. Nach Schritt 4 eine verständliche Meldung statt eines leeren Bildes.
+**Erwartet:** „Foto hinzufügen“ zeigt ein Live-Bild (Galerie ist ein eigener Knopf, G12). Nach Schritt 3 keine neue Abfrage. Nach Schritt 4 eine verständliche Meldung statt eines leeren Bildes.
 
 | Datum | Gerät | Android / Chrome | Ergebnis | Bemerkung |
 |---|---|---|---|---|
@@ -78,7 +78,7 @@ Diese Abläufe prüft die CI bei jedem Pull Request auf simuliertem Android (Chr
 3. App schließen. Von einem anderen Gerät als `aworker1` eine Meldung abschicken.
 4. Auf die Benachrichtigung tippen.
 
-**Erwartet:** Abfrage erst nach dem Tipp, nie von selbst. Testnachricht und „Es gibt 1 neue Meldung …“ kommen auch bei geschlossener App, ohne Namen und ohne Inhalt der Meldung. Der Tipp öffnet die App auf der passenden Seite.
+**Erwartet:** Abfrage erst nach dem Tipp, nie von selbst. Testnachricht und „Es gibt eine neue Meldung von der Baustelle.“ kommen auch bei geschlossener App, ohne Namen und ohne Inhalt der Meldung. Der Tipp öffnet die App auf der passenden Seite.
 
 | Datum | Gerät | Android / Chrome | Ergebnis | Bemerkung |
 |---|---|---|---|---|
@@ -108,7 +108,7 @@ Diese Abläufe prüft die CI bei jedem Pull Request auf simuliertem Android (Chr
 4. Auf die Benachrichtigung tippen.
 5. Zum Vergleich: dieselbe Seite in Safari (nicht Home-Bildschirm) öffnen.
 
-**Erwartet:** Wie G4. In Safari ohne Home-Bildschirm erscheint der Hinweis „nur als App vom Home-Bildschirm“ statt des Knopfs.
+**Erwartet:** Wie G4. In Safari ohne Home-Bildschirm erscheint der Hinweis „Auf dem iPhone gehen Benachrichtigungen nur, wenn MalerHub auf dem Home-Bildschirm liegt: …“ statt des Knopfs.
 
 | Datum | Gerät | iOS | Ergebnis | Bemerkung |
 |---|---|---|---|---|
@@ -121,7 +121,7 @@ Diese Abläufe prüft die CI bei jedem Pull Request auf simuliertem Android (Chr
 3. App schließen (wegwischen), wieder öffnen, Foto aufnehmen.
 4. Nach einem Tag erneut.
 
-**Erwartet:** Keine Galerie-Auswahl. Notieren, bei welchem Schritt iOS erneut fragt. Wiederholte Abfragen sind kein Fehler der App, aber für die Baustelle wichtig (ggf. Hinweis in der App nötig).
+**Erwartet:** Live-Bild. Notieren, bei welchem Schritt iOS erneut fragt. Wiederholte Abfragen sind kein Fehler der App, aber für die Baustelle wichtig (ggf. Hinweis in der App nötig).
 
 | Datum | Gerät | iOS | Ergebnis | Bemerkung (wann erneut gefragt?) |
 |---|---|---|---|---|
@@ -141,8 +141,6 @@ Diese Abläufe prüft die CI bei jedem Pull Request auf simuliertem Android (Chr
 | | | | | | |
 
 ### G9 · Kaltstart ohne Netz
-**Erst nach A2** (Offline-Erfassung, siehe [aufgaben.md](aufgaben.md)) sinnvoll. Vorher zeigt die App nur die Offline-Seite.
-
 **Schritte:**
 1. Als `aworker1` mit Netz einmal „Meldungen“ öffnen. App schließen (wegwischen).
 2. Flugmodus an, App über das Symbol öffnen.
@@ -162,20 +160,18 @@ Diese Abläufe prüft die CI bei jedem Pull Request auf simuliertem Android (Chr
 ### G10 · Abmelden leert die Outbox
 **Schritte:**
 1. Als `aworker1` Flugmodus an, eine Meldung mit Foto abschicken.
-2. Startseite → „Abmelden“.
+2. „Mehr“ → „Abmelden“.
 3. Warnung lesen, dann „Angemeldet bleiben“.
 4. Erneut „Abmelden“ → „Trotzdem abmelden“.
 5. Flugmodus aus, wieder als `aworker1` anmelden, etwa 1 Minute warten.
 
-**Erwartet:** Warnung „1 Foto ist noch nicht hochgeladen“. Nach „Trotzdem abmelden“ kommt die Meldung nie im Büro an und es wartet nichts mehr auf dem Handy. War Push eingeschaltet, ist es nach der neuen Anmeldung unter „Dieses Handy“ aus.
+**Erwartet:** Warnung „Auf diesem Handy ist noch 1 Foto oder Meldung nicht hochgeladen, …“. Nach „Trotzdem abmelden“ kommt die Meldung nie im Büro an und es wartet nichts mehr auf dem Handy. War Push eingeschaltet, ist es nach der neuen Anmeldung unter „Dieses Handy“ aus.
 
 | Datum | Gerät | OS / Browser | Ergebnis | Bemerkung |
 |---|---|---|---|---|
 | | | | | |
 
 ### G11 · Personenwechsel auf einem Gerät (abgelaufene Sitzung)
-Bezug: Aufgabe A4. Bis A4 erledigt ist, wird hier der Fehler erwartet: Einträge der ersten Person bleiben „wartend“ und werden mitgezählt.
-
 **Schritte:**
 Nicht „Abmelden“ benutzen: das löscht die Outbox. Eine abgelaufene Sitzung wird so nachgestellt: `aadmin` sperrt die Person unter „Team“ (meldet überall ab) und entsperrt sie gleich wieder.
 
@@ -185,14 +181,14 @@ Nicht „Abmelden“ benutzen: das löscht die Outbox. Eine abgelaufene Sitzung 
 4. `aadmin` sperrt und entsperrt `aworker2`.
 5. Auf dem Handy wieder als `aworker1` anmelden, 1 Minute warten.
 
-**Erwartet (nach A4):** Unter `aworker2` wird die Meldung von `aworker1` weder gesendet noch angezeigt oder gezählt. Nach der Anmeldung von `aworker1` kommt sie genau einmal im Büro an, mit `aworker1` als meldender Person.
+**Erwartet:** Unter `aworker2` wird die Meldung von `aworker1` weder gesendet noch angezeigt oder gezählt. Nach der Anmeldung von `aworker1` kommt sie genau einmal im Büro an, mit `aworker1` als meldender Person.
 
 | Datum | Gerät | OS / Browser | Ergebnis | Bemerkung |
 |---|---|---|---|---|
 | | | | | |
 
 ### G12 · Fotos für Meldungen: Galerie, Kamera-App, Vorschaubild, Lesbarkeit
-Bezug: Aufgabe A8. Android und iPhone je einmal.
+Android und iPhone je einmal.
 
 **Schritte:**
 1. Als `aworker1` eine Meldung mit Foto aus der **Galerie** („Aus Galerie oder Kamera-App wählen“) abschicken. Dann eine mit einem Foto der **Kamera-App**. Auf dem iPhone ein Foto im Format HEIC (Standard) wählen; auf Android ein Foto aus der Galerie, das HEIC ist, falls vorhanden.

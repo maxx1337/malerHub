@@ -42,8 +42,10 @@ Je Muster ein Baustein, der den Standard schon enthält. Seiten nutzen ihn und b
 | Hinweis, Fehler, Erfolg | `Notice` (`components/ui.tsx`) | Icon und Text, nie nur Farbe | Zählskript `ui-feinschliff` |
 | Seitenrahmen | `Page` (`components/page.tsx`), `NoAccess` | Navigation je Gerät, Zurück-Weg mit Ziel im Text | `app/navigation.test.ts` |
 | Fehlerseite | `app/error.tsx`, `app/not-found.tsx` | deutsche Meldung, Weg zur Startseite | |
+| Rückfrage, Auswahl, Aktionen | `ConfirmDialog`, `DialogSheet` (`components/dialog-sheet.tsx`), `ActionMenu` | Bottom-Sheet am Handy, Dialog bzw. Menü ab Tablet | `ui-libraries.test.ts` (nur Base UI) |
+| Filter, Status, Zeilen-Icon | `FilterTabs`, `StatusChip`, `IconTile` | siehe [design.md](design.md#gemeinsame-bausteine) | |
 
-Noch ohne Baustein (beim nächsten Vorkommen anlegen): Formularfeld mit Fehler am Feld und Fokus auf den ersten Fehler, Bestätigen/Löschen (Sheet am Handy, Dialog am Rechner), CSV-Export.
+Noch ohne Baustein (beim nächsten Vorkommen anlegen): Formularfeld mit Fehler am Feld und Fokus auf den ersten Fehler, CSV-Export.
 
 ## 4. Schwaches Netz und offline
 

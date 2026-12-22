@@ -15,7 +15,7 @@
   - `users`: **nur Personen mit Rolle `admin`** sehen (Name, E-Mail, Status) und anlegen.
   - `invitations`: nur für Admins anlegen/ersetzen.
   - `audit_log`: nur anhängen, mit `actor_user_id = NULL` und `details.operatorId`.
-  - **Keine Rechte** auf Fachtabellen (Führerscheinkontrolle, Import-Zeilen, Push, Sitzungen/Passkeys der Betriebe) und kein Lesen des Audit-Logs.
+  - **Keine Rechte** auf Fachtabellen (Führerscheinkontrolle, Import-Zeilen, Push, Sitzungen/Passkeys der Betriebe) und kein Lesen des Audit-Logs. Spätere Ausnahmen: Domains ([ADR 0022](0022-eigene-domains.md)) und Stand der Import-Läufe ([ADR 0033](0033-betreiber-uebersicht.md)).
 - **Protokoll:** Jede Änderung durch Betreiber landet im Audit-Log des betroffenen Betriebs (nur IDs, `by: "operator"`). Der Admin des Betriebs sieht sie dort; Betriebe sehen damit, was der Betreiber getan hat.
 - **Nicht in der Oberfläche:** Betrieb löschen (Datenverlust), Fachdaten ansehen, Personen außer Admins, Betreiber verwalten. Die Kommandozeilen-Werkzeuge bleiben.
 

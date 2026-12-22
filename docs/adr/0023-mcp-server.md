@@ -1,8 +1,8 @@
 # 0023 MCP-Server für KI-Assistenten
 
-**Status:** angenommen als Konzept (2026-12-14), **Umsetzung später** – erst wenn Fachdaten (Aufträge/Baustellen) in der App sind. Ergänzt [0005](0005-rls-zusaetzlich.md), [0014](0014-anmeldung.md), [0019](0019-hintergrund-jobs.md), [0022](0022-eigene-domains.md).
+**Status:** angenommen als Konzept (2026-12-14), **Umsetzung später** – noch nicht gebaut. Ergänzt [0005](0005-rls-zusaetzlich.md), [0014](0014-anmeldung.md), [0019](0019-hintergrund-jobs.md), [0022](0022-eigene-domains.md).
 
-**Kontext:** KI-Assistenten (z. B. Claude, ChatGPT) sollen im Namen einer angemeldeten Person Daten ihres Betriebs nutzen können („Welche Baustellen sind diese Woche offen?“). Standard dafür ist das [Model Context Protocol](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization): Der MCP-Server ist OAuth-2.1-Resource-Server, Clients finden den Autorisierungsserver über Protected Resource Metadata (RFC 9728) und binden Tokens per `resource` (RFC 8707) an genau diesen Server. Heute gibt es außer Führerscheinkontrolle und Import-Staging kaum Fachdaten – ein MCP-Server brächte noch keinen Nutzen.
+**Kontext:** KI-Assistenten (z. B. Claude, ChatGPT) sollen im Namen einer angemeldeten Person Daten ihres Betriebs nutzen können („Welche Baustellen sind diese Woche offen?“). Standard dafür ist das [Model Context Protocol](https://modelcontextprotocol.io/specification/2026-07-28/basic/authorization): Der MCP-Server ist OAuth-2.1-Resource-Server, Clients finden den Autorisierungsserver über Protected Resource Metadata (RFC 9728) und binden Tokens per `resource` (RFC 8707) an genau diesen Server. Zum Zeitpunkt der Entscheidung gab es kaum Fachdaten; der Bau ist Aufgabe C1 in [aufgaben.md](../aufgaben.md).
 
 **Entscheidung (für die spätere Umsetzung):**
 - **MalerHub ist MCP-Server**, Endpunkt `/mcp` in der App (Streamable HTTP, offizielles MCP-TypeScript-SDK). Kein eigener Dienst.
