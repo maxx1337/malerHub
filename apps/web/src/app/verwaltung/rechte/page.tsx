@@ -9,6 +9,8 @@ import { ChevronDown } from "lucide-react";
 import type { Metadata } from "next";
 import { NoAccess, Page } from "@/components/page";
 import { EmptyState, Notice } from "@/components/ui";
+import { card } from "@/lib/card";
+import { cn } from "@/lib/utils";
 import { db } from "@/server/db";
 import { GRANT_LABELS, GRANT_ROLE_LABELS, loadRights } from "@/server/rights";
 import { requireUser } from "@/server/session";
@@ -51,7 +53,7 @@ export default async function RightsPage() {
         </h2>
         <div className="grid gap-4 xl:grid-cols-2">
           {GRANTABLE_ROLES.map((role) => (
-            <div key={role} className="rounded-xl border-2 border-line p-4">
+            <div key={role} className={cn(card, "p-4 md:p-6")}>
               <h3 className="text-xl font-semibold">{GRANT_ROLE_LABELS[role]}</h3>
               <p className="text-base text-muted">
                 {role === "management"
@@ -86,8 +88,8 @@ export default async function RightsPage() {
               const own = explicit(person.grants);
               return (
                 <li key={person.id}>
-                  <details className="group rounded-xl border-2 border-line">
-                    <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-2 [&::-webkit-details-marker]:hidden">
+                  <details className={cn(card, "group")}>
+                    <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 rounded-xl px-4 py-2 hover:bg-surface-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
                       <span className="flex min-w-0 flex-1 flex-col">
                         <span className="text-lg font-semibold">{person.displayName}</span>
                         <span className="text-base text-muted">
@@ -101,7 +103,7 @@ export default async function RightsPage() {
                         className="size-6 shrink-0 text-muted transition-transform group-open:rotate-180"
                       />
                     </summary>
-                    <div className="border-t-2 border-line px-4 pb-4">
+                    <div className="border-t border-line px-4 pb-4">
                       <GrantsForm
                         action={saveUserGrantsAction.bind(null, person.id)}
                         options={OPTIONS.filter(

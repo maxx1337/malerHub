@@ -4,7 +4,7 @@ import { type ActionState, approveAction, rejectAction } from "@/app/fuehrersche
 import { DialogSheet } from "@/components/dialog-sheet";
 import { Button, Notice } from "@/components/ui";
 
-const field = "min-h-14 w-full rounded-xl border-2 border-line-strong px-4 text-lg";
+const field = "min-h-14 w-full rounded-xl border-2 border-line-strong bg-surface px-4 text-lg";
 
 /**
  * Bestätigen: Klassen, Ablaufdatum, Prüfdatum; Prüfer ist die angemeldete Person. „Prüfung
@@ -39,7 +39,10 @@ export function ApproveForm({
     });
 
   return (
-    <form action={action} className="flex flex-col gap-4 rounded-xl border-2 border-success/50 p-4">
+    <form
+      action={action}
+      className="flex flex-col gap-4 rounded-xl border border-success/60 bg-surface p-4 md:p-6"
+    >
       <h2 className="text-2xl font-bold">Prüfung bestätigen</h2>
       <input type="hidden" name="checkId" value={checkId} />
       <fieldset className="flex flex-col gap-2">

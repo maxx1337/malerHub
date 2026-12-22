@@ -8,7 +8,7 @@ import {
 } from "@/app/fuehrerschein/actions";
 import { Button, Notice } from "@/components/ui";
 
-const field = "min-h-14 w-full rounded-xl border-2 border-line-strong px-4 text-lg";
+const field = "min-h-14 w-full rounded-xl border-2 border-line-strong bg-surface px-4 text-lg";
 
 export function DriverForm({
   people,

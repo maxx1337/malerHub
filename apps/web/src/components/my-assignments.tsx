@@ -1,6 +1,8 @@
 import { MapPin } from "lucide-react";
 import Link from "next/link";
 import { LinkButton, Notice } from "@/components/ui";
+import { card, focusRing } from "@/lib/card";
+import { cn } from "@/lib/utils";
 import { type DayGroup, dayHeading, navigationUrl } from "@/modules/site-plan";
 import type { MyWeek } from "@/server/my-sites";
 import type { MyAssignment } from "@/server/site-plan";
@@ -15,11 +17,14 @@ export function AssignmentCard({ assignment, reportsOn }: { assignment: MyAssign
   const line = address ? [address.street, city].filter(Boolean).join(", ") : "";
   const navigation = address ? navigationUrl(address) : null;
   return (
-    <li className="flex flex-col gap-3 rounded-xl border-2 border-line p-4">
+    <li className={cn(card, "flex min-w-0 flex-col gap-3 break-words p-4")}>
       <div>
         <p className="text-base font-semibold text-muted">Nr. {assignment.siteNumber}</p>
         <h3 className="text-xl font-bold">
-          <Link href={`/baustellen/${assignment.siteId}`} className="underline">
+          <Link
+            href={`/baustellen/${assignment.siteId}`}
+            className={cn("inline-flex min-h-12 items-center underline underline-offset-4", focusRing)}
+          >
             {assignment.siteName}
           </Link>
         </h3>

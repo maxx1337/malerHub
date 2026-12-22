@@ -12,7 +12,7 @@ function StatusBadge({ state }: { state: keyof typeof states }) {
   return (
     <span
       className={cn(
-        "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[0.9375rem] font-semibold",
+        "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-base font-semibold",
         className,
       )}
     >

@@ -245,7 +245,7 @@ export function InstallGuide({ platform }: { platform: Platform }) {
       <StepList steps={steps} />
       {platform === "ios" &&
         IOS_LAYOUTS.filter((other) => other !== layout).map((other) => (
-          <details key={other} className="rounded-xl border-2 border-line p-4">
+          <details key={other} className="rounded-xl border border-line bg-surface p-4">
             <summary className="min-h-12 cursor-pointer py-2 text-lg font-semibold">
               {IOS_OTHER[other]}
             </summary>
@@ -297,7 +297,7 @@ export function InstallBanner() {
   return (
     <Link
       href="/geraet"
-      className="block rounded-xl border-2 border-warning/50 bg-warning-subtle p-4 text-fg underline-offset-2 hover:underline"
+      className="block rounded-xl border border-warning/50 bg-warning-subtle p-4 text-fg underline-offset-2 hover:underline"
     >
       <strong>Noch nicht als App installiert?</strong> Ohne App keine Benachrichtigungen. Hier tippen für die
       Anleitung.

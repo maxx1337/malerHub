@@ -156,7 +156,7 @@ export function CreateUserForm({ roles }: { roles: { key: string; label: string 
           onChange={() => clear("email")}
         />
         <FieldError id="person-email-fehler">{errors.email}</FieldError>
-        <p id="person-email-hilfe" className="text-[0.9375rem] leading-snug text-muted">
+        <p id="person-email-hilfe" className="text-base leading-snug text-muted">
           Nur nötig für die spätere Microsoft-Anmeldung im Büro.
         </p>
       </div>
@@ -174,7 +174,7 @@ export function CreateUserForm({ roles }: { roles: { key: string; label: string 
         type="submit"
         size="compact"
         busy={pending}
-        className="col-span-full @tablet:w-auto @tablet:justify-self-end"
+        className="col-span-full min-h-14 @tablet:min-h-12 @tablet:w-auto @tablet:justify-self-end"
       >
         {pending ? "Wird gespeichert …" : "Hinzufügen"}
       </Button>

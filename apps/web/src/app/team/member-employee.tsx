@@ -52,7 +52,7 @@ export function MemberEmployee({
 
   return (
     <>
-      <div className="text-[0.9375rem] leading-snug">
+      <div className="text-base leading-snug">
         <p className="text-muted">
           {linkedLabel ? (
             <>
@@ -69,7 +69,7 @@ export function MemberEmployee({
         <Button
           size="compact"
           variant="outline"
-          className="@desktop:w-auto"
+          className="min-h-12 @desktop:w-auto"
           onClick={() => {
             // Immer mit dem aktuellen Stand beginnen (Zuordnung kann sich seit dem Laden geändert haben).
             setSelected(preselected);

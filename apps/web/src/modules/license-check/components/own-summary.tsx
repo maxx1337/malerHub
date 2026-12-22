@@ -34,7 +34,7 @@ export function OwnSummary({ mine, targetId }: { mine: MyCheck; targetId: string
 
   return (
     <section
-      className="flex flex-col gap-3 rounded-xl border-2 border-line p-4"
+      className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 md:p-6"
       aria-labelledby="mein-stand-titel"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">

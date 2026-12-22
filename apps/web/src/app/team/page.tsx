@@ -80,7 +80,7 @@ export default async function TeamPage() {
             <div
               aria-hidden="true"
               className={cn(
-                "hidden rounded-t-2xl border-b border-line bg-surface-2 px-6 py-4 text-base font-semibold text-muted @desktop:grid",
+                "hidden rounded-t-xl border-b border-line bg-surface-2 px-6 py-4 text-base font-semibold text-muted @desktop:grid",
                 rowColumns[columns],
               )}
             >
@@ -101,7 +101,7 @@ export default async function TeamPage() {
           <section
             id={ADD_PERSON_SECTION_ID}
             aria-labelledby="person-hinzufuegen-titel"
-            className="flex scroll-mt-20 flex-col gap-4 rounded-2xl border border-line bg-surface p-4 @tablet:p-5.5 @desktop:gap-5 @desktop:p-7.5"
+            className="flex scroll-mt-20 flex-col gap-4 rounded-xl border border-line bg-surface p-4 @tablet:p-5.5 @desktop:gap-5 @desktop:p-7.5"
           >
             <h2
               id="person-hinzufuegen-titel"

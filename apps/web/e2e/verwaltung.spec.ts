@@ -22,13 +22,17 @@ test("Admin: Person sperren und löschen, zurückgehaltenen Import verwerfen, Pr
   }
 
   await signInWithInvite(context, page, "aadmin@example.test", baseURL ?? "");
-  page.on("dialog", (d) => d.accept());
 
   await page.getByRole("link", { name: "WinWorker-Importe" }).click();
   const item = page.getByRole("listitem").filter({ hasText: "Kunden" });
   await expect(item).toContainText("Aktueller Stand: 12 Einträge");
   await expect(item).toContainText("nur 2 Einträgen");
   await item.getByRole("button", { name: "Verwerfen, bisherigen Stand behalten" }).click();
+  // Rückfrage als Dialog (docs/design.md), nicht als Browser-Dialog.
+  await page
+    .getByRole("dialog", { name: "Neuen Stand für „Kunden“ verwerfen?" })
+    .getByRole("button", { name: "Verwerfen", exact: true })
+    .click();
   await expect(item.getByText("Zurückgehalten")).toHaveCount(0);
   await expect(item).toContainText("Aktueller Stand: 12 Einträge");
 

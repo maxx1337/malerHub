@@ -16,10 +16,10 @@ export const rowHeight = {
 } as const;
 
 /** Hülle der Liste: ab `@desktop` eine gemeinsame weiße Fläche, darunter einzelne Karten. */
-export const listSurface = "@desktop:rounded-2xl @desktop:border @desktop:border-line @desktop:bg-surface";
+export const listSurface = "@desktop:rounded-xl @desktop:border @desktop:border-line @desktop:bg-surface";
 
 /** Karte je Person, ab `@desktop` eine Zeile mit Trennlinie. */
 export const rowSurface =
-  "rounded-2xl border border-line bg-surface p-4 @tablet:p-5 @desktop:rounded-none @desktop:border-0 @desktop:bg-transparent @desktop:px-6 @desktop:py-5 @desktop:not-last:border-b";
+  "rounded-xl border border-line bg-surface p-4 @tablet:p-5 @desktop:rounded-none @desktop:border-0 @desktop:bg-transparent @desktop:px-6 @desktop:py-5 @desktop:not-last:border-b";
 
 export const listGap = "flex flex-col gap-3.5 @tablet:gap-4 @desktop:gap-0";
