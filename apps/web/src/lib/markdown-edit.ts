@@ -1,3 +1,5 @@
+import { LIST_NUMBER } from "./markdown-text";
+
 /**
  * Formatieren im Textfeld: reine Funktionen, die eine Ersetzung beschreiben. Das Feld führt sie aus
  * (`FormattedTextarea`), damit „Rückgängig“ des Browsers weiter funktioniert.
@@ -18,17 +20,32 @@ export type LineFormat = "heading" | "bullets" | "numbers";
 const MARKS = { bold: "**", italic: "*" } as const;
 const PLACEHOLDER = { bold: "fetter Text", italic: "kursiver Text" } as const;
 /** Zeichen am Zeilenanfang, die nicht zum formatierten Text gehören. */
-const LINE_MARK = /^[ \t]*(?:#{1,6}|[-*+]|\d{1,9}[.)])[ \t]+/;
+const SYMBOL_MARK = /^(?:#{1,6}|[-*+])[ \t]+/;
+function lineMark(line: string): string {
+  const indent = /^[ \t]*/.exec(line)?.[0] ?? "";
+  const rest = line.slice(indent.length);
+  const mark = SYMBOL_MARK.exec(rest) ?? LIST_NUMBER.exec(rest);
+  return mark ? indent + mark[0] : "";
+}
 const OWN_MARK = {
   heading: /^#{1,6}[ \t]+/,
   bullets: /^[-*+][ \t]+/,
-  numbers: /^\d{1,9}[.)][ \t]+/,
+  numbers: LIST_NUMBER,
 } as const;
 
 const starsBefore = (text: string) => /\**$/.exec(text)?.[0].length ?? 0;
 const starsAfter = (text: string) => /^\**/.exec(text)?.[0].length ?? 0;
 /** 1 = kursiv, 2 = fett, 3 = beides. */
 const has = (format: InlineFormat, stars: number) => (format === "bold" ? stars >= 2 : stars % 2 === 1);
+
+/** Eigene Zeichen innerhalb des Textes entfernen, Maße (`10*20`) und die andere Formatierung bleiben. */
+const withoutMarks = (text: string, format: InlineFormat) =>
+  format === "bold"
+    ? text.replaceAll("**", "")
+    : text.replace(/\*+/g, (stars, at: number) => {
+        const dimension = /\d/.test(text[at - 1] ?? "") && /\d/.test(text[at + stars.length] ?? "");
+        return dimension || stars.length % 2 === 0 ? stars : stars.slice(1);
+      });
 
 /** Fett oder kursiv um die Auswahl setzen, bei schon formatierter Auswahl wieder entfernen. */
 export function toggleInline(value: string, start: number, end: number, format: InlineFormat): TextEdit {
@@ -49,18 +66,21 @@ export function toggleInline(value: string, start: number, end: number, format: 
   }
   // Je Zeile, denn Formatierungen reichen nicht über Absätze oder Listenpunkte.
   const lines = text.split("\n").map((line) => {
-    const lead = LINE_MARK.exec(line)?.[0] ?? "";
+    const lead = lineMark(line);
     const rest = line.slice(lead.length);
     const body = rest.trim();
     const inside = Math.min(starsAfter(body), starsBefore(body));
-    return { lead, rest, body, formatted: body.length > 2 * n && has(format, inside) };
+    // Nur ein Paar außen herum: `**a** und **b**` ist nicht als Ganzes fett.
+    const inner = body.slice(n, -n);
+    const formatted = body.length > 2 * n && has(format, inside) && withoutMarks(inner, format) === inner;
+    return { lead, rest, body, formatted };
   });
   const remove = lines.every((l) => l.body === "" || l.formatted);
   const insert = lines
     .map(({ lead, rest, body, formatted }) => {
       if (body === "") return lead + rest;
       if (remove) return lead + body.slice(n, -n);
-      return formatted ? lead + body : `${lead}${mark}${body}${mark}`;
+      return formatted ? lead + body : `${lead}${mark}${withoutMarks(body, format)}${mark}`;
     })
     .join("\n");
   const single = lines.length === 1 && !remove ? (lines[0]?.lead.length ?? 0) + n : 0;
@@ -86,7 +106,7 @@ export function toggleLines(value: string, start: number, end: number, format: L
   const insert = lines
     .map((line) => {
       if (line.trim() === "" && lines.length > 1) return line;
-      const plain = line.replace(LINE_MARK, "");
+      const plain = line.slice(lineMark(line).length);
       return remove ? plain : mark() + plain;
     })
     .join("\n");

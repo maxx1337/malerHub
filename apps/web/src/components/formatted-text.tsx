@@ -6,7 +6,7 @@ import remarkBreaks from "remark-breaks";
 // Nur Typen: `remark-parse` ergänzt `Data` um die Erweiterungen.
 import type {} from "remark-parse";
 import type { Processor } from "unified";
-import { keepDimensions } from "@/lib/markdown-text";
+import { keepNumbers } from "@/lib/markdown-text";
 import { cn } from "@/lib/utils";
 
 /**
@@ -39,7 +39,7 @@ function officeSyntax(this: Processor) {
 const safeUrl = (url: string) => (/^(?:https?:|mailto:|tel:)/i.test(url) ? url : undefined);
 
 function Heading({ children }: ComponentProps<"h3">) {
-  return <h3 className="text-xl leading-snug font-bold">{children}</h3>;
+  return <h3 className="text-lg leading-snug font-bold">{children}</h3>;
 }
 
 const components = (source: string): Components => ({
@@ -53,7 +53,7 @@ const components = (source: string): Components => ({
   ul: ({ children }) => <ul className="flex list-disc flex-col gap-1 pl-6">{children}</ul>,
   ol: ({ children }) => <ol className="flex list-decimal flex-col gap-1 pl-9">{children}</ol>,
   li: ({ node, children }) => {
-    // Nummer wie geschrieben: „24. Dezember“ und „27. Dezember“ dürfen nicht 24 und 25 werden.
+    // Nummer wie geschrieben: „24. und 25. zu“, „27. offen“ dürfen nicht 24 und 25 werden.
     const written = /^\d{1,9}(?=[.)])/.exec(source.slice(node?.position?.start.offset ?? source.length));
     return (
       <li value={written ? Number(written[0]) : undefined} className="pl-1">
@@ -79,7 +79,7 @@ const components = (source: string): Components => ({
 
 /** Text mit einfachen Formatierungen (Markdown): Überschrift, fett, kursiv, Listen, Links. */
 export function FormattedText({ text, className }: { text: string; className?: string }) {
-  const source = keepDimensions(text);
+  const source = keepNumbers(text);
   return (
     <div className={cn("flex max-w-prose flex-col gap-3 text-lg leading-relaxed break-words", className)}>
       <Markdown

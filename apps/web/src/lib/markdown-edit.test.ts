@@ -48,7 +48,22 @@ describe("fett und kursiv", () => {
   });
 });
 
+describe("mehrere formatierte Stellen in der Auswahl", () => {
+  it("fasst sie zusammen, statt Sternchen übrig zu lassen", () => {
+    expect(bold("|**Montag** und **Dienstag**|")).toBe("**|Montag und Dienstag|**");
+    expect(italic("|*Montag* und *Dienstag*|")).toBe("*|Montag und Dienstag|*");
+    expect(italic("|**Montag** und Platte 10*20|")).toBe("*|**Montag** und Platte 10*20|*");
+    expect(italic("|***Montag***|")).toBe("|**Montag**|");
+  });
+});
+
 describe("Überschrift und Listen", () => {
+  it("lässt ein Datum am Zeilenanfang stehen", () => {
+    expect(heading("24. Dezember: zu|")).toBe("## 24. Dezember: zu|");
+    expect(bullets("24. Dez. zu|")).toBe("- 24. Dez. zu|");
+    expect(numbers("24. Dezember: zu|")).toBe("1. 24. Dezember: zu|");
+  });
+
   it("wirkt auf die ganze Zeile und lässt sich zurücknehmen", () => {
     expect(heading("a\nUr|laub\nb")).toBe("a\n## Urlaub|\nb");
     expect(heading("## Ur|laub")).toBe("Urlaub|");
