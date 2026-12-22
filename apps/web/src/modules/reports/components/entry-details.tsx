@@ -16,7 +16,7 @@ export function EntryDetails({
   id: string;
   /** Reiter, in dem der Eintrag steht: kommt mit in die Adresse, damit er nach einem Statuswechsel bleibt. */
   status: string;
-  /** In der Adresse gewählt (`?m=`): aufgeklappt und ins Bild geholt. */
+  /** In der Adresse gewählt (`?m=`): aufgeklappt und bei Bedarf ins Bild geholt. */
   selected: boolean;
   summary: React.ReactNode;
   children: React.ReactNode;
@@ -40,7 +40,10 @@ export function EntryDetails({
       url.searchParams.set("status", status);
       window.history.replaceState(null, "", url);
     }
-    ref.current?.scrollIntoView({ block: "start" });
+    // Nur springen, wenn der Eintrag unter dem Bildrand liegt und noch niemand gescrollt hat. Sonst rutscht
+    // die Seite beim Hydrieren unter dem Finger weg, und der Tipp auf „Erledigt“ geht verloren.
+    const top = ref.current?.getBoundingClientRect().top ?? 0;
+    if (window.scrollY === 0 && top > window.innerHeight / 2) ref.current?.scrollIntoView({ block: "start" });
   }, [selected, status]);
 
   function toggle(next: boolean) {
