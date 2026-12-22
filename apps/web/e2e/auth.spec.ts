@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { addVirtualAuthenticator, operatorInvite } from "./helpers";
+import { addVirtualAuthenticator, openMore, operatorInvite } from "./helpers";
 
 test("Büro: Einladung → Passkey → Team → Mitarbeiter einladen → ab- und wieder anmelden", async ({
   page,
@@ -24,7 +24,7 @@ test("Büro: Einladung → Passkey → Team → Mitarbeiter einladen → ab- und
   await page.getByRole("link", { name: "Zur App" }).click();
   await expect(page.getByText("Hallo")).toContainText("Bea Büro");
 
-  await page.getByRole("link", { name: "Team und Einladungen" }).click();
+  await (await openMore(page)).getByRole("link", { name: "Team" }).click();
   const worker = page.getByRole("listitem").filter({ hasText: "Willi Werker" });
   await expect(worker).toContainText("Noch kein Zugang");
   // Büro darf keine Admins einladen: keine Schaltfläche beim Admin.
@@ -41,7 +41,7 @@ test("Büro: Einladung → Passkey → Team → Mitarbeiter einladen → ab- und
   expect(workerLink).toMatch(/\/einladung#[A-Za-z0-9_-]{43}$/);
 
   await page.goto("/");
-  await page.getByRole("button", { name: "Abmelden" }).click();
+  await (await openMore(page)).getByRole("button", { name: "Abmelden" }).click();
   await expect(page).toHaveURL(/\/anmelden$/);
   await page.getByRole("button", { name: "Mit Passkey anmelden" }).click();
   await expect(page).toHaveURL(/\/$/);
@@ -61,7 +61,8 @@ test("Büro: Einladung → Passkey → Team → Mitarbeiter einladen → ab- und
   await workerPage.getByRole("link", { name: "Zur App" }).click();
   await expect(workerPage.getByText("Hallo")).toContainText("Willi Werker");
   // Baustelle sieht keine Team-Verwaltung.
-  await expect(workerPage.getByRole("link", { name: "Team und Einladungen" })).toHaveCount(0);
+  await expect((await openMore(workerPage)).getByRole("link", { name: "Hilfe" })).toBeVisible();
+  await expect(workerPage.getByRole("link", { name: "Team" })).toHaveCount(0);
   await workerPage.goto("/team");
   await expect(workerPage.getByText("keine Berechtigung")).toBeVisible();
   await workerContext.close();

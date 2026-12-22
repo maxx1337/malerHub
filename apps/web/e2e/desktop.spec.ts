@@ -1,75 +1,105 @@
 import { expect, test } from "./fixtures";
-import { signInWithSession } from "./helpers";
+import { openMore, signInWithSession } from "./helpers";
 
-test("App-Rahmen: Handy nur Bottom-Navigation mit Mehr, Tablet obere Leiste mit Menü, Rechner Seitenleiste", async ({
+test("App-Rahmen: unter 1024 px nur Bottom-Navigation mit Mehr, darüber Seitenleiste", async ({
   page,
   context,
   baseURL,
 }) => {
   // Test-Sitzung statt Einladung: die Einladungs-Schnittstelle hat eine Grenze von 10 je 5 Minuten.
   await signInWithSession(context, page, "aadmin@example.test", baseURL ?? "");
-
-  // Handy: Bottom-Navigation (höchstens 5 Ziele), keine Seitenleiste, schmale Spalte.
   const bottom = page.getByRole("navigation", { name: "Hauptnavigation" });
   const sidebar = page.getByRole("complementary");
-  await expect(bottom).toBeVisible();
-  await expect(sidebar).toBeHidden();
-  await expect(bottom.getByRole("listitem")).toHaveCount(5);
-  await expect(bottom.getByRole("link", { name: "Start" })).toHaveAttribute("aria-current", "page");
-  const phoneWidth = (await page.locator("main").boundingBox())?.width ?? 0;
-  expect(phoneWidth).toBeLessThanOrEqual(448);
+  const sheet = page.getByRole("dialog", { name: "Mehr" });
 
-  // Am Handy gibt es keine obere Leiste: die Seite beginnt mit der Überschrift.
-  const topbar = page.getByRole("banner");
-  await expect(topbar).toBeHidden();
-  await expect(page.getByRole("button", { name: "Menü öffnen" })).toBeHidden();
+  // Handy bis kurz vor 1024 px: genau eine Navigation mit 5 Zielen, keine obere Leiste, kein Menü.
+  for (const width of [390, 412, 820, 1023]) {
+    await page.setViewportSize({ width, height: 844 });
+    await page.goto("/");
+    await expect(bottom).toBeVisible();
+    await expect(sidebar).toBeHidden();
+    await expect(page.getByRole("banner")).toHaveCount(0);
+    await expect(page.getByRole("button", { name: "Menü öffnen" })).toHaveCount(0);
+    await expect(bottom.getByRole("listitem")).toHaveText([
+      "Start",
+      "Baustellen",
+      "Meldungen",
+      "Aushänge",
+      "Mehr",
+    ]);
+    await expect(bottom.getByRole("link", { name: "Start" })).toHaveAttribute("aria-current", "page");
+    // Beschriftungen nicht abgeschnitten, nichts scrollt seitlich.
+    const cut = await bottom.evaluate((nav) =>
+      [...nav.querySelectorAll("a, button")]
+        .filter((e) => e.scrollWidth > e.clientWidth)
+        .map((e) => e.textContent),
+    );
+    expect(cut).toEqual([]);
+    expect(
+      await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+    ).toBeLessThanOrEqual(0);
+  }
+  await page.setViewportSize({ width: 412, height: 800 });
+  await page.goto("/");
+  // Skelett und Seite stehen beim Nachladen kurz beide im DOM.
+  await expect(page.getByText("Wird geladen …")).toHaveCount(0);
+  expect((await page.locator("main").boundingBox())?.width ?? 0).toBeLessThanOrEqual(448);
+  // Die Seite beginnt mit der Überschrift.
   const title = await page.getByRole("heading", { level: 1 }).boundingBox();
   expect(title?.y ?? 99).toBeLessThan(32);
-  // Abgekürzter Text in der Leiste, voller Name für Screenreader.
-  await expect(bottom.getByRole("link", { name: "Führerscheinkontrolle" })).toHaveText("Führersch.");
 
-  // „Mehr“: Wortmarke, Name, übrige Bereiche und Abmelden; Auswahl schließt es und navigiert.
-  await bottom.getByRole("button", { name: "Mehr" }).click();
-  const sheet = page.getByRole("dialog", { name: "Mehr" });
-  await expect(sheet).toBeVisible();
-  await expect(sheet.getByText("MalerHub", { exact: true })).toBeVisible();
+  // „Mehr“: alle übrigen Bereiche, Name und Abmelden; Escape gibt den Fokus zurück.
+  await openMore(page);
+  await expect(sheet.getByRole("link")).toHaveText([
+    "Führerscheinkontrolle",
+    "Team",
+    "WinWorker-Importe",
+    "Protokoll",
+    "Rechte",
+    "Suchen",
+    "Hilfe",
+    "Mein Konto",
+    "Dieses Gerät",
+  ]);
   await expect(sheet.getByText("Alex Admin")).toBeVisible();
   await expect(sheet.getByRole("button", { name: "Abmelden" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
+  await expect(bottom.getByRole("button", { name: "Mehr" })).toBeFocused();
+  // Auswahl schließt das Blatt, navigiert und ist danach markiert.
+  await openMore(page);
   await sheet.getByRole("link", { name: "Protokoll" }).click();
   await expect(page).toHaveURL(/\/verwaltung\/protokoll$/);
   await expect(sheet).toBeHidden();
-
-  // Tablet: nur die obere Leiste mit Menü, aktive Seite markiert; Escape gibt den Fokus zurück.
-  // Erst nach dem Laden: das Skelett hat einen eigenen Rahmen, der Wechsel zur Seite schließt das Menü.
   await expect(page.getByText("Wird geladen …")).toHaveCount(0);
-  await page.setViewportSize({ width: 820, height: 1180 });
-  await expect(bottom).toBeHidden();
-  await expect(sidebar).toBeHidden();
-  await expect(topbar).toContainText("Alex Admin");
-  await topbar.getByRole("button", { name: "Menü öffnen" }).click();
-  const menu = page.getByRole("dialog", { name: "MalerHub" });
-  await expect(menu.getByRole("link", { name: "Protokoll" })).toHaveAttribute("aria-current", "page");
-  await expect(menu.getByRole("button", { name: "Abmelden" })).toBeInViewport();
+  await openMore(page);
+  await expect(sheet.getByRole("link", { name: "Protokoll" })).toHaveAttribute("aria-current", "page");
   await page.keyboard.press("Escape");
-  await expect(menu).toBeHidden();
-  await expect(topbar.getByRole("button", { name: "Menü öffnen" })).toBeFocused();
-  // Auswahl schließt das Menü und navigiert.
-  await topbar.getByRole("button", { name: "Menü öffnen" }).click();
-  await menu.getByRole("link", { name: "Team" }).click();
-  await expect(page).toHaveURL(/\/team$/);
-  await expect(menu).toBeHidden();
+  await expect(sheet).toBeHidden();
 
-  // Rechner: Seitenleiste mit Text, Inhalt breiter.
+  // Ab 1024 px: Seitenleiste mit Gruppen statt Bottom-Navigation.
+  await page.setViewportSize({ width: 1024, height: 768 });
+  await expect(bottom).toBeHidden();
+  await expect(sidebar.getByText("MalerHub", { exact: true })).toBeVisible();
+  await expect(sidebar.getByText("Verwaltung", { exact: true })).toBeVisible();
   await page.setViewportSize({ width: 1280, height: 800 });
-  await expect(topbar).toBeHidden();
-  await expect(sidebar.getByRole("button", { name: "Abmelden" })).toBeInViewport();
   await sidebar.getByRole("link", { name: "Baustellen" }).click();
   await expect(page).toHaveURL(/\/baustellen$/);
   await expect(sidebar.getByRole("link", { name: "Baustellen" })).toHaveAttribute("aria-current", "page");
   await expect(sidebar.getByRole("link", { name: "Start" })).not.toHaveAttribute("aria-current", "page");
   expect((await sidebar.boundingBox())?.width ?? 0).toBeGreaterThan(200);
-  const deskWidth = (await page.locator("main").boundingBox())?.width ?? 0;
-  expect(deskWidth).toBeGreaterThan(600);
+  expect((await page.locator("main").boundingBox())?.width ?? 0).toBeGreaterThan(600);
+
+  // Benutzerprofil unten: Konto, Gerät und Abmelden.
+  const profile = sidebar.getByRole("button", { name: "Benutzerprofil: Alex Admin" });
+  await expect(profile).toBeInViewport();
+  await profile.click();
+  const menu = page.getByRole("dialog", { name: "Alex Admin" });
+  await expect(menu.getByRole("button", { name: "Abmelden" })).toBeInViewport();
+  await expect(menu.getByRole("link", { name: "Dieses Gerät" })).toBeVisible();
+  await menu.getByRole("link", { name: "Mein Konto" }).click();
+  await expect(page).toHaveURL(/\/konto$/);
+  await expect(menu).toBeHidden();
 
   // Einklappen bleibt nach dem Neuladen erhalten (Cookie, Server rendert gleich richtig).
   await sidebar.getByRole("button", { name: "Seitenleiste einklappen" }).click();
@@ -81,6 +111,19 @@ test("App-Rahmen: Handy nur Bottom-Navigation mit Mehr, Tablet obere Leiste mit 
   await page.setViewportSize({ width: 412, height: 800 });
   await expect(sidebar).toBeHidden();
   await expect(bottom).toBeVisible();
+});
+
+test("Baustelle: Navigation zeigt nur berechtigte Bereiche", async ({ page, context, baseURL }) => {
+  await signInWithSession(context, page, "aworker1@example.test", baseURL ?? "");
+  const sheet = await openMore(page);
+  await expect(sheet.getByRole("link")).toHaveText([
+    "Führerscheinkontrolle",
+    "Suchen",
+    "Hilfe",
+    "Mein Konto",
+    "Dieses Gerät",
+  ]);
+  await expect(sheet.getByText("Verwaltung")).toHaveCount(0);
 });
 
 test("Büro am Rechner: Baustellen und Protokoll als Tabelle, am Handy nur Karten", async ({

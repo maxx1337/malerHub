@@ -20,6 +20,7 @@ async function importsToday(db: AppDatabase, ctx: TenantContext): Promise<TodayT
   return [
     {
       id: "imports-held",
+      area: "imports",
       title: `WinWorker: ${counted(held, "Stand wartet", "Stände warten")} auf Freigabe`,
       detail: "Viel kleiner als bisher, bitte prüfen.",
       href: "/verwaltung/importe",

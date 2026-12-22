@@ -16,5 +16,7 @@ export const OUTBOX_OWNER_HEADER = "X-Outbox-Owner";
  * Server beim Upload; die Outbox sendet nur Einträge dieser Person.
  */
 export const OUTBOX_OWNER_URL = "/api/outbox/owner";
+/** Ziel für neue Meldungen (die Anzeige unterscheidet daran Meldungen von einzelnen Fotos). */
+export const REPORT_UPLOAD_URL = "/api/meldungen";
 /** Browser-Ereignis nach jeder Änderung der Outbox (Anzeige aktualisieren, Senden anstoßen). */
 export const OUTBOX_CHANGED = "malerhub:outbox";

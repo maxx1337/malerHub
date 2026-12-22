@@ -6,7 +6,7 @@ import * as z from "zod";
 export const MODULE_ID = "reports";
 
 /** Ziel der Outbox (eine Meldung = ein Upload, Foto optional). */
-export const REPORT_UPLOAD_URL = "/api/meldungen";
+export { REPORT_UPLOAD_URL } from "@/lib/outbox/protocol";
 
 /** Arten wie in `reports.kind` (Gleichheit prüft reports.test.ts). */
 export const REPORT_KINDS = [

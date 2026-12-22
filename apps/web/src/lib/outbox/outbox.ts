@@ -1,5 +1,11 @@
 import { Dexie, type EntityTable } from "dexie";
-import { IDEMPOTENCY_HEADER, OUTBOX_CHANGED, OUTBOX_OWNER_HEADER, OUTBOX_OWNER_URL } from "./protocol";
+import {
+  IDEMPOTENCY_HEADER,
+  OUTBOX_CHANGED,
+  OUTBOX_OWNER_HEADER,
+  OUTBOX_OWNER_URL,
+  REPORT_UPLOAD_URL,
+} from "./protocol";
 
 /**
  * Outbox für Uploads (Fotos) auf dem Handy. Ein Upload wird zuerst in IndexedDB gespeichert
@@ -79,13 +85,14 @@ const RETRY_STATUS = new Set([408, 425]);
 export const ORPHAN_AFTER_MS = 30 * 24 * 60 * 60_000;
 
 /**
- * Besitzer und Alter je Eintrag (ändern sich nie). So werden fremde Einträge samt Foto nur
+ * Besitzer, Alter und Ziel je Eintrag (ändern sich nie). So werden fremde Einträge samt Foto nur
  * einmal aus IndexedDB gelesen, nicht bei jedem Durchlauf und jeder Zählung erneut.
  * Nur im Speicher (Dexie-Schema bleibt unverändert, das Format auf den Geräten ist Vertrag).
  */
 interface EntryMeta {
   ownerId: string;
   createdAt: number;
+  url: string;
 }
 const metaCache = new WeakMap<OutboxDb, Map<string, EntryMeta>>();
 function metaOf(db: OutboxDb): Map<string, EntryMeta> {
@@ -100,7 +107,7 @@ function metaOf(db: OutboxDb): Map<string, EntryMeta> {
 /** Eintrag lesen und Besitzer merken; `undefined`, wenn es ihn nicht mehr gibt. */
 async function readEntry(db: OutboxDb, id: string): Promise<OutboxEntry | undefined> {
   const entry = await db.entries.get(id);
-  if (entry) metaOf(db).set(id, { ownerId: entry.ownerId, createdAt: entry.createdAt });
+  if (entry) metaOf(db).set(id, { ownerId: entry.ownerId, createdAt: entry.createdAt, url: entry.url });
   else metaOf(db).delete(id);
   return entry;
 }
@@ -138,7 +145,7 @@ export async function processOutbox({
     if (!known) {
       loaded = await readEntry(db, id);
       if (!loaded) continue;
-      known = { ownerId: loaded.ownerId, createdAt: loaded.createdAt };
+      known = { ownerId: loaded.ownerId, createdAt: loaded.createdAt, url: loaded.url };
     }
     if (known.ownerId !== ownerId) {
       // Fremder Eintrag: ohne erneutes Lesen überspringen, verwaist als fehlgeschlagen markieren.
@@ -236,6 +243,21 @@ export async function bannerPendingCount(owner: string | null | undefined, db = 
   if (owner === null) return 0;
   if (owner === undefined) return db.entries.where("status").equals("pending").count();
   return ownPendingCount(owner, db);
+}
+
+/**
+ * Wie viele der im Banner gezählten Einträge Meldungen sind (der Rest sind einzelne Fotos). Gleiche
+ * Regeln für die Person wie `bannerPendingCount`; Einträge werden höchstens einmal gelesen.
+ */
+export async function bannerReportCount(owner: string | null | undefined, db = outboxDb()): Promise<number> {
+  if (owner === null) return 0;
+  const ids = await db.entries.where("status").equals("pending").primaryKeys();
+  let count = 0;
+  for (const id of ids) {
+    const entry = metaOf(db).get(id) ?? (await readEntry(db, id));
+    if (entry?.url === REPORT_UPLOAD_URL && (owner === undefined || entry.ownerId === owner)) count++;
+  }
+  return count;
 }
 
 /**

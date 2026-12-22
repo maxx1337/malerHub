@@ -13,6 +13,10 @@ const ATTENTION_HREF = "/fuehrerschein?zeigen=handeln";
  * Fotos aufnehmen, neu aufnehmen oder Hinweis auf baldigen Ablauf. Büro/Admin: eingereichte Fotos
  * prüfen (nie die eigenen) und sonstigen Handlungsbedarf. Geschäftsführung: Handlungsbedarf als Info.
  * Nur Anzahlen, keine Namen.
+ *
+ * Zählweise: Was diese Person prüfen kann, zählt nur unter „prüfen“ und nicht noch einmal beim
+ * Handlungsbedarf. Die Fahrerübersicht zählt beides zusammen, ihre Zahl kann deshalb höher sein.
+ * Die beiden Zahlen hier stehen getrennt und werden nie addiert (docs/design.md, „Heute“).
  */
 export async function licenseToday(
   db: AppDatabase,
@@ -25,6 +29,7 @@ export async function licenseToday(
   if (state === "open") {
     tasks.push({
       id: "license-mine",
+      area: "license",
       title: "Führerschein fotografieren",
       detail: "Vorder- und Rückseite, dauert eine Minute.",
       href: HREF,
@@ -33,6 +38,7 @@ export async function licenseToday(
   } else if (state === "rejected") {
     tasks.push({
       id: "license-mine",
+      area: "license",
       title: "Führerschein neu fotografieren",
       detail: "Das Büro braucht neue Fotos.",
       href: HREF,
@@ -41,6 +47,7 @@ export async function licenseToday(
   } else if (state === "overdue") {
     tasks.push({
       id: "license-mine",
+      area: "license",
       title: "Führerschein fotografieren (überfällig)",
       detail: "Bitte heute erledigen.",
       href: HREF,
@@ -50,6 +57,7 @@ export async function licenseToday(
     const until = mine.latestApproved?.licenseExpiresOn;
     tasks.push({
       id: "license-mine",
+      area: "license",
       title: "Führerschein läuft bald ab",
       detail: until ? `Gültig bis ${formatDay(until)}. Bitte im Büro Bescheid geben.` : undefined,
       href: HREF,
@@ -66,6 +74,7 @@ export async function licenseToday(
     if (toReview > 0) {
       tasks.push({
         id: "license-review",
+        area: "license",
         title: `${counted(toReview, "Führerschein", "Führerscheine")} prüfen`,
         detail: "Fotos sind eingereicht.",
         href: ATTENTION_HREF,
@@ -76,7 +85,9 @@ export async function licenseToday(
     if (other > 0) {
       tasks.push({
         id: "license-attention",
+        area: "license",
         title: `Führerscheinkontrolle: ${counted(other, "Fahrer", "Fahrer")} mit Handlungsbedarf`,
+        short: `${counted(other, "Fahrer", "Fahrer")} mit Handlungsbedarf`,
         detail: "Offen, überfällig, läuft bald ab oder Klasse fehlt.",
         href: ATTENTION_HREF,
         kind: reviewer ? "action" : "info",

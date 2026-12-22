@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   backoffMs,
   bannerPendingCount,
+  bannerReportCount,
   clearOutbox,
   createOutboxDb,
   discardFailed,
@@ -13,7 +14,13 @@ import {
   ownPendingCount,
   processOutbox,
 } from "./outbox";
-import { IDEMPOTENCY_HEADER, OUTBOX_CHANGED, OUTBOX_OWNER_HEADER, OUTBOX_OWNER_URL } from "./protocol";
+import {
+  IDEMPOTENCY_HEADER,
+  OUTBOX_CHANGED,
+  OUTBOX_OWNER_HEADER,
+  OUTBOX_OWNER_URL,
+  REPORT_UPLOAD_URL,
+} from "./protocol";
 
 let db: OutboxDb;
 let clock: number;
@@ -223,6 +230,21 @@ describe("Outbox", () => {
     expect(await bannerPendingCount(owner, db)).toBe(1);
     expect(await bannerPendingCount(undefined, db)).toBe(2);
     expect(await bannerPendingCount(null, db)).toBe(0);
+  });
+
+  it("Banner: zählt Meldungen getrennt von einzelnen Fotos, nur eigene", async () => {
+    const other = "00000000-0000-4000-8000-000000000105";
+    const report = (ownerId: string) =>
+      enqueueUpload({ ownerId, url: REPORT_UPLOAD_URL, fields: { text: "Leiter" } }, db);
+    await enqueue();
+    await report(owner);
+    await report(other);
+    expect(await bannerReportCount(owner, db)).toBe(1);
+    expect(await bannerReportCount(undefined, db)).toBe(2);
+    expect(await bannerReportCount(null, db)).toBe(0);
+    // Nach dem Senden zählt nichts mehr.
+    await processOutbox({ db, fetchImpl: respond(201, 201), now, ownerId: owner });
+    expect(await bannerReportCount(owner, db)).toBe(0);
   });
 
   it("ownPendingCount: nach clearOutbox und Neuanlage stimmt die Zählung", async () => {

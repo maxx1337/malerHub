@@ -63,14 +63,25 @@ Genau eine Hauptnavigation je Breite, Bereiche aus `server/nav.ts` (nur berechti
 - Der Zurück-Link nach „Start“ entfällt auf jeder Breite, Unterseiten behalten ihren Zurück-Link.
 - Tastatur: Strg+K (Mac: Cmd+K) oder „/“ öffnet überall die Suche `/suche` (auf der Suchseite: Feld fokussieren).
 
-Stand: Dieses Fundament setzt Tokens, Stufen und Bausteine um. Die neue Navigation und Startseite folgen im direkt anschließenden PR (`claude/redesign-meldungen`); bis dahin gibt es am Tablet noch die obere Leiste mit Menü.
+### Heute (Startseite)
+
+Reihenfolge: Datum, Hauptaktion „Meldung erfassen“ (am Handy volle Breite direkt darunter), Installationshinweis, heutige Baustellen, dann die Bereiche mit Aufgaben (`TodayList`, Daten aus `server/today.ts`). Keine Begrüßung, keine Liste aller Bereiche: dafür ist die Navigation da.
+
+- Handy: alles untereinander. Tablet: Meldungen über die ganze Breite, darunter Führerscheinkontrolle und Aushänge nebeneinander. Desktop: Meldungen neben Führerscheinkontrolle, Aushänge darunter. Fehlt ein Bereich, füllen die übrigen die Lücke.
+- Vorschau: höchstens drei echte Einträge. Meldungen nur mit Art und Baustelle, nie mit Text oder Namen; Aushänge mit Titel, angeheftete mit Nadel und dem Wort „Angeheftet“. Die Überschrift öffnet die Übersicht, der Eintrag die Meldung.
+- **Zahlen der Führerscheinkontrolle:** Was die Person prüfen kann, steht als „x Führerscheine prüfen“ und zählt nicht noch einmal beim Handlungsbedarf (`modules/license-check/today.ts`). Die Fahrerübersicht zählt beides zusammen, dort kann die Zahl höher sein. Beispiel: „1 Führerschein prüfen“ und „7 Fahrer mit Handlungsbedarf“ hier, 8 dort. Die Zahlen bleiben getrennt und werden nicht addiert.
+
+### Hinweis bei ausstehendem Versand
+
+`PwaClient` zeigt oben auf jeder Seite „1 Meldung wartet“, solange eigene Einträge auf dem Handy liegen, dazu „Noch nicht im Büro angekommen“. Grün („angekommen“) erst nach Bestätigung des Servers. Der Hinweis setzt seine Höhe als `--bar-height` an `<html>`, die Seitenleiste beginnt darunter.
 
 Umgesetzt (Stand Dezember 2026):
 
 | Muster | Baustein | Handy | Tablet (ab `md`) | Desktop (ab `xl`) |
 |---|---|---|---|---|
 | Tabelle | `DataTable` | Karten | Karten | Tabelle |
-| Liste mit Detail | `ListDetail`, `ListRow` (`components/list-detail.tsx`) | Karten, Tipp öffnet Route | ab 800 px Containerbreite Auswahl und Detail, Auswahl in `?m=` | gleiche Regel: bei 1024 px neben der Sidebar eine Spalte, spätestens ab 1280 px zwei |
+| Aufklappbare Liste (Meldungen im Büro) | `ReportEntry`, `EntryDetails` (`modules/reports/components`) | eine Spalte, Eintrag klappt auf | gleich | gleich, dazu umschaltbare Tafel |
+| Liste mit Detail (derzeit ohne Seite) | `ListDetail`, `ListRow` (`components/list-detail.tsx`) | Karten, Tipp öffnet Route | ab 800 px Containerbreite Auswahl und Detail, Auswahl in `?m=` | gleiche Regel: bei 1024 px neben der Sidebar eine Spalte, spätestens ab 1280 px zwei |
 | Personen mit Zustand und Aktionen (Team) | `app/team/list-layout.ts`, `MemberRow` | Karte, Bereiche untereinander | ab 640 px Platz Karte mit zwei Bereichen, ab 960 px Zeile mit Spalten | Zeile mit Spalten |
 | Karten mit eigenen Aktionen | `ContainerQuery` + `cardGrid` | eine Spalte | ab 800 px Platz zwei Spalten | ab 800 px Platz zwei Spalten |
 | Aktionen zu einem Eintrag | `ActionMenu` (`components/action-menu.tsx`) | Bottom-Sheet | Menü | Menü |
@@ -78,7 +89,7 @@ Umgesetzt (Stand Dezember 2026):
 
 Die Teamliste ist in allen Stufen dasselbe DOM (eine Liste, nur CSS-Grid wechselt), damit Eingaben und offene Einladungen beim Drehen bleiben und Screenreader nichts doppelt lesen. Ihre Stufen sind Container-Tokens (`@tablet:` 640 px, `@desktop:` 960 px in `globals.css`), die Seite nutzt `wide="full"` (ganzer Platz, Rand 16/24 px, Hauptaktion über `action` neben der Überschrift).
 
-Seiten mit Tabelle, Raster oder Liste mit Detail setzen `wide` am `Page` (Rand am Rechner 24 px bei 1024 px, 40 px ab 1280 px). Bei 1024 px bleiben neben der Sidebar rund 740 px für den Inhalt: Tabellen dort auf wenige, kurze Spalten auslegen; passt es nicht, scrollt nur die Tabelle, nie die Seite. Liste mit Detail nur, wo es ein eigenes Detail gibt (Meldungen); Aushänge zeigen ihren Text schon in der Karte und bekommen deshalb ein Raster. Nur `md:` und `xl:` für Seitenstufen, kein `lg:` (Strukturtest `layout-stufen.test.ts`); E2E: `ansichten.spec.ts` prüft Handy, Tablet hoch, Tablet quer und Desktop. Die Meldungen haben zusätzlich eine umschaltbare Tafel (Kanban, nur ab `xl:`, Statuswechsel per Knopf, kein Ziehen wegen WCAG 2.5.7); unter `xl` gilt immer die Liste.
+Seiten mit Tabelle, Raster oder Liste mit Detail setzen `wide` am `Page` (Rand am Rechner 24 px bei 1024 px, 40 px ab 1280 px). Bei 1024 px bleiben neben der Sidebar rund 740 px für den Inhalt: Tabellen dort auf wenige, kurze Spalten auslegen; passt es nicht, scrollt nur die Tabelle, nie die Seite. Meldungen klappen in der Liste auf (natives `<details>`, der offene Eintrag steht als `?m=` in der Adresse und übersteht Neuladen und Zurück); Aushänge zeigen ihren Text schon in der Karte und bekommen deshalb ein Raster. Nur `md:` und `xl:` für Seitenstufen, kein `lg:` (Strukturtest `layout-stufen.test.ts`); E2E: `ansichten.spec.ts` prüft Handy, Tablet hoch, Tablet quer und Desktop. Die Meldungen haben zusätzlich eine umschaltbare Tafel (Kanban, nur ab `xl:`, Statuswechsel per Knopf, kein Ziehen wegen WCAG 2.5.7); unter `xl` gilt immer die Liste.
 
 Komponenten reagieren per Container-Query (`@container`), nicht per Bildschirmbreite. Keine Weichen nach User-Agent für das Layout. Feste Leisten halten Abstand mit `env(safe-area-inset-*)`.
 

@@ -27,8 +27,8 @@ function KindBadge({ kind }: { kind: ReportItem["kind"] }) {
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1 rounded-lg px-2 py-1 text-sm font-semibold text-fg",
-        notice ? "border-2 border-warning bg-warning-subtle" : "bg-accent-subtle",
+        "inline-flex items-center gap-1 rounded-lg px-2 py-1 text-base font-semibold text-fg",
+        notice ? "border border-warning bg-warning-subtle" : "bg-accent-subtle",
       )}
     >
       {notice && <TriangleAlert aria-hidden="true" className="size-4 text-warning" strokeWidth={2.5} />}
@@ -54,16 +54,16 @@ function BoardCard({
   const since = done ? formatAgo(report.doneAt as Date, now) : formatAge(report.createdAt, now);
   const at = done ? (report.doneAt as Date) : report.createdAt;
   return (
-    <li className="flex flex-col gap-2 rounded-xl border-2 border-line bg-surface p-3">
+    <li className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-3">
       <div className="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
         <KindBadge kind={report.kind} />
-        <time dateTime={at.toISOString()} title={formatDateTime(at)} className="text-sm text-muted">
+        <time dateTime={at.toISOString()} title={formatDateTime(at)} className="text-base text-muted">
           {done ? `Erledigt ${since}` : since}
         </time>
       </div>
-      <p className="text-sm font-semibold text-muted">
+      <p className="text-base text-muted">
         {report.site ? (
-          <Link href={`/baustellen/${report.site.id}`} className="underline">
+          <Link href={`/baustellen/${report.site.id}`} className="inline-flex min-h-12 items-center underline">
             {report.site.number} – {report.site.name}
           </Link>
         ) : (
@@ -78,7 +78,7 @@ function BoardCard({
         {report.text}
       </Link>
       {(report.hasPhoto || reminder) && (
-        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-sm text-muted">
+        <p className="flex flex-wrap items-center gap-x-3 gap-y-1 text-base text-muted">
           {report.hasPhoto && (
             <span className="inline-flex items-center gap-1">
               <Camera aria-hidden="true" className="size-4" />
@@ -142,7 +142,7 @@ export function ReportBoardView({
               </span>
             </h2>
             {items.length === 0 ? (
-              <p className="rounded-xl border-2 border-dashed border-line p-3 text-base text-muted">
+              <p className="rounded-xl border border-dashed border-line-strong p-3 text-base text-muted">
                 {filtered ? "Keine Treffer." : empty}
               </p>
             ) : (
@@ -170,7 +170,7 @@ export function ReportBoardView({
             {status === "done" && (
               <p className="text-base text-muted">
                 Nur die letzten {BOARD_DONE_DAYS} Tage.{" "}
-                <Link href={listHref("done")} className="font-semibold text-accent underline">
+                <Link href={listHref("done")} className="inline-flex min-h-12 items-center font-semibold text-accent underline">
                   Ältere erledigte in der Liste
                 </Link>
               </p>
