@@ -21,7 +21,7 @@ export function StatusBadge({ health, children }: { health: Health; children: Re
   return (
     <span
       className={cn(
-        "inline-flex items-center gap-1.5 whitespace-nowrap rounded-lg px-2 py-1 text-base font-semibold",
+        "inline-flex max-w-full items-center gap-1.5 rounded-lg [overflow-wrap:anywhere] md:whitespace-nowrap px-2 py-1 text-base font-semibold",
         className,
       )}
     >

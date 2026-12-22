@@ -37,7 +37,7 @@ function Tile({
       className={cn(
         "flex flex-col gap-2 rounded-xl border-2 border-line bg-surface p-4 hover:bg-surface-2",
         "focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent",
-        wide && "xl:col-span-2",
+        wide && "@5xl:col-span-2",
       )}
     >
       <span className="flex flex-wrap items-center justify-between gap-2">
@@ -113,51 +113,54 @@ export default async function OperatorOverviewPage() {
         <Notice tone="success">Alles in Ordnung. Jobs, Sync und System melden keine Probleme.</Notice>
       )}
 
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-5">
-        <Tile
-          wide
-          title="Jobs"
-          icon={Workflow}
-          href="/betreiber/jobs"
-          value={jobs.state === "ok" ? `${failedQueues} fehlgeschlagen` : "nicht verfügbar"}
-          detail={
-            jobs.state === "ok"
-              ? `${queues.length} Jobs · ${active} laufen gerade`
-              : "siehe Jobs und Zeitpläne"
-          }
-          status={
-            jobs.state !== "ok"
-              ? {
-                  health: jobs.state === "disabled" ? "off" : "error",
-                  label: jobs.state === "disabled" ? "Aus" : "Fehler",
-                }
-              : failedQueues > 0
-                ? { health: "error", label: "Fehler" }
-                : { health: "ok", label: "Läuft" }
-          }
-        />
-        <Tile
-          title="Zeitpläne"
-          icon={CalendarClock}
-          href="/betreiber/jobs"
-          value={`${scheduled} aktiv`}
-          detail={`letzter geplanter Lauf ${formatAgo(lastScheduled ?? null, now)}`}
-        />
-        <Tile
-          title="Sync"
-          icon={RefreshCw}
-          href="/betreiber/sync"
-          value={syncAttention > 0 ? `${syncAttention} prüfen` : "in Ordnung"}
-          detail={`letzter Empfang ${formatAgo(newestSync ?? null, now)}`}
-          status={syncAttention > 0 ? { health: "warning", label: "Prüfen" } : undefined}
-        />
-        <Tile
-          title="Warteschlangen"
-          icon={Inbox}
-          href="/betreiber/jobs#warteschlangen"
-          value={`${open} offen`}
-          detail={`${open - deferred} bereit · ${deferred} später (z. B. Wiederholung)`}
-        />
+      {/* Nach Platz im Inhalt, nicht nach Fensterbreite: Die Seitenleiste nimmt bei 1024 px viel weg. */}
+      <div className="@container">
+        <div className="grid gap-4 sm:grid-cols-2 @5xl:grid-cols-5">
+          <Tile
+            wide
+            title="Jobs"
+            icon={Workflow}
+            href="/betreiber/jobs"
+            value={jobs.state === "ok" ? `${failedQueues} fehlgeschlagen` : "nicht verfügbar"}
+            detail={
+              jobs.state === "ok"
+                ? `${queues.length} Jobs · ${active} laufen gerade`
+                : "siehe Jobs und Zeitpläne"
+            }
+            status={
+              jobs.state !== "ok"
+                ? {
+                    health: jobs.state === "disabled" ? "off" : "error",
+                    label: jobs.state === "disabled" ? "Aus" : "Fehler",
+                  }
+                : failedQueues > 0
+                  ? { health: "error", label: "Fehler" }
+                  : { health: "ok", label: "Läuft" }
+            }
+          />
+          <Tile
+            title="Zeitpläne"
+            icon={CalendarClock}
+            href="/betreiber/jobs"
+            value={`${scheduled} aktiv`}
+            detail={`letzter geplanter Lauf ${formatAgo(lastScheduled ?? null, now)}`}
+          />
+          <Tile
+            title="Sync"
+            icon={RefreshCw}
+            href="/betreiber/sync"
+            value={syncAttention > 0 ? `${syncAttention} prüfen` : "in Ordnung"}
+            detail={`letzter Empfang ${formatAgo(newestSync ?? null, now)}`}
+            status={syncAttention > 0 ? { health: "warning", label: "Prüfen" } : undefined}
+          />
+          <Tile
+            title="Warteschlangen"
+            icon={Inbox}
+            href="/betreiber/jobs#warteschlangen"
+            value={`${open} offen`}
+            detail={`${open - deferred} bereit · ${deferred} später (z. B. Wiederholung)`}
+          />
+        </div>
       </div>
 
       <Panel title="Jobs nach Warteschlange">
