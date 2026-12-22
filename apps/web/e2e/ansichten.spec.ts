@@ -14,12 +14,16 @@ const VIEWPORTS = {
   desktop: { width: 1280, height: 800 },
 } as const;
 
-test("Ansichten: Liste mit Detail, Tabelle und Raster je nach Stufe", async ({ page, context, baseURL }) => {
+test("Ansichten: Aufklappbare Liste, Tabelle und Raster je nach Stufe", async ({
+  page,
+  context,
+  baseURL,
+}) => {
   test.setTimeout(180_000);
   const run = Date.now().toString(36);
   await signInWithSession(context, page, "aadmin@example.test", baseURL ?? "");
 
-  // Zwei Meldungen anlegen, damit die Liste mit Detail etwas zeigt.
+  // Zwei Meldungen anlegen, damit die Liste etwas zeigt.
   await page.goto("/meldungen");
   for (const text of [`Fensterbank beschädigt (${run})`, `Spachtel fehlt (${run})`]) {
     await page.getByRole("radio", { name: /Mangel/ }).check();
@@ -33,26 +37,24 @@ test("Ansichten: Liste mit Detail, Tabelle und Raster je nach Stufe", async ({ p
   for (const [stufe, size] of Object.entries(VIEWPORTS)) {
     await page.setViewportSize(size);
     // Platz im Inhalt ab 800 px: bei 1024 px neben der Seitenleiste nicht, dort eine Spalte.
-    const mitDetail = stufe === "tabletBreit" || stufe === "desktop";
+    const mitSpalten = stufe === "tabletBreit" || stufe === "desktop";
     const rechner = stufe === "desktopKlein" || stufe === "desktop";
 
-    // Liste mit Detail (Meldungen): ab 800 px Containerbreite zwei Spalten, sonst die Kartenliste.
+    // Meldungen (Büro): auf jeder Breite dieselbe aufklappbare Liste, der offene Eintrag steht in der Adresse.
     await page.goto("/meldungen/alle");
-    const auswahl = page.getByRole("navigation", { name: "Meldungen (Auswahl)" });
-    await expect(page.getByRole("list", { name: "Offene Meldungen" })).toBeVisible({ visible: !mitDetail });
-    if (mitDetail) {
-      await expect(auswahl).toBeVisible();
-      await auswahl.getByRole("link", { name: new RegExp(`Spachtel fehlt \\(${run}\\)`) }).click();
-      await expect(page).toHaveURL(/[?&]m=/);
-      const detail = page.getByRole("region", { name: "Meldung (Detail)" });
-      await expect(detail).toContainText(`Spachtel fehlt (${run})`);
-      await expect(detail).not.toContainText(`Fensterbank beschädigt (${run})`);
-      await expect(
-        auswahl.getByRole("link", { name: new RegExp(`Spachtel fehlt \\(${run}\\)`) }),
-      ).toHaveAttribute("aria-current", "true");
-    } else {
-      await expect(auswahl).toBeHidden();
-    }
+    const eintrag = (text: string) =>
+      page
+        .getByRole("list", { name: "Offene Meldungen" })
+        .getByRole("listitem")
+        .filter({ hasText: `${text} (${run})` });
+    await eintrag("Spachtel fehlt").locator("summary").click();
+    await expect(page).toHaveURL(/[?&]m=/);
+    const inhalt = (text: string) => eintrag(text).getByText("Gemeldet von:");
+    await expect(inhalt("Spachtel fehlt")).toBeVisible();
+    await expect(inhalt("Fensterbank beschädigt")).toBeHidden();
+    await page.reload();
+    await expect(inhalt("Spachtel fehlt")).toBeVisible();
+    await expect(inhalt("Fensterbank beschädigt")).toBeHidden();
 
     // Tabelle erst ab Desktop (1024 px), darunter Karten.
     await page.goto("/baustellen");
@@ -67,10 +69,11 @@ test("Ansichten: Liste mit Detail, Tabelle und Raster je nach Stufe", async ({ p
     await page.goto("/team");
     const personen = page.getByRole("list", { name: "Personen im Team" });
     await expect(personen.getByRole("button", { name: /^Weitere Aktionen für / }).first()).toBeVisible();
-    await expect(page.getByText("Person und Rolle")).toBeVisible({ visible: mitDetail });
+    await expect(page.getByText("Person und Rolle")).toBeVisible({ visible: mitSpalten });
 
     // Aktionen: am Handy Bottom-Sheet, ab Tablet Menü.
-    const aktionen = page.getByRole("button", { name: /^Weitere Aktionen für / }).first();
+    // Feste Person: Der eigene Eintrag (Alex Admin) hat keine Rollenwahl, und die Reihenfolge schwankt.
+    const aktionen = page.getByRole("button", { name: "Weitere Aktionen für Bea Büro" });
     await aktionen.click();
     if (stufe === "handy") {
       await expect(page.getByRole("dialog", { name: /^Weitere Aktionen für / })).toBeVisible();
@@ -93,10 +96,7 @@ test("Ansichten: Rückfrage und Rollenwahl als Dialog statt Browser-Dialog", asy
   await signInWithSession(context, page, "aadmin@example.test", baseURL ?? "");
   await page.setViewportSize(VIEWPORTS.tabletBreit);
   await page.goto("/team");
-  await page
-    .getByRole("button", { name: /^Weitere Aktionen für / })
-    .first()
-    .click();
+  await page.getByRole("button", { name: "Weitere Aktionen für Bea Büro" }).click();
   await page.getByRole("menuitem", { name: "Rolle ändern" }).click();
   const dialog = page.getByRole("dialog", { name: /^Rolle von / });
   await expect(dialog).toBeVisible();

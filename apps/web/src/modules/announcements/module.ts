@@ -7,4 +7,5 @@ export const announcementsModule: ModuleDefinition = {
   short: "Aushänge",
   href: "/aushaenge",
   permission: null,
+  tab: true,
 };

@@ -33,7 +33,7 @@ test("Chrome im Emulator: Meldung nach Kaltstart ohne Netz kommt online genau ei
   const first = await online.newPage();
   await signInWithSession(online, first, "aworker1@example.test", base);
   await first.goto("/meldungen");
-  await expect(first.getByRole("heading", { name: "Meldungen", exact: true })).toBeVisible();
+  await expect(first.getByRole("heading", { name: "Neue Meldung", exact: true })).toBeVisible();
   await waitForOfflineData(first);
   // Wie am Handy: App in den Hintergrund, dabei schreibt Chrome die Cookies auf die Platte. Sonst geht
   // das Sitzungscookie beim harten Beenden durch launchBrowser verloren (Chrome sichert sie verzögert).
@@ -47,7 +47,7 @@ test("Chrome im Emulator: Meldung nach Kaltstart ohne Netz kommt online genau ei
   await page.goto("/");
   await expect(page.getByRole("heading", { name: "Keine Verbindung" })).toBeVisible();
   await page.getByRole("link", { name: "Meldung erfassen" }).click();
-  await expect(page.getByRole("heading", { name: "Meldung erfassen" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Neue Meldung" })).toBeVisible();
   await expect(page.getByText("Wird gesendet als Willi")).toBeVisible();
 
   const text = `Emulator ohne Netz (${Date.now()})`;

@@ -7,6 +7,7 @@ import { createTestDatabase, type SeedUserKey, seedContext, type TestDatabase } 
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as announcements from "@/modules/announcements/service";
 import * as licenseCheck from "@/modules/license-check/service";
+import * as reportsOffice from "@/modules/reports/office-view";
 import * as reports from "@/modules/reports/service";
 import * as account from "./account";
 import * as auditView from "./audit-view";
@@ -29,6 +30,7 @@ import * as team from "./team";
 
 const SOURCES: Record<string, { path: string; exports: Record<string, unknown> }> = {
   reports: { path: "../modules/reports/service.ts", exports: reports },
+  reportsOffice: { path: "../modules/reports/office-view.ts", exports: reportsOffice },
   licenseCheck: { path: "../modules/license-check/service.ts", exports: licenseCheck },
   announcements: { path: "../modules/announcements/service.ts", exports: announcements },
   sites: { path: "./sites.ts", exports: sites },
@@ -62,6 +64,14 @@ const ROLE_CHECKED: Record<
   "reports.listReportBoard": {
     permission: "reports.view",
     call: (c) => reports.listReportBoard(t.app, c, {}),
+  },
+  "reportsOffice.openReportCount": {
+    permission: "reports.view",
+    call: (c) => reportsOffice.openReportCount(t.app, c),
+  },
+  "reportsOffice.reportStatusOf": {
+    permission: "reports.view",
+    call: (c) => reportsOffice.reportStatusOf(t.app, c, id()),
   },
   "reports.setReportStatus": {
     permission: "reports.manage",

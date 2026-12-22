@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { expect, test } from "./fixtures";
-import { addVirtualAuthenticator, ownerSql, runPnpm } from "./helpers";
+import { addVirtualAuthenticator, expectSignedIn, ownerSql, runPnpm } from "./helpers";
 
 const dbPort = Number(process.env.E2E_DB_PORT ?? 54330);
 
@@ -160,7 +160,7 @@ test("Eigene Adresse: eintragen, bestätigen, Einladung und Passkey auf der Doma
   await page.goto(link.replace("//kunde.localhost/", `//kunde.localhost:${port}/`));
   await page.getByRole("button", { name: "Zugang einrichten" }).click();
   await page.getByRole("link", { name: "Zur App" }).click();
-  await expect(page.getByText("Hallo")).toContainText("Dora Admin");
+  await expectSignedIn(page, "Dora Admin");
 
   // Sitzung gilt nur auf der eigenen Adresse.
   await page.goto(`${baseURL}/`);

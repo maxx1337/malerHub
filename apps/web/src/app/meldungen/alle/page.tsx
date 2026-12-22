@@ -1,24 +1,26 @@
 import { can } from "@malerhub/auth";
+import { Columns3, List, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import * as z from "zod";
+import { FilterTabs } from "@/components/filter-tabs";
 import { InboxSeen } from "@/components/inbox-seen";
-import { ListDetail, ListRow } from "@/components/list-detail";
 import { LiveRefresh } from "@/components/live-refresh";
 import { NoAccess, Page } from "@/components/page";
 import { Button, EmptyState, LinkButton, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { ReminderControl } from "@/modules/reports/components/reminder-control";
 import { ReportBoardView } from "@/modules/reports/components/report-board";
-import { ReportCard } from "@/modules/reports/components/report-card";
+import { ReportEntry } from "@/modules/reports/components/report-entry";
 import { StatusButton } from "@/modules/reports/components/status-button";
 import {
   BOARD_DONE_DAYS,
   DONE_RETENTION_DAYS,
-  formatDateTime,
   KIND_LABEL,
   MODULE_ID,
   REPORT_KINDS,
 } from "@/modules/reports/domain";
+import { openReportCount, reportStatusOf } from "@/modules/reports/office-view";
 import { formatRemindAt } from "@/modules/reports/reminders";
 import {
   listReportBoard,
@@ -42,15 +44,16 @@ const STATUSES = [
 ] as const;
 type StatusId = (typeof STATUSES)[number]["id"];
 
-const tab = (active: boolean) =>
-  `flex min-h-14 flex-1 items-center justify-center rounded-xl border-2 px-2 text-center text-lg font-semibold ${active ? "border-accent bg-accent text-on-accent" : "border-line-strong"}`;
 const VIEWS = [
-  { id: "liste", label: "Liste" },
-  { id: "tafel", label: "Tafel" },
+  { id: "liste", label: "Liste", icon: List },
+  { id: "tafel", label: "Tafel", icon: Columns3 },
 ] as const;
 const viewTab = (active: boolean) =>
-  `flex min-h-12 items-center justify-center rounded-xl border-2 px-5 text-base font-semibold ${active ? "border-accent bg-accent text-on-accent" : "border-line-strong"}`;
-const field = "min-h-14 w-full rounded-xl border-2 border-line-strong bg-surface px-4 text-lg";
+  cn(
+    "flex min-h-12 items-center justify-center gap-2 rounded-lg px-4 text-base font-semibold focus-visible:outline-3 focus-visible:outline-accent",
+    active ? "bg-accent-subtle text-accent" : "text-muted hover:bg-surface-2",
+  );
+const field = "min-h-14 w-full min-w-0 rounded-xl border border-line-strong bg-surface px-3 text-lg md:px-4";
 
 type Params = Promise<Record<string, string | string[] | undefined>>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -61,7 +64,10 @@ export default async function AllReportsPage({ searchParams }: { searchParams: P
   await requireModule(ctx, MODULE_ID);
   const params = await searchParams;
   // `erledigt=1` stammt aus älteren Links (z. B. in Push-Nachrichten).
-  const wanted = one(params.status) ?? (one(params.erledigt) === "1" ? "done" : "open");
+  const wantedStatus = one(params.status) ?? (one(params.erledigt) === "1" ? "done" : undefined);
+  const wantedId = z.uuid().safeParse(one(params.m)).data;
+  // Link nur mit Meldung (Startseite, Suche): der Reiter folgt ihrem Status.
+  const wanted = wantedStatus ?? (wantedId ? await reportStatusOf(db(), ctx, wantedId) : null);
   const status: StatusId = STATUSES.find((s) => s.id === wanted)?.id ?? "open";
   const kindParam = one(params.art);
   const kind = REPORT_KINDS.find((k) => k === kindParam);
@@ -72,10 +78,11 @@ export default async function AllReportsPage({ searchParams }: { searchParams: P
   const board = one(params.ansicht) === "tafel";
 
   const now = new Date();
-  const [list, siteOptions, boardData] = await Promise.all([
+  const [list, siteOptions, boardData, openCount] = await Promise.all([
     listReports(db(), ctx, { status, kind, siteId, q }),
     reportSiteFilterOptions(db(), ctx, board ? "all" : status),
     board ? listReportBoard(db(), ctx, { kind, siteId, q }, now) : null,
+    openReportCount(db(), ctx),
   ]);
   const reminderAt = await myReminders(db(), ctx, [
     ...list.map((r) => r.id),
@@ -83,7 +90,7 @@ export default async function AllReportsPage({ searchParams }: { searchParams: P
   ]);
   const mayManage = can(ctx, "reports.manage");
   const key = signedUrlKey();
-  const selected = list.find((r) => r.id === one(params.m)) ?? list[0];
+  const selectedId = wantedId ?? (list.length === 1 ? list[0]?.id : undefined);
 
   /** Adresse der Seite mit den aktuellen Filtern; `withBoard` hängt die Tafel an, `withStatus` den Reiter. */
   const href = (opts: { board?: boolean; status?: StatusId | null; filters?: boolean; m?: string } = {}) => {
@@ -100,38 +107,59 @@ export default async function AllReportsPage({ searchParams }: { searchParams: P
     const s = p.toString();
     return s ? `/meldungen/alle?${s}` : "/meldungen/alle";
   };
-  const rowHref = (id: string) => href({ board, m: id });
   const boardTotal = boardData
     ? boardData.open.total + boardData.in_progress.total + boardData.done.total
     : 0;
   const statusLabel = STATUSES.find((s) => s.id === status)?.label ?? "";
-  const card = (r: (typeof list)[number], anchorId?: string) => (
-    <ReportCard
+  const reminder = (r: (typeof list)[number]) =>
+    r.status !== "done" && (
+      <ReminderControl
+        reportId={r.id}
+        current={reminderAt.has(r.id) ? formatRemindAt(reminderAt.get(r.id) as Date, now) : null}
+      />
+    );
+  const entry = (r: (typeof list)[number]) => (
+    <ReportEntry
       key={r.id}
-      anchorId={anchorId}
       report={r}
-      reporterName={r.reporterName}
+      selected={r.id === selectedId}
       thumbUrl={r.hasPhoto ? signPath(key, `/api/meldungen/fotos/${r.id}/vorschau`) : null}
     >
-      {r.status !== "done" && (
-        <ReminderControl
-          reportId={r.id}
-          current={reminderAt.has(r.id) ? formatRemindAt(reminderAt.get(r.id) as Date, now) : null}
-        />
-      )}
-      {mayManage && <StatusButton reportId={r.id} status={r.status} />}
-    </ReportCard>
+      {mayManage ? <StatusButton reportId={r.id} status={r.status} before={reminder(r)} /> : reminder(r)}
+    </ReportEntry>
   );
 
   return (
-    <Page title="Meldungen" back={{ href: "/", label: "Start" }} wide>
-      <LiveRefresh topics={["reports"]} />
-      {status === "open" && mayManage && <InboxSeen inbox="reports" path="/meldungen/alle" />}
-      <div className="flex items-center justify-between gap-3">
-        <LinkButton href="/meldungen" variant="secondary" className="xl:w-auto">
+    <Page
+      title="Meldungen"
+      back={{ href: "/", label: "Start" }}
+      wide
+      action={
+        <LinkButton href="/meldungen" className="md:w-auto">
+          <Plus aria-hidden="true" className="size-6" />
           Neue Meldung
         </LinkButton>
-        <nav className="hidden gap-2 xl:flex" aria-label="Ansicht">
+      }
+    >
+      <LiveRefresh topics={["reports"]} />
+      {status === "open" && mayManage && <InboxSeen inbox="reports" path="/meldungen/alle" />}
+      <div className="flex flex-wrap items-center gap-4">
+        <div className={cn("min-w-0 flex-1", board && "xl:hidden")}>
+          <FilterTabs
+            label="Status"
+            active={status}
+            items={STATUSES.map((s) => ({
+              id: s.id,
+              label: s.label,
+              href: href({ status: s.id, board, filters: false }),
+              count: s.id === "open" ? openCount : undefined,
+            }))}
+          />
+        </div>
+        <nav
+          className="hidden gap-1 rounded-xl border border-line bg-surface p-1 xl:flex"
+          aria-label="Ansicht"
+        >
           {VIEWS.map((v) => (
             <Link
               key={v.id}
@@ -139,55 +167,44 @@ export default async function AllReportsPage({ searchParams }: { searchParams: P
               className={viewTab((v.id === "tafel") === board)}
               aria-current={(v.id === "tafel") === board ? "page" : undefined}
             >
+              <v.icon aria-hidden="true" className="size-5" />
               {v.label}
             </Link>
           ))}
         </nav>
       </div>
-      <nav className={cn("flex gap-2", board && "xl:hidden")} aria-label="Status">
-        {STATUSES.map((s) => (
-          <Link
-            key={s.id}
-            href={href({ status: s.id, board, filters: false })}
-            className={tab(s.id === status)}
-            aria-current={s.id === status ? "page" : undefined}
-          >
-            {s.label}
-          </Link>
-        ))}
-      </nav>
       <form
         method="get"
         action="/meldungen/alle"
-        className="flex flex-col gap-3"
+        className="grid grid-cols-2 items-end gap-3 md:grid-cols-[1fr_1fr_1.25fr_auto]"
         aria-label="Meldungen filtern"
       >
         {status !== "open" && <input type="hidden" name="status" value={status} />}
         {board && <input type="hidden" name="ansicht" value="tafel" />}
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
-          <label className="flex flex-col gap-1">
-            <span className="font-semibold">Art</span>
-            <select name="art" defaultValue={kind ?? ""} className={field}>
-              <option value="">Alle Arten</option>
-              {REPORT_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {KIND_LABEL[k]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
-            <span className="font-semibold">Baustelle</span>
-            <select name="baustelle" defaultValue={siteId ?? ""} className={field}>
-              <option value="">Alle Baustellen</option>
-              {siteOptions.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex flex-col gap-1">
+        <label className="flex min-w-0 flex-col gap-1">
+          <span className="font-semibold">Art</span>
+          <select name="art" defaultValue={kind ?? ""} className={field}>
+            <option value="">Alle Arten</option>
+            {REPORT_KINDS.map((k) => (
+              <option key={k} value={k}>
+                {KIND_LABEL[k]}
+              </option>
+            ))}
+          </select>
+        </label>
+        <label className="flex min-w-0 flex-col gap-1">
+          <span className="font-semibold">Baustelle</span>
+          <select name="baustelle" defaultValue={siteId ?? ""} className={field}>
+            <option value="">Alle Baustellen</option>
+            {siteOptions.map((s) => (
+              <option key={s.id} value={s.id}>
+                {s.label}
+              </option>
+            ))}
+          </select>
+        </label>
+        <div className="col-span-2 flex items-end gap-3 md:contents">
+          <label className="flex min-w-0 flex-1 flex-col gap-1">
             <span className="font-semibold">Suche</span>
             <input
               type="search"
@@ -198,21 +215,19 @@ export default async function AllReportsPage({ searchParams }: { searchParams: P
               className={field}
             />
           </label>
-        </div>
-        <div className="flex flex-col gap-2 sm:flex-row sm:items-center">
-          <Button type="submit" variant="secondary" className="sm:w-auto">
+          <Button type="submit" variant="secondary" className="w-auto shrink-0">
             Filtern
           </Button>
-          {filtered && (
-            <Link
-              href={href({ board, filters: false })}
-              className="inline-flex min-h-14 items-center font-semibold text-accent underline"
-            >
-              Filter zurücksetzen
-            </Link>
-          )}
         </div>
       </form>
+      {filtered && (
+        <Link
+          href={href({ board, filters: false })}
+          className="-mt-3 inline-flex min-h-12 items-center self-start font-semibold text-accent underline"
+        >
+          Filter zurücksetzen
+        </Link>
+      )}
       {boardData && (
         <div className="hidden xl:block">
           {boardTotal === 0 ? (
@@ -242,7 +257,7 @@ export default async function AllReportsPage({ searchParams }: { searchParams: P
           )}
         </div>
       )}
-      <div className={cn("flex flex-col gap-6", board && "xl:hidden")}>
+      <div className={cn("flex flex-col gap-4", board && "xl:hidden")}>
         <p className="text-base text-muted" role="status">
           {list.length === 1 ? "1 Meldung" : `${list.length} Meldungen`} ({statusLabel})
           {status === "done" &&
@@ -257,25 +272,9 @@ export default async function AllReportsPage({ searchParams }: { searchParams: P
             <EmptyState title={STATUSES.find((s) => s.id === status)?.empty ?? ""} />
           )
         ) : (
-          <ListDetail
-            listLabel="Meldungen (Auswahl)"
-            detailLabel="Meldung (Detail)"
-            mobile={
-              <ul className="flex flex-col gap-3" aria-label={`${statusLabel}e Meldungen`}>
-                {list.map((r) => card(r))}
-              </ul>
-            }
-            list={list.map((r) => (
-              <ListRow key={r.id} href={rowHref(r.id)} selected={r.id === selected?.id}>
-                <span className="flex flex-wrap items-center justify-between gap-2 text-base text-muted">
-                  <span className="font-semibold text-fg">{KIND_LABEL[r.kind]}</span>
-                  <span>{formatDateTime(r.createdAt)}</span>
-                </span>
-                <span className="line-clamp-2 text-base">{r.text}</span>
-              </ListRow>
-            ))}
-            detail={selected && <ul>{card(selected, `meldung-detail-${selected.id}`)}</ul>}
-          />
+          <ul className="flex flex-col gap-3" aria-label={`${statusLabel}e Meldungen`}>
+            {list.map(entry)}
+          </ul>
         )}
         {list.length === REPORT_LIST_LIMIT && (
           <Notice>Es werden nur die neuesten {REPORT_LIST_LIMIT} angezeigt.</Notice>

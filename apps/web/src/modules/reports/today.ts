@@ -1,8 +1,35 @@
 import { can } from "@malerhub/auth";
-import { type AppDatabase, reports, type TenantContext } from "@malerhub/db";
-import { and, count, eq } from "drizzle-orm";
-import { counted, type TodayTask } from "../today";
+import { type AppDatabase, reports, sites, type TenantContext, type TenantTx } from "@malerhub/db";
+import { and, count, desc, eq } from "drizzle-orm";
+import { counted, TODAY_PREVIEW, type TodayEntry, type TodayTask } from "../today";
 import { unseenReportCounts } from "./badge";
+import { KIND_LABEL } from "./domain";
+
+/**
+ * Die neuesten offenen Meldungen als Vorschau: nur Art und Baustelle. Text und Namen werden gar nicht
+ * erst geladen, deshalb wird das Ansehen hier auch nicht protokolliert (anders als in der Liste).
+ * `own`: nur eigene (zusätzlich zu RLS).
+ */
+async function preview(
+  tx: TenantTx,
+  own: string | null,
+  href: (id: string) => string,
+): Promise<TodayEntry[]> {
+  const rows = await tx
+    .select({ id: reports.id, kind: reports.kind, number: sites.number, name: sites.name })
+    .from(reports)
+    .leftJoin(sites, eq(sites.id, reports.siteId))
+    .where(and(eq(reports.status, "open"), own ? eq(reports.createdBy, own) : undefined))
+    .orderBy(desc(reports.createdAt))
+    .limit(TODAY_PREVIEW);
+  return rows.map((r) => ({
+    id: r.id,
+    title: KIND_LABEL[r.kind],
+    detail: r.number !== null ? `${r.number} · ${r.name}` : "Ohne Baustelle",
+    href: href(r.id),
+    report: r.kind,
+  }));
+}
 
 /**
  * Meldungen für „Heute“. Büro/Admin: offene Meldungen (mit neuen seit dem letzten Ansehen) als
@@ -19,10 +46,12 @@ export async function reportsToday(db: AppDatabase, ctx: TenantContext): Promise
       return [
         {
           id: "reports-open",
+          area: "reports",
           title: counted(open, "offene Meldung", "offene Meldungen"),
           detail: fresh > 0 ? `${fresh} neu seit dem letzten Ansehen` : undefined,
           href: "/meldungen/alle",
           kind: manage ? "action" : "info",
+          entries: await preview(tx, null, (id) => `/meldungen/alle?m=${id}`),
         },
       ];
     }
@@ -35,10 +64,12 @@ export async function reportsToday(db: AppDatabase, ctx: TenantContext): Promise
     return [
       {
         id: "reports-mine",
+        area: "reports",
         title: `${counted(mine, "eigene Meldung", "eigene Meldungen")} in Bearbeitung`,
         detail: "Das Büro kümmert sich darum.",
-        href: "/meldungen",
+        href: "/meldungen#meine",
         kind: "info",
+        entries: await preview(tx, ctx.userId, (id) => `/meldungen#meldung-${id}`),
       },
     ];
   });

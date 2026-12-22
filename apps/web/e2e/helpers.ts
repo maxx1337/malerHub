@@ -51,7 +51,7 @@ export async function signInWithInvite(context: BrowserContext, page: Page, emai
   await page.goto(operatorInvite(email, baseURL));
   await page.getByRole("button", { name: "Zugang einrichten" }).click();
   await page.getByRole("link", { name: "Zur App" }).click();
-  await expect(page.getByText("Hallo")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Heute", level: 1 })).toBeVisible();
 }
 
 /**
@@ -87,7 +87,7 @@ export async function signInWithSession(context: BrowserContext, page: Page, ema
     },
   ]);
   await page.goto("/");
-  await expect(page.getByText("Hallo")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Heute", level: 1 })).toBeVisible();
 }
 
 /** Anmelden: in Chromium echt per Passkey, sonst über eine Test-Sitzung (`signInWithSession`). */
@@ -97,6 +97,38 @@ export async function signIn(context: BrowserContext, page: Page, email: string,
   } else {
     await signInWithSession(context, page, email, baseURL);
   }
+}
+
+/**
+ * Warten, bis React die Seite übernommen hat. Direkt nach `goto` gehen Tippen und Eingaben sonst ins
+ * Leere (vor allem WebKit, rund 0,4 s nach dem Laden).
+ */
+export async function hydrated(page: Page) {
+  await page.waitForFunction(() => {
+    const controls = [
+      ...document.querySelectorAll("main a, main button, main input:not([type=hidden]), main summary"),
+    ];
+    return (
+      controls.length > 0 && controls.every((e) => Object.keys(e).some((k) => k.startsWith("__reactProps")))
+    );
+  });
+}
+
+/**
+ * „Mehr“ unter 1024 px öffnen. Vor der Hydrierung geht ein Tipp ins Leere, daher bei Bedarf wiederholen.
+ */
+export async function openMore(page: Page) {
+  const sheet = page.getByRole("dialog", { name: "Mehr" });
+  await expect(async () => {
+    if (!(await sheet.isVisible())) {
+      await page
+        .getByRole("navigation", { name: "Hauptnavigation" })
+        .getByRole("button", { name: "Mehr" })
+        .click({ timeout: 2_000 });
+    }
+    await expect(sheet).toBeVisible({ timeout: 2_000 });
+  }).toPass({ timeout: 20_000 });
+  return sheet;
 }
 
 /** Warten, bis die Daten für die Erfassung ohne Netz auf dem Gerät liegen (Seite im Service Worker, IndexedDB). */
@@ -150,4 +182,13 @@ export function ownerSql(statement: string): void {
       MIGRATION_DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`,
     },
   });
+}
+
+/** Startseite der angemeldeten Person: Überschrift „Heute“, der Name steht unter „Mehr“. */
+export async function expectSignedIn(page: Page, name: string) {
+  await expect(page.getByRole("heading", { name: "Heute", level: 1 })).toBeVisible();
+  const sheet = await openMore(page);
+  await expect(sheet).toContainText(`Angemeldet als ${name}`);
+  await page.keyboard.press("Escape");
+  await expect(sheet).toBeHidden();
 }

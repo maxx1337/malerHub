@@ -1,5 +1,5 @@
 import { currentPhone, expect, test } from "./fixtures";
-import { signIn, waitForOfflineData } from "./helpers";
+import { openMore, signIn, waitForOfflineData } from "./helpers";
 
 /**
  * Offline-Erfassung (ADR 0026), Android und iPhone (simuliert): einmal online „Meldungen“ öffnen, dann die App
@@ -21,7 +21,7 @@ test("Meldung nach Kaltstart ohne Netz erfassen, kommt online genau einmal an", 
 
   // 1. Online: Meldungen öffnen legt Person und Baustellen ab; der Service Worker hat die Seite.
   await first.goto("/meldungen");
-  await expect(first.getByRole("heading", { name: "Meldungen", exact: true })).toBeVisible();
+  await expect(first.getByRole("heading", { name: "Neue Meldung", level: 1 })).toBeVisible();
   await waitForOfflineData(first);
   await first.close();
 
@@ -31,7 +31,7 @@ test("Meldung nach Kaltstart ohne Netz erfassen, kommt online genau einmal an", 
   await phone.goto("/");
   await expect(phone.getByRole("heading", { name: "Keine Verbindung" })).toBeVisible();
   await phone.getByRole("link", { name: "Meldung erfassen" }).click();
-  await expect(phone.getByRole("heading", { name: "Meldung erfassen" })).toBeVisible();
+  await expect(phone.getByRole("heading", { name: "Neue Meldung", level: 1 })).toBeVisible();
   await expect(phone.getByText("Wird gesendet als Wanda")).toBeVisible();
 
   const text = `Gerüst fehlt (offline ${Date.now()})`;
@@ -41,6 +41,9 @@ test("Meldung nach Kaltstart ohne Netz erfassen, kommt online genau einmal an", 
   await phone.getByRole("button", { name: "Meldung abschicken" }).click();
   await expect(phone.getByText("sobald Netz da ist und die App offen ist")).toBeVisible();
   await expect(phone.getByText("1 Meldung wartet")).toBeVisible();
+  // Ohne Netz nie als übertragen darstellen.
+  await expect(phone.getByText("Noch nicht im Büro angekommen.")).toBeVisible();
+  await expect(phone.getByText("Die Meldung ist angekommen")).toHaveCount(0);
   const waiting = phone.getByRole("list", { name: "Noch nicht im Büro angekommen" }).getByRole("listitem");
   await expect(waiting).toHaveCount(1);
   await expect(waiting).toContainText(text);
@@ -48,7 +51,7 @@ test("Meldung nach Kaltstart ohne Netz erfassen, kommt online genau einmal an", 
 
   // Auch andere Seiten unter /meldungen zeigen ohne Netz die Erfassung.
   await phone.goto("/meldungen");
-  await expect(phone.getByRole("heading", { name: "Meldung erfassen" })).toBeVisible();
+  await expect(phone.getByRole("heading", { name: "Neue Meldung", level: 1 })).toBeVisible();
   await expect(phone.getByText("1 Meldung wartet")).toBeVisible();
 
   // 3. Wieder online, aber Sitzung abgelaufen: nichts senden, um Anmeldung bitten.
@@ -81,10 +84,10 @@ test("Meldung nach Kaltstart ohne Netz erfassen, kommt online genau einmal an", 
   // Erst nach der Hydrierung reagiert der Knopf (WebKit unter Windows klickt sonst ins Leere); wiederholen.
   await expect(async () => {
     if (!/\/anmelden$/.test(phone.url())) {
-      await phone.getByRole("button", { name: "Abmelden" }).click({ timeout: 2_000 });
+      await (await openMore(phone)).getByRole("button", { name: "Abmelden" }).click({ timeout: 2_000 });
     }
     await expect(phone).toHaveURL(/\/anmelden$/, { timeout: 3_000 });
-  }).toPass({ timeout: 20_000 });
+  }).toPass({ timeout: 45_000 });
   await context.setOffline(true);
   await phone.goto("/meldungen/neu");
   await expect(phone.getByText("fehlen noch die Daten")).toBeVisible();
