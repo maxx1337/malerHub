@@ -31,7 +31,7 @@ description: Datenbankschema in MalerHub ändern – Drizzle-Schema anpassen, Mi
    - `TEST_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:5432/postgres pnpm test:pg` (falls lokales Postgres vorhanden, sonst CI-Job „postgres“)
    - `pnpm db:generate` erzeugt danach **nichts** Neues.
    - `pnpm lint && pnpm typecheck`
-7. `docs/architecture.md` (Tabelle Basisschema) und ggf. `docs/security.md` aktualisieren.
+7. `docs/datenbank.md` (Tabelle Basisschema) und ggf. `docs/security.md` aktualisieren.
 
 ## Regeln
 
