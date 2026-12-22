@@ -5,7 +5,7 @@ Regeln für alle, die hier entwickeln – Menschen und KI-Agenten ([AGENTS.md](h
 Mobile Web-App (PWA) für Handwerksbetriebe: Büro und Baustelle. Erster Pilot ist ein Malerbetrieb (~20 Mitarbeitende); später Lizenzierung an weitere Betriebe.
 **Mandantenfähig von Anfang an** (ein Tenant pro Betrieb). Keine betriebsspezifische Logik im Code – das gehört in Konfiguration/Daten, nie ins Repo.
 
-Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/security.md), [docs/operations.md](docs/operations.md), [docs/backup.md](docs/backup.md), [docs/privacy.md](docs/privacy.md), [docs/testing.md](docs/testing.md), [docs/design.md](docs/design.md), [docs/qualitaet.md](docs/qualitaet.md), [docs/offline-und-dateien.md](docs/offline-und-dateien.md), [docs/winworker-sync.md](docs/winworker-sync.md), [docs/geraetetests.md](docs/geraetetests.md), offene Aufgaben in [docs/aufgaben.md](docs/aufgaben.md), Ablauf mit Agenten in [docs/arbeitsablauf.md](docs/arbeitsablauf.md), Entscheidungen in [docs/adr/](docs/adr/README.md).
+Details: [docs/architecture.md](docs/architecture.md), [docs/datenbank.md](docs/datenbank.md), [docs/security.md](docs/security.md), [docs/operations.md](docs/operations.md), [docs/backup.md](docs/backup.md), [docs/privacy.md](docs/privacy.md), [docs/testing.md](docs/testing.md), [docs/design.md](docs/design.md), [docs/qualitaet.md](docs/qualitaet.md), [docs/offline-und-dateien.md](docs/offline-und-dateien.md), [docs/winworker-sync.md](docs/winworker-sync.md), [docs/geraetetests.md](docs/geraetetests.md), offene Aufgaben in [docs/aufgaben.md](docs/aufgaben.md), Ablauf mit Agenten in [docs/arbeitsablauf.md](docs/arbeitsablauf.md), Entscheidungen in [docs/adr/](docs/adr/README.md).
 
 ## Nicht verhandelbar
 
@@ -29,18 +29,18 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/security.md](docs/s
 
 ## Architektur
 
-- Monorepo (pnpm): `apps/web`, `packages/db`, `packages/auth`, `packages/shared`, `packages/sync-winworker`.
-- Hybrid: App + Daten in der Cloud; im Büro nur Sync-Dienst (nur ausgehend, API-Key pro Tenant → Import-API → Staging-Tabellen).
-- Rollen: `admin`, `office`, `management`, `worker` (eine pro Person).
-- Audit-Log für Ansehen/Ändern sensibler Daten (`writeAudit`, nur IDs, keine Inhalte).
-- **Mandantentrennung doppelt:** App-Autorisierung **und** Postgres-RLS. Jede Tabelle: `tenant_id`, `ENABLE`+`FORCE RLS`, Policies via `pgPolicy`. Ausnahmen ohne `tenant_id` nur für globale Tabellen ohne Mandantendaten (`roles`, `verifications` – letztere nur für `auth_service`; Betreiber-Konten `operators`, `operator_sessions`, `operator_passkeys` nur für `auth_service`/`operator_service`). App nutzt Rolle `app_user` (kein Superuser/BYPASSRLS).
-- **DB-Zugriff in der App nur so:** `db().withTenant({ tenantId, userId, role }, (tx) => …)` (setzt `SET LOCAL ROLE app_user` + `app.tenant_id`/`app.user_id`/`app.role`). Roher Zugriff ist in `apps/*` per Biome verboten. Ausnahme Anmeldeschicht: Better Auth nutzt Rolle `auth_service` über `@malerhub/db/auth` (nur `apps/web/src/server/db.ts`). Ausnahme Import-API: Rolle `import_service` über `@malerhub/db/import` (nur `server/db.ts`, dort `importDb()`). Ausnahme Hintergrund-Jobs: Rolle `job_service` (immer pro Mandant) und `job_queue` (pg-boss) über `@malerhub/db/jobs` (nur `server/db.ts`, dort `jobsDb()`/`newJobQueue()`). Ausnahme Betreiber-Oberfläche: Rolle `operator_service` über `@malerhub/db/operator` (nur `server/db.ts`, dort `operatorDb()`; Seiten unter `/betreiber` beginnen mit `requireOperator()`, nur auf dem Host von `OPERATOR_URL`, [ADR 0021](docs/adr/0021-betreiber-oberflaeche.md)).
-- **Eigene Adressen ([ADR 0022](docs/adr/0022-eigene-domains.md)):** Better Auth nur über `authForHost()` (`server/auth.ts`, eine Instanz je bestätigter Domain, Passkeys pro Domain). Links an Personen eines Betriebs mit `tenantAppUrl()`, nie direkt `APP_URL`.
-- **PWA ([ADR 0017](docs/adr/0017-pwa-offline-push.md)):** Service Worker `apps/web/public/sw.js` cacht nur statische Dateien (nie Seiten/Daten; einzige Ausnahme die Erfassungsseite `/meldungen/neu` ohne Serverdaten, [ADR 0026](docs/adr/0026-offline-erfassung.md); bei Änderung `VERSION` erhöhen und den E2E-Test `offline-erfassung.spec.ts` laufen lassen). **CSP:** Nonce pro Anfrage im Proxy (`src/proxy.ts`, `lib/csp.ts`), daher werden alle Seiten dynamisch gerendert (`connection()` im Root-Layout); kein `force-static`, kein `'unsafe-inline'` für Skripte. Führerscheinfotos nur über `CameraCapture` (Live-Aufnahme, keine Galerie); andere Fotos (z. B. Meldungen) dürfen auch aus Galerie oder Kamera-App kommen, werden aber immer auf dem Handy neu erzeugt (ohne EXIF/GPS). Alle Fotos über `enqueueUpload` (Outbox); Upload-Endpunkte prüfen `checkOutboxRequest`. Push-Texte ohne Personendaten. Offline nur neu erfassen, nicht bearbeiten; Offline-Bearbeitung erst nach ADR mit Konfliktregeln ([docs/offline-und-dateien.md](docs/offline-und-dateien.md)).
-- **Module & Jobs ([ADR 0019](docs/adr/0019-hintergrund-jobs.md)):** Registry `apps/web/src/modules/registry.ts`, Aktivierung pro Betrieb in `tenants.settings.modules`, Seiten prüfen `requireModule()`. pg-boss läuft im Next-Prozess (`JOBS_ENABLED`); Handler reine, idempotente Funktionen. Fotos über `fileStorage()` (`local`/`s3`), Anzeige nur per signierter URL; Upload-Endpunkte nutzen `readPhotoUpload`. Mail nur über `server/mail.ts` (`log` oder Standard-SMTP per Env, [ADR 0020](docs/adr/0020-mailversand-smtp.md)); Mail-Texte ohne Namen. Push an andere Personen nur aus Jobs.
-- **Autorisierung:** Seiten/Server Actions beginnen mit `requireUser()` bzw. `requirePermission("…")` (`apps/web/src/server/session.ts`); Rechte zentral in `packages/auth/src/permissions.ts`; zusätzlich freischaltbar pro Rolle/Person nur `GRANTABLE_PERMISSIONS`, Policies dafür mit `permitted(...)` ([ADR 0031](docs/adr/0031-konfigurierbare-rechte.md)). Service-Funktionen mit fremden Daten rufen selbst `authorize` auf (Regel: [docs/architecture.md](docs/architecture.md#rollenprüfung-regel), Test `server/roles.test.ts`).
-- **Use-Case-Schicht:** Seiten, Actions und Route Handler unter `apps/web/src/app/**` sind nur Adapter: kein `withTenant`, kein `writeAudit` (Strukturtest `app/use-case-layer.test.ts`). Datenzugriff in Service-Funktionen `(db, ctx, input)` unter `server/` oder `modules/<modul>/`, die selbst `authorize` aufrufen.
-- **Navigation:** Jede Seite mit Seitenrahmen setzt `back={{ href, label }}` am `Page` (Ziel im Text, Strukturtest `app/navigation.test.ts`). Ohne Recht `NoAccess` statt Fehler. Büro landet direkt in Listen (`entryFor` in der Modul-Registry).
+Kurzfassung. Die genauen Regeln stehen in [docs/architecture.md](docs/architecture.md#verbindliche-regeln-im-detail) und gelten genauso: den Abschnitt lesen, bevor du DB-Zugriff, Anmeldung, Rechte, PWA/Uploads, Jobs oder Mail anfasst.
+
+- Monorepo (pnpm): `apps/web`, `packages/{db,auth,shared,sync-winworker}`. Im Büro läuft nur der Sync-Dienst (nur ausgehend, Import-API).
+- Rollen: `admin`, `office`, `management`, `worker` (eine pro Person). Audit-Log für sensible Daten (`writeAudit`, nur IDs).
+- **Mandantentrennung doppelt:** App-Autorisierung und RLS. Jede Tabelle: `tenant_id`, `ENABLE`+`FORCE RLS`, `pgPolicy`.
+- **DB-Zugriff nur** über `db().withTenant(ctx, (tx) => …)`; Sonderrollen nur in `apps/web/src/server/db.ts`.
+- **Autorisierung:** `requireUser()`/`requirePermission()`; Services mit fremden Daten rufen selbst `authorize` auf.
+- **Use-Case-Schicht:** unter `app/**` nur Adapter, kein `withTenant`, kein `writeAudit`.
+- **Adressen:** Better Auth nur über `authForHost()`, Links an Personen mit `tenantAppUrl()`.
+- **PWA:** `sw.js` cacht nie Seiten oder Daten (Ausnahme `/meldungen/neu`); bei Änderung `VERSION` erhöhen. CSP mit Nonce. Fotos über `enqueueUpload`, ohne EXIF; Führerschein nur Live-Aufnahme. Push- und Mail-Texte ohne Personendaten.
+- **Module & Jobs:** Seiten prüfen `requireModule()`; Job-Handler idempotent; Push an andere nur aus Jobs.
+- **Navigation:** `Page` mit `back`; ohne Recht `NoAccess`.
 
 ## Qualitätsstandard (gilt ungefragt)
 
@@ -64,16 +64,10 @@ Aufgaben sagen, was gebraucht wird, nicht wie gut. Für jedes Element, das du ba
 | Seed (nie in Produktion) | `MIGRATION_DATABASE_URL=… pnpm db:seed` |
 | Demo-Daten zum Durchklicken (nie in Produktion, Seed bleibt für Tests) | `pnpm db:demo` (bei laufendem `pnpm dev`) |
 | Build | `pnpm build` |
-| Einladungslink (Betreiber, z. B. erster Admin) | `MIGRATION_DATABASE_URL=… APP_URL=… pnpm auth:invite --tenant <slug> --email <mail>` bzw. `--new-admin "Name"` |
-| VAPID-Schlüssel für Web Push (optional) | `pnpm --filter @malerhub/web exec web-push generate-vapid-keys` |
-| Import-API-Schlüssel (Betreiber) | `MIGRATION_DATABASE_URL=… pnpm db:import-key --tenant <slug> --create "Büro"` (`--list`, `--revoke <präfix>`) |
-| Modul für Betrieb ein-/ausschalten | `MIGRATION_DATABASE_URL=… pnpm db:module --tenant <slug> --enable license-check` (`--disable <id>`, `--list`) |
-| Microsoft-Anmeldung für Betrieb einrichten | `ENTRA_CLIENT_SECRET=… MIGRATION_DATABASE_URL=… pnpm auth:entra --tenant <slug> --directory-id <uuid> --client-id <id>` (`--disable` schaltet ab) |
-| Betreiber-Konto (Betreiber-Oberfläche) | `MIGRATION_DATABASE_URL=… OPERATOR_URL=… pnpm auth:operator --new "Name"` (`--invite <id>`, `--disable <id>`, `--list`) |
 | WinWorker-Sync (Mock, nichts senden) | `pnpm --filter @malerhub/sync-winworker start --dry-run` |
 | WinWorker-Sync (Mock) gegen laufendes `pnpm dev` | `pnpm dev:sync` (`--watch` alle 5 min) |
-| Infra-Smoke-Test (Docker: Stack, Backup, Restore) | `infra/test/smoke.sh` |
-| Deployment (auf dem Server) | `infra/scripts/deploy.sh` – siehe docs/operations.md |
+
+Betreiber-Befehle (Einladung, Import-Schlüssel, Module, Entra, Betreiber-Konto, VAPID, Smoke-Test, Deployment): [docs/operations.md](docs/operations.md#betreiber-befehle).
 
 Lokale Konfiguration: nur die `.env` im Hauptordner (Kopie von `.env.example`). `pnpm dev` und die Skripte in `packages/auth`/`packages/db` lesen sie (Werte aus der Shell haben Vorrang), dann entfallen die `MIGRATION_DATABASE_URL=…`-Präfixe oben. Keine `apps/web/.env.local` (`pnpm dev` warnt). Produktion: `infra/.env`, `infra/app.env`; Sync-Dienst: `packages/sync-winworker/.env`.
 Lokale DB zurücksetzen: `.pgdata/` löschen, `pnpm dev` migriert und seedet neu.
@@ -109,7 +103,7 @@ Lokal anmelden: bei laufendem `pnpm dev` z. B. `pnpm auth:invite --tenant muster
 - **Internen Code frei umbauen**, ohne Rückwärtskompatibilität, außer es ist ausdrücklich gewünscht. Interne APIs sind kein Vertrag. Vertrag ist nur die Deploy-Oberfläche, und die ist unantastbar (Änderung nur nach Rückfrage, mit Übergangsweg):
   - Import-API-Vertrag v1 (`packages/shared/src/winworker-import.ts`, `/api/import/winworker/v1`): der Sync-Dienst im Büro wird nicht gleichzeitig mit der App aktualisiert.
   - Bereits angewendete Migrationen: nie ändern, nur neue anlegen.
-  - Env-Variablen, Betreiber-Befehle (Tabelle oben) und `infra/`.
+  - Env-Variablen, [Betreiber-Befehle](docs/operations.md#betreiber-befehle) und `infra/`.
   - Von außen genutzte Adressen und Zustände: Einladungslinks, Passkey-Domains, Push-Abos, Pfad und Cache-Verhalten von `sw.js`, Outbox-Format in Dexie.
 
 ### Werkzeuge (verbindlich)
@@ -128,30 +122,10 @@ Lokal anmelden: bei laufendem `pnpm dev` z. B. `pnpm auth:invite --tenant muster
 
 ## Skills (`.claude/skills/<name>/SKILL.md`)
 
-Schritt-für-Schritt-Anleitungen; andere Agents als Claude Code lesen die Datei direkt.
-
-| Skill | Wann |
-|---|---|
-| `neues-modul` | neues Fachmodul / Feature-Bereich anlegen |
-| `db-migration` | jede Schema-/Migrations-/Policy-Änderung |
-| `release-check` | vor Release/Deployment |
-| `codex-imagegen` | Bilder über Codex CLI und deren eingebautes ImageGen erzeugen oder bearbeiten |
-| `ui-feinschliff` | UI-Abnahme: Design-Vertrag, alle Zustände, Zählskript, gerenderte Prüfung (412/390 px, Desktop), Kritik im getrennten Kontext |
-| `frontend-design` (Anthropic) | UI gestalten (Rahmen: einfache Sprache, große Touch-Ziele, Deutsch) |
-| `ui-ux-pro-max` (nextlevelbuilder) | Farben, Schriften, Stile, UX-Regeln nachschlagen (lokale Datenbank) |
-| `web-design-guidelines` (Vercel) | UI-Code gegen Web Interface Guidelines prüfen (Barrierefreiheit, UX) |
-| `vercel-composition-patterns` (Vercel) | Komponenten-APIs: Compound Components statt Boolean-Props, React 19 |
-| `react-best-practices` (Vercel) | React/Next.js-Code schreiben oder prüfen (Performance) |
-| `webapp-testing` (Anthropic) | laufende App ad hoc im Browser prüfen; Tests im Repo bleiben Playwright/TypeScript |
-| `gdpr-dsgvo-expert` (borghei) | Datenschutz-Prüfung: Code-Scan auf Personendaten, DSFA-Entwurf (Projektregeln und docs/privacy.md gehen vor) |
-
-Herkunft/Lizenzen: `.claude/skills/SOURCES.md`. Projektregeln gehen öffentlichen Skills vor.
+Anleitungen; wann sie passen, steht in ihrer Beschreibung (andere Agents lesen die Datei direkt). Eigene: `neues-modul` (neues Modul), `db-migration` (Schema, Migration, Policy), `release-check` (vor Deployment), `ui-feinschliff` (UI-Abnahme), `codex-imagegen` (Bilder). Alle weiteren sind öffentliche Skills (Herkunft: `.claude/skills/SOURCES.md`); Projektregeln gehen vor, bei `gdpr-dsgvo-expert` auch docs/privacy.md. Tests im Repo bleiben Playwright/TypeScript, auch mit `webapp-testing`.
 
 ## Code-Navigation (LSP + CodeGraph)
 
-Für Agenten: Symbole erst über diese Werkzeuge suchen, dann gezielt lesen – statt breitem `grep`/Dateien-Durchblättern.
-
-- **LSP (TypeScript):** Plugin `typescript-lsp@claude-plugins-official` (in `.claude/settings.json` aktiviert). Nutzen für Definition, Referenzen, Typen/Hover und Diagnosen nach Änderungen. Braucht `typescript-language-server` im `PATH`: lokal einmalig `npm i -g typescript-language-server typescript`.
-- **CodeGraph:** lokaler Code-Graph als MCP-Server (`.mcp.json`, `@colbymchenry/codegraph`, Version gepinnt, Telemetrie aus). Werkzeuge `codegraph_explore` u. a. für „wer ruft X auf“, Aufrufketten, Auswirkungen einer Änderung, Routen. CLI-Alternative (z. B. für Subagents): `npx @colbymchenry/codegraph@1.6.7 explore "<Frage>"`, `… callers <Symbol>`. Index liegt in `.codegraph/` (gitignored, hält sich per Datei-Watcher aktuell); erstmalig `npx @colbymchenry/codegraph@1.6.7 init -y`.
-- **Cloud-Sessions:** `.claude/hooks/session-start.sh` installiert den LSP-Server und baut den Index automatisch (nur bei `CLAUDE_CODE_REMOTE=true`).
-- Der Index enthält nur Code aus dem Repo – nie echte Daten indizieren oder `.codegraph/` committen.
+Symbole zuerst per LSP (Definition, Referenzen, Diagnosen) oder CodeGraph (`codegraph_explore`; CLI: `npx @colbymchenry/codegraph@1.6.7 explore "<Frage>"`) suchen, dann gezielt lesen, statt breit zu greppen.
+Cloud-Sessions richtet `.claude/hooks/session-start.sh` ein. Lokal einmalig: `npm i -g typescript-language-server typescript` und `npx @colbymchenry/codegraph@1.6.7 init -y`.
+Nie echte Daten indizieren oder `.codegraph/` committen.
