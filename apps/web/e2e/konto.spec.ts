@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises";
 import { expect, test } from "./fixtures";
-import { signInWithSession } from "./helpers";
+import { openMore, signInWithSession } from "./helpers";
 
 test("Mein Konto: Darstellung wählen, eigene Daten sehen, andere Geräte abmelden", async ({
   newContext,
@@ -15,11 +15,7 @@ test("Mein Konto: Darstellung wählen, eigene Daten sehen, andere Geräte abmeld
   const context = await newContext({ colorScheme: "light" });
   const page = await context.newPage();
   await signInWithSession(context, page, "aworker2@example.test", base);
-  await page
-    .getByRole("navigation", { name: "Hauptnavigation" })
-    .getByRole("button", { name: "Mehr" })
-    .click();
-  await page.getByRole("dialog", { name: "Mehr" }).getByRole("link", { name: "Mein Konto" }).click();
+  await (await openMore(page)).getByRole("link", { name: "Mein Konto" }).click();
   await expect(page).toHaveURL(/\/konto$/);
   await expect(page.getByRole("heading", { name: "Mein Konto" })).toBeVisible();
   await expect(page.getByRole("main")).toContainText("Wanda Werkerin");

@@ -90,7 +90,9 @@ test("App-Rahmen: unter 1024 px nur Bottom-Navigation mit Mehr, darüber Seitenl
   expect((await sidebar.boundingBox())?.width ?? 0).toBeGreaterThan(200);
   expect((await page.locator("main").boundingBox())?.width ?? 0).toBeGreaterThan(600);
 
-  // Benutzerprofil unten: Konto, Gerät und Abmelden.
+  // Benutzerprofil unten: Konto, Gerät und Abmelden. Erst wenn die Seite das Skelett ersetzt hat: Beide
+  // bringen ihren eigenen Rahmen mit, ein vorher geöffnetes Menü schließt sich beim Wechsel.
+  await expect(page.getByRole("searchbox", { name: /Suchen/ })).toBeVisible();
   const profile = sidebar.getByRole("button", { name: "Benutzerprofil: Alex Admin" });
   await expect(profile).toBeInViewport();
   await profile.click();
