@@ -6,10 +6,10 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { CameraCapture } from "@/components/camera-capture";
 import { Button, Notice } from "@/components/ui";
 import { enqueueUpload, outboxDb } from "@/lib/outbox/outbox";
-import { OUTBOX_CHANGED } from "@/lib/outbox/protocol";
+import { OUTBOX_CHANGED, REPORT_UPLOAD_URL } from "@/lib/outbox/protocol";
 import { normalizePhoto, PHOTO_ERROR_TEXT, PhotoError } from "@/lib/photo-normalize";
 import { cn } from "@/lib/utils";
-import { KIND_HINT, KIND_LABEL, MAX_TEXT_LENGTH, REPORT_KINDS, REPORT_UPLOAD_URL } from "../domain";
+import { KIND_HINT, KIND_LABEL, MAX_TEXT_LENGTH, REPORT_KINDS } from "../domain";
 import { KindTile } from "./kind-tile";
 
 const ARRIVED_TEXT = "Danke! Die Meldung ist angekommen.";

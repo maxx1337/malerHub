@@ -1,6 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { expect, test } from "./fixtures";
-import { operatorImportKey, signInWithInvite } from "./helpers";
+import { openMore, operatorImportKey, signInWithInvite } from "./helpers";
 
 const customers = (n: number) =>
   Array.from({ length: n }, (_, i) => ({ externalId: `K${i}`, name: `Testkunde ${i}` }));
@@ -24,7 +24,7 @@ test("Admin: Person sperren und löschen, zurückgehaltenen Import verwerfen, Pr
   await signInWithInvite(context, page, "aadmin@example.test", baseURL ?? "");
   page.on("dialog", (d) => d.accept());
 
-  await page.getByRole("link", { name: "WinWorker-Importe" }).click();
+  await (await openMore(page)).getByRole("link", { name: "WinWorker-Importe" }).click();
   const item = page.getByRole("listitem").filter({ hasText: "Kunden" });
   await expect(item).toContainText("Aktueller Stand: 12 Einträge");
   await expect(item).toContainText("nur 2 Einträgen");
@@ -73,7 +73,7 @@ test("Admin: Person sperren und löschen, zurückgehaltenen Import verwerfen, Pr
   await page.keyboard.press("Escape");
 
   await page.goto("/");
-  await page.getByRole("link", { name: "Protokoll (wer hat was geändert)" }).click();
+  await (await openMore(page)).getByRole("link", { name: "Protokoll" }).click();
   await expect(page.getByText("Person (gelöschte Person) gelöscht").first()).toBeVisible();
   await expect(page.getByText("WinWorker-Import gelöscht").first()).toBeVisible();
 });
