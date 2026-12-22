@@ -6,7 +6,7 @@
 
 **Entscheidung:**
 - **Modul `announcements`** (Route `/aushaenge`, pro Betrieb einschaltbar). Ein Aushang hat Überschrift (max. 120), Text (max. 4000), „oben anheften“ und optional „gilt bis“.
-- **Wer darf was:** Lesen alle im Betrieb; anlegen, ändern, löschen Admin und Büro (`announcements.manage`, RLS `roleIn("admin","office")`). Ändern löst keine neue Benachrichtigung aus.
+- **Wer darf was:** Lesen alle im Betrieb; anlegen, ändern, löschen Admin und Büro (`announcements.manage`, RLS `permitted("announcements.manage")`, freischaltbar, [ADR 0031](0031-konfigurierbare-rechte.md)). Ändern löst keine neue Benachrichtigung aus.
 - **Kein Personenbezug in der Tabelle:** kein Verfasser, **keine Lesebestätigung je Person**. „Neu“ zählt jede Person nur für sich über `inbox_reads` (Eingang `announcements`, ein Zeitpunkt, keine Historie); niemand sieht, wer gelesen hat. Wer schreibt, hat den Aushang damit „gesehen“ (kein Push an sich selbst).
 - **Benachrichtigung:** Job `announcements-tick` (sofort nach dem Anlegen, sonst alle 15 min) schickt allen aktiven Personen, für die der Aushang neu ist, einen Push „Es gibt einen neuen Aushang vom Büro.“ ohne Inhalt (der Text kann Personendaten enthalten), höchstens einmal (`notified_at` vorher bedingt gesetzt).
 - **Zähler am App-Symbol:** zählt neue Aushänge (alle) und neue Meldungen (Admin/Büro) zusammen, eine Funktion `badgeCounts` für App und Push.

@@ -10,7 +10,7 @@ CREATE LOGIN [malerhub_reader]
 USE [<WINWORKER-DB>];
 CREATE USER [malerhub_reader] FOR LOGIN [malerhub_reader];
 
--- Bevorzugt: Leserecht nur auf die benötigten Tabellen (Namen nach dem Termin am 16.12.2026 eintragen).
+-- Bevorzugt: Leserecht nur auf die benötigten Tabellen (welche: src/source/queries.ts).
 -- GRANT SELECT ON [dbo].[<Tabelle>] TO [malerhub_reader];
 -- Übergangsweise (alle Tabellen lesbar):
 -- ALTER ROLE [db_datareader] ADD MEMBER [malerhub_reader];

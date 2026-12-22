@@ -36,7 +36,7 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 
 ## Führerscheinkontrolle
 
-- Fotos (Vorder-/Rückseite) nur für `admin`/`office`, nur über signierte URLs (120 s) mit Anmeldung; jedes Ansehen der Prüfseite steht im Audit-Log (nur IDs). Kein Abruf durch Geschäftsführung.
+- Fotos (Vorder-/Rückseite) nur mit dem Recht `license.review` (Standard `admin`/`office`, freischaltbar, [ADR 0031](adr/0031-konfigurierbare-rechte.md)), nur über signierte URLs (120 s) mit Anmeldung; jedes Ansehen der Prüfseite steht im Audit-Log (nur IDs). Die Geschäftsführung hat diese Rechte nicht, solange sie nicht freigeschaltet werden.
 - **Nach Bestätigung werden die Fotos sofort gelöscht** (Datei und Verweis; Test beweist es). Bei Ablehnung werden sie ebenfalls gelöscht, der Fahrer fotografiert neu. Hängengebliebene Dateien entfernt der Job.
 - Dauerhaft bleiben nur: Prüfdatum, Prüfer, Klassen, Ablaufdatum, Ergebnis (bzw. Ablehnungsgrund bis zur neuen Einreichung).
 - Push-/Mail-Texte ohne Namen. Die Eskalations-Mail nennt nur die Anzahl überfälliger Prüfungen und den Link zur Übersicht.
@@ -47,7 +47,7 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 ## Meldungen
 
 - Gespeichert werden Art, Text, optional Baustelle und ein Foto (Live-Kamera, Kamera-App oder Galerie, immer neu erzeugt ohne EXIF/GPS) mit einem Vorschaubild (480 px, ohne Metadaten, vom Hintergrund-Job erzeugt) sowie die meldende Person. Das Formular bittet, keine Namen von Kunden oder Kollegen einzutragen.
-- Baustelle sieht nur eigene Meldungen; Admin, Büro und Geschäftsführung sehen alle mit Namen der meldenden Person (für Rückfragen). **Keine Auswertung je Person** (keine Zählung, kein Filter nach Person). Wer erledigt hat, steht nur im Audit-Log. Das Ansehen der Liste fremder Meldungen wird protokolliert (nur Anzahl).
+- Baustelle sieht nur eigene Meldungen; Admin, Büro, Geschäftsführung und Personen mit freigeschaltetem Recht `reports.view` sehen alle mit Namen der meldenden Person (für Rückfragen). **Keine Auswertung je Person** (keine Zählung, kein Filter nach Person). Wer erledigt hat, steht nur im Audit-Log. Das Ansehen der Liste fremder Meldungen wird protokolliert (nur Anzahl).
 - Fotos und Vorschaubilder nur über signierte URLs (120 s) mit Anmeldung; Ansehen fremder Meldungsfotos wird protokolliert (nur ID). Listen laden das Vorschaubild, die Detailansicht das Original.
 - Push an Admin/Büro nur mit Anzahl, ohne Inhalt und ohne Namen.
 - Beim Erledigen kann das Büro eine freiwillige Antwort (max. 500 Zeichen) an die meldende Person schreiben; sie sieht sie nur in der App, gelöscht wird sie mit der Meldung (oder beim Wieder öffnen). Die meldende Person bekommt einen Push „Das Büro hat Ihre Meldung erledigt.“ ohne Inhalt, ohne Antworttext und ohne Namen.
@@ -126,10 +126,10 @@ Nach [ADR 0028](adr/0028-aushaenge.md):
 - Seed ist in Produktion gesperrt.
 - Next.js-Telemetrie aus (`NEXT_TELEMETRY_DISABLED=1`).
 
-## Offene Punkte
+## Konto, Auskunft und weitere Regeln
 
 - **Personen löschen** (Team, nur Admin): erst sperren, dann endgültig löschen. Anmeldedaten, Einladungen, Push-Abos und Fahrer-Eintrag gehen mit; das Protokoll behält nur die ID. Nicht möglich, solange Führerscheinkontrollen bestehen (offene: erst als Fahrer entfernen, Fotos werden gelöscht; geprüfte: Aufbewahrungsfrist, die Person bleibt bis dahin gesperrt). Sperren meldet sofort auf allen Geräten ab.
-- **Mein Konto** (`/konto`, jede Person): zeigt Name, E-Mail, Rolle, Betrieb, eigene Anmeldungen und Passkeys (Auskunft im Alltag, Art. 15 DSGVO; vollständige Auskunft weiter über den Betrieb). Anmeldungen ohne Zeiten, IP oder Gerät: die App darf Zeitstempel von Sitzungen nicht lesen (keine Login-Auswertung). „Auf allen anderen Geräten abmelden“ löscht nur eigene Sitzungen und wird ohne Inhalte protokolliert. „Meine Daten herunterladen“ (`/konto/daten`) gibt alle eigenen Daten als JSON aus (Art. 15 Abs. 3, Art. 20): Konto, Anzahl Anmeldungen und Push-Geräte, Passkeys, eigene Führerscheinkontrollen (ohne Fotos, nur Anzahl), eigene Meldungen samt Antwort. Nie Daten anderer Personen außer dem Namen der prüfenden Person; Download wird protokolliert (`export`/`user`, ohne Inhalte), Dateiname ohne Namen.
+- **Mein Konto** (`/konto`, jede Person): zeigt Name, E-Mail, Rolle, Betrieb, eigene Anmeldungen und Passkeys (Auskunft im Alltag, Art. 15 DSGVO; vollständige Auskunft weiter über den Betrieb). Anmeldungen ohne Zeiten, IP oder Gerät: die App darf Zeitstempel von Sitzungen nicht lesen (keine Login-Auswertung). „Auf allen anderen Geräten abmelden“ löscht nur eigene Sitzungen und wird ohne Inhalte protokolliert. „Meine Daten herunterladen“ (`/konto/daten`) gibt alle eigenen Daten als JSON aus (Art. 15 Abs. 3, Art. 20): Konto, Anzahl Anmeldungen und Push-Geräte, Passkeys, eigene Führerscheinkontrollen (ohne Fotos, nur Anzahl), eigene Meldungen samt Antwort. Noch nicht enthalten: eigene Erinnerungen (`reminders`) und Zeitpunkte „zuletzt angesehen“ (`inbox_reads`). Nie Daten anderer Personen außer dem Namen der prüfenden Person; Download wird protokolliert (`export`/`user`, ohne Inhalte), Dateiname ohne Namen.
 - **Protokoll** (`/verwaltung/protokoll`): nur Admin, zeigt wer wann welchen Bereich angesehen/geändert hat, ohne Inhalte und ohne Auswertung oder Filter pro Person. Das Ansehen selbst wird protokolliert.
 - Löschkonzept je Modul. Backups halten gelöschte Daten noch bis ca. 35 Tage; Lösch-Jobs müssen nach einem Restore erneut laufen ([backup.md](backup.md)).
 - Verzeichnis von Verarbeitungstätigkeiten, AV-Verträge (Hetzner, SMTP-Anbieter mit EU-Verarbeitung) – organisatorisch, außerhalb des Repos.

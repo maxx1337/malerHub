@@ -78,7 +78,7 @@ Diese Abläufe prüft die CI bei jedem Pull Request auf simuliertem Android (Chr
 3. App schließen. Von einem anderen Gerät als `aworker1` eine Meldung abschicken.
 4. Auf die Benachrichtigung tippen.
 
-**Erwartet:** Abfrage erst nach dem Tipp, nie von selbst. Testnachricht und „Es gibt 1 neue Meldung …“ kommen auch bei geschlossener App, ohne Namen und ohne Inhalt der Meldung. Der Tipp öffnet die App auf der passenden Seite.
+**Erwartet:** Abfrage erst nach dem Tipp, nie von selbst. Testnachricht und „Es gibt eine neue Meldung von der Baustelle.“ kommen auch bei geschlossener App, ohne Namen und ohne Inhalt der Meldung. Der Tipp öffnet die App auf der passenden Seite.
 
 | Datum | Gerät | Android / Chrome | Ergebnis | Bemerkung |
 |---|---|---|---|---|
@@ -108,7 +108,7 @@ Diese Abläufe prüft die CI bei jedem Pull Request auf simuliertem Android (Chr
 4. Auf die Benachrichtigung tippen.
 5. Zum Vergleich: dieselbe Seite in Safari (nicht Home-Bildschirm) öffnen.
 
-**Erwartet:** Wie G4. In Safari ohne Home-Bildschirm erscheint der Hinweis „nur als App vom Home-Bildschirm“ statt des Knopfs.
+**Erwartet:** Wie G4. In Safari ohne Home-Bildschirm erscheint der Hinweis „Auf dem iPhone gehen Benachrichtigungen nur, wenn MalerHub auf dem Home-Bildschirm liegt: …“ statt des Knopfs.
 
 | Datum | Gerät | iOS | Ergebnis | Bemerkung |
 |---|---|---|---|---|
@@ -165,7 +165,7 @@ Diese Abläufe prüft die CI bei jedem Pull Request auf simuliertem Android (Chr
 4. Erneut „Abmelden“ → „Trotzdem abmelden“.
 5. Flugmodus aus, wieder als `aworker1` anmelden, etwa 1 Minute warten.
 
-**Erwartet:** Warnung „1 Foto ist noch nicht hochgeladen“. Nach „Trotzdem abmelden“ kommt die Meldung nie im Büro an und es wartet nichts mehr auf dem Handy. War Push eingeschaltet, ist es nach der neuen Anmeldung unter „Dieses Handy“ aus.
+**Erwartet:** Warnung „Auf diesem Handy ist noch 1 Foto oder Meldung nicht hochgeladen, …“. Nach „Trotzdem abmelden“ kommt die Meldung nie im Büro an und es wartet nichts mehr auf dem Handy. War Push eingeschaltet, ist es nach der neuen Anmeldung unter „Dieses Handy“ aus.
 
 | Datum | Gerät | OS / Browser | Ergebnis | Bemerkung |
 |---|---|---|---|---|

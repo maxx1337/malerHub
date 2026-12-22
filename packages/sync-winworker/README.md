@@ -18,7 +18,7 @@ der App. Nur ausgehende Verbindungen, keine offenen Ports im Büro. Entscheidung
    `Authorization: Bearer <API-Key>`, `Idempotency-Key: <runId>:<entität>:<block>`.
    Wiederholung bei Netzwerkfehlern, 408/425/429/5xx (mit `Retry-After`), kein Folgen von Umleitungen.
 4. **Schutz vor Massendeaktivierung:** Eine Entität wird nicht gesendet, wenn 0 Zeilen gelesen wurden
-   oder mehr als 10 % ungültig sind.
+   oder mehr als 10 % ungültig sind (Einteilung, Ansprechpartner, Leistungen und Material je Baustelle dürfen leer sein).
 
 ## Niemals schreiben – vier Schichten
 

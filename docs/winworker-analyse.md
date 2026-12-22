@@ -31,6 +31,7 @@ Skripte (alle im lokalen SQL-Server-Container getestet, siehe unten):
 
 | Skript | Zweck | Ausführen als |
 |---|---|---|
+| [`readonly-login.sql`](../packages/sync-winworker/sql/readonly-login.sql) | Login anlegen (Vorlage, Name `malerhub_reader`; die Testkopie nutzt `malerHub-sync`) | Admin |
 | [`readonly-alle-dbs.sql`](../packages/sync-winworker/sql/readonly-alle-dbs.sql) | Benutzer + Leserechte + DENY Schreiben in allen DBs eines Mandanten | Admin |
 | [`readonly-geheimnisse-sperren.sql`](../packages/sync-winworker/sql/readonly-geheimnisse-sperren.sql) | Lesen von Geheimnis-Spalten verbieten | Admin |
 | [`schema-inventar.sql`](../packages/sync-winworker/sql/schema-inventar.sql) | Tabellen, Spalten, Schlüssel, Zeilenzahlen (nur Metadaten) | `malerHub-sync` |
@@ -260,7 +261,6 @@ DBs) reicht, eine zusätzliche Freigabe ist nicht nötig; `Positionen` und `Pers
 |---|---|---|
 | Zeiterfassung | `Mitschreibung.Stundenmitschreibung` (87), `StundenmitschreibungUnverarbeitet` (48) | enthält Start-/End-Geokoordinaten |
 | Material auf Baustelle | `Mitschreibung.Materialmitschreibung` | |
-| Personaleinteilung | `Projekte.RessourcenEinteilung` (Plantafel, gepflegt) | `MitarbeiterEinteilung` ist ungenutzt, Abschnitt 4a |
 | Geräte/Fahrzeuge | `Ressourcen.Ressourcen`, `Fahrzeuge`, `Ressourcen_Reservierungen` | |
 | Termine | `Adressen.Termine`, `Termine_Mitarbeiter`, `Ressourcen.Termine` | |
 | Pläne/Fotos | `Projekte.Plaene`, `Plaene_Markierungen_Medien` | Dateien in AWS S3 (`sAwsKeyName`) |
@@ -298,7 +298,7 @@ Spalten, Analyse mit einem eigenen, befristeten Login.
 ## 7. Folgen für den Sync-Dienst
 
 - **Erledigt (2026-12-16):** Der Dienst verbindet sich mit einer DB (`WINWORKER_SQL_DATABASE`, z. B.
-  `WinWorker_Projekte_Standard`) und liest die vier Entitäten über dreiteilige Namen aus Adressen, Projekte,
+  `WinWorker_Projekte_Standard`) und liest alle Entitäten über dreiteilige Namen aus Adressen, Projekte,
   Personal, Positionen (seit 2026-12-17, für die Material-Eingrenzung) und Stammdaten. Joins nur über `int`-Schlüssel (keine Text-Vergleiche, daher kein `COLLATE` nötig).
 - **Erledigt:** Der WinWorker-Mandant kommt aus `WINWORKER_SQL_DATABASE` (Muster `WinWorker_<Modul>_<Mandant>`,
   sonst startet der Dienst nicht), keine neue Env-Variable.
@@ -383,7 +383,8 @@ Ziel: gegen echte Strukturen und Mengen entwickeln, ohne echte Personendaten. Ab
   Personendaten in alle 194 Tabellen. Vorher Marker in 636 Spalten, nachher in keiner Textspalte aller DBs.
   Schutzabbrüche, Trockenlauf (ändert nichts), Wiederholung, eindeutige Indizes und NOT-NULL-Spalten geprüft.
 - **Danach:** Kopie nicht weitergeben, kein Backup der anonymisierten DB verteilen (gelöschte Inhalte können in
-  Datendateien/Log liegen bleiben). Zugriff für MalerHub-Entwicklung nur per SQL mit Lese-Login.
+  Datendateien/Log liegen bleiben). Zugriff für MalerHub-Entwicklung (auch durch Claude) nur per SQL mit Lese-Login, nie als `sa`. Passwort auf dem
+  Testrechner: `%USERPROFILE%\malerhub-winworker-test\sync-passwort.txt`.
 - Bei neuen WinWorker-Versionen: DDL neu exportieren und Regelliste prüfen (neue Spalten sind sonst nicht abgedeckt).
   Abgleich 2026-12-17: Die Regeln aus dem DDL-Export und aus dem Server-Schema sind identisch (669 Spalten), es
   fehlt keine Personenspalte. **Offen:** Die Regelliste wird noch aus dem DDL-Export erzeugt (`build-anonymize.mjs`).

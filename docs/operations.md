@@ -24,7 +24,7 @@ Angelegt von `infra/postgres/bin/mh-db-roles` (beim ersten Start und bei jedem D
 |---|---|---|
 | `postgres` | Superuser | nur Notfall/pgBackRest (lokaler Socket im Container) |
 | `app_owner` | `LOGIN`, `BYPASSRLS`, besitzt die Datenbank, kein Superuser | Migrationen, `pg_dump` |
-| `app_user` | `NOLOGIN`, Träger aller Policies | – |
+| `app_user` | `NOLOGIN`, Träger der Policies der App | – |
 | `auth_service`, `import_service`, `job_service`, `job_queue`, `operator_service` | `NOLOGIN`, Anmeldeschicht ([ADR 0014](adr/0014-anmeldung.md)), Import-API ([ADR 0016](adr/0016-import-api.md)), Hintergrund-Jobs und pg-boss ([ADR 0019](adr/0019-hintergrund-jobs.md)) bzw. Betreiber-Oberfläche ([ADR 0021](adr/0021-betreiber-oberflaeche.md)); vorab angelegt, weil `app_owner` kein `CREATEROLE` hat (Liste `APP_ROLES` im Skript) | – |
 | `app_login` | `LOGIN`, Mitglied aller `APP_ROLES` **ohne INHERIT** (Rechte nur nach `SET ROLE` durch `withTenant`/`withAuthService`), `statement_timeout` 30 s | App (`DATABASE_URL`) |
 
