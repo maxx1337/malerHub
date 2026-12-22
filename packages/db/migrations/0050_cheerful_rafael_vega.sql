@@ -1,0 +1,1 @@
+CREATE POLICY "import_runs_select_operator" ON "import_runs" AS PERMISSIVE FOR SELECT TO "operator_service" USING ("import_runs"."tenant_id" = app_current_tenant_id());
