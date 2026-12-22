@@ -1,8 +1,9 @@
 "use client";
 import { Drawer } from "@base-ui/react/drawer";
 import { Menu } from "@base-ui/react/menu";
-import { Ellipsis } from "lucide-react";
-import { useSyncExternalStore } from "react";
+import { Tooltip } from "@base-ui/react/tooltip";
+import { Ellipsis, LoaderCircle } from "lucide-react";
+import { Fragment, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 
 export type ActionMenuItem = {
@@ -11,6 +12,8 @@ export type ActionMenuItem = {
   /** `danger` für Löschen und Sperren. */
   tone?: "default" | "danger";
   disabled?: boolean;
+  /** Trennlinie davor, z. B. vor einer Aktion mit schweren Folgen. */
+  separated?: boolean;
 };
 
 const TABLET = "(min-width: 768px)";
@@ -31,6 +34,8 @@ export function useIsTablet(): boolean {
 
 const trigger =
   "inline-flex min-h-12 items-center gap-2 rounded-xl border-2 border-line-strong bg-surface px-4 text-lg font-semibold hover:bg-surface-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent";
+const iconTrigger =
+  "inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-fg hover:border-line-strong hover:bg-surface-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent";
 const itemClass = (tone: ActionMenuItem["tone"]) =>
   cn(
     "flex min-h-12 w-full cursor-pointer items-center rounded-lg px-3 text-left text-lg font-semibold outline-none data-disabled:opacity-60 data-highlighted:bg-surface-2 focus-visible:bg-surface-2",
@@ -46,36 +51,69 @@ export function ActionMenu({
   label,
   title,
   items,
+  iconOnly = false,
+  busy = false,
 }: {
-  /** Beschriftung des Knopfes, z. B. „Aktionen“. */
+  /** Beschriftung des Knopfes, z. B. „Aktionen“ (bei `iconOnly` als Tooltip). */
   label: string;
   /** Überschrift des Sheets und Name für Screenreader, z. B. „Aktionen für Alex Muster“. */
   title: string;
   items: ActionMenuItem[];
+  /** Nur drei Punkte (44 px) für dichte Listen; der Name kommt aus `title`. */
+  iconOnly?: boolean;
+  /** Eine Aktion aus dem Menü läuft: der Knopf zeigt es an. */
+  busy?: boolean;
 }) {
   const tablet = useIsTablet();
+  const Icon = busy ? LoaderCircle : Ellipsis;
+  const content = (
+    <>
+      <Icon
+        aria-hidden="true"
+        className={cn(iconOnly ? "size-6" : "size-5", busy && "animate-spin motion-reduce:animate-none")}
+      />
+      {!iconOnly && label}
+    </>
+  );
+  const triggerProps = {
+    className: iconOnly ? iconTrigger : trigger,
+    "aria-label": title,
+    "aria-busy": busy || undefined,
+  };
   if (tablet) {
     return (
       <Menu.Root>
-        <Menu.Trigger className={trigger} aria-label={title}>
-          <Ellipsis aria-hidden="true" className="size-5" />
-          {label}
-        </Menu.Trigger>
+        {iconOnly ? (
+          <Tooltip.Root>
+            <Tooltip.Trigger render={<Menu.Trigger {...triggerProps} />}>{content}</Tooltip.Trigger>
+            <Tooltip.Portal>
+              <Tooltip.Positioner sideOffset={6} className="z-40">
+                <Tooltip.Popup className="rounded-lg bg-fg px-3 py-1.5 text-base text-bg shadow-float">
+                  {label}
+                </Tooltip.Popup>
+              </Tooltip.Positioner>
+            </Tooltip.Portal>
+          </Tooltip.Root>
+        ) : (
+          <Menu.Trigger {...triggerProps}>{content}</Menu.Trigger>
+        )}
         <Menu.Portal>
-          <Menu.Positioner sideOffset={8} align="start" className="z-40">
+          <Menu.Positioner sideOffset={8} align={iconOnly ? "end" : "start"} className="z-40">
             <Menu.Popup
               aria-label={title}
-              className="min-w-64 rounded-xl border border-line bg-surface p-2 shadow-float outline-none"
+              className="max-w-[calc(100vw-2rem)] min-w-64 rounded-xl border border-line bg-surface p-2 shadow-float outline-none"
             >
               {items.map((item) => (
-                <Menu.Item
-                  key={item.label}
-                  disabled={item.disabled}
-                  onClick={item.onSelect}
-                  className={itemClass(item.tone)}
-                >
-                  {item.label}
-                </Menu.Item>
+                <Fragment key={item.label}>
+                  {item.separated && <Menu.Separator className="my-2 border-t border-line" />}
+                  <Menu.Item
+                    disabled={item.disabled}
+                    onClick={item.onSelect}
+                    className={itemClass(item.tone)}
+                  >
+                    {item.label}
+                  </Menu.Item>
+                </Fragment>
               ))}
             </Menu.Popup>
           </Menu.Positioner>
@@ -85,10 +123,7 @@ export function ActionMenu({
   }
   return (
     <Drawer.Root>
-      <Drawer.Trigger className={trigger} aria-label={title}>
-        <Ellipsis aria-hidden="true" className="size-5" />
-        {label}
-      </Drawer.Trigger>
+      <Drawer.Trigger {...triggerProps}>{content}</Drawer.Trigger>
       <Drawer.Portal>
         <Drawer.Backdrop className="fixed inset-0 z-30 min-h-dvh bg-black opacity-[calc(0.4*(1-var(--drawer-swipe-progress)))] transition-opacity duration-[240ms] data-ending-style:opacity-0 data-starting-style:opacity-0 data-swiping:duration-0 motion-reduce:transition-none" />
         <Drawer.Viewport className="fixed inset-0 z-30 flex items-end justify-center">
@@ -97,7 +132,7 @@ export function ActionMenu({
             <Drawer.Title className="px-2 pb-2 text-xl font-bold">{title}</Drawer.Title>
             <ul className="flex flex-col gap-1">
               {items.map((item) => (
-                <li key={item.label}>
+                <li key={item.label} className={cn(item.separated && "mt-2 border-t border-line pt-2")}>
                   <Drawer.Close
                     disabled={item.disabled}
                     onClick={item.onSelect}

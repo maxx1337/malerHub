@@ -98,17 +98,21 @@ export function PageSkeleton({
   wide = false,
   shell = true,
   shape,
+  children,
 }: {
   title: string;
   back?: { href: string; label: string };
-  wide?: boolean;
+  wide?: boolean | "full";
   shell?: boolean;
-  shape: SkeletonShape;
+  shape?: SkeletonShape;
+  /** Eigene Platzhalter statt `shape`, wenn die Seite eine besondere Form hat (z. B. Team). */
+  children?: React.ReactNode;
 }) {
   return (
     <Page title={title} back={back} wide={wide} shell={shell}>
       <div role="status" aria-live="polite" className="flex flex-col gap-4">
         <span className="sr-only">Wird geladen …</span>
+        {children}
         {shape === "list" && <Cards count={4} />}
         {shape === "table" && (
           <>

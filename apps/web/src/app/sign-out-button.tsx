@@ -1,5 +1,6 @@
 "use client";
 import { authClient } from "@malerhub/auth/client";
+import { LogOut } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { Button, Notice } from "@/components/ui";
@@ -59,6 +60,7 @@ export function SignOutButton() {
   }
   return (
     <Button variant="secondary" onClick={() => signOut(false)}>
+      <LogOut aria-hidden="true" className="size-5" />
       Abmelden
     </Button>
   );

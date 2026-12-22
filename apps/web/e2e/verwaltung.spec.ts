@@ -35,30 +35,30 @@ test("Admin: Person sperren und löschen, zurückgehaltenen Import verwerfen, Pr
   await page.goto("/team");
   const name = `Testperson ${randomUUID().slice(0, 8)}`;
   await page.getByLabel("Name").fill(name);
-  await page.getByRole("button", { name: "Hinzufügen" }).click();
+  await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
   const person = page.getByRole("listitem").filter({ hasText: name });
-  await person.getByRole("button", { name: `Aktionen für ${name}` }).click();
+  await person.getByRole("button", { name: `Weitere Aktionen für ${name}` }).click();
   await page
-    .getByRole("dialog", { name: `Aktionen für ${name}` })
+    .getByRole("dialog", { name: `Weitere Aktionen für ${name}` })
     .getByRole("button", { name: "Rolle ändern" })
     .click();
   const roleDialog = page.getByRole("dialog", { name: `Rolle von ${name}` });
   await roleDialog.getByLabel("Rolle").selectOption({ label: "Büro" });
   await roleDialog.getByRole("button", { name: "Rolle speichern" }).click();
   await expect(person).toContainText("Büro");
-  await person.getByRole("button", { name: `Aktionen für ${name}` }).click();
+  await person.getByRole("button", { name: `Weitere Aktionen für ${name}` }).click();
   await page
-    .getByRole("dialog", { name: `Aktionen für ${name}` })
+    .getByRole("dialog", { name: `Weitere Aktionen für ${name}` })
     .getByRole("button", { name: "Sperren" })
     .click();
   await page
     .getByRole("dialog", { name: `${name} sperren?` })
     .getByRole("button", { name: "Sperren" })
     .click();
-  await expect(person).toContainText("gesperrt");
-  await person.getByRole("button", { name: `Aktionen für ${name}` }).click();
+  await expect(person).toContainText("Gesperrt");
+  await person.getByRole("button", { name: `Weitere Aktionen für ${name}` }).click();
   await page
-    .getByRole("dialog", { name: `Aktionen für ${name}` })
+    .getByRole("dialog", { name: `Weitere Aktionen für ${name}` })
     .getByRole("button", { name: "Endgültig löschen" })
     .click();
   await page
@@ -66,13 +66,11 @@ test("Admin: Person sperren und löschen, zurückgehaltenen Import verwerfen, Pr
     .getByRole("button", { name: "Endgültig löschen" })
     .click();
   await expect(page.getByRole("listitem").filter({ hasText: name })).toHaveCount(0);
-  // Eigener Eintrag: keine Verwaltung (nicht sich selbst sperren).
-  await expect(
-    page
-      .getByRole("listitem")
-      .filter({ hasText: "Alex Admin" })
-      .getByRole("button", { name: /^Aktionen für / }),
-  ).toHaveCount(0);
+  // Eigener Eintrag: nur der eigene Zugang, keine Verwaltung (nicht sich selbst sperren).
+  await page.getByRole("button", { name: "Weitere Aktionen für Alex Admin" }).click();
+  const own = page.getByRole("dialog", { name: "Weitere Aktionen für Alex Admin" });
+  await expect(own.getByRole("listitem")).toHaveText(["Zugang zurücksetzen (Handy verloren)"]);
+  await page.keyboard.press("Escape");
 
   await page.goto("/");
   await page.getByRole("link", { name: "Protokoll (wer hat was geändert)" }).click();

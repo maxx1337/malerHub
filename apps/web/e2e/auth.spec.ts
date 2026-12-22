@@ -26,7 +26,7 @@ test("Büro: Einladung → Passkey → Team → Mitarbeiter einladen → ab- und
 
   await page.getByRole("link", { name: "Team und Einladungen" }).click();
   const worker = page.getByRole("listitem").filter({ hasText: "Willi Werker" });
-  await expect(worker).toContainText("noch kein Zugang");
+  await expect(worker).toContainText("Noch kein Zugang");
   // Büro darf keine Admins einladen: keine Schaltfläche beim Admin.
   await expect(page.getByRole("listitem").filter({ hasText: "Alex Admin" }).getByRole("button")).toHaveCount(
     0,

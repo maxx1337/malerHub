@@ -115,21 +115,39 @@ export async function listTeam(
   });
 }
 
+export type CreateUserResult = { ok: true } | { ok: false; message: string; field?: "roleKey" | "email" };
+
+/** Eindeutigkeit verletzt (Postgres 23505)? Drizzle verpackt den Datenbankfehler in `cause`. */
+function isUniqueViolation(error: unknown): boolean {
+  for (let e = error; e instanceof Error; e = e.cause) {
+    if ("code" in e && e.code === "23505") return true;
+  }
+  return false;
+}
+
 /** Person anlegen (Admin/Büro; Büro nie mit Admin-Rolle). Eingaben sind bereits geprüft. */
 export async function createUser(
   db: AppDatabase,
   ctx: TenantContext,
   input: { displayName: string; roleKey: RoleKey; email: string | null },
-): Promise<Result> {
+): Promise<CreateUserResult> {
   authorize(ctx, "users.create");
-  if (!assignableRoles(ctx).includes(input.roleKey)) return fail("Diese Rolle dürfen Sie nicht vergeben.");
-  await db.withTenant(ctx, async (tx) => {
-    const [row] = await tx
-      .insert(users)
-      .values({ tenantId: ctx.tenantId, ...input })
-      .returning({ id: users.id });
-    await writeAudit(tx, { action: "create", entityType: "user", entityId: row?.id });
-  });
+  if (!assignableRoles(ctx).includes(input.roleKey)) {
+    return { ok: false, message: "Diese Rolle dürfen Sie nicht vergeben.", field: "roleKey" };
+  }
+  try {
+    await db.withTenant(ctx, async (tx) => {
+      const [row] = await tx
+        .insert(users)
+        .values({ tenantId: ctx.tenantId, ...input })
+        .returning({ id: users.id });
+      await writeAudit(tx, { action: "create", entityType: "user", entityId: row?.id });
+    });
+  } catch (error) {
+    // Einzige Eindeutigkeit, die eine Eingabe verletzen kann: E-Mail je Betrieb.
+    if (!isUniqueViolation(error)) throw error;
+    return { ok: false, message: "Diese E-Mail-Adresse ist schon vergeben.", field: "email" };
+  }
   return OK;
 }
 

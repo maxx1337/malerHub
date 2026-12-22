@@ -247,11 +247,25 @@ describe("Person anlegen", () => {
     expect(entry).toMatchObject({ entityType: "user", details: {} });
   });
 
+  it("doppelte E-Mail (auch in anderer Schreibweise): Meldung am Feld, niemand angelegt", async () => {
+    const email = `doppelt-${randomUUID()}@example.test`;
+    const input = { displayName: "Erste Person", roleKey: "worker" as const, email };
+    expect(await createUser(t.app, office, input)).toEqual({ ok: true });
+    const again = { ...input, displayName: "Zweite Person", email: email.toUpperCase() };
+    expect(await createUser(t.app, office, again)).toEqual({
+      ok: false,
+      message: "Diese E-Mail-Adresse ist schon vergeben.",
+      field: "email",
+    });
+    expect(await t.owner.select().from(users).where(eq(users.displayName, "Zweite Person"))).toEqual([]);
+  });
+
   it("Büro vergibt keine Admin-Rolle; Geschäftsführung und Baustelle legen niemanden an", async () => {
     const input = { displayName: "Neue Admin", roleKey: "admin" as const, email: null };
     expect(await createUser(t.app, office, input)).toEqual({
       ok: false,
       message: "Diese Rolle dürfen Sie nicht vergeben.",
+      field: "roleKey",
     });
     expect(await t.owner.select().from(users).where(eq(users.displayName, "Neue Admin"))).toEqual([]);
     for (const key of ["aManagement", "aWorker1"] as const) {

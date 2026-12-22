@@ -1,7 +1,7 @@
 import { expect, test } from "./fixtures";
 import { signInWithSession } from "./helpers";
 
-test("App-Rahmen: Handy Bottom-Navigation mit Mehr, Tablet Rail, Rechner Seitenleiste", async ({
+test("App-Rahmen: Handy Bottom-Navigation mit Mehr, Tablet obere Leiste mit Menü, Rechner Seitenleiste", async ({
   page,
   context,
   baseURL,
@@ -27,15 +27,32 @@ test("App-Rahmen: Handy Bottom-Navigation mit Mehr, Tablet Rail, Rechner Seitenl
   await expect(page).toHaveURL(/\/verwaltung\/protokoll$/);
   await expect(sheet).toBeHidden();
 
-  // Tablet: Rail statt Bottom-Navigation.
+  // Obere Leiste am Handy: Menü mit allen Bereichen, aktive Seite markiert; Escape gibt den Fokus zurück.
+  // Erst nach dem Laden: das Skelett hat einen eigenen Rahmen, der Wechsel zur Seite schließt das Menü.
+  await expect(page.getByText("Wird geladen …")).toHaveCount(0);
+  const topbar = page.getByRole("banner");
+  await expect(topbar).toContainText("Alex Admin");
+  await topbar.getByRole("button", { name: "Menü öffnen" }).click();
+  const menu = page.getByRole("dialog", { name: "MalerHub" });
+  await expect(menu.getByRole("link", { name: "Protokoll" })).toHaveAttribute("aria-current", "page");
+  await expect(menu.getByRole("button", { name: "Abmelden" })).toBeInViewport();
+  await page.keyboard.press("Escape");
+  await expect(menu).toBeHidden();
+  await expect(topbar.getByRole("button", { name: "Menü öffnen" })).toBeFocused();
+
+  // Tablet: nur die obere Leiste, sie bleibt beim Scrollen stehen; Auswahl schließt das Menü und navigiert.
   await page.setViewportSize({ width: 820, height: 1180 });
   await expect(bottom).toBeHidden();
-  await expect(sidebar).toBeVisible();
-  const railWidth = (await sidebar.boundingBox())?.width ?? 0;
-  expect(railWidth).toBeLessThan(120);
+  await expect(sidebar).toBeHidden();
+  await topbar.getByRole("button", { name: "Menü öffnen" }).click();
+  await menu.getByRole("link", { name: "Team" }).click();
+  await expect(page).toHaveURL(/\/team$/);
+  await expect(menu).toBeHidden();
 
   // Rechner: Seitenleiste mit Text, Inhalt breiter.
   await page.setViewportSize({ width: 1280, height: 800 });
+  await expect(topbar).toBeHidden();
+  await expect(sidebar.getByRole("button", { name: "Abmelden" })).toBeInViewport();
   await sidebar.getByRole("link", { name: "Baustellen" }).click();
   await expect(page).toHaveURL(/\/baustellen$/);
   await expect(sidebar.getByRole("link", { name: "Baustellen" })).toHaveAttribute("aria-current", "page");
