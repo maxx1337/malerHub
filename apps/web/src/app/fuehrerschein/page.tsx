@@ -9,8 +9,16 @@ import { LinkButton, Notice } from "@/components/ui";
 import { readSort, sortLink } from "@/lib/table-sort";
 import { cn } from "@/lib/utils";
 import { MyCheck } from "@/modules/license-check/components/my-check";
-import { formatDay, MODULE_ID, STATE_LABEL } from "@/modules/license-check/domain";
-import { isOverviewFilter, OVERVIEW_SORTS, viewOverview } from "@/modules/license-check/overview-view";
+import { OwnSummary, Reasons } from "@/modules/license-check/components/own-summary";
+import { StateChip } from "@/modules/license-check/components/state-chip";
+import { formatDay, MODULE_ID, today } from "@/modules/license-check/domain";
+import {
+  attentionReasons,
+  isOverviewFilter,
+  OVERVIEW_SORTS,
+  stateReason,
+  viewOverview,
+} from "@/modules/license-check/overview-view";
 import { myCheck, type OverviewRow, overview } from "@/modules/license-check/service";
 import { db } from "@/server/db";
 import { requireModule } from "@/server/modules";
@@ -28,7 +36,8 @@ type SearchParams = Promise<{
 
 /**
  * Führerscheinkontrolle. Baustelle: eigene Kontrolle (fotografieren). Büro und Geschäftsführung:
- * direkt die Liste aller Fahrer, darüber die eigene Kontrolle, falls gerade etwas zu tun ist.
+ * oben der eigene Stand (ohne Scrollen sichtbar), darunter die Liste aller Fahrer mit dem konkreten
+ * Grund am Namen; fotografiert wird unter der Liste.
  */
 export default async function LicenseCheckPage({ searchParams }: { searchParams: SearchParams }) {
   const { ctx } = await requireUser();
@@ -59,28 +68,21 @@ export default async function LicenseCheckPage({ searchParams }: { searchParams:
     );
   }
 
-  // Aufgabe des Büros ist die Liste; die eigene Kontrolle steht darunter, oben nur ein Hinweis.
-  const ownTodo = mine?.check && mine.check.state !== "submitted";
+  // Eigener Stand oben als kurze Karte; die Kamera braucht Platz und steht unter der Liste.
+  const ownTodo = mine?.check != null && mine.check.state !== "submitted";
   return (
     <Page title="Führerscheinkontrolle" back={{ href: "/", label: "Start" }} wide>
       <LiveRefresh topics={["license-check"]} />
-      {ownTodo && (
-        <Notice tone="warning">
-          Auch Ihr eigener Führerschein muss kontrolliert werden.{" "}
-          <a href="#mein-fuehrerschein" className="flex min-h-12 w-fit items-center font-semibold underline">
-            Jetzt fotografieren
-          </a>
-        </Notice>
-      )}
+      {mine && <OwnSummary mine={mine} targetId="mein-fuehrerschein" />}
       <DriverOverview ctx={ctx} params={await searchParams} />
-      {own && (
+      {ownTodo && (
         <section
           className="flex scroll-mt-6 flex-col gap-3"
           id="mein-fuehrerschein"
           aria-labelledby="mein-titel"
         >
           <h2 id="mein-titel" className="text-2xl font-bold">
-            Mein Führerschein
+            Mein Führerschein fotografieren
           </h2>
           {own}
         </section>
@@ -88,18 +90,6 @@ export default async function LicenseCheckPage({ searchParams }: { searchParams:
     </Page>
   );
 }
-
-const TONE: Record<OverviewRow["state"], string> = {
-  open: "bg-surface-2 text-fg",
-  rejected: "bg-warning-subtle text-fg",
-  submitted: "bg-accent-subtle text-fg",
-  approved: "bg-success-subtle text-success",
-  overdue: "bg-danger-subtle text-danger",
-  none: "bg-surface-2 text-fg",
-};
-
-const stateText = (row: OverviewRow) =>
-  row.state === "none" ? "Noch keine Kontrolle" : STATE_LABEL[row.state];
 
 async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awaited<SearchParams> }) {
   const { rows: allRows } = await overview(db(), ctx);
@@ -109,6 +99,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
   const sorting = readSort(params, OVERVIEW_SORTS, { sort: "name", descending: false });
   const rows = viewOverview(allRows, { filter, ...sorting });
   const needing = viewOverview(allRows, { filter: "handeln" }).length;
+  const day = today();
   const reviewable = (row: OverviewRow) =>
     mayReview && row.state === "submitted" && row.openCheckId !== null && row.userId !== ctx.userId;
 
@@ -146,7 +137,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
       </div>
       {params.geprueft && <Notice tone="success">Geprüft. Die Fotos wurden gelöscht.</Notice>}
       {params.abgelehnt && (
-        <Notice tone="success">Abgelehnt. Die Person wird gebeten, neu zu fotografieren.</Notice>
+        <Notice tone="success">Neue Fotos angefordert. Die Person bekommt Bescheid.</Notice>
       )}
       {allRows.length === 0 ? (
         <p className="text-lg">
@@ -179,17 +170,23 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
           </nav>
           <ul className="flex flex-col gap-3 xl:hidden" aria-label="Fahrer">
             {rows.map((row) => (
-              <li key={row.userId} className="flex flex-col gap-2 rounded-xl border-2 border-line p-4">
+              <li key={row.userId} className="flex flex-col gap-3 rounded-xl border-2 border-line p-4">
                 {/* Passt beides nicht in eine Zeile, rutscht der Stand darunter statt den Namen zu brechen. */}
-                <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-                  <span className="text-lg font-semibold">
-                    {row.displayName}
-                    {!row.active && " (gesperrt)"}
-                  </span>
-                  <span className={cn("rounded-full px-3 py-1 text-base font-semibold", TONE[row.state])}>
-                    {stateText(row)}
-                  </span>
+                <div className="flex flex-col gap-1">
+                  <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                    <span className="text-lg font-semibold">
+                      {row.displayName}
+                      {!row.active && " (gesperrt)"}
+                    </span>
+                    <StateChip state={row.state} className="text-base" />
+                  </div>
+                  {/* Der konkrete Grund steht direkt beim Namen, nicht erst unten in der Karte. */}
+                  {stateReason(row) && <p className="text-base">{stateReason(row)}</p>}
+                  <Reasons reasons={attentionReasons(row, day)} />
                 </div>
+                {reviewable(row) && (
+                  <LinkButton href={`/fuehrerschein/pruefen/${row.openCheckId}`}>Fotos prüfen</LinkButton>
+                )}
                 <dl className="grid grid-cols-[auto_1fr] gap-x-3 text-base text-fg">
                   <dt>Nötige Klassen</dt>
                   <dd>{row.requiredClasses.join(", ")}</dd>
@@ -202,21 +199,14 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                   {row.latestApproved && (
                     <>
                       <dt>Gültig bis</dt>
-                      <dd className={cn(row.expiresSoon && "font-semibold text-danger")}>
+                      <dd>
                         {row.latestApproved.licenseExpiresOn
                           ? formatDay(row.latestApproved.licenseExpiresOn)
                           : "unbefristet"}
-                        {row.expiresSoon && ", läuft bald ab"}
                       </dd>
                     </>
                   )}
                 </dl>
-                {row.missingClasses.length > 0 && (
-                  <Notice tone="error">Es fehlen Klassen: {row.missingClasses.join(", ")}</Notice>
-                )}
-                {reviewable(row) && (
-                  <LinkButton href={`/fuehrerschein/pruefen/${row.openCheckId}`}>Fotos prüfen</LinkButton>
-                )}
               </li>
             ))}
           </ul>
@@ -248,11 +238,14 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                   </Td>
                   <Td className="whitespace-nowrap">
                     {/* Kurzer, einzeiliger Chip; der Zusatz steht darunter wie „von …“ (Breite bei 1280 px). */}
-                    <span className={cn("rounded-full px-3 py-1 font-semibold", TONE[row.state])}>
-                      {row.state === "rejected" ? "Abgelehnt" : stateText(row)}
-                    </span>
+                    <StateChip state={row.state} short />
                     {row.state === "rejected" && (
                       <span className="mt-1 block text-muted">neue Fotos nötig</span>
+                    )}
+                    {stateReason(row) && (
+                      <span className="mt-1 block max-w-56 whitespace-normal text-muted">
+                        {stateReason(row)}
+                      </span>
                     )}
                   </Td>
                   {/* Zusätze in eigener Zeile, damit die Tabelle neben der Seitenleiste (1280 px) passt. */}
@@ -272,7 +265,11 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                         ? formatDay(row.latestApproved.licenseExpiresOn)
                         : "unbefristet"
                       : "–"}
-                    {row.expiresSoon && <span className="block">läuft bald ab</span>}
+                    {row.expiresSoon && (
+                      <span className="block">
+                        {(row.latestApproved?.licenseExpiresOn ?? day) < day ? "abgelaufen" : "läuft bald ab"}
+                      </span>
+                    )}
                   </Td>
                   <Td className="whitespace-nowrap">
                     {reviewable(row) && (
