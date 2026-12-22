@@ -16,6 +16,7 @@ import { StateChip } from "@/modules/license-check/components/state-chip";
 import { formatDay, MODULE_ID, today } from "@/modules/license-check/domain";
 import {
   attentionReasons,
+  chipState,
   isOverviewFilter,
   needsAttention,
   OVERVIEW_SORTS,
@@ -167,7 +168,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                       {row.displayName}
                       {!row.active && " (gesperrt)"}
                     </span>
-                    <StateChip state={row.state} attention={needsAttention(row)} />
+                    <StateChip state={chipState(row, day)} attention={needsAttention(row)} />
                   </div>
                   {/* Der konkrete Grund steht direkt beim Namen, nicht erst unten in der Karte. */}
                   {stateReason(row) && <p className="text-base">{stateReason(row)}</p>}
@@ -235,7 +236,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                   </Td>
                   <Td>
                     {/* Kurzer, einzeiliger Chip; der Zusatz steht darunter wie „von …“ (Breite bei 1280 px). */}
-                    <StateChip state={row.state} attention={needsAttention(row)} short />
+                    <StateChip state={chipState(row, day)} attention={needsAttention(row)} short />
                     {row.state === "rejected" && (
                       <span className="mt-1 block text-muted">neue Fotos nötig</span>
                     )}

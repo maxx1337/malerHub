@@ -1,7 +1,7 @@
 import { TriangleAlert } from "lucide-react";
 import { LinkButton } from "@/components/ui";
 import { formatDay, missingClasses } from "../domain";
-import { attentionReasons } from "../overview-view";
+import { attentionReasons, chipState } from "../overview-view";
 import type { MyCheck } from "../service";
 import { StateChip } from "./state-chip";
 
@@ -41,7 +41,7 @@ export function OwnSummary({ mine, targetId }: { mine: MyCheck; targetId: string
         <h2 id="mein-stand-titel" className="text-xl font-bold">
           Mein Führerschein
         </h2>
-        <StateChip state={state} attention={reasons.length > 0} short />
+        <StateChip state={chipState({ state, latestApproved })} attention={reasons.length > 0} short />
       </div>
       <p className="text-base">{detail(mine)}</p>
       <Reasons reasons={reasons} />

@@ -10,7 +10,7 @@ import {
 import { StatusChip, type StatusTone } from "@/components/status-chip";
 import { type CheckState, STATE_LABEL } from "../domain";
 
-export type ChipState = CheckState | "none";
+export type ChipState = CheckState | "none" | "expired";
 
 const LOOK: Record<ChipState, { tone: StatusTone; icon: LucideIcon }> = {
   open: { tone: "wait", icon: Clock },
@@ -19,14 +19,17 @@ const LOOK: Record<ChipState, { tone: StatusTone; icon: LucideIcon }> = {
   approved: { tone: "ok", icon: CircleCheck },
   overdue: { tone: "danger", icon: TriangleAlert },
   none: { tone: "neutral", icon: CircleDashed },
+  expired: { tone: "danger", icon: TriangleAlert },
 };
 
 export const stateText = (state: ChipState, short = false) =>
   state === "none"
     ? "Noch keine Kontrolle"
-    : short && state === "rejected"
-      ? "Abgelehnt"
-      : STATE_LABEL[state];
+    : state === "expired"
+      ? "Abgelaufen"
+      : short && state === "rejected"
+        ? "Abgelehnt"
+        : STATE_LABEL[state];
 
 /** Stand einer Kontrolle als Plakette (Icon und Text, nie nur Farbe). */
 export function StateChip({
@@ -36,7 +39,7 @@ export function StateChip({
 }: {
   state: ChipState;
   short?: boolean;
-  /** Geprüft, aber mit offenem Grund (abgelaufen, läuft bald ab, Klasse fehlt): nicht grün zeigen. */
+  /** Geprüft, aber mit offenem Grund (läuft bald ab, Klasse fehlt): nicht grün zeigen. */
   attention?: boolean;
 }) {
   const look =
