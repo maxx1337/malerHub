@@ -106,8 +106,10 @@ function AppPwaClient() {
               : processOutbox({ ownerId }));
           }
         }
-        const shown = waiting > 0 ? await bannerPendingCount(owner) : 0;
-        const shownReports = shown > 0 ? await bannerReportCount(owner) : 0;
+        // Niemand angemeldet (Sitzung abgelaufen): alles Wartende auf dem Gerät zählen, nur als Zahl.
+        const counted = owner ?? undefined;
+        const shown = waiting > 0 ? await bannerPendingCount(counted) : 0;
+        const shownReports = shown > 0 ? await bannerReportCount(counted) : 0;
         if (!stopped) {
           setPending(shown);
           setPendingReports(Math.min(shown, shownReports));

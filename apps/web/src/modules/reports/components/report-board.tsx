@@ -63,7 +63,10 @@ function BoardCard({
       </div>
       <p className="text-base text-muted">
         {report.site ? (
-          <Link href={`/baustellen/${report.site.id}`} className="inline-flex min-h-12 items-center underline">
+          <Link
+            href={`/baustellen/${report.site.id}`}
+            className="inline-flex min-h-12 items-center underline"
+          >
             {report.site.number} – {report.site.name}
           </Link>
         ) : (
@@ -170,7 +173,10 @@ export function ReportBoardView({
             {status === "done" && (
               <p className="text-base text-muted">
                 Nur die letzten {BOARD_DONE_DAYS} Tage.{" "}
-                <Link href={listHref("done")} className="inline-flex min-h-12 items-center font-semibold text-accent underline">
+                <Link
+                  href={listHref("done")}
+                  className="inline-flex min-h-12 items-center font-semibold text-accent underline"
+                >
                   Ältere erledigte in der Liste
                 </Link>
               </p>

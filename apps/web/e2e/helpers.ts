@@ -100,6 +100,19 @@ export async function signIn(context: BrowserContext, page: Page, email: string,
 }
 
 /**
+ * Warten, bis React die Seite übernommen hat. Direkt nach `goto` gehen Tippen und Eingaben sonst ins
+ * Leere (vor allem WebKit, rund 0,4 s nach dem Laden).
+ */
+export async function hydrated(page: Page) {
+  await page.waitForFunction(() => {
+    const controls = [...document.querySelectorAll("main a, main button, main input:not([type=hidden]), main summary")];
+    return (
+      controls.length > 0 && controls.every((e) => Object.keys(e).some((k) => k.startsWith("__reactProps")))
+    );
+  });
+}
+
+/**
  * „Mehr“ unter 1024 px öffnen. Vor der Hydrierung geht ein Tipp ins Leere, daher bei Bedarf wiederholen.
  */
 export async function openMore(page: Page) {

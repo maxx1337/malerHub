@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { currentPhone, expect, type NewContext, type Page, test } from "./fixtures";
-import { signIn } from "./helpers";
+import { hydrated, signIn } from "./helpers";
 
 /**
  * Meldungen auf Android und iPhone (simuliert): Baustelle meldet mit Foto und ohne Netz (Outbox) →
@@ -274,6 +274,7 @@ test("Meldungen Büro: neue Art Bedenken, Filter, In Arbeit, Erinnerung", async 
 
   // Erinnerung setzen und entfernen.
   await office.goto(`/meldungen/alle?q=${encodeURIComponent(run)}`);
+  await hydrated(office);
   await card.getByText("Erinnern", { exact: true }).click();
   // Ab 23 Uhr (Berlin) liegt „in 1 Stunde“ schon am nächsten Tag.
   const berlinDay = (d: Date) => d.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin" });
@@ -318,6 +319,7 @@ test("Meldungen Büro: Tafel ab Desktop-Breite, Filter bleiben, Statuswechsel pe
   await page.goto(`/meldungen/alle?art=obstruction&q=${encodeURIComponent(run)}`);
   const views = page.getByRole("navigation", { name: "Ansicht" });
   await expect(views.getByRole("link", { name: "Liste" })).toHaveAttribute("aria-current", "page");
+  await hydrated(page);
   await views.getByRole("link", { name: "Tafel" }).click();
   await expect(page).toHaveURL(/ansicht=tafel/);
   await expect(page).toHaveURL(/art=obstruction/);
@@ -382,13 +384,10 @@ test("Neue Meldung: Fehler am Feld, Eingaben bleiben, Doppeltippen sendet nur ei
   const send = page.getByRole("button", { name: "Meldung abschicken" });
 
   // Ohne Art: Fehler bei der Auswahl, der Text bleibt stehen, der Fokus springt zur Auswahl.
+  await hydrated(page);
   await page.getByLabel("Was ist los?").fill(text);
-  await expect(async () => {
-    await send.click();
-    await expect(page.getByText("Bitte wählen Sie aus, was Sie melden möchten.")).toBeVisible({
-      timeout: 2_000,
-    });
-  }).toPass({ timeout: 20_000 });
+  await send.click();
+  await expect(page.getByText("Bitte wählen Sie aus, was Sie melden möchten.")).toBeVisible();
   await expect(page.getByLabel("Was ist los?")).toHaveValue(text);
   await expect(page.getByRole("radio", { name: /Material fehlt/ })).toBeFocused();
 
@@ -433,6 +432,7 @@ test("Büro öffnet eine Meldung von Heute, nimmt sie in Arbeit, alles stimmt na
     await page.goto("/");
   }).toPass({ timeout: 15_000 });
   await expect(page.getByText(text)).toHaveCount(0);
+  await hydrated(page);
   await page.getByRole("list", { name: "Meldungen (Vorschau)" }).getByRole("link").first().click();
   await expect(page).toHaveURL(/[?&]m=[0-9a-f-]{36}/);
   const entry = page.getByRole("listitem").filter({ hasText: text });
