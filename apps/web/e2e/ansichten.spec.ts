@@ -3,13 +3,13 @@ import { signInWithSession } from "./helpers";
 
 /**
  * Einheitliche Ansichten (docs/design.md, Layout-Stufen): dieselben Seiten in den Stufen Handy,
- * Tablet hoch, Tablet breit (kurz vor Desktop), Desktop klein (1024 px, die Seitenleiste nimmt dort
+ * Tablet hoch, Tablet breit (ein Pixel vor Desktop), Desktop klein (1024 px, die Seitenleiste nimmt dort
  * Platz weg) und Desktop. Ein Browser, die Fenstergröße wechselt im Test.
  */
 const VIEWPORTS = {
   handy: { width: 412, height: 800 },
   tabletHoch: { width: 820, height: 1180 },
-  tabletBreit: { width: 1000, height: 768 },
+  tabletBreit: { width: 1023, height: 768 },
   desktopKlein: { width: 1024, height: 768 },
   desktop: { width: 1280, height: 800 },
 } as const;
