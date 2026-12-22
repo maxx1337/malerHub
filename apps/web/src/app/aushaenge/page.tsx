@@ -1,5 +1,5 @@
 import { can } from "@malerhub/auth";
-import { Megaphone, Pin, Sparkles } from "lucide-react";
+import { BellRing, Megaphone, Pin } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { IconTile } from "@/components/icon-tile";
@@ -72,7 +72,7 @@ export default async function AnnouncementsPage() {
                         </StatusChip>
                       )}
                       {a.isNew && (
-                        <StatusChip tone="info" icon={Sparkles}>
+                        <StatusChip tone="info" icon={BellRing}>
                           Neu
                         </StatusChip>
                       )}
