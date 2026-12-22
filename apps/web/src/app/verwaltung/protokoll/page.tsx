@@ -96,7 +96,7 @@ export default async function AuditPage({
             <select
               name="aktion"
               defaultValue={action ?? ""}
-              className="min-h-12 rounded-xl border-2 border-line-strong bg-surface px-3 text-base font-normal"
+              className="min-h-12 rounded-xl border border-line-strong bg-surface px-3 text-base font-normal"
             >
               <option value="">Alle</option>
               {Object.entries(ACTIONS).map(([key, label]) => (
@@ -111,7 +111,7 @@ export default async function AuditPage({
             <select
               name="bereich"
               defaultValue={entity ?? ""}
-              className="min-h-12 rounded-xl border-2 border-line-strong bg-surface px-3 text-base font-normal"
+              className="min-h-12 rounded-xl border border-line-strong bg-surface px-3 text-base font-normal"
             >
               <option value="">Alle</option>
               {Object.entries(ENTITIES).map(([key, label]) => (
@@ -197,7 +197,7 @@ export default async function AuditPage({
         {page > 1 && (
           <Link
             href={pageHref(page - 1)}
-            className="flex min-h-14 flex-1 items-center justify-center rounded-xl border-2 border-line-strong bg-surface text-lg font-semibold hover:bg-surface-2"
+            className="flex min-h-14 flex-1 items-center justify-center rounded-xl border border-line-strong bg-surface text-lg font-semibold hover:bg-surface-2"
           >
             Neuere
           </Link>
@@ -205,7 +205,7 @@ export default async function AuditPage({
         {hasMore && (
           <Link
             href={pageHref(page + 1)}
-            className="flex min-h-14 flex-1 items-center justify-center rounded-xl border-2 border-line-strong bg-surface text-lg font-semibold hover:bg-surface-2"
+            className="flex min-h-14 flex-1 items-center justify-center rounded-xl border border-line-strong bg-surface text-lg font-semibold hover:bg-surface-2"
           >
             Ältere
           </Link>

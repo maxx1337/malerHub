@@ -1,9 +1,10 @@
 import { can } from "@malerhub/auth";
-import { ChevronRight, Search } from "lucide-react";
+import { Archive, ChevronRight, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DataTable, RowTh, SortTh, Td } from "@/components/data-table";
 import { NoAccess, Page } from "@/components/page";
+import { StatusChip } from "@/components/status-chip";
 import { Button, EmptyState, LinkButton, Notice } from "@/components/ui";
 import { card, focusRing } from "@/lib/card";
 import { readSort, sortLink } from "@/lib/table-sort";
@@ -74,7 +75,7 @@ export default async function SitesPage({
               defaultValue={query}
               maxLength={100}
               enterKeyHint="search"
-              className="min-h-14 w-full min-w-0 rounded-xl border-2 border-line-strong bg-surface px-4 text-lg"
+              className="min-h-14 w-full min-w-0 rounded-xl border border-line-strong bg-surface px-4 text-lg"
             />
             <Button type="submit" className="sm:w-auto">
               <Search aria-hidden="true" className="size-5 shrink-0" />
@@ -131,14 +132,18 @@ export default async function SitesPage({
                     {address && <p className="text-lg">{address}</p>}
                     {site.customerName && <p className="text-base text-muted">Kunde: {site.customerName}</p>}
                     {when && <p className="text-base text-muted">{when}</p>}
-                    {!site.active && <p className="text-base font-semibold">Abgeschlossen</p>}
+                    {!site.active && (
+                      <StatusChip tone="neutral" icon={Archive}>
+                        Abgeschlossen
+                      </StatusChip>
+                    )}
                   </div>
                   <ChevronRight aria-hidden="true" className="size-6 shrink-0 text-muted" />
                 </li>
               );
             })}
           </ul>
-          <DataTable label="Baustellen (Tabelle)">
+          <DataTable label="Baustellen (Tabelle)" className="@max-[800px]:[&_tr>*:nth-child(6)]:hidden">
             <thead>
               <tr>
                 {col("Nr.", "number")}
@@ -156,9 +161,15 @@ export default async function SitesPage({
                   <tr key={site.id} className={site.active ? undefined : "bg-surface-2 text-muted"}>
                     <RowTh>{site.number}</RowTh>
                     <Td className="font-semibold break-words">
-                      <Link href={`/baustellen/${site.id}`} className="underline">
+                      <Link
+                        href={`/baustellen/${site.id}`}
+                        className={cn("inline-flex min-h-12 items-center underline", focusRing)}
+                      >
                         {site.name}
                       </Link>
+                      {!site.active && (
+                        <span className="block font-normal @min-[800px]:hidden">Abgeschlossen</span>
+                      )}
                     </Td>
                     <Td>{address}</Td>
                     {mayShowInactive && <Td>{site.customerName}</Td>}

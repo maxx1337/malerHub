@@ -46,7 +46,8 @@ const SIZES = [
   { width: 390, height: 844, layout: "handy" },
   { width: 768, height: 1024, layout: "tablet" },
   { width: 844, height: 390, layout: "tablet" },
-  { width: 1024, height: 768, layout: "desktop" },
+  // 1024 px: neben der Seitenleiste weniger als 960 px, daher noch die Karte mit zwei Bereichen.
+  { width: 1024, height: 768, layout: "tablet" },
   { width: 1440, height: 900, layout: "desktop" },
 ] as const;
 

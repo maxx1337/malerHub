@@ -3,10 +3,11 @@ import type { TenantContext } from "@malerhub/db";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DataTable, RowTh, SortTh, Td, Th } from "@/components/data-table";
+import { FilterTabs } from "@/components/filter-tabs";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
 import { LinkButton, Notice } from "@/components/ui";
-import { card } from "@/lib/card";
+import { actionLink, card } from "@/lib/card";
 import { readSort, sortLink } from "@/lib/table-sort";
 import { cn } from "@/lib/utils";
 import { MyCheck } from "@/modules/license-check/components/my-check";
@@ -147,28 +148,14 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
         </p>
       ) : (
         <>
-          <nav aria-label="Filter" className="flex flex-wrap gap-2">
-            {(
-              [
-                ["alle", `Alle (${allRows.length})`],
-                ["handeln", `Handlungsbedarf (${needing})`],
-              ] as const
-            ).map(([value, label]) => (
-              <Link
-                key={value}
-                href={filterHref(value)}
-                aria-current={filter === value ? "page" : undefined}
-                className={cn(
-                  "flex min-h-12 items-center rounded-xl border-2 px-4 text-base font-semibold",
-                  filter === value
-                    ? "border-accent bg-accent text-on-accent"
-                    : "border-line-strong hover:bg-surface-2",
-                )}
-              >
-                {label}
-              </Link>
-            ))}
-          </nav>
+          <FilterTabs
+            label="Filter"
+            active={filter}
+            items={[
+              { id: "alle", label: "Alle", count: allRows.length, href: filterHref("alle") },
+              { id: "handeln", label: "Handlungsbedarf", count: needing, href: filterHref("handeln") },
+            ]}
+          />
           <ul className="flex flex-col gap-3 xl:hidden" aria-label="Fahrer">
             {rows.map((row) => (
               <li key={row.userId} className={cn(card, "flex min-w-0 flex-col gap-3 break-words p-4")}>
@@ -179,7 +166,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                       {row.displayName}
                       {!row.active && " (gesperrt)"}
                     </span>
-                    <StateChip state={row.state} className="text-base" />
+                    <StateChip state={row.state} />
                   </div>
                   {/* Der konkrete Grund steht direkt beim Namen, nicht erst unten in der Karte. */}
                   {stateReason(row) && <p className="text-base">{stateReason(row)}</p>}
@@ -211,7 +198,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
               </li>
             ))}
           </ul>
-          <DataTable label="Fahrer (Tabelle)">
+          <DataTable label="Fahrer (Tabelle)" className="@max-[800px]:[&_tr>*:nth-child(6)]:hidden">
             <thead>
               <tr>
                 {col("Person", "name")}
@@ -228,6 +215,14 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                   <RowTh>
                     {row.displayName}
                     {!row.active && " (gesperrt)"}
+                    {reviewable(row) && (
+                      <Link
+                        href={`/fuehrerschein/pruefen/${row.openCheckId}`}
+                        className={cn(actionLink, "flex text-base @min-[800px]:hidden")}
+                      >
+                        Fotos prüfen
+                      </Link>
+                    )}
                   </RowTh>
                   <Td>
                     {row.requiredClasses.join(", ")}
@@ -237,7 +232,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                       </span>
                     )}
                   </Td>
-                  <Td className="whitespace-nowrap">
+                  <Td>
                     {/* Kurzer, einzeiliger Chip; der Zusatz steht darunter wie „von …“ (Breite bei 1280 px). */}
                     <StateChip state={row.state} short />
                     {row.state === "rejected" && (
@@ -276,7 +271,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                     {reviewable(row) && (
                       <Link
                         href={`/fuehrerschein/pruefen/${row.openCheckId}`}
-                        className="font-semibold text-accent underline"
+                        className={cn(actionLink, "text-base")}
                       >
                         Fotos prüfen
                       </Link>

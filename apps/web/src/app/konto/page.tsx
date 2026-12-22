@@ -87,7 +87,7 @@ export default async function AccountPage() {
         <a
           href="/konto/daten"
           download
-          className="flex min-h-14 items-center justify-center gap-2 rounded-xl border-2 border-line-strong bg-surface px-5 text-lg font-semibold hover:bg-surface-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent sm:self-start"
+          className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-5 text-lg font-semibold hover:bg-surface-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent sm:self-start"
         >
           <Download aria-hidden="true" className="size-6" />
           Meine Daten herunterladen

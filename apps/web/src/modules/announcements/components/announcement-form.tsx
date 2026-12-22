@@ -6,7 +6,7 @@ import { cn } from "@/lib/utils";
 import { MAX_BODY_LENGTH, MAX_TITLE_LENGTH } from "../domain";
 
 type FormState = { ok: false; message: string } | null;
-const field = "min-h-14 w-full rounded-xl border-2 border-line-strong bg-surface px-4 text-lg";
+const field = "min-h-14 w-full rounded-xl border border-line-strong bg-surface px-4 text-lg";
 
 /** Aushang schreiben oder ändern. Einfache Felder, Ablaufdatum freiwillig. */
 export function AnnouncementForm({
@@ -42,7 +42,7 @@ export function AnnouncementForm({
           rows={6}
           maxLength={MAX_BODY_LENGTH}
           defaultValue={initial?.body}
-          className="w-full rounded-xl border-2 border-line-strong bg-surface px-4 py-3 text-lg"
+          className="w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-lg"
         />
         <span className="text-base text-muted">
           Bitte keine Gesundheits- oder Privatangaben über Personen.

@@ -1,15 +1,24 @@
-import { cn } from "@/lib/utils";
+import {
+  CircleCheck,
+  CircleDashed,
+  Clock,
+  type LucideIcon,
+  RotateCcw,
+  Send,
+  TriangleAlert,
+} from "lucide-react";
+import { StatusChip, type StatusTone } from "@/components/status-chip";
 import { type CheckState, STATE_LABEL } from "../domain";
 
 export type ChipState = CheckState | "none";
 
-const TONE: Record<ChipState, string> = {
-  open: "bg-surface-2 text-fg",
-  rejected: "bg-warning-subtle text-fg",
-  submitted: "bg-accent-subtle text-fg",
-  approved: "bg-success-subtle text-success",
-  overdue: "bg-danger-subtle text-danger",
-  none: "bg-surface-2 text-fg",
+const LOOK: Record<ChipState, { tone: StatusTone; icon: LucideIcon }> = {
+  open: { tone: "wait", icon: Clock },
+  rejected: { tone: "wait", icon: RotateCcw },
+  submitted: { tone: "info", icon: Send },
+  approved: { tone: "ok", icon: CircleCheck },
+  overdue: { tone: "danger", icon: TriangleAlert },
+  none: { tone: "neutral", icon: CircleDashed },
 };
 
 export const stateText = (state: ChipState, short = false) =>
@@ -19,19 +28,7 @@ export const stateText = (state: ChipState, short = false) =>
       ? "Abgelehnt"
       : STATE_LABEL[state];
 
-/** Stand einer Kontrolle als Chip (Text und Farbe, nie nur Farbe). */
-export function StateChip({
-  state,
-  short,
-  className,
-}: {
-  state: ChipState;
-  short?: boolean;
-  className?: string;
-}) {
-  return (
-    <span className={cn("rounded-full px-3 py-1 font-semibold", TONE[state], className)}>
-      {stateText(state, short)}
-    </span>
-  );
+/** Stand einer Kontrolle als Plakette (Icon und Text, nie nur Farbe). */
+export function StateChip({ state, short }: { state: ChipState; short?: boolean }) {
+  return <StatusChip {...LOOK[state]}>{stateText(state, short)}</StatusChip>;
 }

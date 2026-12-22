@@ -1,11 +1,13 @@
 import { can } from "@malerhub/auth";
-import { Pin } from "lucide-react";
+import { Megaphone, Pin, Sparkles } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { IconTile } from "@/components/icon-tile";
 import { InboxSeen } from "@/components/inbox-seen";
 import { ContainerQuery, cardGrid } from "@/components/list-detail";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
+import { StatusChip } from "@/components/status-chip";
 import { EmptyState, LinkButton } from "@/components/ui";
 import { actionLink, card } from "@/lib/card";
 import { cn } from "@/lib/utils";
@@ -50,28 +52,32 @@ export default async function AnnouncementsPage() {
                   aria-labelledby={`aushang-${a.id}`}
                   className={cn(card, "flex flex-col gap-3 p-4 md:p-6", a.pinned && "border-accent")}
                 >
+                  <div className="flex items-start gap-3">
+                    <IconTile icon={Megaphone} tone="accent" />
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <h2 id={`aushang-${a.id}`} className="text-xl font-bold break-words">
+                        {a.title}
+                      </h2>
+                      <p className="flex flex-wrap gap-x-3 text-base text-muted">
+                        <span>{day.format(a.createdAt)}</span>
+                        {a.expiresOn && <span>gilt bis {isoDay(a.expiresOn)}</span>}
+                      </p>
+                    </div>
+                  </div>
                   {(a.pinned || a.isNew) && (
-                    <div className="flex flex-wrap items-center gap-2 text-base">
+                    <div className="flex flex-wrap items-center gap-2">
                       {a.pinned && (
-                        <span className="inline-flex items-center gap-1 font-semibold">
-                          <Pin aria-hidden="true" className="size-4" />
+                        <StatusChip tone="neutral" icon={Pin}>
                           Angeheftet
-                        </span>
+                        </StatusChip>
                       )}
                       {a.isNew && (
-                        <span className="rounded-full bg-accent px-3 font-semibold text-on-accent">Neu</span>
+                        <StatusChip tone="info" icon={Sparkles}>
+                          Neu
+                        </StatusChip>
                       )}
                     </div>
                   )}
-                  <div className="flex flex-col gap-1">
-                    <h2 id={`aushang-${a.id}`} className="text-xl font-bold break-words">
-                      {a.title}
-                    </h2>
-                    <p className="flex flex-wrap gap-x-3 text-base text-muted">
-                      <span>{day.format(a.createdAt)}</span>
-                      {a.expiresOn && <span>gilt bis {isoDay(a.expiresOn)}</span>}
-                    </p>
-                  </div>
                   <p className="max-w-prose whitespace-pre-line break-words text-lg leading-relaxed">
                     {a.body}
                   </p>

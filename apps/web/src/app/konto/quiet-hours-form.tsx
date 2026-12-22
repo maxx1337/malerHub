@@ -4,7 +4,7 @@ import { Button, Notice } from "@/components/ui";
 import { type QuietHoursState, saveQuietHoursAction } from "./actions";
 
 const field =
-  "min-h-14 w-full rounded-xl border-2 border-line-strong bg-surface px-4 text-lg disabled:opacity-60";
+  "min-h-14 w-full rounded-xl border border-line-strong bg-surface px-4 text-lg disabled:opacity-60";
 
 /** Ruhezeit: keine Benachrichtigungen in dieser Zeit, danach ein Sammel-Hinweis. */
 export function QuietHoursForm({

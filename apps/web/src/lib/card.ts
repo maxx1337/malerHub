@@ -1,5 +1,5 @@
-/** Ruhende Karte: helle Fläche, dezenter Rahmen, kein Schatten (docs/design.md). */
-export const card = "rounded-xl border border-line bg-surface";
+/** Karte direkt auf `bg` (docs/design.md, „Karten“). Nicht für Karten in Karten. */
+export const card = "rounded-xl border border-line bg-surface shadow-card";
 
 /** Karte als Liste von Zeilen mit Trennlinien (Suche, Hilfe, Listen in Karten). */
 export const cardList = `${card} flex flex-col divide-y divide-line overflow-hidden`;

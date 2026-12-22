@@ -1,6 +1,7 @@
-import { ChevronRight } from "lucide-react";
+import { Building2, ChevronRight, LayoutGrid, Megaphone, MessageSquareWarning } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { IconTile } from "@/components/icon-tile";
 import { Page } from "@/components/page";
 import { Button, EmptyState } from "@/components/ui";
 import { actionLink, card, cardList, cardRow } from "@/lib/card";
@@ -13,6 +14,14 @@ import { searchAll } from "@/server/search";
 import { requireUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Suchen – MalerHub" };
+
+/** Icon je Treffergruppe (dekorativ, der Gruppenname steht darüber). */
+const GROUP_ICONS: Record<string, typeof Building2> = {
+  areas: LayoutGrid,
+  sites: Building2,
+  reports: MessageSquareWarning,
+  announcements: Megaphone,
+};
 
 /**
  * Suche über alles, was die Person sehen darf (Bereiche, Baustellen, Meldungen, Aushänge). Die
@@ -45,7 +54,7 @@ export default async function SearchPage({
               enterKeyHint="search"
               // biome-ignore lint/a11y/noAutofocus: eigene Suchseite, das Feld ist der einzige Zweck
               autoFocus={!query}
-              className="min-h-14 w-full rounded-xl border-2 border-line-strong bg-surface px-4 text-lg"
+              className="min-h-14 w-full rounded-xl border border-line-strong bg-surface px-4 text-lg"
             />
           </label>
           <Button type="submit" className="sm:w-auto">
@@ -74,6 +83,7 @@ export default async function SearchPage({
             {group.hits.map((hit) => (
               <li key={hit.id}>
                 <Link href={hit.href} className={cardRow}>
+                  <IconTile icon={GROUP_ICONS[group.id] ?? LayoutGrid} tone="accent" />
                   <span className="flex min-w-0 flex-1 flex-col break-words">
                     <span className="text-lg font-semibold">{hit.title}</span>
                     {hit.detail && <span className="text-base text-muted">{hit.detail}</span>}

@@ -1,10 +1,12 @@
 import { can } from "@malerhub/auth";
-import { Camera, MapPin, Phone } from "lucide-react";
+import { Archive, Camera, MapPin, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { FilterTabs } from "@/components/filter-tabs";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
+import { StatusChip } from "@/components/status-chip";
 import { EmptyState, LinkButton, Notice } from "@/components/ui";
 import { card, cardList } from "@/lib/card";
 import { cn } from "@/lib/utils";
@@ -41,9 +43,6 @@ const VIEW_LABEL: Record<View, string> = {
   leistungen: "Leistungen",
   material: "Material",
 };
-
-const tab = (active: boolean) =>
-  `flex min-h-14 flex-1 items-center justify-center rounded-xl border-2 px-2 text-center text-lg font-semibold ${active ? "border-accent bg-accent text-on-accent" : "border-line-strong"}`;
 
 export default async function SitePage({
   params,
@@ -103,7 +102,11 @@ export default async function SitePage({
         <OfflineSnapshot ownerId={ctx.userId} firstName={firstNameOf(displayName)} sites={siteList} />
       )}
       <section aria-label="Angaben zur Baustelle" className={cn(card, "flex flex-col gap-3 p-4 md:p-6")}>
-        {!site.active && <p className="text-base font-semibold">Abgeschlossen</p>}
+        {!site.active && (
+          <StatusChip tone="neutral" icon={Archive}>
+            Abgeschlossen
+          </StatusChip>
+        )}
         {address ? (
           <p className="flex items-start gap-2 text-lg">
             <MapPin aria-hidden="true" className="mt-1 size-5 shrink-0 text-muted" />
@@ -169,18 +172,16 @@ export default async function SitePage({
         </LinkButton>
       )}
       {views.length > 1 && (
-        <nav className="grid grid-cols-2 gap-2 md:flex" aria-label="Ansicht">
-          {views.map((v) => (
-            <Link
-              key={v}
-              href={v === views[0] ? `/baustellen/${site.id}` : `/baustellen/${site.id}?ansicht=${v}`}
-              className={tab(view === v)}
-              aria-current={view === v ? "page" : undefined}
-            >
-              {VIEW_LABEL[v]} ({counts[v]})
-            </Link>
-          ))}
-        </nav>
+        <FilterTabs
+          label="Ansicht"
+          active={view ?? ""}
+          items={views.map((v) => ({
+            id: v,
+            label: VIEW_LABEL[v],
+            count: counts[v],
+            href: v === views[0] ? `/baustellen/${site.id}` : `/baustellen/${site.id}?ansicht=${v}`,
+          }))}
+        />
       )}
       {view === "leistungen" && (
         <section aria-label="Leistungen" className="flex flex-col gap-5">
@@ -277,7 +278,7 @@ export default async function SitePage({
                       <img
                         src={signPath(key, `/api/meldungen/fotos/${r.id}/vorschau`)}
                         alt=""
-                        className="aspect-square w-full rounded-xl border-2 border-line object-cover"
+                        className="aspect-square w-full rounded-xl border border-line object-cover"
                       />
                       <span className="flex items-center gap-1 text-base text-muted">
                         <Camera aria-hidden="true" className="size-4" />

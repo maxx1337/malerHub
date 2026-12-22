@@ -4,7 +4,7 @@ import { type ActionState, approveAction, rejectAction } from "@/app/fuehrersche
 import { DialogSheet } from "@/components/dialog-sheet";
 import { Button, Notice } from "@/components/ui";
 
-const field = "min-h-14 w-full rounded-xl border-2 border-line-strong bg-surface px-4 text-lg";
+const field = "min-h-14 w-full rounded-xl border border-line-strong bg-surface px-4 text-lg";
 
 /**
  * Bestätigen: Klassen, Ablaufdatum, Prüfdatum; Prüfer ist die angemeldete Person. „Prüfung
@@ -51,7 +51,7 @@ export function ApproveForm({
         </legend>
         <div className="grid grid-cols-4 gap-2">
           {classes.map((c) => (
-            <label key={c} className="flex min-h-12 items-center gap-2 rounded-lg border-2 border-line px-2">
+            <label key={c} className="flex min-h-12 items-center gap-2 rounded-lg border border-line px-2">
               <input
                 type="checkbox"
                 name="licenseClasses"
@@ -140,7 +140,7 @@ export function RequestPhotos({ checkId, personName }: { checkId: string; person
             ).map(([value, label]) => (
               <label
                 key={value}
-                className="flex min-h-12 items-center gap-3 rounded-lg border-2 border-line px-3"
+                className="flex min-h-12 items-center gap-3 rounded-lg border border-line px-3"
               >
                 <input type="checkbox" name="sides" value={value} className="size-6" />
                 <span className="text-lg">{label}</span>

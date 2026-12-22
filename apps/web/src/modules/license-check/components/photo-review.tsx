@@ -55,7 +55,7 @@ export function PhotoReview({ photos }: { photos: { side: Side; src: string }[] 
                   subject={SIDE_LABEL[side]}
                 />
               ) : (
-                <p className="rounded-xl border-2 border-dashed border-line p-6 text-muted">
+                <p className="rounded-xl border border-dashed border-line p-6 text-muted">
                   Dieses Foto fehlt noch.
                 </p>
               )}
