@@ -1,6 +1,6 @@
 # 0030 Base UI für Bedienmuster, shadcn/ui als Vorlage
 
-**Status:** vorgeschlagen (2026-12-17). Ergänzt [design.md](../design.md) und [qualitaet.md](../qualitaet.md).
+**Status:** angenommen, umgesetzt (2026-12-17). Ergänzt [design.md](../design.md) und [qualitaet.md](../qualitaet.md).
 
 **Kontext:** AGENTS.md nannte seit dem Start „Tailwind 4 + shadcn/ui“, `apps/web/components.json` liegt seit 2026-12-14 im Repo. Geholt wurde aber nie eine shadcn-Komponente. Für das Menü „Mehr“ am Handy (Bottom-Sheet) kam am 2026-12-17 direkt `@base-ui/react` dazu, weil Base UI den CSP-Nonce über `CSPProvider` übernimmt (die App erlaubt kein `'unsafe-inline'` für Skripte). Eine Entscheidung dazu war nicht festgehalten. Seit Juli 2026 nutzt shadcn/ui selbst Base UI als Standard-Unterbau (Radix bleibt wählbar).
 

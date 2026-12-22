@@ -13,7 +13,8 @@ aus echten Daten. WinWorker wird nur gelesen, nie beschrieben.
 
 Stand: 2026-12-16. **Quelle ist die anonymisierte Testkopie** (Backup vom 2026-12-15, nur Aggregate über den
 Lese-Login). Der anfangs genutzte DDL-Export (DBeaver) gilt nicht mehr als Quelle (Tabellen und Spalten stimmten
-mit dem Server überein, Prozeduren fehlten). Tabellen, Schlüssel und Verknüpfungen: [winworker-datenmodell.md](winworker-datenmodell.md).
+mit dem Server überein, Prozeduren fehlten). Datenbanken, Tabellen, Muster und Verknüpfungen (früher Abschnitte 2 und 3):
+[winworker-datenmodell.md](winworker-datenmodell.md).
 
 ## 1. Zugang
 
@@ -46,15 +47,6 @@ Werkzeuge (Docker-Testserver, Regeln, Generator, automatischer Test): [`sql/tool
 **Testen vor Ausführung auf dem Live-Server:** Docker Desktop, Container `mcr.microsoft.com/azure-sql-edge`
 (volles `mssql/server` braucht 2 GB RAM in der Docker-VM), Testdatenbanken nach WinWorker-Muster, Skript als
 Admin und danach als `malerHub-sync` mit Erfolgs- und Fehlerfällen ausführen, auch wiederholt.
-
-## 2. Datenbanken
-
-Umgezogen nach [winworker-datenmodell.md](winworker-datenmodell.md) (Datenbanken, Inhalt, Tabellen,
-Zeilenzahlen). Dort wird es gepflegt.
-
-## 3. Allgemeine Muster
-
-Umgezogen nach [winworker-datenmodell.md](winworker-datenmodell.md) (Muster, Eigenheiten, geprüfte Beziehungen).
 
 ## 4. Tabellen pro Entität (Import-Vertrag)
 
@@ -119,8 +111,8 @@ hilft nicht: `lRAdr` = `KundenIndex` (Rechnungsadresse = Kunde), die Objektzeile
 wird bewusst **nicht** als Baustellenadresse übernommen (bei Hausverwaltungen falsch). Ob die Baustellenadresse
 im Projektnamen steht (die Anonymisierung behandelt `sProjekt` als Adresse), im Büro klären (Abschnitt 8).
 
-Weitere Verweise: `lMABaustelle` (1-mal gesetzt), `lMASachbearbeiter` → `Personal.LohnEmpfaenger.StammIndex`
-(belegt, keine Verweise ins Leere). `KundenIndex` = `lEndkunde` bei 4568 von 4589.
+Weitere Verweise: `lMABaustelle` (1-mal gesetzt), `lMASachbearbeiter` (Ziel wäre `Personal.LohnEmpfaenger.StammIndex`)
+ist nie gesetzt. `KundenIndex` = `lEndkunde` bei 4568 von 4589.
 Einteilung: gepflegt wird `Projekte.RessourcenEinteilung` (Plantafel), nicht `MitarbeiterEinteilung`
 (1.780 Zeilen, aber nur eine Sammelbuchung vom 2026-12-03 mit `lMAIndex = 0`; früher hier als „leer“ notiert,
 siehe Abschnitt 4a).
@@ -339,29 +331,14 @@ Spalten, Analyse mit einem eigenen, befristeten Login.
 
 ## 9. Nächste Schritte
 
-Stand 2026-12-16: echte Backups der 17 `_Standard`-DBs liegen anonymisiert auf dem Docker-Testserver
-(`mh-winworker-test`, 127.0.0.1:14340, Abschnitt 10). Die Stand-Skripte sind fertig.
-
-1. ~~Testserver mit `/stand`, Stand sichern~~ (erledigt 2026-12-16: `/stand` war schon eingehängt, Prüfteil der
-   Anonymisierung ergab überall 0, Stand `20261216-2242_anonymisiert`, 17 DBs).
-2. ~~Lese-Login auf dem Testserver~~ (erledigt 2026-12-16): `malerHub-sync` mit `readonly-alle-dbs.sql` und
-   `readonly-geheimnisse-sperren.sql`. Passwort in `%USERPROFILE%\malerhub-winworker-test\sync-passwort.txt`.
-   Geprüft: nur `CONNECT`/`SELECT`/`VIEW …`, `UPDATE` (229), `CREATE TABLE` (262), Geheimnis-Spalte (230) und
-   `Einstellungen` (229) verweigert. Entwicklung und Claude greifen nur damit zu, nie als `sa`.
-   **Lücke (noch offen):** `Einstellungen.Einstellungen.sValue` (Schlüssel-Wert-Einstellungen, kann Zugangsdaten
-   enthalten) wird von der Anonymisierung nicht verändert. Für den Lese-Login ist die Tabelle gesperrt (siehe oben).
-   Dauerhaft: Tabelle in `tools/rules.mjs` zu `CLEAR_TABLES` (der Sync braucht sie nicht), neu erzeugen, testen,
-   auf der Testkopie erneut anonymisieren, Stand neu sichern. Danach Regelliste auf weitere Schlüssel-Wert-Tabellen prüfen.
-3. `readonly-geheimnisse-sperren.sql` auf dem Live-Server als Admin ausführen (erst `@apply = 0`, dann `1`).
-   **Offen**, nur im Büro möglich.
-4. ~~Offene Fragen gegen die Testkopie~~ (erledigt 2026-12-16, Ergebnisse in Abschnitt 4 und 8).
-5. ~~Feldzuordnung in `queries.ts`~~ (erledigt 2026-12-16, Probelauf in Abschnitt 4).
-
-Danach:
-
-6. Offene Fragen aus Abschnitt 8 im Büro klären (Baustellenadresse, produktiver Mandant).
-7. Probelauf im Büro gegen die Live-DB (`--dry-run`, Lese-Login, `WINWORKER_SQL_DATABASE=WinWorker_Projekte_<Mandant>`).
-8. Start-Check gegen `Versionskontrolle` (Abschnitt 7).
+- **Anonymisierung:** `Einstellungen.Einstellungen.sValue` (kann Zugangsdaten enthalten) wird nicht verändert; für
+  den Lese-Login ist die Tabelle gesperrt. Dauerhaft: in `tools/rules.mjs` zu `CLEAR_TABLES` (der Sync braucht sie
+  nicht), neu erzeugen, testen, Testkopie erneut anonymisieren, Stand neu sichern. Danach auf weitere
+  Schlüssel-Wert-Tabellen prüfen.
+- `readonly-geheimnisse-sperren.sql` auf dem Live-Server als Admin ausführen (erst `@apply = 0`, dann `1`).
+- Offene Fragen aus Abschnitt 8 im Büro klären (Baustellenadresse, produktiver Mandant).
+- Probelauf im Büro gegen die Live-DB (`--dry-run`, Lese-Login, `WINWORKER_SQL_DATABASE=WinWorker_Projekte_<Mandant>`).
+- Start-Check gegen `Versionskontrolle` (Abschnitt 7).
 
 ## 10. Anonymisierte Testkopie
 

@@ -2,7 +2,7 @@
 
 **Status:** angenommen (2026-12-13), ergänzt [0010](0010-winworker-readonly.md)
 
-**Kontext:** Der Sync-Dienst liest WinWorker ohne Änderungsprotokoll (kein CDC, Tabellen noch unbekannt). Ein Fehler darf weder WinWorker verändern noch in der App massenhaft Daten deaktivieren.
+**Kontext:** Der Sync-Dienst liest WinWorker ohne Änderungsprotokoll (kein CDC). Ein Fehler darf weder WinWorker verändern noch in der App massenhaft Daten deaktivieren.
 
 **Entscheidung:**
 - Vertrag v1 in `@malerhub/shared/winworker-import` (Zod), von Sync-Dienst und Import-API gemeinsam genutzt. Pro Lauf und Entität ein **vollständiger Schnappschuss** in Blöcken (≤ 500 Zeilen) mit `runId` und `Idempotency-Key`. Der Mandant ergibt sich nur aus dem API-Key.

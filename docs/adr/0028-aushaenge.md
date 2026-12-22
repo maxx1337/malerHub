@@ -1,6 +1,6 @@
 # 0028 Modul Aushänge (Infos vom Büro an alle)
 
-**Status:** vorgeschlagen (2026-12-17). Ergänzt [0017](0017-pwa-offline-push.md), [0019](0019-hintergrund-jobs.md).
+**Status:** angenommen, umgesetzt (2026-12-17). Ergänzt [0017](0017-pwa-offline-push.md), [0019](0019-hintergrund-jobs.md).
 
 **Kontext:** Infos an alle (Betriebsurlaub, neue Regeln, Termine) laufen heute über WhatsApp-Gruppen und Zettel am Lager. Wer neu ist oder nicht in der Gruppe, verpasst sie; private Handynummern sind in der Gruppe für alle sichtbar.
 

@@ -15,7 +15,7 @@
 | `packages/db` | Drizzle-Schema, Policies, Migrationen, `withTenant`, Seed, Test-Helfer, PGlite-Dev-Server. |
 | `packages/auth` | Anmeldung: Better Auth (Passkey), Einladungslinks, `authorize()`/`PERMISSIONS`, Session → `TenantContext`, Betreiber-Skript `pnpm auth:invite`. Browser-Client: `@malerhub/auth/client`. |
 | `packages/shared` | Gemeinsamer Code ohne DB: Env-Prüfung (`./env`), Import-Vertrag WinWorker (`./winworker-import`). |
-| `packages/sync-winworker` | Sync-Dienst fürs Büro: liest WinWorker nur lesend, sendet Schnappschüsse an die Import-API ([README](../packages/sync-winworker/README.md), [ADR 0013](adr/0013-winworker-sync-vertrag.md)). Abfragen bis 16.12.2026 Platzhalter, bis dahin Mock-Daten. |
+| `packages/sync-winworker` | Sync-Dienst fürs Büro: liest WinWorker nur lesend, sendet Schnappschüsse an die Import-API ([README](../packages/sync-winworker/README.md), [ADR 0013](adr/0013-winworker-sync-vertrag.md)). |
 
 ### Exporte von `@malerhub/db`
 
@@ -117,7 +117,7 @@ Seiten mit Fremdänderungen (Meldungen, Führerschein) enthalten `LiveRefresh`: 
 | `license_checks` | eine Prüfung je Fahrer und Zeitraum: Status, Erinnerungs-Zeitstempel, Ergebnis (Prüfdatum, Prüfer, Klassen, Ablaufdatum) | wie `license_drivers`; prüfen `admin/office`, nie die eigene; `job_service`: lesen, anlegen, Zeitstempel setzen, geprüfte nach Ablauf der Aufbewahrung löschen |
 | `license_check_photos` | Verweis auf Fotos (Speicherschlüssel), nur bis zur Bestätigung | Fahrer: eigene hochladen; `admin/office`: sehen, verwerfen; löschen nur verworfene; `job_service`: lesen/löschen |
 
-## Anmeldung (Strang 2, [ADR 0014](adr/0014-anmeldung.md))
+## Anmeldung ([ADR 0014](adr/0014-anmeldung.md))
 
 ```
 Büro: /team → Person anlegen → „Einladungslink erstellen“ → QR-Code oder WhatsApp
@@ -129,7 +129,7 @@ Erster Admin eines Betriebs: pnpm auth:invite --tenant <slug> --new-admin "Name"
 Jede Seite/Server Action: `requireUser()`/`requirePermission()` → `TenantContext` → `db().withTenant(ctx, …)`.
 
 
-## PWA (Strang 3, [ADR 0017](adr/0017-pwa-offline-push.md))
+## PWA ([ADR 0017](adr/0017-pwa-offline-push.md))
 
 | Teil | Ort |
 |---|---|
@@ -143,7 +143,7 @@ Jede Seite/Server Action: `requireUser()`/`requirePermission()` → `TenantConte
 | Vorschaubild (480 px, `sharp`) | `src/server/thumbnail.ts`, erzeugt vom Meldungen-Job |
 | Sync-Zustand je Eintrag („wird gesendet“, „nicht gesendet“) | `src/lib/outbox/sync-state.ts`, `modules/reports/components/pending-reports.tsx` |
 | Web Push | Client `src/app/geraet/push-settings.tsx`, Server `src/server/push.ts` (Versand), `push-subscriptions.ts` (Abos) + `push-actions.ts` (Adapter), Prüfung `src/lib/push/subscription.ts` |
-| Seite „Dieses Handy“ | `/geraet`: installieren, Benachrichtigungen, Kamera prüfen, wartende Uploads |
+| Seite „Dieses Gerät“ (Überschrift „Dieses Handy“) | `/geraet`: installieren, Benachrichtigungen, Kamera prüfen, wartende Uploads |
 
 Foto hochladen in einem Modul (Foto optional, z. B. Meldungen: `readPhotoUpload(request, ctx.userId, { optional: true })`, Client `enqueueUpload` ohne `file`):
 

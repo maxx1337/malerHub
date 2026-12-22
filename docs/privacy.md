@@ -27,7 +27,7 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 
 - Service Worker speichert nur App-Dateien (Code, Icons), die Offline-Seite und die Erfassungsseite für Meldungen (ohne Daten, siehe unten) – keine Seiten mit Daten.
 - Fotos ohne Netz liegen nur bis zum erfolgreichen Upload in IndexedDB auf dem Handy und werden danach sofort gelöscht. Abmelden löscht sie (mit Warnung). Fehlgeschlagene Uploads löscht die Person selbst unter „Dieses Handy“.
-- Kamera: Führerscheinfotos nur als Live-Aufnahme, keine Galerie. Andere Fotos (Meldungen) dürfen auch aus Galerie oder Kamera-App kommen (Live-Kamera, Kamera-App oder Galerie, höchstens 4096 px). Alle Fotos werden auf dem Handy neu erzeugt, ohne EXIF-Daten (kein Aufnahmeort, kein Gerätemodell).
+- Kamera: Führerscheinfotos nur als Live-Aufnahme, keine Galerie. Andere Fotos (Meldungen) dürfen auch aus Galerie oder Kamera-App kommen (höchstens 4096 px). Alle Fotos werden auf dem Handy neu erzeugt, ohne EXIF-Daten (kein Aufnahmeort, kein Gerätemodell).
 - Push: Erlaubnis nur nach Tipp. Gespeichert werden nur Endpunkt und Schlüssel (keine Gerätekennung, kein Browser). Löschen beim Ausschalten, Abmelden, wenn der Push-Dienst das Abo ablehnt, und mit der Person. **Benachrichtigungstexte ohne Namen oder andere Personendaten** (laufen über Google/Apple/Mozilla/Microsoft, verschlüsselt). Abos gesperrter Personen löscht der tägliche Job.
 - Zähler am App-Symbol: gespeichert wird je Person und Eingang nur **ein** Zeitpunkt „zuletzt angesehen“ (`inbox_reads`), überschrieben bei jedem Ansehen, keine Historie. Lesbar nur für die Person selbst (auch Admin sieht ihn nicht) und für den Job-Dienst zum Berechnen der Zahl im Push. Keine Auswertung, wer wann etwas gelesen hat. Gelöscht mit der Person. Der Push trägt nur die Zahl.
 - Benachrichtigungen je Thema abschaltbar unter „Mein Konto“ (neue Meldungen, eigene Meldung erledigt, neue Aushänge). Gespeichert wird nur, welches Thema aus ist (`push_mutes`, ohne Historie), lesbar nur für die Person selbst und den Job-Dienst beim Senden; gelöscht mit der Person. Hinweise zur Führerscheinkontrolle sind Pflicht und nicht abschaltbar.
@@ -57,7 +57,7 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 
 ### Offline-Erfassung
 
-Nach [ADR 0026](adr/0026-offline-erfassung.md) (Umsetzung Aufgabe A2):
+Nach [ADR 0026](adr/0026-offline-erfassung.md) :
 
 - Eine Erfassungsseite ohne Daten liegt im Cache des Service Workers, damit die Baustelle auch ohne Netz melden kann.
 - Zusätzlich auf dem Handy (IndexedDB `malerhub-offline`): ID und Vorname der angemeldeten Person (Anzeige „Wird gesendet als …“, falls das Handy die Person gewechselt hat), aktive Baustellen, die die Person sehen darf, **nur ID, Nummer und Name** (der Name vollständig, er kann einen Kundennamen enthalten; keine Adressen, keine Kundendatensätze), Zeitpunkt der letzten Aktualisierung. Büro und Admin bekommen die volle Liste.

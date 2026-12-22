@@ -29,19 +29,6 @@ Sync-Dienst ── HTTPS, nur ausgehend ──▶ Staging (import_runs, import_s
   ungültig sind. Die App hält einen Stand zurück (`held`), der kleiner als die Hälfte des letzten ist
   (ab 10 Einträgen); ein Admin entscheidet unter **Verwaltung → WinWorker-Importe**.
 
-### Ausrollen des Vertrags v1.1 (Reihenfolge)
-
-1. **Zuerst die App** (Migrationen 0048/0049, neue Version). Sie nimmt die neuen Entitäten an; ohne sie lehnt sie sie mit
-   `400 invalid_batch` ab.
-2. **Dann den Sync-Dienst im Büro aktualisieren.** Ein neuer Sync-Dienst gegen eine noch alte App überspringt die vier
-   neuen Entitäten mit Warnung („App noch nicht aktualisiert?“), die vier bisherigen laufen weiter.
-3. Ein **alter Sync-Dienst gegen die neue App** funktioniert unverändert: er sendet die vier neuen Entitäten nicht,
-   die App behält deren bisherigen Stand (kein Löschen).
-4. Danach in der App: Team, WinWorker-Mitarbeiter zuordnen (Admin/Büro). Erst dann sehen Mitarbeitende „Meine Baustellen“.
-
-Der Lese-Login braucht keine neuen Rechte (`db_datareader` in allen genutzten DBs; der Start-Check prüft
-`Projekte`, `Adressen`, `Personal`, `Positionen` und `Stammdaten` bereits). Neue Abfragen lesen keine Preise.
-
 ## 1. Lokal mit Mock-Daten (Entwicklung)
 
 Kein SQL Server nötig. Die Mock-Quelle liefert erfundene Daten, dieselben wie die Demo-Daten
@@ -145,7 +132,8 @@ Node ≥ 22. Keine eingehenden Ports nötig.
    Alle Variablen: `.env.example` (Abschnitt Sync-Dienst), geprüft in `packages/shared/src/env.ts`.
    Beim Start prüft der Dienst seine eigenen Rechte und bricht bei mehr als Leserechten ab.
 4. **Erster Lauf:** `--dry-run`, dann `--once`. Danach in der App als Admin unter **WinWorker-Importe** prüfen,
-   ob Kunden und Baustellen übernommen wurden, und als Büro die Baustellenliste ansehen.
+   ob Kunden und Baustellen übernommen wurden, und als Büro die Baustellenliste ansehen. Danach unter **Team** die
+   WinWorker-Mitarbeiter den Konten zuordnen (Admin/Büro); erst dann sehen Mitarbeitende „Meine Baustellen“.
 5. **Dauerbetrieb:** Windows-Aufgabenplanung mit `--once` (z. B. alle 30 Minuten) oder der Dienst ohne Schalter
    (läuft selbst alle `SYNC_INTERVAL_MINUTES`). Eine fertige Auslieferung als Windows-Dienst oder Einzeldatei
    gibt es noch nicht (offen, siehe Paket-README).

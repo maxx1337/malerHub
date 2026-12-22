@@ -2,7 +2,8 @@
 
 Einrichtung (lokal, Testserver, Büro): [docs/winworker-sync.md](../../docs/winworker-sync.md).
 
-Sync-Dienst, der im Büro läuft. Liest Stammdaten (Kunden, Baustellen, Mitarbeitende, Material)
+Sync-Dienst, der im Büro läuft. Liest Stammdaten (Kunden, Baustellen, Mitarbeitende, Material, Einteilung,
+Ansprechpartner, Leistungen, Material je Baustelle)
 **nur lesend** aus der WinWorker-SQL-Server-Datenbank und schiebt sie per HTTPS an die Import-API
 der App. Nur ausgehende Verbindungen, keine offenen Ports im Büro. Entscheidungen: ADR 0010, 0013.
 
@@ -10,7 +11,7 @@ der App. Nur ausgehende Verbindungen, keine offenen Ports im Büro. Entscheidung
 
 1. Pro Entität eine feste SELECT-Abfrage (`src/source/queries.ts`), Spalten per Alias auf feste Namen.
    WinWorker hat pro Modul eine DB (`WinWorker_<Modul>_<Mandant>`); gelesen wird aus Adressen, Projekte,
-   Personal und Stammdaten des Mandanten aus `WINWORKER_SQL_DATABASE`. Feldzuordnung: `docs/winworker-analyse.md`.
+   Personal, Positionen und Stammdaten des Mandanten aus `WINWORKER_SQL_DATABASE`. Feldzuordnung: `docs/winworker-analyse.md`.
 2. Mapping und Prüfung gegen den Import-Vertrag (`@malerhub/shared/winworker-import`, Zod).
    Ungültige/doppelte Zeilen werden verworfen; geloggt werden nur Position und Feldnamen.
 3. Vollständiger Schnappschuss pro Entität in Blöcken (max. 500 Zeilen) an `POST /api/import/winworker/v1`,
@@ -42,11 +43,9 @@ pnpm --filter @malerhub/sync-winworker start --once      # ein Lauf (z. B. Windo
 pnpm --filter @malerhub/sync-winworker start             # Dauerbetrieb
 ```
 
-## Offen (TODO)
+## Offen
 
-- Abfragen stehen (2026-12-16, gegen anonymisierte Testkopie geprüft). Offen: Baustellenadresse, Menge beim
-  Material, Prüfung der WinWorker-Version beim Start (`docs/winworker-analyse.md`, Abschnitte 7 und 8).
-- Import-API: umgesetzt ([ADR 0016](../../docs/adr/0016-import-api.md)). Schlüssel: `pnpm db:import-key --tenant <slug> --create "Büro-Server"`.
-  Offen: Freigabe von `held`-Läufen und Übernahme in Fachtabellen (mit den Modulen).
-- Auslieferung im Büro (Windows-Dienst bzw. Aufgabenplanung, ggf. als Einzeldatei) – nach dem Termin.
-- Test gegen echten SQL Server (CI-Service-Container), sobald die Abfragen feststehen.
+- Baustellenadresse (in WinWorker kaum gepflegt), Nachträge, Start-Check gegen die WinWorker-Version
+  (`docs/winworker-analyse.md`, Abschnitte 4a, 7 und 8).
+- Auslieferung im Büro (Windows-Dienst bzw. Aufgabenplanung, ggf. als Einzeldatei).
+- Test gegen echten SQL Server (CI-Service-Container).

@@ -1,6 +1,6 @@
 # 0033 Betreiber-Übersicht: Jobs, Zeitpläne, Sync-Läufe, System
 
-**Status:** vorgeschlagen (2026-12-21). Ergänzt [0021](0021-betreiber-oberflaeche.md), [0019](0019-hintergrund-jobs.md), [0016](0016-import-api.md), [0027](0027-monitoring-uptime-kuma.md).
+**Status:** angenommen, umgesetzt (2026-12-21). Ergänzt [0021](0021-betreiber-oberflaeche.md), [0019](0019-hintergrund-jobs.md), [0016](0016-import-api.md), [0027](0027-monitoring-uptime-kuma.md).
 
 **Kontext:** Für den Betrieb des Systems fehlte ein Blick auf den Zustand: Laufen die Hintergrund-Jobs, staut sich etwas in den Warteschlangen, kommen die WinWorker-Daten an, ist das System vollständig eingerichtet? Bisher ging das nur über `docker compose logs`, SQL oder Uptime Kuma (meldet nur Ausfälle, nicht die Ursache). ADR 0021 gibt `operator_service` bewusst keinen Zugriff auf Import-Daten.
 

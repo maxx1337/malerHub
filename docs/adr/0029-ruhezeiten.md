@@ -1,6 +1,6 @@
 # 0029 Ruhezeiten für Benachrichtigungen
 
-**Status:** vorgeschlagen (2026-12-17). Ergänzt [0017](0017-pwa-offline-push.md), [0019](0019-hintergrund-jobs.md).
+**Status:** angenommen, umgesetzt (2026-12-17). Ergänzt [0017](0017-pwa-offline-push.md), [0019](0019-hintergrund-jobs.md).
 
 **Kontext:** Pushes kommen bisher zu jeder Uhrzeit, auch abends und am Wochenende (z. B. neue Aushänge, Erinnerungen zur Führerscheinkontrolle). Für Mitarbeitende im Handwerk ist das störend, und Erreichbarkeit nach Feierabend soll nicht erwartet werden. Abschalten einzelner Themen (`push_mutes`) reicht nicht: Pflicht-Hinweise lassen sich nicht abschalten, und wer ein Thema behalten will, will es trotzdem nicht nachts.
 
