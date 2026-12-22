@@ -94,6 +94,7 @@ function DetailSkeleton() {
  */
 export function PageSkeleton({
   title,
+  subtitle,
   back,
   wide = false,
   shell = true,
@@ -101,6 +102,7 @@ export function PageSkeleton({
   children,
 }: {
   title: string;
+  subtitle?: React.ReactNode;
   back?: { href: string; label: string };
   wide?: boolean | "full";
   shell?: boolean;
@@ -109,7 +111,7 @@ export function PageSkeleton({
   children?: React.ReactNode;
 }) {
   return (
-    <Page title={title} back={back} wide={wide} shell={shell}>
+    <Page title={title} subtitle={subtitle} back={back} wide={wide} shell={shell}>
       <div role="status" aria-live="polite" className="flex flex-col gap-4">
         <span className="sr-only">Wird geladen …</span>
         {children}

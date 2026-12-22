@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { ownerSql, signInWithInvite, signInWithSession } from "./helpers";
+import { openMore, ownerSql, signInWithInvite, signInWithSession } from "./helpers";
 
 test("Manifest, Icons und Service Worker werden ausgeliefert", async ({ request }) => {
   const manifest = await request.get("/manifest.webmanifest");
@@ -42,7 +42,7 @@ test("Dieses Handy: Kamera prüfen und Benachrichtigungen anbieten", { tag: "@ka
   // Headless-Chromium meldet Benachrichtigungen sonst als „blockiert“ (wie nach Ablehnen).
   await context.grantPermissions(["camera", "notifications"]);
   await signInWithInvite(context, page, "aworker2@example.test", baseURL ?? "");
-  await page.getByRole("link", { name: /Dieses Handy/ }).click();
+  await (await openMore(page)).getByRole("link", { name: "Dieses Gerät" }).click();
   await expect(page.getByRole("heading", { name: "Dieses Handy" })).toBeVisible();
 
   // Kamera: simuliertes Testbild (playwright.config.ts), keine Galerie-Auswahl.

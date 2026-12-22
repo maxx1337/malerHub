@@ -8,17 +8,13 @@ import { getCurrentUser } from "@/server/session";
 import { AppShell } from "./app-shell";
 
 /**
- * App-Rahmen für angemeldete Seiten: Bottom-Navigation (Handy), obere Leiste mit Menü (Tablet),
- * Sidebar (Desktop), siehe `AppShell`. Ohne Anmeldung nur der Inhalt.
+ * App-Rahmen für angemeldete Seiten: Bottom-Navigation (unter 1024 px) oder Seitenleiste (Desktop),
+ * siehe `AppShell`. Ohne Anmeldung nur der Inhalt.
  */
 async function Shell({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
   if (!user) return <>{children}</>;
-  const items = (await navItems(user.ctx)).map((i) => ({
-    href: i.href,
-    label: i.short ?? i.label,
-    match: i.match,
-  }));
+  const items = await navItems(user.ctx);
   const collapsed = (await cookies()).get("sidebar")?.value === "collapsed";
   return (
     <AppShell items={items} displayName={user.displayName} collapsed={collapsed} footer={<SignOutButton />}>
@@ -51,12 +47,12 @@ export function BackLink({ href, children }: { href: string; children: React.Rea
 
 /**
  * Seitenrahmen. Handy: eine schmale Spalte über der Bottom-Navigation, ohne obere Leiste; die Seite
- * beginnt mit der Überschrift. Ab `md`
- * (Tablet, 768 px): obere Leiste mit Menü, Inhalt breiter. Ab `xl` (Desktop, 1024 px): Sidebar, Tabellen und Raster. `shell={false}` für Seiten ohne Anmeldung und die statische Offline-Seite
+ * beginnt mit der Überschrift. Ab `md` (Tablet, 768 px): Inhalt breiter. Ab `xl` (Desktop, 1024 px): Sidebar, Tabellen und Raster. `shell={false}` für Seiten ohne Anmeldung und die statische Offline-Seite
  * (ADR 0026: darf keine Serverdaten lesen).
  */
 export function Page({
   title,
+  subtitle,
   children,
   shell = true,
   wide = false,
@@ -64,6 +60,8 @@ export function Page({
   back,
 }: {
   title: string;
+  /** Kurze Zeile unter der Überschrift, z. B. das Datum auf „Heute“. */
+  subtitle?: React.ReactNode;
   children: React.ReactNode;
   shell?: boolean;
   /**
@@ -83,16 +81,16 @@ export function Page({
     <main
       className={cn(
         "mx-auto flex w-full max-w-md flex-col gap-6 pb-8",
-        // Mit Rahmen: am Handy Abstand zur Notch hier, am Tablet hält ihn die obere Leiste.
+        // Mit Rahmen: Abstand zur Notch hier, es gibt keine obere Leiste.
         shell
-          ? "flex-1 px-4 pt-[calc(1rem+env(safe-area-inset-top))] md:pt-6 xl:pt-[max(2.5rem,env(safe-area-inset-top))]"
+          ? "flex-1 px-4 pt-[calc(1rem+env(safe-area-inset-top))] md:pt-[max(2rem,env(safe-area-inset-top))] xl:pt-[max(2.5rem,env(safe-area-inset-top))]"
           : "min-h-dvh px-5 pt-[max(2rem,env(safe-area-inset-top))]",
         shell && (wide ? "md:max-w-5xl md:px-8" : "md:max-w-3xl md:px-8"),
         shell && (wide ? "xl:max-w-7xl" : "xl:max-w-5xl"),
         // Rand 24 px bei 1024 px (dort kostet die Seitenleiste Breite), bis 40 px ab 1280 px.
         shell && "xl:px-[clamp(1.5rem,6.25vw-2.5rem,2.5rem)]",
         full &&
-          "max-w-none gap-4 px-4 md:px-6 md:pt-5 xl:gap-6 xl:px-[clamp(1.5rem,20vw-14.5rem,3.5rem)] xl:pt-8",
+          "max-w-none gap-4 px-4 md:px-6 md:pt-[max(1.5rem,env(safe-area-inset-top))] xl:gap-6 xl:px-[clamp(1.5rem,20vw-14.5rem,3.5rem)] xl:pt-8",
       )}
     >
       {up && (
@@ -107,7 +105,10 @@ export function Page({
           up && !full && "-mt-4",
         )}
       >
-        <h1 className="text-3xl leading-tight font-bold tracking-tight xl:text-4xl">{title}</h1>
+        <div className="min-w-0">
+          <h1 className="text-3xl leading-tight font-bold tracking-tight xl:text-4xl">{title}</h1>
+          {subtitle && <p className="mt-1 text-lg text-muted">{subtitle}</p>}
+        </div>
         {action}
       </div>
       {children}

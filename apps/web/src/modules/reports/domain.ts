@@ -5,9 +5,6 @@ import * as z from "zod";
 /** Reine Fachlogik der Meldungen (ohne Datenbank, testbar). */
 export const MODULE_ID = "reports";
 
-/** Ziel der Outbox (eine Meldung = ein Upload, Foto optional). */
-export const REPORT_UPLOAD_URL = "/api/meldungen";
-
 /** Arten wie in `reports.kind` (Gleichheit prüft reports.test.ts). */
 export const REPORT_KINDS = [
   "material",

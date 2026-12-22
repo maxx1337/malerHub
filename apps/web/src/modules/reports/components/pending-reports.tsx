@@ -1,5 +1,7 @@
 "use client";
+import { CircleAlert, CloudUpload } from "lucide-react";
 import { useEffect, useState } from "react";
+import { StatusChip } from "@/components/status-chip";
 import { OUTBOX_CHANGED } from "@/lib/outbox/protocol";
 import { SYNC_LABEL, SYNC_NEXT_STEP } from "@/lib/outbox/sync-state";
 import { formatDateTime, KIND_LABEL } from "../domain";
@@ -34,19 +36,22 @@ export function PendingReports({
       {items.map((r) => (
         <li
           key={r.id}
-          className={`flex flex-col gap-2 rounded-xl border-2 border-dashed p-4 ${r.state === "failed" ? "border-danger" : "border-line-strong"}`}
+          className={`flex flex-col gap-2 rounded-xl border border-dashed bg-surface p-4 ${r.state === "failed" ? "border-danger" : "border-line-strong"}`}
         >
           <p className="flex flex-wrap items-center justify-between gap-2">
-            <span className="rounded-lg bg-accent-subtle px-2 py-1 text-base font-semibold text-fg">
-              {KIND_LABEL[r.kind]}
-            </span>
+            <span className="text-lg font-bold">{KIND_LABEL[r.kind]}</span>
             <span className="text-base text-muted">{formatDateTime(new Date(r.createdAt))}</span>
           </p>
-          <p className="text-base font-semibold text-muted">
+          <p className="text-base text-muted">
             {siteLabel(r.siteId) ? `Baustelle ${siteLabel(r.siteId)}` : "Ohne Baustelle"}
           </p>
           <p className="whitespace-pre-line text-lg">{r.text}</p>
-          <p className="text-base font-semibold">{SYNC_LABEL[r.state]}</p>
+          <StatusChip
+            tone={r.state === "failed" ? "danger" : "wait"}
+            icon={r.state === "failed" ? CircleAlert : CloudUpload}
+          >
+            {SYNC_LABEL[r.state]}
+          </StatusChip>
           <p className="text-base">{SYNC_NEXT_STEP[r.state]}</p>
         </li>
       ))}

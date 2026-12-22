@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { signInWithSession } from "./helpers";
+import { openMore, signInWithSession } from "./helpers";
 
 test("Suche: Strg+K öffnet die Suche, Treffer führen zur Baustelle; Baustelle findet keine abgeschlossenen", async ({
   newContext,
@@ -39,11 +39,7 @@ test("Suche: Strg+K öffnet die Suche, Treffer führen zur Baustelle; Baustelle 
   const workerContext = await newContext();
   const worker = await workerContext.newPage();
   await signInWithSession(workerContext, worker, "aworker2@example.test", base);
-  await worker
-    .getByRole("navigation", { name: "Hauptnavigation" })
-    .getByRole("button", { name: "Mehr" })
-    .click();
-  await worker.getByRole("dialog", { name: "Mehr" }).getByRole("link", { name: "Suchen" }).click();
+  await (await openMore(worker)).getByRole("link", { name: "Suchen" }).click();
   await expect(worker).toHaveURL(/\/suche$/);
   await worker.getByLabel("Wonach suchen Sie?").fill("musterstadt");
   await worker.getByRole("button", { name: "Suchen" }).click();

@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Page } from "@/components/page";
 import { OfflineReportForm } from "@/modules/reports/components/offline-report-form";
 
-export const metadata: Metadata = { title: "Meldung erfassen – MalerHub" };
+export const metadata: Metadata = { title: "Neue Meldung – MalerHub" };
 
 /**
  * Erfassungsseite für Meldungen ohne Netz (ADR 0026). Ohne Serverdaten und ohne Anmeldung auf dem
@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Meldung erfassen – MalerHub" };
 
 export default function NewReportPage() {
   return (
-    <Page title="Meldung erfassen" shell={false}>
+    <Page title="Neue Meldung" shell={false}>
       <OfflineReportForm />
     </Page>
   );

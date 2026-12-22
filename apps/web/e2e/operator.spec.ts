@@ -1,6 +1,6 @@
 import { randomBytes } from "node:crypto";
 import { expect, test } from "./fixtures";
-import { addVirtualAuthenticator, ownerSql, runPnpm } from "./helpers";
+import { addVirtualAuthenticator, expectSignedIn, ownerSql, runPnpm } from "./helpers";
 
 const dbPort = Number(process.env.E2E_DB_PORT ?? 54330);
 
@@ -112,6 +112,17 @@ test("Betreiber-Übersicht: Jobs, Zeitpläne, Sync und System ohne Inhalte", asy
   await page.getByRole("link", { name: "System", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Prüfungen" })).toBeVisible();
   await expect(page.getByText(/erreichbar, \d+ ms/)).toBeVisible();
+
+  // Kein seitliches Scrollen, auch nicht am Handy und bei 1024 px neben der Seitenleiste.
+  for (const path of ["/betreiber", "/betreiber/system"]) {
+    for (const width of [390, 1024, 1440]) {
+      await page.setViewportSize({ width, height: 844 });
+      await page.goto(`${operatorUrl}${path}`);
+      await expect(page.getByRole("heading", { level: 1 })).toBeVisible();
+      const over = await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+      expect(over, `${path} bei ${width} px`).toBeLessThanOrEqual(0);
+    }
+  }
 });
 
 test("Eigene Adresse: eintragen, bestätigen, Einladung und Passkey auf der Domain des Betriebs", async ({
@@ -160,7 +171,7 @@ test("Eigene Adresse: eintragen, bestätigen, Einladung und Passkey auf der Doma
   await page.goto(link.replace("//kunde.localhost/", `//kunde.localhost:${port}/`));
   await page.getByRole("button", { name: "Zugang einrichten" }).click();
   await page.getByRole("link", { name: "Zur App" }).click();
-  await expect(page.getByText("Hallo")).toContainText("Dora Admin");
+  await expectSignedIn(page, "Dora Admin");
 
   // Sitzung gilt nur auf der eigenen Adresse.
   await page.goto(`${baseURL}/`);

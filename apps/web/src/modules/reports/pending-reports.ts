@@ -1,7 +1,8 @@
 import type { ReportKind } from "@malerhub/db";
 import { type OutboxDb, type OutboxEntry, outboxDb } from "@/lib/outbox/outbox";
+import { REPORT_UPLOAD_URL } from "@/lib/outbox/protocol";
 import { type SyncState, syncStateOf } from "@/lib/outbox/sync-state";
-import { REPORT_KINDS, REPORT_UPLOAD_URL } from "./domain";
+import { REPORT_KINDS } from "./domain";
 
 /** Eine Meldung, die noch auf dem Handy liegt (nur Text und Baustelle, nie das Foto). */
 export interface PendingReport {

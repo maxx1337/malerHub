@@ -7,6 +7,7 @@ export const reportsModule: ModuleDefinition = {
   short: "Meldungen",
   href: "/meldungen",
   permission: null,
+  tab: true,
   // Büro und Geschäftsführung landen direkt bei den eingegangenen Meldungen.
   entryFor: { permission: "reports.view", href: "/meldungen/alle" },
 };

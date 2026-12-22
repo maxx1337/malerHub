@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { currentPhone, expect, type NewContext, type Page, test } from "./fixtures";
-import { signIn } from "./helpers";
+import { hydrated, signIn } from "./helpers";
 
 /**
  * Meldungen auf Android und iPhone (simuliert): Baustelle meldet mit Foto und ohne Netz (Outbox) →
@@ -68,7 +68,7 @@ test("Meldungen: Baustelle meldet (mit Foto, auch offline), Büro sieht und erle
   await expect(worker.getByText("keine Berechtigung")).toBeVisible();
   await expect(worker.getByText("Wand im 2. OG")).toHaveCount(0);
   await worker.getByRole("link", { name: "Zur Startseite" }).click();
-  await expect(worker.getByText("Hallo")).toBeVisible();
+  await expect(worker.getByRole("heading", { name: "Heute", level: 1 })).toBeVisible();
   await worker.goto("/meldungen");
 
   // 3. Büro sieht beide Meldungen, das Foto nur über eine signierte URL.
@@ -83,6 +83,7 @@ test("Meldungen: Baustelle meldet (mit Foto, auch offline), Büro sieht und erle
     .getByRole("listitem")
     .filter({ hasText: "Wand im 2. OG" });
   await expect(card).toContainText("Gemeldet von: Wanda Werkerin");
+  await card.locator("summary").click();
   const img = card.getByRole("img", { name: "Foto zur Meldung: Mangel" });
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
   const photoUrl = (await img.getAttribute("src")) ?? "";
@@ -113,10 +114,9 @@ test("Meldungen ohne Foto: Baustelle meldet (auch offline), Büro sieht jede gen
 
   // 1. Online ohne Foto, mit Baustelle.
   const worker = await newPhone(newContext, base, "aworker1@example.test");
-  await worker
-    .getByRole("navigation", { name: "Hauptnavigation" })
-    .getByRole("link", { name: "Meldungen" })
-    .click();
+  // Von „Heute“ aus, mit der Hauptaktion unter dem Datum.
+  await worker.getByRole("link", { name: "Meldung erfassen" }).click();
+  await expect(worker).toHaveURL(/\/meldungen$/);
   await worker.getByRole("radio", { name: /Mangel/ }).check();
   await worker.getByLabel("Baustelle").selectOption({ label: "2026-041 – Treppenhaus streichen" });
   await worker.getByLabel("Was ist los?").fill(`Fensterbank beschädigt (${run})`);
@@ -150,6 +150,8 @@ test("Meldungen ohne Foto: Baustelle meldet (auch offline), Büro sieht jede gen
 
   // 4. Büro erledigt mit Antwort; die Baustelle sieht die Antwort bei ihrer Meldung.
   const card = open.filter({ hasText: `Fensterbank beschädigt (${run})` });
+  await card.locator("summary").click();
+  await expect(office).toHaveURL(/[?&]m=[0-9a-f-]{36}/);
   await card.getByLabel("Antwort an die Baustelle (freiwillig)").fill("Tischler kommt Donnerstag.");
   await card.getByRole("button", { name: "Erledigt" }).click();
   await expect(card).toHaveCount(0);
@@ -272,6 +274,7 @@ test("Meldungen Büro: neue Art Bedenken, Filter, In Arbeit, Erinnerung", async 
 
   // Erinnerung setzen und entfernen.
   await office.goto(`/meldungen/alle?q=${encodeURIComponent(run)}`);
+  await hydrated(office);
   await card.getByText("Erinnern", { exact: true }).click();
   // Ab 23 Uhr (Berlin) liegt „in 1 Stunde“ schon am nächsten Tag.
   const berlinDay = (d: Date) => d.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin" });
@@ -316,6 +319,7 @@ test("Meldungen Büro: Tafel ab Desktop-Breite, Filter bleiben, Statuswechsel pe
   await page.goto(`/meldungen/alle?art=obstruction&q=${encodeURIComponent(run)}`);
   const views = page.getByRole("navigation", { name: "Ansicht" });
   await expect(views.getByRole("link", { name: "Liste" })).toHaveAttribute("aria-current", "page");
+  await hydrated(page);
   await views.getByRole("link", { name: "Tafel" }).click();
   await expect(page).toHaveURL(/ansicht=tafel/);
   await expect(page).toHaveURL(/art=obstruction/);
@@ -352,7 +356,11 @@ test("Meldungen Büro: Tafel ab Desktop-Breite, Filter bleiben, Statuswechsel pe
   await expect(page).toHaveURL(/[?&]m=/);
   await expect(page).not.toHaveURL(/ansicht=tafel/);
   await expect(page).toHaveURL(/art=obstruction/);
-  await expect(page.getByRole("region", { name: "Meldung (Detail)" })).toContainText(text);
+  const eintrag = page
+    .getByRole("list", { name: "Offene Meldungen" })
+    .getByRole("listitem")
+    .filter({ hasText: text });
+  await expect(eintrag.getByText("Gemeldet von:")).toBeVisible();
 
   // Unter Desktop-Breite gibt es keinen Umschalter; der Parameter wird ignoriert.
   await page.goto(`/meldungen/alle?ansicht=tafel&q=${encodeURIComponent(run)}`);
@@ -363,4 +371,88 @@ test("Meldungen Büro: Tafel ab Desktop-Breite, Filter bleiben, Statuswechsel pe
   await expect(page.getByRole("navigation", { name: "Status" })).toBeVisible();
   await expect(page.getByRole("list", { name: "Offene Meldungen" })).toContainText(text);
   await context.close();
+});
+
+test("Neue Meldung: Fehler am Feld, Eingaben bleiben, Doppeltippen sendet nur einmal", async ({
+  newContext,
+  baseURL,
+}) => {
+  const run = `${test.info().project.name} ${Date.now()}`;
+  const text = `Eimer umgekippt (${run})`;
+  const page = await newPhone(newContext, baseURL ?? "", "aworker1@example.test");
+  await page.goto("/meldungen");
+  const send = page.getByRole("button", { name: "Meldung abschicken" });
+
+  // Ohne Art: Fehler bei der Auswahl, der Text bleibt stehen, der Fokus springt zur Auswahl.
+  await hydrated(page);
+  await page.getByLabel("Was ist los?").fill(text);
+  await send.click();
+  await expect(page.getByText("Bitte wählen Sie aus, was Sie melden möchten.")).toBeVisible();
+  await expect(page.getByLabel("Was ist los?")).toHaveValue(text);
+  await expect(page.getByRole("radio", { name: /Material fehlt/ })).toBeFocused();
+
+  // Mit Art, ohne Text: Fehler am Textfeld, verschwindet mit der Eingabe.
+  await page.getByRole("radio", { name: /Schaden/ }).check();
+  await expect(page.getByText("Bitte wählen Sie aus, was Sie melden möchten.")).toHaveCount(0);
+  await page.getByLabel("Was ist los?").fill("");
+  await send.click();
+  await expect(page.getByLabel("Was ist los?")).toHaveAttribute("aria-invalid", "true");
+  await expect(page.getByRole("radio", { name: /Schaden/ })).toBeChecked();
+  await page.getByLabel("Was ist los?").fill(text);
+  await expect(page.getByLabel("Was ist los?")).not.toHaveAttribute("aria-invalid", "true");
+
+  // Zweimal im selben Moment absenden, ohne dass React dazwischen neu rendert.
+  await send.evaluate((button: HTMLButtonElement) => {
+    button.form?.requestSubmit();
+    button.form?.requestSubmit();
+  });
+  await expect(page.getByText("Danke! Die Meldung ist angekommen.")).toBeVisible({ timeout: 30_000 });
+  await page.reload();
+  await expect(
+    page.getByRole("list", { name: "Meine Meldungen" }).getByRole("listitem").filter({ hasText: text }),
+  ).toHaveCount(1);
+});
+
+test("Büro öffnet eine Meldung von Heute, nimmt sie in Arbeit, alles stimmt nach dem Neuladen", async ({
+  newContext,
+  baseURL,
+}) => {
+  test.setTimeout(120_000);
+  const run = `${test.info().project.name} ${Date.now()}`;
+  const text = `Tapete löst sich (${run})`;
+  const page = await newPhone(newContext, baseURL ?? "", "aoffice@example.test");
+  await page.goto("/meldungen");
+  await page.getByRole("radio", { name: /Mangel/ }).check();
+  await page.getByLabel("Was ist los?").fill(text);
+  await page.getByRole("button", { name: "Meldung abschicken" }).click();
+  await expect(page.getByText("Danke! Die Meldung ist angekommen.")).toBeVisible({ timeout: 30_000 });
+
+  // Neueste zuerst: der erste Eintrag der Vorschau ist diese Meldung. Ohne Meldungstext auf „Heute“.
+  await expect(async () => {
+    await page.goto("/");
+  }).toPass({ timeout: 15_000 });
+  await expect(page.getByText(text)).toHaveCount(0);
+  await hydrated(page);
+  await page.getByRole("list", { name: "Meldungen (Vorschau)" }).getByRole("link").first().click();
+  await expect(page).toHaveURL(/[?&]m=[0-9a-f-]{36}/);
+  const entry = page.getByRole("listitem").filter({ hasText: text });
+  await expect(entry.getByText("Gemeldet von:")).toBeVisible();
+  const link = page.url();
+
+  await entry.getByRole("button", { name: "In Arbeit nehmen" }).click();
+  await expect(entry).toHaveCount(0);
+  await page.reload();
+  await expect(entry).toHaveCount(0);
+
+  // Alter Link nur mit der Meldung: öffnet den Reiter, in dem sie jetzt steht.
+  await page.goto(`/meldungen/alle?m=${new URL(link).searchParams.get("m")}`);
+  const status = page.getByRole("navigation", { name: "Status" });
+  await expect(status.getByRole("link", { name: "In Arbeit" })).toHaveAttribute("aria-current", "page");
+  await expect(entry.getByText("Gemeldet von:")).toBeVisible();
+  await entry.getByRole("button", { name: "Erledigt" }).click();
+  await expect(entry).toHaveCount(0);
+
+  // Alte Adresse aus Push-Nachrichten.
+  await page.goto("/meldungen/alle?erledigt=1");
+  await expect(page.getByRole("list", { name: "Erledigte Meldungen" })).toContainText(text);
 });

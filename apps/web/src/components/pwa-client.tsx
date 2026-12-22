@@ -1,10 +1,19 @@
 "use client";
+import { CloudUpload, LogIn, type LucideIcon, WifiOff } from "lucide-react";
 import { usePathname } from "next/navigation";
-import { useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { BADGE_CHANGED, syncBadge } from "@/lib/badge";
-import { bannerPendingCount, fetchOutboxOwner, outboxCounts, processOutbox } from "@/lib/outbox/outbox";
+import {
+  bannerPendingCount,
+  bannerReportCount,
+  fetchOutboxOwner,
+  outboxCounts,
+  processOutbox,
+} from "@/lib/outbox/outbox";
+import { pendingText } from "@/lib/outbox/pending-text";
 import { OUTBOX_CHANGED } from "@/lib/outbox/protocol";
 import { resyncPushSubscription } from "@/lib/push/sync";
+import { cn } from "@/lib/utils";
 import { dropOfflineSnapshotOfOthers } from "@/modules/reports/offline-store";
 import { useAppUpdate } from "./app-update";
 
@@ -13,8 +22,8 @@ const RETRY_INTERVAL_MS = 30_000;
 
 /**
  * Läuft auf jeder Seite: registriert den Service Worker (nur Produktions-Build), sendet die
- * Upload-Outbox, sobald Netz da ist, und zeigt einen schmalen Hinweis bei fehlender Verbindung
- * oder wartenden eigenen Fotos. Ist niemand angemeldet, bittet er darum, damit Wartendes gesendet wird.
+ * Upload-Outbox, sobald Netz da ist, und zeigt oberhalb des Inhalts einen Hinweis bei fehlender
+ * Verbindung oder wartenden eigenen Meldungen und Fotos. Ist niemand angemeldet, bittet er darum, damit Wartendes gesendet wird.
  * Außerdem: Hinweis auf eine neue Version (`useAppUpdate`), Zähler am App-Symbol vom Server holen
  * (beim Start, Zurückkehren, Seitenwechsel) und das Push-Abo dieses Geräts mit dem Server abgleichen.
  * Die Outbox wird statisch geladen: Auch die Offline-Erfassungsseite (ADR 0026) muss ohne Netz und
@@ -28,6 +37,8 @@ export function PwaClient() {
 function AppPwaClient() {
   const [online, setOnline] = useState(true);
   const [pending, setPending] = useState(0);
+  /** Davon Meldungen (der Rest sind einzelne Fotos). */
+  const [pendingReports, setPendingReports] = useState(0);
   // Wartende Einträge, aber niemand angemeldet (z. B. Sitzung abgelaufen): Hinweis „Bitte anmelden“.
   const [signedOut, setSignedOut] = useState(false);
   const pathname = usePathname();
@@ -95,9 +106,13 @@ function AppPwaClient() {
               : processOutbox({ ownerId }));
           }
         }
-        const shown = waiting > 0 ? await bannerPendingCount(owner) : 0;
+        // Niemand angemeldet (Sitzung abgelaufen): alles Wartende auf dem Gerät zählen, nur als Zahl.
+        const counted = owner ?? undefined;
+        const shown = waiting > 0 ? await bannerPendingCount(counted) : 0;
+        const shownReports = shown > 0 ? await bannerReportCount(counted) : 0;
         if (!stopped) {
           setPending(shown);
+          setPendingReports(Math.min(shown, shownReports));
           setSignedOut(waiting > 0 && owner === null && navigator.onLine);
         }
       } finally {
@@ -140,40 +155,83 @@ function AppPwaClient() {
     return () => clearInterval(timer);
   }, [pending]);
 
-  const updateBar = update.available && (
-    <div
-      role="status"
-      className="sticky top-0 z-10 flex items-center justify-center gap-3 bg-accent-hover px-5 py-2 text-base text-on-accent"
-    >
-      Neue Version verfügbar.
-      <button
-        type="button"
-        onClick={update.apply}
-        className="min-h-11 rounded-lg px-3 font-semibold underline focus-visible:outline-3 focus-visible:outline-on-accent"
+  const barRef = useBarHeight();
+
+  if (online && pending === 0 && !signedOut) {
+    if (!update.available) return null;
+    return (
+      <div
+        ref={barRef}
+        role="status"
+        className={cn(barClass, "items-center justify-center bg-accent-hover text-on-accent")}
       >
-        Jetzt laden
-      </button>
-    </div>
-  );
-  if (online && pending === 0 && !signedOut) return updateBar || null;
+        Neue Version verfügbar.
+        <button
+          type="button"
+          onClick={update.apply}
+          className="min-h-12 rounded-lg px-3 font-semibold underline focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-on-accent"
+        >
+          Jetzt laden
+        </button>
+      </div>
+    );
+  }
+
+  const waiting = pending > 0 ? pendingText({ total: pending, reports: pendingReports }) : null;
+  const Icon: LucideIcon = signedOut ? LogIn : online ? CloudUpload : WifiOff;
   return (
     <div
+      ref={barRef}
       role="status"
-      className="sticky top-0 z-10 bg-warning-subtle px-5 py-2 text-center text-base text-fg"
+      className={cn(barClass, "items-start border-b border-warning/40 bg-warning-subtle text-fg")}
     >
-      {!online && "Keine Verbindung. "}
-      {signedOut && (
-        <>
-          Bitte anmelden, damit wartende Fotos und Meldungen gesendet werden.{" "}
-          {pathname !== "/anmelden" && (
-            <a href="/anmelden" className="font-semibold underline">
-              Anmelden
-            </a>
-          )}
-        </>
-      )}
-      {pending > 0 &&
-        `${pending === 1 ? "1 Foto wird" : `${pending} Fotos werden`} ${online ? "hochgeladen …" : "später hochgeladen."}`}
+      <Icon aria-hidden="true" className="mt-0.5 size-6 shrink-0 text-warning" />
+      <div className="min-w-0">
+        {(waiting || !online) && (
+          <p className="text-lg leading-snug font-bold">
+            {[!online && "Keine Verbindung", waiting].filter(Boolean).join(". ")}
+          </p>
+        )}
+        {signedOut ? (
+          <p>
+            Bitte anmelden, damit wartende Fotos und Meldungen gesendet werden.{" "}
+            {pathname !== "/anmelden" && (
+              <a href="/anmelden" className="inline-flex min-h-12 items-center font-semibold underline">
+                Anmelden
+              </a>
+            )}
+          </p>
+        ) : (
+          waiting && (
+            <p>
+              Noch nicht im Büro angekommen.{" "}
+              {online ? "Wird gerade gesendet." : "Wird automatisch gesendet, sobald wieder Netz da ist."}
+            </p>
+          )
+        )}
+      </div>
     </div>
   );
+}
+
+const barClass =
+  "sticky top-0 z-10 flex gap-3 py-2 pt-[max(0.5rem,env(safe-area-inset-top))] pr-[max(1rem,env(safe-area-inset-right))] pl-[max(1rem,env(safe-area-inset-left))] text-base";
+
+/**
+ * Höhe des Hinweises als `--bar-height` an `<html>`: Die Seitenleiste (`app-shell.tsx`) wird um so viel
+ * kürzer und beginnt darunter, damit der Hinweis nichts verdeckt.
+ */
+function useBarHeight() {
+  return useCallback((element: HTMLDivElement | null) => {
+    if (!element) return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() =>
+      root.style.setProperty("--bar-height", `${element.offsetHeight}px`),
+    );
+    observer.observe(element);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty("--bar-height");
+    };
+  }, []);
 }
