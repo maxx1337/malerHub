@@ -29,6 +29,17 @@ export const stateText = (state: ChipState, short = false) =>
       : STATE_LABEL[state];
 
 /** Stand einer Kontrolle als Plakette (Icon und Text, nie nur Farbe). */
-export function StateChip({ state, short }: { state: ChipState; short?: boolean }) {
-  return <StatusChip {...LOOK[state]}>{stateText(state, short)}</StatusChip>;
+export function StateChip({
+  state,
+  short,
+  attention = false,
+}: {
+  state: ChipState;
+  short?: boolean;
+  /** Geprüft, aber mit offenem Grund (abgelaufen, läuft bald ab, Klasse fehlt): nicht grün zeigen. */
+  attention?: boolean;
+}) {
+  const look =
+    attention && state === "approved" ? ({ tone: "wait", icon: TriangleAlert } as const) : LOOK[state];
+  return <StatusChip {...look}>{stateText(state, short)}</StatusChip>;
 }

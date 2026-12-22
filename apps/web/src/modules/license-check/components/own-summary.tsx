@@ -41,7 +41,7 @@ export function OwnSummary({ mine, targetId }: { mine: MyCheck; targetId: string
         <h2 id="mein-stand-titel" className="text-xl font-bold">
           Mein Führerschein
         </h2>
-        <StateChip state={state} short />
+        <StateChip state={state} attention={reasons.length > 0} short />
       </div>
       <p className="text-base">{detail(mine)}</p>
       <Reasons reasons={reasons} />

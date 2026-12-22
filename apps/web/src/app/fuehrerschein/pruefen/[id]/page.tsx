@@ -116,7 +116,7 @@ function DriverEntry({
     <>
       <span className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold">{row.displayName}</span>
-        <StateChip state={row.state} short />
+        <StateChip state={row.state} attention={needsAttention(row)} short />
       </span>
       {reasons.length > 0 && <span className="text-base text-muted">{reasons.join(" · ")}</span>}
     </>

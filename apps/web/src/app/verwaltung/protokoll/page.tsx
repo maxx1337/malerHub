@@ -89,8 +89,11 @@ export default async function AuditPage({
       <p className="text-base text-muted">
         Wer hat wann sensible Daten angesehen oder geändert. Nur für Admins sichtbar, ohne Inhalte.
       </p>
-      <search className="hidden xl:block">
-        <form method="get" className={cn(card, "flex flex-wrap items-end gap-3 p-4")}>
+      <search>
+        <form
+          method="get"
+          className={cn(card, "flex flex-col gap-3 p-4 md:flex-row md:flex-wrap md:items-end")}
+        >
           <label className="flex flex-col gap-1 text-base font-semibold">
             Aktion
             <select
@@ -130,7 +133,7 @@ export default async function AuditPage({
           {(action || entity) && (
             <Link
               href="/verwaltung/protokoll"
-              className="flex min-h-12 items-center text-base text-accent underline"
+              className="flex min-h-12 items-center justify-center text-base text-accent underline"
             >
               Filter zurücksetzen
             </Link>
