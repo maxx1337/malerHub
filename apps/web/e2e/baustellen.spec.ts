@@ -20,6 +20,11 @@ test("Baustelle sieht aktive Baustellen ohne Kunden, Büro sucht mit Kunden und 
   await expect(workerList).not.toContainText("Musterweg");
   await expect(workerList).not.toContainText("Kunde:");
   await expect(workerPage.getByLabel("Auch abgeschlossene zeigen")).toHaveCount(0);
+  // Die ganze Karte führt zur Baustelle, nicht nur der Name (Handschuhe).
+  const card = workerList.getByRole("listitem").filter({ hasText: "Treppenhaus streichen" });
+  const box = await card.boundingBox();
+  await card.click({ position: { x: (box?.width ?? 100) - 20, y: (box?.height ?? 40) - 12 } });
+  await expect(workerPage.getByRole("heading", { level: 1, name: /Treppenhaus streichen/ })).toBeVisible();
   await worker.close();
 
   const office = await newContext();

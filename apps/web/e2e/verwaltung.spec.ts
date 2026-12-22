@@ -27,6 +27,8 @@ test("Admin: Person sperren und löschen, zurückgehaltenen Import verwerfen, Pr
   const item = page.getByRole("listitem").filter({ hasText: "Kunden" });
   await expect(item).toContainText("Aktueller Stand: 12 Einträge");
   await expect(item).toContainText("nur 2 Einträgen");
+  // Was auf eine Entscheidung wartet, steht oben.
+  await expect(page.getByRole("main").getByRole("listitem").first()).toContainText("Zurückgehalten");
   await item.getByRole("button", { name: "Verwerfen, bisherigen Stand behalten" }).click();
   // Rückfrage als Dialog (docs/design.md), nicht als Browser-Dialog.
   await page
@@ -80,4 +82,8 @@ test("Admin: Person sperren und löschen, zurückgehaltenen Import verwerfen, Pr
   await page.getByRole("link", { name: "Protokoll (wer hat was geändert)" }).click();
   await expect(page.getByText("Person (gelöschte Person) gelöscht").first()).toBeVisible();
   await expect(page.getByText("WinWorker-Import gelöscht").first()).toBeVisible();
+  // Am Handy nach Tagen gruppiert.
+  await expect(
+    page.getByRole("heading", { level: 2, name: /^\p{L}+, \d{1,2}\. \p{L}+ \d{4}$/u }).first(),
+  ).toBeVisible();
 });

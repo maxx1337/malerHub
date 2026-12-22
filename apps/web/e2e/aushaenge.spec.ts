@@ -48,7 +48,9 @@ test("Aushänge: Büro schreibt, Baustelle sieht ihn unter Heute als neu, Büro 
     .toBe(0);
 
   // Büro ändert und löscht.
-  await office.getByRole("link", { name: `Bearbeiten: ${title}` }).click();
+  const edit = office.getByRole("link", { name: `Bearbeiten: ${title}` });
+  expect((await edit.boundingBox())?.height).toBeGreaterThanOrEqual(48);
+  await edit.click();
   await office.getByLabel("Überschrift").fill(`${title} (geändert)`);
   await office.getByRole("button", { name: "Änderungen speichern" }).click();
   await expect(office.getByRole("article", { name: `${title} (geändert)` })).toBeVisible();
