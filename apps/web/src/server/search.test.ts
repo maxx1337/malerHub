@@ -152,10 +152,20 @@ describe("searchAll", () => {
       pinned: false,
       expiresOn: "2020-01-01",
     });
+    await createAnnouncement(t.app, ctx("aOffice"), {
+      title: "Lager",
+      body: "## Neu\n\nAb **Montag** früher offen.",
+      pinned: false,
+      expiresOn: null,
+    });
     await report("aWorker1", "Urlaubsvertretung fehlt");
 
     expect((await search("aWorker2", "urlaub")).announcements).toEqual([
       "Betriebsurlaub | Vom 23.12. bis 2.1. geschlossen.",
+    ]);
+    // Formatzeichen stören weder die Suche noch den Auszug.
+    expect((await search("aWorker2", "ab montag früher")).announcements).toEqual([
+      "Lager | Neu Ab Montag früher offen.",
     ]);
     expect(await search("aOffice", "urlaub", ["license-check"])).toEqual({});
     expect(await search("bWorker1", "urlaub")).toEqual({});

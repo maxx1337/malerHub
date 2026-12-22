@@ -413,7 +413,7 @@ export async function loadDemo(db: AnyDatabase, options: DemoOptions = {}): Prom
         {
           n: 600,
           title: "Betriebsurlaub zwischen den Jahren",
-          body: "Vom 24.12. bis einschließlich 1.1. ist der Betrieb geschlossen. Baustellen bitte bis 23.12. aufräumen und das Werkzeug ins Lager bringen.\n\nNotdienst: Büro-Handy.",
+          body: "Vom **24.12. bis einschließlich 1.1.** ist der Betrieb geschlossen.\n\n## Bitte bis 23.12. erledigen\n\n- Baustellen aufräumen\n- Werkzeug ins Lager bringen\n\nNotdienst: Büro-Handy.",
           pinned: true,
           expiresOn: addDays(today, 16),
           createdAgo: 5 * DAY,

@@ -1,5 +1,6 @@
 "use client";
-import { useActionState } from "react";
+import { type FormEvent, startTransition, useActionState } from "react";
+import { FormattedTextarea } from "@/components/formatted-textarea";
 import { Button, Notice } from "@/components/ui";
 import { card } from "@/lib/card";
 import { cn } from "@/lib/utils";
@@ -21,8 +22,15 @@ export function AnnouncementForm({
   today: string;
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, null);
+  /** Selbst absenden statt `action`: React leert das Formular sonst auch nach einem Fehler. */
+  function submit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault();
+    if (pending) return;
+    const form = new FormData(e.currentTarget);
+    startTransition(() => formAction(form));
+  }
   return (
-    <form action={formAction} className={cn(card, "flex flex-col gap-4 p-4 md:p-6")}>
+    <form action={formAction} onSubmit={submit} className={cn(card, "flex flex-col gap-4 p-4 md:p-6")}>
       <label className="flex flex-col gap-1">
         <span className="font-semibold">Überschrift</span>
         <input
@@ -34,20 +42,13 @@ export function AnnouncementForm({
           className={field}
         />
       </label>
-      <label className="flex flex-col gap-1">
-        <span className="font-semibold">Text</span>
-        <textarea
-          name="body"
-          required
-          rows={6}
-          maxLength={MAX_BODY_LENGTH}
-          defaultValue={initial?.body}
-          className="w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-lg"
-        />
-        <span className="text-base text-muted">
-          Bitte keine Gesundheits- oder Privatangaben über Personen.
-        </span>
-      </label>
+      <FormattedTextarea
+        label="Text"
+        name="body"
+        defaultValue={initial?.body}
+        maxLength={MAX_BODY_LENGTH}
+        hint="Bitte keine Gesundheits- oder Privatangaben über Personen."
+      />
       <label className="flex min-h-14 items-center gap-3 text-lg">
         <input
           type="checkbox"

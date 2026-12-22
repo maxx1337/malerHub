@@ -2,6 +2,7 @@ import { can } from "@malerhub/auth";
 import { BellRing, Megaphone, Pin } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FormattedText } from "@/components/formatted-text";
 import { IconTile } from "@/components/icon-tile";
 import { InboxSeen } from "@/components/inbox-seen";
 import { ContainerQuery, cardGrid } from "@/components/list-detail";
@@ -78,9 +79,7 @@ export default async function AnnouncementsPage() {
                       )}
                     </div>
                   )}
-                  <p className="max-w-prose whitespace-pre-line break-words text-lg leading-relaxed">
-                    {a.body}
-                  </p>
+                  <FormattedText text={a.body} />
                   {mayManage && (
                     <Link
                       href={`/aushaenge/${a.id}`}

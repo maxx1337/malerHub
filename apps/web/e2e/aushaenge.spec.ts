@@ -15,8 +15,32 @@ test("Aushänge: Büro schreibt, Baustelle sieht ihn unter Heute als neu, Büro 
   await office.goto(`${base}/aushaenge`);
   await office.getByRole("link", { name: "Neuer Aushang" }).click();
   await office.getByLabel("Überschrift").fill(title);
-  await office.getByLabel("Text").fill("Vom 24.12. bis 1.1. ist das Büro geschlossen.");
+  // Formatieren mit den Knöpfen, die Vorschau zeigt das Ergebnis, Strg+Z nimmt es zurück.
+  const text = office.getByRole("textbox", { name: "Text" });
+  const tools = office.getByRole("toolbar", { name: "Formatierung" });
+  const preview = office.getByRole("region", { name: "Vorschau" });
+  await text.fill("Vom 24.12. bis 1.1. ist das Büro geschlossen.");
+  await text.selectText();
+  await tools.getByRole("button", { name: "Fett" }).click();
+  await expect(preview.locator("strong")).toHaveText("Vom 24.12. bis 1.1. ist das Büro geschlossen.");
+  await text.press("ControlOrMeta+z");
+  await expect(preview.locator("strong")).toHaveCount(0);
+  await text.selectText();
+  await tools.getByRole("button", { name: "Fett" }).click();
+  await text.press("End");
+  await text.pressSequentially("\n\nBitte noch:\n\n- Lager aufräumen\nFenster schließen");
+  await expect(preview.getByRole("listitem")).toHaveText(["Lager aufräumen", "Fenster schließen"]);
   await office.getByLabel("Oben anheften").check();
+  // Lehnt der Server ab (Datum vorbei), bleiben alle Eingaben stehen.
+  const expires = office.getByLabel("Gilt bis");
+  await expires.evaluate((el) => el.removeAttribute("min"));
+  await expires.fill("2020-01-01");
+  await office.getByRole("button", { name: "Aushang veröffentlichen" }).click();
+  await expect(office.getByRole("alert").filter({ hasText: "Vergangenheit" })).toBeVisible();
+  await expect(office.getByLabel("Überschrift")).toHaveValue(title);
+  await expect(text).toHaveValue(/Fenster schließen$/);
+  await expect(office.getByLabel("Oben anheften")).toBeChecked();
+  await expires.fill("");
   await office.getByRole("button", { name: "Aushang veröffentlichen" }).click();
   await expect(office).toHaveURL(/\/aushaenge$/);
   const list = office.getByRole("list", { name: "Aushänge" });
@@ -34,7 +58,9 @@ test("Aushänge: Büro schreibt, Baustelle sieht ihn unter Heute als neu, Büro 
   await expect(worker).toHaveURL(/\/aushaenge$/);
   const article = worker.getByRole("article", { name: title });
   await expect(article).toContainText("Neu");
-  await expect(article).toContainText("Büro geschlossen");
+  await expect(article.locator("strong")).toContainText("Büro geschlossen");
+  await expect(article.getByRole("listitem")).toHaveCount(2);
+  await expect(article).not.toContainText("**");
   await expect(worker.getByRole("link", { name: "Neuer Aushang" })).toHaveCount(0);
   await expect(worker.getByRole("link", { name: /Bearbeiten/ })).toHaveCount(0);
   await expect
