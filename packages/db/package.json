@@ -14,14 +14,14 @@
   },
   "scripts": {
     "generate": "drizzle-kit generate",
-    "migrate": "tsx scripts/migrate.ts",
-    "seed": "tsx scripts/seed.ts",
-    "demo": "tsx scripts/demo.ts",
+    "migrate": "tsx --env-file-if-exists=../../.env scripts/migrate.ts",
+    "seed": "tsx --env-file-if-exists=../../.env scripts/seed.ts",
+    "demo": "tsx --env-file-if-exists=../../.env scripts/demo.ts",
     "dev-server": "tsx scripts/dev-server.ts",
-    "dev-sync": "tsx scripts/dev-sync.ts",
+    "dev-sync": "tsx --env-file-if-exists=../../.env scripts/dev-sync.ts",
     "typecheck": "tsc -p tsconfig.json",
-    "import-key": "tsx scripts/import-key.ts",
-    "module": "tsx scripts/module.ts"
+    "import-key": "tsx --env-file-if-exists=../../.env scripts/import-key.ts",
+    "module": "tsx --env-file-if-exists=../../.env scripts/module.ts"
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.3",

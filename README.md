@@ -12,21 +12,15 @@ pnpm test       # Vitest inkl. RLS-Tests
 
 Voraussetzungen: Node ≥ 22, pnpm 10. Kein Docker nötig.
 
-1. **Einmalig:** `pnpm install`
+1. **Einmalig:** `pnpm install` und `cp .env.example .env` (PowerShell: `Copy-Item .env.example .env`). Die `.env` im Hauptordner ist die einzige lokale Konfigurationsdatei: `pnpm dev` und die Skripte (`pnpm auth:*`, `pnpm db:*`) lesen sie. Keine `apps/web/.env.local` anlegen.
 2. **Starten:** `pnpm dev` – legt beim ersten Start die lokale DB in `.pgdata/` an, migriert und befüllt sie mit erfundenen Testdaten. App: http://localhost:3000
 3. **Anmelden:** Es gibt kein Passwort, nur Einladungslink + Passkey. Bei laufendem `pnpm dev` in einem zweiten Terminal einen Link erzeugen:
 
    ```bash
-   # Bash
-   MIGRATION_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:54329/postgres \
-     pnpm auth:invite --tenant muster-maler --email aadmin@example.test
-   ```
-
-   ```powershell
-   # PowerShell
-   $env:MIGRATION_DATABASE_URL = "postgres://postgres:postgres@127.0.0.1:54329/postgres"
    pnpm auth:invite --tenant muster-maler --email aadmin@example.test
    ```
+
+   Ohne `.env` die Datenbank davor angeben, z. B. in Bash `MIGRATION_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:54329/postgres pnpm auth:invite …`.
 
    Den ausgegebenen Link in Chrome öffnen und einen Passkey anlegen. Ohne echten Passkey: DevTools (F12) → ⋮ → More tools → WebAuthn → „Enable virtual authenticator environment“ → „Add authenticator“.
 

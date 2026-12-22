@@ -4,10 +4,14 @@
  *
  *   pnpm dev --demo   # zusätzlich Demo-Daten laden (packages/db/src/demo.ts)
  *   pnpm dev --sync   # zusätzlich WinWorker-Sync mit Mock-Daten (alle 5 min), Jobs an
+ *
+ * Lokale Einstellungen (z. B. OPERATOR_URL, VAPID-Schlüssel) nur in der `.env` im Hauptordner.
  */
 import { type ChildProcess, spawn, spawnSync } from "node:child_process";
+import { fileURLToPath } from "node:url";
 import { devEnv, parseDevArgs } from "./dev-args";
 import { stopChildren } from "./kill-tree";
+import { loadLocalEnv } from "./local-env";
 import { pnpmCommand } from "./pnpm-command";
 import { waitForPort } from "./wait-for-port";
 
@@ -17,6 +21,15 @@ if ("error" in options) {
   process.exit(1);
 }
 const env = devEnv(options);
+
+// Vor allem anderen: PGLITE_PORT & Co. können aus der .env kommen. Unterprozesse erben process.env.
+const localEnv = loadLocalEnv(fileURLToPath(new URL("..", import.meta.url)));
+for (const path of localEnv.stray) {
+  console.warn(
+    `[dev] ${path} wird nicht mehr verwendet. Next.js liest sie noch mit, die .env im Hauptordner hat Vorrang. ` +
+      "Werte dorthin übernehmen und die Datei löschen.",
+  );
+}
 
 const dbPort = Number(process.env.PGLITE_PORT ?? 54329);
 const databaseUrl = `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`;
