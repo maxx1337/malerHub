@@ -12,6 +12,7 @@ import { StateChip } from "@/modules/license-check/components/state-chip";
 import { LICENSE_CLASSES, MODULE_ID, today } from "@/modules/license-check/domain";
 import {
   attentionReasons,
+  chipState,
   needsAttention,
   stateReason,
   viewOverview,
@@ -116,7 +117,7 @@ function DriverEntry({
     <>
       <span className="flex flex-wrap items-center justify-between gap-2">
         <span className="font-semibold">{row.displayName}</span>
-        <StateChip state={row.state} short className="text-base" />
+        <StateChip state={chipState(row)} attention={needsAttention(row)} short />
       </span>
       {reasons.length > 0 && <span className="text-base text-muted">{reasons.join(" · ")}</span>}
     </>
@@ -131,5 +132,5 @@ function DriverEntry({
       </ListRow>
     );
   }
-  return <li className="flex flex-col gap-1 rounded-xl border-2 border-line p-3">{content}</li>;
+  return <li className="flex flex-col gap-1 rounded-xl border border-line p-3">{content}</li>;
 }

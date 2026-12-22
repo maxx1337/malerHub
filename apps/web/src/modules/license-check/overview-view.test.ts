@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { attentionReasons, needsAttention, stateReason, viewOverview } from "./overview-view";
+import { attentionReasons, chipState, needsAttention, stateReason, viewOverview } from "./overview-view";
 import type { OverviewRow } from "./service";
 
 const row = (
@@ -153,5 +153,14 @@ describe("Führerschein-Übersicht: Ansicht", () => {
     expect(stateReason(row("Tim", { state: "submitted", openSince: since }))).toBeNull();
     expect(stateReason(row("Piotr", { state: "rejected", openSince: since }))).toBeNull();
     expect(stateReason(row("Ok"))).toBeNull();
+  });
+
+  it("Plakette: abgelaufener Führerschein heißt „abgelaufen“, nicht „geprüft“", () => {
+    const day = "2026-12-20";
+    expect(chipState(row("Alt", {}, "2026-12-19"), day)).toBe("expired");
+    expect(chipState(row("Heute", {}, "2026-12-20"), day)).toBe("approved");
+    expect(chipState(row("Unbefristet", {}, undefined, "2026-01-01"), day)).toBe("approved");
+    // Läuft schon eine neue Kontrolle, zeigt die Plakette deren Stand.
+    expect(chipState(row("Neu", { state: "submitted" }, "2026-12-19"), day)).toBe("submitted");
   });
 });

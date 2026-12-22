@@ -16,6 +16,18 @@ export function needsAttention(row: OverviewRow): boolean {
 }
 
 /**
+ * Stand für die Plakette: Ein abgelaufener Führerschein ohne laufende Kontrolle heißt nicht
+ * „geprüft“. Läuft schon eine neue Kontrolle, zählt deren Stand (der Ablauf steht als Grund dabei).
+ */
+export function chipState(
+  row: Pick<OverviewRow, "state" | "latestApproved">,
+  day: string = today(),
+): OverviewRow["state"] | "expired" {
+  const expires = row.latestApproved?.licenseExpiresOn;
+  return row.state === "approved" && expires && expires < day ? "expired" : row.state;
+}
+
+/**
  * Konkreter Grund neben dem Namen, zusätzlich zum Stand: welche Klasse fehlt (auch nach erfolgter
  * Prüfung) und wann der Führerschein abläuft. Der Stand selbst steht im Chip daneben.
  */

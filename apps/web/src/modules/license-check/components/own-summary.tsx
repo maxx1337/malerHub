@@ -1,7 +1,7 @@
 import { TriangleAlert } from "lucide-react";
 import { LinkButton } from "@/components/ui";
 import { formatDay, missingClasses } from "../domain";
-import { attentionReasons } from "../overview-view";
+import { attentionReasons, chipState } from "../overview-view";
 import type { MyCheck } from "../service";
 import { StateChip } from "./state-chip";
 
@@ -34,14 +34,14 @@ export function OwnSummary({ mine, targetId }: { mine: MyCheck; targetId: string
 
   return (
     <section
-      className="flex flex-col gap-3 rounded-xl border-2 border-line p-4"
+      className="flex flex-col gap-3 rounded-xl border border-line bg-surface p-4 md:p-6"
       aria-labelledby="mein-stand-titel"
     >
       <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
         <h2 id="mein-stand-titel" className="text-xl font-bold">
           Mein Führerschein
         </h2>
-        <StateChip state={state} short className="text-base" />
+        <StateChip state={chipState({ state, latestApproved })} attention={reasons.length > 0} short />
       </div>
       <p className="text-base">{detail(mine)}</p>
       <Reasons reasons={reasons} />

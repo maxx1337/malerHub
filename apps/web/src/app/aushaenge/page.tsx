@@ -1,12 +1,16 @@
 import { can } from "@malerhub/auth";
-import { Pin } from "lucide-react";
+import { BellRing, Megaphone, Pin } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { IconTile } from "@/components/icon-tile";
 import { InboxSeen } from "@/components/inbox-seen";
 import { ContainerQuery, cardGrid } from "@/components/list-detail";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
+import { StatusChip } from "@/components/status-chip";
 import { EmptyState, LinkButton } from "@/components/ui";
+import { actionLink, card } from "@/lib/card";
+import { cn } from "@/lib/utils";
 import { MODULE_ID } from "@/modules/announcements/domain";
 import { listAnnouncements } from "@/modules/announcements/service";
 import { db } from "@/server/db";
@@ -46,32 +50,42 @@ export default async function AnnouncementsPage() {
               <li key={a.id}>
                 <article
                   aria-labelledby={`aushang-${a.id}`}
-                  className="flex flex-col gap-2 rounded-xl border-2 border-line p-4"
+                  className={cn(card, "flex flex-col gap-3 p-4 md:p-6", a.pinned && "border-accent")}
                 >
-                  <div className="flex flex-wrap items-center gap-2 text-base text-muted">
-                    {a.pinned && (
-                      <span className="inline-flex items-center gap-1 font-semibold text-fg">
-                        <Pin aria-hidden="true" className="size-4" />
-                        Angeheftet
-                      </span>
-                    )}
-                    {a.isNew && (
-                      <span className="rounded-full bg-accent px-2 text-sm font-semibold text-on-accent">
-                        Neu
-                      </span>
-                    )}
-                    <span>{day.format(a.createdAt)}</span>
-                    {a.expiresOn && <span>gilt bis {isoDay(a.expiresOn)}</span>}
+                  <div className="flex items-start gap-3">
+                    <IconTile icon={Megaphone} tone="accent" />
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <h2 id={`aushang-${a.id}`} className="text-xl font-bold break-words">
+                        {a.title}
+                      </h2>
+                      <p className="flex flex-wrap gap-x-3 text-base text-muted">
+                        <span>{day.format(a.createdAt)}</span>
+                        {a.expiresOn && <span>gilt bis {isoDay(a.expiresOn)}</span>}
+                      </p>
+                    </div>
                   </div>
-                  <h2 id={`aushang-${a.id}`} className="text-xl font-bold">
-                    {a.title}
-                  </h2>
-                  <p className="whitespace-pre-line text-lg">{a.body}</p>
+                  {(a.pinned || a.isNew) && (
+                    <div className="flex flex-wrap items-center gap-2">
+                      {a.pinned && (
+                        <StatusChip tone="neutral" icon={Pin}>
+                          Angeheftet
+                        </StatusChip>
+                      )}
+                      {a.isNew && (
+                        <StatusChip tone="info" icon={BellRing}>
+                          Neu
+                        </StatusChip>
+                      )}
+                    </div>
+                  )}
+                  <p className="max-w-prose whitespace-pre-line break-words text-lg leading-relaxed">
+                    {a.body}
+                  </p>
                   {mayManage && (
                     <Link
                       href={`/aushaenge/${a.id}`}
                       aria-label={`Bearbeiten: ${a.title}`}
-                      className="self-start py-2 text-base font-semibold text-accent underline underline-offset-4"
+                      className={actionLink}
                     >
                       Bearbeiten
                     </Link>

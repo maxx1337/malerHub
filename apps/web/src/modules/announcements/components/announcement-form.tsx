@@ -1,10 +1,12 @@
 "use client";
 import { useActionState } from "react";
 import { Button, Notice } from "@/components/ui";
+import { card } from "@/lib/card";
+import { cn } from "@/lib/utils";
 import { MAX_BODY_LENGTH, MAX_TITLE_LENGTH } from "../domain";
 
 type FormState = { ok: false; message: string } | null;
-const field = "min-h-14 w-full rounded-xl border-2 border-line-strong bg-surface px-4 text-lg";
+const field = "min-h-14 w-full rounded-xl border border-line-strong bg-surface px-4 text-lg";
 
 /** Aushang schreiben oder ändern. Einfache Felder, Ablaufdatum freiwillig. */
 export function AnnouncementForm({
@@ -20,7 +22,7 @@ export function AnnouncementForm({
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, null);
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form action={formAction} className={cn(card, "flex flex-col gap-4 p-4 md:p-6")}>
       <label className="flex flex-col gap-1">
         <span className="font-semibold">Überschrift</span>
         <input
@@ -40,7 +42,7 @@ export function AnnouncementForm({
           rows={6}
           maxLength={MAX_BODY_LENGTH}
           defaultValue={initial?.body}
-          className="w-full rounded-xl border-2 border-line-strong bg-surface px-4 py-3 text-lg"
+          className="w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-lg"
         />
         <span className="text-base text-muted">
           Bitte keine Gesundheits- oder Privatangaben über Personen.

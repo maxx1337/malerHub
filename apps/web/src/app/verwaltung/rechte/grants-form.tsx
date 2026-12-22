@@ -1,5 +1,6 @@
 "use client";
 import type { GrantablePermission } from "@malerhub/db";
+import { Lock } from "lucide-react";
 import { useActionState, useId, useState } from "react";
 import { Button, Notice } from "@/components/ui";
 import type { GrantsState } from "./actions";
@@ -64,7 +65,9 @@ export function GrantsForm({
                 <label htmlFor={id} className="text-lg font-semibold">
                   {o.label}
                 </label>
-                <span id={`${id}-hint`} className="text-base text-muted">
+                <span id={`${id}-hint`} className="flex items-start gap-1.5 text-base text-muted">
+                  {/* Nicht änderbar: Schloss und Text, nicht nur der graue Haken. */}
+                  {locked && <Lock aria-hidden="true" className="mt-1 size-4 shrink-0" />}
                   {viaRole ? "Schon über die Rolle freigeschaltet." : implied ? "Eingeschlossen." : o.hint}
                 </span>
               </div>

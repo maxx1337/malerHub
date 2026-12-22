@@ -22,7 +22,7 @@ export function InviteButton({
     <Button
       size="compact"
       variant={hasLogin ? "outline" : "tonal"}
-      className="@desktop:w-auto"
+      className="min-h-12 @desktop:w-auto"
       busy={busy}
       onClick={onClick}
     >
@@ -61,6 +61,7 @@ export function InviteShare({ invite, displayName }: { invite: InviteResult; dis
       />
       <LinkButton
         size="compact"
+        className="min-h-14"
         href={`https://wa.me/?text=${encodeURIComponent(shareText(invite.url))}`}
         target="_blank"
         rel="noopener noreferrer"
@@ -70,6 +71,7 @@ export function InviteShare({ invite, displayName }: { invite: InviteResult; dis
       <Button
         size="compact"
         variant="outline"
+        className="min-h-12"
         onClick={async () => {
           await navigator.clipboard.writeText(invite.url);
           setCopied(true);
@@ -82,7 +84,7 @@ export function InviteShare({ invite, displayName }: { invite: InviteResult; dis
         value={invite.url}
         aria-label="Einladungslink"
         data-testid="invite-url"
-        className="min-h-11 w-full rounded-lg border border-line-strong bg-surface px-3 text-base"
+        className="min-h-12 w-full rounded-lg border border-line-strong bg-surface px-3 text-base"
         onFocus={(e) => e.currentTarget.select()}
       />
     </section>

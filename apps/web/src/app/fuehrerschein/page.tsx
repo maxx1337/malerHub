@@ -3,9 +3,11 @@ import type { TenantContext } from "@malerhub/db";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DataTable, RowTh, SortTh, Td, Th } from "@/components/data-table";
+import { FilterTabs } from "@/components/filter-tabs";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
 import { LinkButton, Notice } from "@/components/ui";
+import { actionLink, card } from "@/lib/card";
 import { readSort, sortLink } from "@/lib/table-sort";
 import { cn } from "@/lib/utils";
 import { MyCheck } from "@/modules/license-check/components/my-check";
@@ -14,7 +16,9 @@ import { StateChip } from "@/modules/license-check/components/state-chip";
 import { formatDay, MODULE_ID, today } from "@/modules/license-check/domain";
 import {
   attentionReasons,
+  chipState,
   isOverviewFilter,
+  needsAttention,
   OVERVIEW_SORTS,
   stateReason,
   viewOverview,
@@ -120,7 +124,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
   );
 
   return (
-    <section className="flex flex-col gap-4" aria-labelledby="fahrer">
+    <section className="flex flex-col gap-4 border-t border-line pt-6" aria-labelledby="fahrer">
       <div className="flex flex-col gap-3 xl:flex-row xl:items-center xl:justify-between">
         <h2 id="fahrer" className="text-2xl font-bold">
           Fahrer
@@ -146,31 +150,17 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
         </p>
       ) : (
         <>
-          <nav aria-label="Filter" className="flex flex-wrap gap-2">
-            {(
-              [
-                ["alle", `Alle (${allRows.length})`],
-                ["handeln", `Handlungsbedarf (${needing})`],
-              ] as const
-            ).map(([value, label]) => (
-              <Link
-                key={value}
-                href={filterHref(value)}
-                aria-current={filter === value ? "page" : undefined}
-                className={cn(
-                  "flex min-h-12 items-center rounded-xl border-2 px-4 text-base font-semibold",
-                  filter === value
-                    ? "border-accent bg-accent text-on-accent"
-                    : "border-line-strong hover:bg-surface-2",
-                )}
-              >
-                {label}
-              </Link>
-            ))}
-          </nav>
+          <FilterTabs
+            label="Filter"
+            active={filter}
+            items={[
+              { id: "alle", label: "Alle", count: allRows.length, href: filterHref("alle") },
+              { id: "handeln", label: "Handlungsbedarf", count: needing, href: filterHref("handeln") },
+            ]}
+          />
           <ul className="flex flex-col gap-3 xl:hidden" aria-label="Fahrer">
             {rows.map((row) => (
-              <li key={row.userId} className="flex flex-col gap-3 rounded-xl border-2 border-line p-4">
+              <li key={row.userId} className={cn(card, "flex min-w-0 flex-col gap-3 break-words p-4")}>
                 {/* Passt beides nicht in eine Zeile, rutscht der Stand darunter statt den Namen zu brechen. */}
                 <div className="flex flex-col gap-1">
                   <div className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
@@ -178,7 +168,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                       {row.displayName}
                       {!row.active && " (gesperrt)"}
                     </span>
-                    <StateChip state={row.state} className="text-base" />
+                    <StateChip state={chipState(row, day)} attention={needsAttention(row)} />
                   </div>
                   {/* Der konkrete Grund steht direkt beim Namen, nicht erst unten in der Karte. */}
                   {stateReason(row) && <p className="text-base">{stateReason(row)}</p>}
@@ -210,7 +200,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
               </li>
             ))}
           </ul>
-          <DataTable label="Fahrer (Tabelle)">
+          <DataTable label="Fahrer (Tabelle)" className="@max-[800px]:[&_tr>*:nth-child(6)]:hidden">
             <thead>
               <tr>
                 {col("Person", "name")}
@@ -227,6 +217,14 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                   <RowTh>
                     {row.displayName}
                     {!row.active && " (gesperrt)"}
+                    {reviewable(row) && (
+                      <Link
+                        href={`/fuehrerschein/pruefen/${row.openCheckId}`}
+                        className={cn(actionLink, "flex text-base @min-[800px]:hidden")}
+                      >
+                        Fotos prüfen
+                      </Link>
+                    )}
                   </RowTh>
                   <Td>
                     {row.requiredClasses.join(", ")}
@@ -236,9 +234,9 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                       </span>
                     )}
                   </Td>
-                  <Td className="whitespace-nowrap">
+                  <Td>
                     {/* Kurzer, einzeiliger Chip; der Zusatz steht darunter wie „von …“ (Breite bei 1280 px). */}
-                    <StateChip state={row.state} short />
+                    <StateChip state={chipState(row, day)} attention={needsAttention(row)} short />
                     {row.state === "rejected" && (
                       <span className="mt-1 block text-muted">neue Fotos nötig</span>
                     )}
@@ -275,7 +273,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                     {reviewable(row) && (
                       <Link
                         href={`/fuehrerschein/pruefen/${row.openCheckId}`}
-                        className="font-semibold text-accent underline"
+                        className={cn(actionLink, "text-base")}
                       >
                         Fotos prüfen
                       </Link>

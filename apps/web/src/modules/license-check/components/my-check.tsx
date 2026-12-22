@@ -100,7 +100,10 @@ export function MyCheck({ ownerId, check, latestApproved, expiresSoon }: MyCheck
       </p>
       <ol className="flex flex-col gap-2 text-lg">
         {(["front", "back"] as const).map((side) => (
-          <li key={side} className="flex items-center justify-between rounded-xl border-2 border-line p-4">
+          <li
+            key={side}
+            className="flex flex-wrap items-center justify-between gap-x-3 rounded-xl border border-line bg-surface p-4"
+          >
             <span className="font-semibold">{SIDE_LABEL[side]}</span>
             <span>
               {check.sides.includes(side)

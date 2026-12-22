@@ -1,24 +1,18 @@
 import { Check, Clock, LockKeyhole, type LucideIcon } from "lucide-react";
-import { cn } from "@/lib/utils";
+import { StatusChip, type StatusTone } from "@/components/status-chip";
 
 const states = {
-  ready: { label: "Zugang eingerichtet", Icon: Check, className: "bg-state-ok-subtle text-state-ok" },
-  missing: { label: "Noch kein Zugang", Icon: Clock, className: "bg-state-wait-subtle text-state-wait" },
-  locked: { label: "Gesperrt", Icon: LockKeyhole, className: "bg-state-locked-subtle text-state-locked" },
-} as const satisfies Record<string, { label: string; Icon: LucideIcon; className: string }>;
+  ready: { label: "Zugang eingerichtet", icon: Check, tone: "ok" },
+  missing: { label: "Noch kein Zugang", icon: Clock, tone: "wait" },
+  locked: { label: "Gesperrt", icon: LockKeyhole, tone: "danger" },
+} as const satisfies Record<string, { label: string; icon: LucideIcon; tone: StatusTone }>;
 
 function StatusBadge({ state }: { state: keyof typeof states }) {
-  const { label, Icon, className } = states[state];
+  const { label, icon, tone } = states[state];
   return (
-    <span
-      className={cn(
-        "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[0.9375rem] font-semibold",
-        className,
-      )}
-    >
-      <Icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={2} />
+    <StatusChip tone={tone} icon={icon}>
       {label}
-    </span>
+    </StatusChip>
   );
 }
 

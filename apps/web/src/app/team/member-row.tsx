@@ -63,7 +63,7 @@ function MemberIdentity({
         {/* Platz für den Menüknopf in der Ecke der Karte. */}
         <div className="pr-12 @desktop:pr-0">
           <h2 className="text-lg leading-snug font-bold @tablet:font-semibold">{name}</h2>
-          <p className="text-base leading-snug text-muted @tablet:text-[0.9375rem]">{role}</p>
+          <p className="text-base leading-snug text-muted @tablet:text-base">{role}</p>
         </div>
         {status && <div className="mt-2 @tablet:hidden">{status}</div>}
       </div>

@@ -168,6 +168,8 @@ test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, 
   await office.goto("/fuehrerschein");
   await expect(row).toContainText("Geprüft");
   await expect(row).toContainText("Klasse BE fehlt");
+  // Mit offenem Grund nicht grün wie „alles in Ordnung“.
+  await expect(row.locator("span.bg-state-wait-subtle")).toHaveText("Geprüft");
 
   // 4. Fotos sind gelöscht: dieselbe (noch gültige) URL liefert nichts mehr.
   expect((await office.request.get(photoUrl)).status()).toBe(404);

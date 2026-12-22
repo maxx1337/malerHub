@@ -12,7 +12,7 @@ const ATTENTION_HREF = "/fuehrerschein?zeigen=handeln";
  * Führerscheinkontrolle für „Heute“. Eigene Kontrolle (jede Person, die als Fahrer eingetragen ist):
  * Fotos aufnehmen, neu aufnehmen oder Hinweis auf baldigen Ablauf. Büro/Admin: eingereichte Fotos
  * prüfen (nie die eigenen) und sonstigen Handlungsbedarf. Geschäftsführung: Handlungsbedarf als Info.
- * Nur Anzahlen, keine Namen.
+ * Die Zahl beim Handlungsbedarf ist dieselbe wie beim gleichnamigen Filter der Liste. Nur Anzahlen, keine Namen.
  */
 export async function licenseToday(
   db: AppDatabase,
@@ -72,12 +72,13 @@ export async function licenseToday(
         kind: "action",
       });
     }
-    const other = rows.filter((r) => r.active && needsAttention(r) && !reviewable(r)).length;
-    if (other > 0) {
+    const needing = rows.filter(needsAttention);
+    // Nur zusätzlich zu „prüfen“, wenn es mehr gibt als die Fotos zum Prüfen.
+    if (needing.some((r) => !reviewable(r))) {
       tasks.push({
         id: "license-attention",
-        title: `Führerscheinkontrolle: ${counted(other, "Fahrer", "Fahrer")} mit Handlungsbedarf`,
-        detail: "Offen, überfällig, läuft bald ab oder Klasse fehlt.",
+        title: `Führerscheinkontrolle: ${counted(needing.length, "Fahrer", "Fahrer")} mit Handlungsbedarf`,
+        detail: "Offen, eingereicht, überfällig, läuft bald ab oder Klasse fehlt.",
         href: ATTENTION_HREF,
         kind: reviewer ? "action" : "info",
       });

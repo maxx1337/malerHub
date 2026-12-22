@@ -1,11 +1,15 @@
 import { can } from "@malerhub/auth";
-import { Camera, MapPin, Phone } from "lucide-react";
+import { Archive, Camera, MapPin, Phone } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { FilterTabs } from "@/components/filter-tabs";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
+import { StatusChip } from "@/components/status-chip";
 import { EmptyState, LinkButton, Notice } from "@/components/ui";
+import { card, cardList } from "@/lib/card";
+import { cn } from "@/lib/utils";
 import { OfflineSnapshot } from "@/modules/reports/components/offline-snapshot";
 import { ReminderControl } from "@/modules/reports/components/reminder-control";
 import { ReportCard } from "@/modules/reports/components/report-card";
@@ -39,9 +43,6 @@ const VIEW_LABEL: Record<View, string> = {
   leistungen: "Leistungen",
   material: "Material",
 };
-
-const tab = (active: boolean) =>
-  `flex min-h-14 flex-1 items-center justify-center rounded-xl border-2 px-2 text-center text-lg font-semibold ${active ? "border-accent bg-accent text-on-accent" : "border-line-strong"}`;
 
 export default async function SitePage({
   params,
@@ -100,11 +101,12 @@ export default async function SitePage({
       {siteList && (
         <OfflineSnapshot ownerId={ctx.userId} firstName={firstNameOf(displayName)} sites={siteList} />
       )}
-      <section
-        aria-label="Angaben zur Baustelle"
-        className="flex flex-col gap-3 rounded-xl border-2 border-line p-4"
-      >
-        {!site.active && <p className="text-base font-semibold">Abgeschlossen</p>}
+      <section aria-label="Angaben zur Baustelle" className={cn(card, "flex flex-col gap-3 p-4 md:p-6")}>
+        {!site.active && (
+          <StatusChip tone="neutral" icon={Archive}>
+            Abgeschlossen
+          </StatusChip>
+        )}
         {address ? (
           <p className="flex items-start gap-2 text-lg">
             <MapPin aria-hidden="true" className="mt-1 size-5 shrink-0 text-muted" />
@@ -132,10 +134,7 @@ export default async function SitePage({
       </section>
 
       {contacts.length > 0 && (
-        <section
-          aria-labelledby="ansprechpartner"
-          className="flex flex-col gap-3 rounded-xl border-2 border-line p-4"
-        >
+        <section aria-labelledby="ansprechpartner" className={cn(card, "flex flex-col gap-3 p-4 md:p-6")}>
           <h2 id="ansprechpartner" className="text-xl font-bold">
             Ansprechpartner
           </h2>
@@ -173,25 +172,23 @@ export default async function SitePage({
         </LinkButton>
       )}
       {views.length > 1 && (
-        <nav className="grid grid-cols-2 gap-2 md:flex" aria-label="Ansicht">
-          {views.map((v) => (
-            <Link
-              key={v}
-              href={v === views[0] ? `/baustellen/${site.id}` : `/baustellen/${site.id}?ansicht=${v}`}
-              className={tab(view === v)}
-              aria-current={view === v ? "page" : undefined}
-            >
-              {VIEW_LABEL[v]} ({counts[v]})
-            </Link>
-          ))}
-        </nav>
+        <FilterTabs
+          label="Ansicht"
+          active={view ?? ""}
+          items={views.map((v) => ({
+            id: v,
+            label: VIEW_LABEL[v],
+            count: counts[v],
+            href: v === views[0] ? `/baustellen/${site.id}` : `/baustellen/${site.id}?ansicht=${v}`,
+          }))}
+        />
       )}
       {view === "leistungen" && (
         <section aria-label="Leistungen" className="flex flex-col gap-5">
           {groupByTitle(items).map((group) => (
             <div key={group.items[0]?.id} className="flex flex-col gap-2">
               {group.title && <h2 className="text-xl font-bold">{group.title}</h2>}
-              <ul className="flex flex-col divide-y divide-line rounded-xl border-2 border-line">
+              <ul className={cardList}>
                 {group.items.map((item) => {
                   const amount = formatQuantity(item.quantity, item.unit);
                   return (
@@ -210,10 +207,7 @@ export default async function SitePage({
         </section>
       )}
       {view === "material" && (
-        <ul
-          className="flex flex-col divide-y divide-line rounded-xl border-2 border-line"
-          aria-label="Material"
-        >
+        <ul className={cardList} aria-label="Material">
           {materials.map((m) => {
             const amount = formatQuantity(m.quantity, m.unit);
             return (
@@ -284,7 +278,7 @@ export default async function SitePage({
                       <img
                         src={signPath(key, `/api/meldungen/fotos/${r.id}/vorschau`)}
                         alt=""
-                        className="aspect-square w-full rounded-xl border-2 border-line object-cover"
+                        className="aspect-square w-full rounded-xl border border-line object-cover"
                       />
                       <span className="flex items-center gap-1 text-base text-muted">
                         <Camera aria-hidden="true" className="size-4" />

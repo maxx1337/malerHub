@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { redirect } from "next/navigation";
 import { Page } from "@/components/page";
 import { Notice } from "@/components/ui";
+import { card } from "@/lib/card";
+import { cn } from "@/lib/utils";
 import { getCurrentUser } from "@/server/session";
 import { MicrosoftLogin } from "./microsoft-login";
 import { PasskeyLogin } from "./passkey-login";
@@ -33,16 +35,18 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
   return (
     <Page title="Anmelden" shell={false}>
       {error && <Notice tone="error">{error}</Notice>}
-      <p>
-        Melden Sie sich mit Ihrem Handy an – mit Fingerabdruck, Gesicht oder Displaysperre. Ein Passwort gibt
-        es nicht.
-      </p>
-      <PasskeyLogin />
+      <div className={cn(card, "flex flex-col gap-4 p-5")}>
+        <p>
+          Melden Sie sich mit Ihrem Handy an – mit Fingerabdruck, Gesicht oder Displaysperre. Ein Passwort
+          gibt es nicht.
+        </p>
+        <PasskeyLogin />
+      </div>
       <p className="text-base text-muted">
         Noch kein Zugang oder neues Handy? Bitte im Büro nach einem Einladungslink fragen.
       </p>
-      <details className="rounded-xl border-2 border-line p-4" open={Boolean(tenantSlug)}>
-        <summary className="min-h-10 cursor-pointer text-lg font-semibold">
+      <details className={cn(card, "p-4")} open={Boolean(tenantSlug)}>
+        <summary className="min-h-12 cursor-pointer content-center text-lg font-semibold">
           Anmelden mit Microsoft-Konto
         </summary>
         <div className="mt-4">

@@ -8,7 +8,7 @@ export function AddPersonButton() {
   return (
     <Button
       size="compact"
-      className="w-auto text-[0.9375rem] md:text-base"
+      className="min-h-12 w-auto"
       onClick={() => {
         // Fokus sofort (iOS öffnet die Tastatur nur direkt nach dem Tippen), dann erst scrollen.
         document.getElementById(ADD_PERSON_NAME_ID)?.focus({ preventScroll: true });

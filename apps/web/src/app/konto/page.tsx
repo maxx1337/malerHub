@@ -12,6 +12,7 @@ import { tenantModules } from "@/server/modules";
 import { requireUser } from "@/server/session";
 import { PushTopics } from "./push-topics";
 import { QuietHoursForm } from "./quiet-hours-form";
+import { SectionCard } from "./section-card";
 import { SignOutOthers } from "./sign-out-others";
 import { ThemePicker } from "./theme-picker";
 
@@ -37,11 +38,11 @@ export default async function AccountPage() {
   const others = account.sessions.filter((s) => !s.current).length;
   return (
     <Page title="Mein Konto" back={{ href: "/", label: "Start" }}>
-      <Section title="Darstellung">
+      <SectionCard title="Darstellung">
         <ThemePicker initial={parseTheme(jar.get(THEME_COOKIE)?.value)} />
-      </Section>
+      </SectionCard>
 
-      <Section title="Ruhezeit">
+      <SectionCard title="Ruhezeit">
         <p className="text-base text-muted">
           In dieser Zeit kommen keine Benachrichtigungen. Was in der Ruhezeit passiert, meldet MalerHub danach
           mit einem einzigen Hinweis. Gilt für alle Ihre Geräte, in deutscher Zeit.
@@ -54,10 +55,10 @@ export default async function AccountPage() {
             weekends: quiet.weekends,
           }}
         />
-      </Section>
+      </SectionCard>
 
       {topics.length > 0 && (
-        <Section title="Benachrichtigungen">
+        <SectionCard title="Benachrichtigungen">
           <PushTopics options={topics} muted={[...muted]} />
           <p className="text-base text-muted">
             Gilt für alle Ihre Geräte. Hinweise zur Führerscheinkontrolle kommen immer. Ob dieses Gerät
@@ -67,10 +68,10 @@ export default async function AccountPage() {
             </Link>{" "}
             ein.
           </p>
-        </Section>
+        </SectionCard>
       )}
 
-      <Section title="Meine Daten">
+      <SectionCard title="Meine Daten">
         <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-2 text-lg">
           <dt className="text-muted">Name</dt>
           <dd>{account.displayName}</dd>
@@ -86,7 +87,7 @@ export default async function AccountPage() {
         <a
           href="/konto/daten"
           download
-          className="flex min-h-14 items-center justify-center gap-2 rounded-xl border-2 border-line-strong px-5 text-lg font-semibold hover:bg-surface-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent sm:self-start"
+          className="flex min-h-14 items-center justify-center gap-2 rounded-xl border border-line-strong bg-surface px-5 text-lg font-semibold hover:bg-surface-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent sm:self-start"
         >
           <Download aria-hidden="true" className="size-6" />
           Meine Daten herunterladen
@@ -95,12 +96,12 @@ export default async function AccountPage() {
           Alles, was MalerHub zu Ihrer Person gespeichert hat (Konto, Führerscheinkontrolle, eigene
           Meldungen), als Datei.
         </p>
-      </Section>
+      </SectionCard>
 
-      <Section title="Angemeldet">
+      <SectionCard title="Angemeldet">
         <ul aria-label="Anmeldungen" className="flex flex-col gap-2">
           {account.sessions.map((s) => (
-            <li key={s.id} className="rounded-xl border-2 border-line p-4">
+            <li key={s.id} className="rounded-xl border border-line p-4">
               <p className="text-lg font-semibold">
                 {s.current ? "Dieses Gerät" : "Anderes Gerät oder Browser"}
               </p>
@@ -112,15 +113,15 @@ export default async function AccountPage() {
           MalerHub speichert zu Anmeldungen keine IP-Adresse, keinen Gerätenamen und zeigt keine Zeiten, damit
           niemand Anmeldungen auswerten kann.
         </p>
-      </Section>
+      </SectionCard>
 
-      <Section title="Passkeys">
+      <SectionCard title="Passkeys">
         {account.passkeys.length === 0 ? (
           <p className="text-lg">Kein Passkey eingerichtet (Anmeldung über Microsoft oder Einladungslink).</p>
         ) : (
           <ul aria-label="Passkeys" className="flex flex-col gap-2">
             {account.passkeys.map((p) => (
-              <li key={p.id} className="rounded-xl border-2 border-line p-4">
+              <li key={p.id} className="rounded-xl border border-line p-4">
                 <p className="text-lg font-semibold">{p.name ?? "Passkey"}</p>
                 <p className="text-base text-muted">
                   {p.synced ? "Auf mehreren Geräten (synchronisiert)" : "Nur auf einem Gerät"}
@@ -131,16 +132,7 @@ export default async function AccountPage() {
           </ul>
         )}
         <p className="text-base text-muted">Neues Handy? Das Büro schickt einen neuen Einladungslink.</p>
-      </Section>
+      </SectionCard>
     </Page>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-xl font-bold">{title}</h2>
-      {children}
-    </section>
   );
 }
