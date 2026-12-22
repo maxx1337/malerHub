@@ -1,23 +1,23 @@
 @import "tailwindcss";
 
 /*
- * Design-Tokens (Konzept: docs/design.md). Eine Akzentfarbe (Petrol), drei Flächenstufen, warme Grautöne.
+ * Design-Tokens (Konzept: docs/design.md). Eine Akzentfarbe (Petrol), drei Flächenstufen, kühle Grautöne.
  * Kontraste geprüft (WCAG 2.2): Text ≥ 4,5:1, Kanten von Eingabefeldern ≥ 3:1, hell und dunkel.
  * Dunkel folgt dem System; `data-theme="light|dark"` an <html> überschreibt.
  */
 :root {
   color-scheme: light dark;
-  --bg: #faf9f7;
+  --bg: #f5f7f9;
   --surface: #ffffff;
-  --surface-2: #f0eeea;
-  --line: #e2ded7;
-  --line-strong: #8a847a;
-  --fg: #1c1b19;
-  --muted: #5c574f;
-  --accent: #0b5c7a;
-  --accent-hover: #094a63;
+  --surface-2: #e9eef2;
+  --line: #d9e0e6;
+  --line-strong: #75808c;
+  --fg: #151b23;
+  --muted: #4f5a66;
+  --accent: #006579;
+  --accent-hover: #00505f;
   --on-accent: #ffffff;
-  --accent-subtle: #e3f0f5;
+  --accent-subtle: #e0f1f4;
   --danger: #b42318;
   --danger-subtle: #fdecea;
   --success: #1e7a3d;
@@ -36,22 +36,23 @@
   --avatar-2-subtle: #eeeaf6;
   --avatar-3: #6d4c1f;
   --avatar-3-subtle: #f4ede1;
-  --shadow-float: 0 8px 24px rgb(0 0 0 / 0.12);
+  --shadow-card: 0 1px 2px rgb(21 27 35 / 0.06);
+  --shadow-float: 0 8px 24px rgb(21 27 35 / 0.14);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme="light"]) {
-    --bg: #141312;
-    --surface: #1c1b19;
-    --surface-2: #252321;
-    --line: #34312d;
-    --line-strong: #6e685f;
-    --fg: #f2f0ec;
-    --muted: #a8a196;
-    --accent: #5fb4d6;
-    --accent-hover: #7cc4e2;
-    --on-accent: #0b1a20;
-    --accent-subtle: #11303d;
+    --bg: #10151a;
+    --surface: #181f26;
+    --surface-2: #222b34;
+    --line: #313c47;
+    --line-strong: #6f7c89;
+    --fg: #eef2f5;
+    --muted: #a4afba;
+    --accent: #5dbccd;
+    --accent-hover: #7dcddb;
+    --on-accent: #06191d;
+    --accent-subtle: #11333b;
     --danger: #f27a6e;
     --danger-subtle: #3a1a17;
     --success: #5cc98a;
@@ -70,23 +71,24 @@
     --avatar-2-subtle: #2e2742;
     --avatar-3: #dcbd8c;
     --avatar-3-subtle: #382c1a;
+    --shadow-card: 0 0 #0000;
     --shadow-float: 0 8px 24px rgb(0 0 0 / 0.5);
   }
 }
 
 :root[data-theme="dark"] {
   color-scheme: dark;
-  --bg: #141312;
-  --surface: #1c1b19;
-  --surface-2: #252321;
-  --line: #34312d;
-  --line-strong: #6e685f;
-  --fg: #f2f0ec;
-  --muted: #a8a196;
-  --accent: #5fb4d6;
-  --accent-hover: #7cc4e2;
-  --on-accent: #0b1a20;
-  --accent-subtle: #11303d;
+  --bg: #10151a;
+  --surface: #181f26;
+  --surface-2: #222b34;
+  --line: #313c47;
+  --line-strong: #6f7c89;
+  --fg: #eef2f5;
+  --muted: #a4afba;
+  --accent: #5dbccd;
+  --accent-hover: #7dcddb;
+  --on-accent: #06191d;
+  --accent-subtle: #11333b;
   --danger: #f27a6e;
   --danger-subtle: #3a1a17;
   --success: #5cc98a;
@@ -105,6 +107,7 @@
   --avatar-2-subtle: #2e2742;
   --avatar-3: #dcbd8c;
   --avatar-3-subtle: #382c1a;
+  --shadow-card: 0 0 #0000;
   --shadow-float: 0 8px 24px rgb(0 0 0 / 0.5);
 }
 
@@ -143,7 +146,15 @@
   --color-avatar-2-subtle: var(--avatar-2-subtle);
   --color-avatar-3: var(--avatar-3);
   --color-avatar-3-subtle: var(--avatar-3-subtle);
+  --shadow-card: var(--shadow-card);
   --shadow-float: var(--shadow-float);
+}
+
+/*
+ * Desktop beginnt bei 1024 px (docs/design.md, Layout-Stufen): alle `xl:`-Klassen schalten gemeinsam um.
+ */
+@theme {
+  --breakpoint-xl: 64rem;
 }
 
 /*

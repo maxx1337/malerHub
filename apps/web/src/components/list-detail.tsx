@@ -72,8 +72,10 @@ export function ListRow({
         scroll={false}
         aria-current={selected ? "true" : undefined}
         className={cn(
-          "flex min-h-14 flex-col gap-1 rounded-xl border-2 p-3 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent",
-          selected ? "border-accent bg-accent-subtle" : "border-line hover:bg-surface-2",
+          "flex min-h-14 flex-col gap-1 rounded-xl border p-3 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent",
+          selected
+            ? "border-accent bg-accent-subtle"
+            : "border-line bg-surface shadow-card hover:bg-surface-2",
         )}
       >
         {children}

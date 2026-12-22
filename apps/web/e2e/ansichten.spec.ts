@@ -3,12 +3,14 @@ import { signInWithSession } from "./helpers";
 
 /**
  * Einheitliche Ansichten (docs/design.md, Layout-Stufen): dieselben Seiten in den Stufen Handy,
- * Tablet hoch, Tablet quer und Desktop. Ein Browser, die Fenstergröße wechselt im Test.
+ * Tablet hoch, Tablet breit (kurz vor Desktop), Desktop klein (1024 px, die Seitenleiste nimmt dort
+ * Platz weg) und Desktop. Ein Browser, die Fenstergröße wechselt im Test.
  */
 const VIEWPORTS = {
   handy: { width: 412, height: 800 },
   tabletHoch: { width: 820, height: 1180 },
-  tabletQuer: { width: 1024, height: 768 },
+  tabletBreit: { width: 1000, height: 768 },
+  desktopKlein: { width: 1024, height: 768 },
   desktop: { width: 1280, height: 800 },
 } as const;
 
@@ -30,7 +32,9 @@ test("Ansichten: Liste mit Detail, Tabelle und Raster je nach Stufe", async ({ p
 
   for (const [stufe, size] of Object.entries(VIEWPORTS)) {
     await page.setViewportSize(size);
-    const mitDetail = stufe === "tabletQuer" || stufe === "desktop";
+    // Platz im Inhalt ab 800 px: bei 1024 px neben der Seitenleiste nicht, dort eine Spalte.
+    const mitDetail = stufe === "tabletBreit" || stufe === "desktop";
+    const rechner = stufe === "desktopKlein" || stufe === "desktop";
 
     // Liste mit Detail (Meldungen): ab 800 px Containerbreite zwei Spalten, sonst die Kartenliste.
     await page.goto("/meldungen/alle");
@@ -50,13 +54,13 @@ test("Ansichten: Liste mit Detail, Tabelle und Raster je nach Stufe", async ({ p
       await expect(auswahl).toBeHidden();
     }
 
-    // Tabelle erst ab Desktop (1280 px), darunter Karten.
+    // Tabelle erst ab Desktop (1024 px), darunter Karten.
     await page.goto("/baustellen");
     await expect(page.getByRole("table", { name: "Baustellen (Tabelle)" })).toBeVisible({
-      visible: stufe === "desktop",
+      visible: rechner,
     });
     await expect(page.getByRole("list", { name: "Baustellen" })).toBeVisible({
-      visible: stufe !== "desktop",
+      visible: !rechner,
     });
 
     // Team: gleiche Einträge als Karten (Handy, Tablet hoch) oder Zeilen mit Spalten (ab 960 px Platz).
@@ -87,7 +91,7 @@ test("Ansichten: Rückfrage und Rollenwahl als Dialog statt Browser-Dialog", asy
   baseURL,
 }) => {
   await signInWithSession(context, page, "aadmin@example.test", baseURL ?? "");
-  await page.setViewportSize(VIEWPORTS.tabletQuer);
+  await page.setViewportSize(VIEWPORTS.tabletBreit);
   await page.goto("/team");
   await page
     .getByRole("button", { name: /^Weitere Aktionen für / })
@@ -98,7 +102,7 @@ test("Ansichten: Rückfrage und Rollenwahl als Dialog statt Browser-Dialog", asy
   await expect(dialog).toBeVisible();
   // Mitte des Fensters (Dialog), nicht am unteren Rand (Sheet).
   const box = await dialog.boundingBox();
-  expect(box && box.y + box.height < VIEWPORTS.tabletQuer.height - 20).toBe(true);
+  expect(box && box.y + box.height < VIEWPORTS.tabletBreit.height - 20).toBe(true);
   await dialog.getByRole("button", { name: "Abbrechen" }).click();
   await expect(dialog).toBeHidden();
 });
