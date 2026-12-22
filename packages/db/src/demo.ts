@@ -475,6 +475,8 @@ export async function loadDemo(db: AnyDatabase, options: DemoOptions = {}): Prom
     { n: 706, userId: worker(6), classes: ["B", "BE"] },
     { n: 707, userId: worker(7), classes: ["B", "BE"] },
     { n: 708, userId: willi, classes: ["B"] },
+    // Das Büro fährt selbst: eigener Stand steht oben auf der Seite.
+    { n: 709, userId: office.id, classes: ["B"] },
   ];
   await db
     .insert(licenseDrivers)
@@ -523,6 +525,15 @@ export async function loadDemo(db: AnyDatabase, options: DemoOptions = {}): Prom
     // Willi: alte Prüfung abgelaufen, neue Kontrolle offen (zum Ausprobieren mit dem Worker-Konto).
     { n: 808, userId: willi, createdAgo: 200 * DAY, ...approved(198, ["B"], null) },
     { n: 809, userId: willi, createdAgo: 2 * DAY },
+    // Büro: geprüft (von der Verwaltung, nicht von sich selbst).
+    {
+      n: 810,
+      userId: office.id,
+      createdAgo: 42 * DAY,
+      ...approved(40, ["B"], addDays(today, 2400)),
+      reviewerUserId: SEED.users.aAdmin.id,
+      reviewerName: SEED.users.aAdmin.displayName,
+    },
   ];
   for (const { n, createdAgo, ...c } of checks) {
     const [existing] = await db

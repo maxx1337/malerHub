@@ -3,7 +3,7 @@ import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { z } from "zod";
 import { Page } from "@/components/page";
-import { ZoomablePhoto } from "@/modules/reports/components/zoomable-photo";
+import { ZoomablePhoto } from "@/components/zoomable-photo";
 import { MODULE_ID } from "@/modules/reports/domain";
 import { reportPhotoKey } from "@/modules/reports/service";
 import { db } from "@/server/db";

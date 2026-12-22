@@ -178,9 +178,17 @@ export const approveInput = z.object({
   checkedOn: isoDay.refine((d) => d <= today(), "Prüfdatum darf nicht in der Zukunft liegen."),
 });
 
+export const PHOTO_SIDES = ["front", "back"] as const;
+
 export const rejectInput = z.object({
   checkId: z.uuid(),
   reason: z.string().trim().min(3).max(300),
+  /** Welche Seiten neu fotografiert werden; die anderen Fotos bleiben für die nächste Prüfung. */
+  sides: z
+    .array(z.enum(PHOTO_SIDES))
+    .min(1)
+    .max(2)
+    .default([...PHOTO_SIDES]),
 });
 
 export const photoInput = z.object({
