@@ -49,6 +49,14 @@ Regeln, die Agenten sonst vergessen, prüft ein Test im Code statt nur ein Satz 
 | PDFs nur über `buildTableReport` | `apps/web/src/server/report-pdf.test.ts` |
 | Keine Tailwind-Palettenfarben | `apps/web/src/design-tokens.test.ts` |
 | Nur Base UI für Bedienmuster, nur über Unterpfade | `apps/web/src/ui-libraries.test.ts` |
+| Kein `withTenant`/`writeAudit` unter `app/**` | `apps/web/src/app/use-case-layer.test.ts` |
+| Rechte jeder Service-Funktion je Rolle | `apps/web/src/server/roles.test.ts` |
+| Modulschalter in jeder Modul-Funktion | `apps/web/src/server/module-guard.test.ts` |
+| `domain.ts` der Module ohne Servercode | `apps/web/src/modules/domain-imports.test.ts` |
+| Deutsche Bezeichnung je Protokoll-Bereich | `apps/web/src/server/audit-entities.test.ts` |
+| Seitenstufen nur `md:`/`xl:` | `apps/web/src/layout-stufen.test.ts` |
+| Lokale Skripte lesen die `.env` | `scripts/local-env.test.ts` |
+| E2E: Fixtures, Test-IP, Kamera-Grenze | `apps/web/src/e2e-structure.test.ts` |
 
 ## Anmeldung testen
 
@@ -75,7 +83,7 @@ Regeln, die Agenten sonst vergessen, prüft ein Test im Code statt nur ein Satz 
 
 - **Anmeldung ohne Passkey:** Virtuelle Passkeys (CDP `WebAuthn`) gibt es nur in Chromium. In WebKit und im Emulator legt `signInWithSession` (`e2e/helpers.ts`) eine Sitzung direkt in der DB an und setzt das signierte Cookie `__Secure-malerhub.session_token` (der E2E-Server läuft mit `next start`, also im Produktionsmodus; Geheimnis `E2E_AUTH_SECRET` aus `e2e/phones.ts`). Das ist reine Testvorbereitung, die App hat keinen solchen Zugang. Den Passkey-Ablauf selbst prüft nur `android` (`auth.spec.ts`, `operator.spec.ts`).
 - **Kamera:** Das simulierte Testbild (`--use-fake-device-for-media-stream`) gibt es nur in Chromium. Tests mit Kamera tragen den Tag `@kamera` und laufen nicht im Projekt `iphone` (`grepInvert`).
-- **Service Worker in WebKit:** Playwright-WebKit unterstützt Service Worker, Cache und IndexedDB; Offline-Seite und Kaltstart ohne Netz laufen deshalb auch im Projekt `iphone` (lokal unter Windows und in der CI unter Linux). Das ist WebKit, nicht Safari auf iOS: Speicherlöschung nach Tagen, Home-Bildschirm-Modus und Push bleiben Gerätetests.
+- **Service Worker in WebKit:** Playwright-WebKit unterstützt Service Worker, Cache und IndexedDB; Offline-Seite und Kaltstart ohne Netz laufen deshalb auch im Projekt `iphone` (lokal unter Windows und in der CI auf macOS). Das ist WebKit, nicht Safari auf iOS: Speicherlöschung nach Tagen, Home-Bildschirm-Modus und Push bleiben Gerätetests.
 - **Emulator:** `reactivecircus/android-emulator-runner` startet den Emulator, `adb reverse tcp:3100 tcp:3100` macht die App im Emulator unter `localhost` erreichbar. Playwright startet Chrome im Emulator neu (echter Kaltstart mit gleichem Profil). „Ohne Netz“ kommt aus der Netzwerk-Emulation von Chrome, denn ein Flugmodus würde den adb-Tunnel nicht trennen. Der Workflow läuft nicht bei Pull Requests: ein Fehler macht nur den nächtlichen Lauf rot. GitHub schaltet geplante Workflows nach 60 Tagen ohne Aktivität im Repo ab; dann unter „Actions“ wieder einschalten. Lokal nur mit Android-SDK und laufendem Emulator: `E2E_ANDROID_EMULATOR=1 pnpm e2e --project=android-emulator`.
 - **Nur auf echten Geräten** ([geraetetests.md](geraetetests.md)): Push-Zustellung, Kamera-Erlaubnis, Installation auf Home-Bildschirm/Startbildschirm, App wegwischen und Handy-Neustart, Speicherverhalten von iOS über Tage, echter Flugmodus.
 

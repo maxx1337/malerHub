@@ -2,13 +2,13 @@
 
 Kurz, eine Datei pro Entscheidung: `NNNN-titel.md` mit Status, Kontext, Entscheidung, Folgen.
 Neue Entscheidung = neue Datei; alte nicht umschreiben, sondern als „ersetzt durch NNNN“ markieren.
+Bis zum ersten Produktivbetrieb dürfen überholte ADRs korrigiert oder entfernt werden (Nummern werden nicht neu vergeben; 0004 ist in 0014 und 0015 aufgegangen).
 
 | Nr. | Entscheidung | Status |
 |---|---|---|
 | 0001 | [Monorepo mit pnpm workspaces](0001-monorepo-pnpm.md) | angenommen |
 | 0002 | [Kein Supabase](0002-kein-supabase.md) | angenommen |
 | 0003 | [PGlite für lokale Entwicklung und Tests](0003-pglite-dev-und-tests.md) | angenommen |
-| 0004 | [Better Auth statt Supabase Auth](0004-better-auth.md) | angenommen |
 | 0005 | [RLS zusätzlich zur App-Autorisierung](0005-rls-zusaetzlich.md) | angenommen |
 | 0006 | [Drizzle ORM mit versionierten Migrationen](0006-drizzle.md) | angenommen |
 | 0007 | [Biome für Lint und Format](0007-biome.md) | angenommen |
@@ -29,12 +29,12 @@ Neue Entscheidung = neue Datei; alte nicht umschreiben, sondern als „ersetzt d
 | 0022 | [Eigene Adresse pro Betrieb (Custom Domain)](0022-eigene-domains.md) | angenommen |
 | 0023 | [MCP-Server für KI-Assistenten](0023-mcp-server.md) | angenommen (Konzept, Bau später) |
 | 0024 | [Übernahme der WinWorker-Stammdaten: Kunden und Baustellen](0024-stammdaten-uebernahme.md) | angenommen |
-| 0025 | [Modul Meldungen (Mangel, Schaden, Material)](0025-meldungen.md) | vorgeschlagen |
+| 0025 | [Modul Meldungen (Mangel, Schaden, Material)](0025-meldungen.md) | angenommen |
 | 0026 | [Offline-Erfassung von Meldungen](0026-offline-erfassung.md) | angenommen |
 | 0027 | [Monitoring mit Uptime Kuma und ntfy auf eigenem Server](0027-monitoring-uptime-kuma.md) | angenommen |
-| 0028 | [Modul Aushänge (Infos vom Büro an alle)](0028-aushaenge.md) | vorgeschlagen |
-| 0029 | [Ruhezeiten für Benachrichtigungen](0029-ruhezeiten.md) | vorgeschlagen |
-| 0030 | [Base UI für Bedienmuster, shadcn/ui als Vorlage](0030-base-ui-und-shadcn.md) | vorgeschlagen |
+| 0028 | [Modul Aushänge (Infos vom Büro an alle)](0028-aushaenge.md) | angenommen |
+| 0029 | [Ruhezeiten für Benachrichtigungen](0029-ruhezeiten.md) | angenommen |
+| 0030 | [Base UI für Bedienmuster, shadcn/ui als Vorlage](0030-base-ui-und-shadcn.md) | angenommen |
 | 0031 | [Konfigurierbare Rechte: freischalten pro Rolle und Person](0031-konfigurierbare-rechte.md) | angenommen |
 | 0032 | [Adresse und Ansprechpartner für eingeplante Baustellen](0032-adresse-fuer-eingeplante-baustellen.md) | angenommen |
-| 0033 | [Betreiber-Übersicht: Jobs, Zeitpläne, Sync-Läufe, System](0033-betreiber-uebersicht.md) | vorgeschlagen |
+| 0033 | [Betreiber-Übersicht: Jobs, Zeitpläne, Sync-Läufe, System](0033-betreiber-uebersicht.md) | angenommen |

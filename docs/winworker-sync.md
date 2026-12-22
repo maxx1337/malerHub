@@ -25,22 +25,9 @@ Sync-Dienst ── HTTPS, nur ausgehend ──▶ Staging (import_runs, import_s
   Leistungen (`siteItems`) und Material je Baustelle (`siteMaterials`). Auch sie sind Schnappschüsse (leer ist gültig).
 - Übernommen werden Kunden, Baustellen, Mitarbeitende und die vier neuen Entitäten (ADR 0032). Das Material aus
   `materials` (Artikelstamm) liegt weiter nur im Staging.
-- Schutz vor Massendeaktivierung: Der Dienst sendet nichts, wenn 0 Zeilen gelesen wurden oder mehr als 10 %
-  ungültig sind. Die App hält einen Stand zurück (`held`), der kleiner als die Hälfte des letzten ist
-  (ab 10 Einträgen); ein Admin entscheidet unter **Verwaltung → WinWorker-Importe**.
-
-### Ausrollen des Vertrags v1.1 (Reihenfolge)
-
-1. **Zuerst die App** (Migrationen 0048/0049, neue Version). Sie nimmt die neuen Entitäten an; ohne sie lehnt sie sie mit
-   `400 invalid_batch` ab.
-2. **Dann den Sync-Dienst im Büro aktualisieren.** Ein neuer Sync-Dienst gegen eine noch alte App überspringt die vier
-   neuen Entitäten mit Warnung („App noch nicht aktualisiert?“), die vier bisherigen laufen weiter.
-3. Ein **alter Sync-Dienst gegen die neue App** funktioniert unverändert: er sendet die vier neuen Entitäten nicht,
-   die App behält deren bisherigen Stand (kein Löschen).
-4. Danach in der App: Team, WinWorker-Mitarbeiter zuordnen (Admin/Büro). Erst dann sehen Mitarbeitende „Meine Baustellen“.
-
-Der Lese-Login braucht keine neuen Rechte (`db_datareader` in allen genutzten DBs; der Start-Check prüft
-`Projekte`, `Adressen`, `Personal`, `Positionen` und `Stammdaten` bereits). Neue Abfragen lesen keine Preise.
+- Schutz vor Massendeaktivierung: Der Dienst sendet eine Entität nicht, wenn 0 Zeilen gelesen wurden oder mehr als 10 %
+  ungültig sind (bei den vier neuen Entitäten ist 0 erlaubt). Die App hält einen Stand zurück (`held`), der kleiner als die Hälfte des letzten ist
+  (ab 10 Einträgen, nicht für die vier neuen Entitäten); ein Admin entscheidet unter **Verwaltung → WinWorker-Importe**.
 
 ## 1. Lokal mit Mock-Daten (Entwicklung)
 
@@ -124,6 +111,8 @@ Node ≥ 22. Keine eingehenden Ports nötig.
    - `sql/readonly-login.sql`: Login `malerhub_reader` mit `DENY` auf alles Schreibende.
    - `sql/readonly-alle-dbs.sql`: Leserechte in allen WinWorker-DBs des Mandanten (`WinWorker_<Modul>_<Mandant>`).
    - `sql/readonly-geheimnisse-sperren.sql`: Spalten mit Passwörtern und Schlüsseln sperren.
+   - In den beiden letzten Skripten ist `@login` auf `malerHub-sync` voreingestellt: auf den angelegten Login
+     (`malerhub_reader`) ändern. Der Mandant ist auf `Standard` voreingestellt (`@pattern` bzw. `@suffix`).
    - Jeweils erst mit `@apply = 0` (nur anzeigen), dann mit `@apply = 1`.
 2. **Import-Schlüssel anlegen** (Betreiber): in der Betreiber-Oberfläche unter dem Betrieb
    („Import-Schlüssel (WinWorker-Sync)“) oder auf dem Server mit
@@ -145,7 +134,8 @@ Node ≥ 22. Keine eingehenden Ports nötig.
    Alle Variablen: `.env.example` (Abschnitt Sync-Dienst), geprüft in `packages/shared/src/env.ts`.
    Beim Start prüft der Dienst seine eigenen Rechte und bricht bei mehr als Leserechten ab.
 4. **Erster Lauf:** `--dry-run`, dann `--once`. Danach in der App als Admin unter **WinWorker-Importe** prüfen,
-   ob Kunden und Baustellen übernommen wurden, und als Büro die Baustellenliste ansehen.
+   ob Kunden und Baustellen übernommen wurden, und als Büro die Baustellenliste ansehen. Danach unter **Team** die
+   WinWorker-Mitarbeiter den Konten zuordnen (Admin/Büro); erst dann sehen Mitarbeitende „Meine Baustellen“.
 5. **Dauerbetrieb:** Windows-Aufgabenplanung mit `--once` (z. B. alle 30 Minuten) oder der Dienst ohne Schalter
    (läuft selbst alle `SYNC_INTERVAL_MINUTES`). Eine fertige Auslieferung als Windows-Dienst oder Einzeldatei
    gibt es noch nicht (offen, siehe Paket-README).
@@ -156,7 +146,7 @@ Node ≥ 22. Keine eingehenden Ports nötig.
 |---|---|
 | Dienst bricht beim Start ab: Rechte | Login hat mehr als Leserechte. Rechte prüfen (`sys.fn_my_permissions`), Skripte aus Abschnitt 3 erneut anwenden. |
 | `401` von der Import-API | Schlüssel falsch, widerrufen oder Betrieb gesperrt. Neuen Schlüssel anlegen. |
-| Entität „übersprungen“ im Log | 0 Zeilen gelesen oder mehr als 10 % ungültig. Probelauf mit `--dry-run`, Feldnamen im Log ansehen. |
+| Entität „übersprungen“ im Log | 0 Zeilen gelesen (nicht bei den vier neuen Entitäten) oder mehr als 10 % ungültig. Probelauf mit `--dry-run`, Feldnamen im Log ansehen. |
 | „Zurückgehalten“ unter WinWorker-Importe | Neuer Stand ist viel kleiner. Im Büro klären (z. B. falscher Mandant, WinWorker-Fehler), dann freigeben oder verwerfen. Freigeben setzt fehlende Baustellen inaktiv. |
 | Stand kommt an, Baustellen ändern sich nicht | Job `winworker-apply` läuft nicht (Entwicklung: `JOBS_ENABLED`), oder er scheitert: Alarm und Log siehe [operations.md](operations.md). |
 | Schlüssel verloren oder Rechner getauscht | Alten Schlüssel widerrufen (`tool.sh import-key --tenant <slug> --revoke <präfix>` oder Betreiber-Oberfläche), neuen anlegen. |
