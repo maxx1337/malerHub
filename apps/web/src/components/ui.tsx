@@ -10,18 +10,18 @@ const base =
 
 const sizes = {
   default: "min-h-14 rounded-xl px-5 text-lg",
-  /** Dichte Listen und Seitenkopf (Team): 44 px, Text darf umbrechen. */
-  compact: "min-h-11 rounded-lg px-4 py-2 text-base leading-snug",
+  /** Dichte Listen und Seitenkopf (Team): 48 px, Text darf umbrechen. */
+  compact: "min-h-12 rounded-lg px-4 py-2 text-base leading-snug",
 } as const;
 
 const variants = {
   primary: "bg-accent text-on-accent hover:bg-accent-hover active:bg-accent-hover",
-  secondary: "border-2 border-line-strong bg-surface text-fg hover:bg-surface-2",
+  secondary: "border border-line-strong bg-surface text-fg hover:bg-surface-2",
   /** Ruhige Aktion in einer Liste: feiner Rand, Schrift in Akzentfarbe. */
   outline: "border border-line-strong bg-surface text-accent hover:bg-surface-2",
   /** Hervorgehobene Aktion in einer Liste, ohne die Hauptaktion der Seite zu übertönen. */
   tonal: "border border-accent/25 bg-accent-subtle text-accent hover:border-accent",
-  danger: "border-2 border-danger/50 bg-surface text-danger hover:bg-danger-subtle",
+  danger: "border border-danger/60 bg-surface text-danger hover:bg-danger-subtle",
 } as const;
 
 export function Button({
@@ -98,7 +98,7 @@ export function EmptyState({
   illustration?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-col items-start gap-2 rounded-xl border-2 border-dashed border-line p-6">
+    <div className="flex flex-col items-start gap-2 rounded-xl border border-dashed border-line-strong bg-surface p-6">
       {illustration && <div className="mb-2 w-full">{illustration}</div>}
       <p className="text-xl font-semibold">{title}</p>
       {children && <div className="text-muted">{children}</div>}

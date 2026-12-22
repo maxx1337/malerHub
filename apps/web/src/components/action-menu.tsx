@@ -33,9 +33,9 @@ export function useIsTablet(): boolean {
 }
 
 const trigger =
-  "inline-flex min-h-12 items-center gap-2 rounded-xl border-2 border-line-strong bg-surface px-4 text-lg font-semibold hover:bg-surface-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent";
+  "inline-flex min-h-12 items-center gap-2 rounded-xl border border-line-strong bg-surface px-4 text-lg font-semibold hover:bg-surface-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent";
 const iconTrigger =
-  "inline-flex size-11 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-fg hover:border-line-strong hover:bg-surface-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent";
+  "inline-flex size-12 shrink-0 items-center justify-center rounded-lg border border-line bg-surface text-fg hover:border-line-strong hover:bg-surface-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent";
 const itemClass = (tone: ActionMenuItem["tone"]) =>
   cn(
     "flex min-h-12 w-full cursor-pointer items-center rounded-lg px-3 text-left text-lg font-semibold outline-none data-disabled:opacity-60 data-highlighted:bg-surface-2 focus-visible:bg-surface-2",
@@ -59,7 +59,7 @@ export function ActionMenu({
   /** Überschrift des Sheets und Name für Screenreader, z. B. „Aktionen für Alex Muster“. */
   title: string;
   items: ActionMenuItem[];
-  /** Nur drei Punkte (44 px) für dichte Listen; der Name kommt aus `title`. */
+  /** Nur drei Punkte (48 px) für dichte Listen; der Name kommt aus `title`. */
   iconOnly?: boolean;
   /** Eine Aktion aus dem Menü läuft: der Knopf zeigt es an. */
   busy?: boolean;

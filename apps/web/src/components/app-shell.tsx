@@ -75,7 +75,7 @@ const MAX_TABS = 4;
  * App-Rahmen in drei Stufen (docs/design.md), gesteuert nur über CSS-Breakpoints:
  * Handy: nur die Bottom-Navigation (Daumenzone). „Mehr“ ist immer da und zeigt als Bottom-Sheet Namen,
  * übrige Bereiche und Abmelden. Tablet: obere Leiste mit Menü (alle Bereiche, Abmelden) und Namen.
- * Desktop (ab 1280 px): Sidebar,
+ * Desktop (ab 1024 px): Sidebar,
  * einklappbar zur Rail (Cookie, damit der Server gleich richtig rendert). Feste Leisten halten Abstand zu Notch und Home-Indikator.
  */
 export function AppShell({
@@ -139,7 +139,7 @@ export function AppShell({
             onClick={toggle}
             aria-label={collapsed ? "Seitenleiste ausklappen" : "Seitenleiste einklappen"}
             aria-expanded={!collapsed}
-            className="hidden size-11 items-center justify-center rounded-lg text-muted hover:bg-line focus-visible:outline-3 focus-visible:outline-accent xl:flex"
+            className="hidden size-12 items-center justify-center rounded-lg text-muted hover:bg-line focus-visible:outline-3 focus-visible:outline-accent xl:flex"
           >
             {collapsed ? (
               <PanelLeftOpen aria-hidden="true" className="size-6" />

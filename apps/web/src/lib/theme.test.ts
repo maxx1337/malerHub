@@ -9,8 +9,8 @@ describe("Darstellung", () => {
   });
 
   it("Statusleiste passt zur gewählten Darstellung", () => {
-    expect(themeColor("dark")).toEqual([{ color: "#141312" }]);
-    expect(themeColor("light")).toEqual([{ color: "#faf9f7" }]);
+    expect(themeColor("dark")).toEqual([{ color: "#10151a" }]);
+    expect(themeColor("light")).toEqual([{ color: "#f5f7f9" }]);
     expect(themeColor("system")).toHaveLength(2);
   });
 });

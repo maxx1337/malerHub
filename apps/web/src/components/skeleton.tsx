@@ -20,7 +20,7 @@ export type SkeletonShape = "list" | "table" | "form" | "detail";
 
 function CardSkeleton() {
   return (
-    <div className="flex flex-col gap-2 rounded-xl border-2 border-line p-4">
+    <div className="flex flex-col gap-2 rounded-xl border border-line bg-surface p-4 shadow-card">
       <Skeleton className="h-6 w-2/3" />
       <Skeleton className="h-5 w-1/2" />
     </div>
@@ -42,8 +42,8 @@ function Cards({ count, className }: { count: number; className?: string }) {
 
 function TableSkeleton({ rows = 8, columns = 5 }: { rows?: number; columns?: number }) {
   return (
-    <div className="hidden overflow-hidden rounded-xl border-2 border-line xl:block">
-      <div className="flex gap-6 border-b-2 border-line bg-surface-2 px-4 py-4">
+    <div className="hidden overflow-hidden rounded-xl border border-line bg-surface shadow-card xl:block">
+      <div className="flex gap-6 border-b border-line bg-surface-2 px-4 py-4">
         {slots(columns).map((key) => (
           <Skeleton key={key} className="h-5 flex-1 bg-line" />
         ))}

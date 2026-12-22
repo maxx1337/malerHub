@@ -4,67 +4,89 @@ Verbindlich für alle Oberflächen. Was jedes Muster (Tabelle, Formular, PDF, La
 
 ## Tokens
 
-CSS-Variablen in `apps/web/src/app/globals.css`, als Tailwind-Klassen über `@theme inline` (`bg-surface`, `text-muted`, `bg-accent`, …). Dunkel folgt dem System, `data-theme="light|dark"` an `<html>` überschreibt (Wahl unter „Mein Konto“, Cookie `theme` pro Gerät, `lib/theme.ts`; Root-Layout setzt Attribut und Statusleistenfarbe serverseitig, kein Aufblitzen). Keine Tailwind-Palettenklassen (`sky-800`, `neutral-200`) mehr in neuem Code.
+CSS-Variablen in `apps/web/src/app/globals.css`, als Tailwind-Klassen über `@theme inline` (`bg-surface`, `text-muted`, `bg-accent`, …). Dunkel folgt dem System, `data-theme="light|dark"` an `<html>` überschreibt (Wahl unter „Mein Konto“, Cookie `theme` pro Gerät, `lib/theme.ts`; Root-Layout setzt Attribut und Statusleistenfarbe serverseitig, kein Aufblitzen). `bg` steht zusätzlich in `lib/theme.ts` und `app/manifest.ts`: bei Änderungen mitziehen. Keine Tailwind-Palettenklassen (`sky-800`, `neutral-200`) mehr in neuem Code.
 
 | Token | Hell | Dunkel | Einsatz |
 |---|---|---|---|
-| `bg` | `#faf9f7` | `#141312` | Seite |
-| `surface` | `#ffffff` | `#1c1b19` | Fläche, Karte, Eingabe |
-| `surface-2` | `#f0eeea` | `#252321` | Seitenleiste, Sheet, Hover |
-| `line` | `#e2ded7` | `#34312d` | Trenner (dekorativ) |
-| `line-strong` | `#8a847a` | `#6e685f` | Rand von Eingaben und Zweit-Knöpfen (≥ 3:1) |
-| `fg` | `#1c1b19` | `#f2f0ec` | Text (16:1) |
-| `muted` | `#5c574f` | `#a8a196` | Nebentext (≥ 6:1) |
-| `accent` | `#0b5c7a` | `#5fb4d6` | **einzige** Akzentfarbe: Hauptaktion, aktiv, Fokus, Fortschritt |
-| `on-accent` | `#ffffff` | `#0b1a20` | Text auf Akzent |
-| `accent-subtle` | `#e3f0f5` | `#11303d` | Hinweis-Fläche, aktive Zeile |
+| `bg` | `#f5f7f9` | `#10151a` | Seite |
+| `surface` | `#ffffff` | `#181f26` | Fläche, Karte, Eingabe |
+| `surface-2` | `#e9eef2` | `#222b34` | Seitenleiste, Sheet, Hover |
+| `line` | `#d9e0e6` | `#313c47` | Trenner und Kartenrand (dekorativ) |
+| `line-strong` | `#75808c` | `#6f7c89` | Rand von Eingaben und Zweit-Knöpfen (≥ 3:1) |
+| `fg` | `#151b23` | `#eef2f5` | Text (16:1) |
+| `muted` | `#4f5a66` | `#a4afba` | Nebentext (≥ 6:1) |
+| `accent` | `#006579` | `#5dbccd` | **einzige** Akzentfarbe: Hauptaktion, aktiv, Fokus, Fortschritt |
+| `on-accent` | `#ffffff` | `#06191d` | Text auf Akzent |
+| `accent-subtle` | `#e0f1f4` | `#11333b` | Hinweis-Fläche, aktive Zeile |
 | `danger` / `-subtle` | `#b42318` / `#fdecea` | `#f27a6e` / `#3a1a17` | Fehler, Löschen |
 | `success` / `-subtle` | `#1e7a3d` / `#e7f4ec` | `#5cc98a` / `#15291d` | erledigt, gespeichert |
 | `state-ok`, `state-wait`, `state-locked` / `-subtle` | `#126447`, `#814d04`, `#a52b31` / `#def4eb`, `#fff3d9`, `#fde8e8` | siehe `globals.css` | Status-Plaketten (Team: Zugang), immer mit Icon und Text |
 | `avatar-1` bis `-3` / `-subtle` | siehe `globals.css` | siehe `globals.css` | Initialen-Avatar, Farbe ohne Bedeutung |
 | `warning` / `-subtle` | `#8a5a00` / `#fff4db` | `#e8b04b` / `#2b2210` | wartet, Frist |
 
-- **Schrift:** Atkinson Hyperlegible Next (`next/font/google`, beim Bauen selbst gehostet). Größen 14 / 16 / **18 (Grundschrift)** / 20 / 24 / 30 px. Gewichte 400 / 600 / 700. Zahlen in Tabellen `tabular-nums`.
-- **Abstände:** 4-px-Raster: 4 / 8 / 12 / 16 / 24 / 32 / 48.
+- **Schrift:** Atkinson Hyperlegible Next (`next/font/google`, beim Bauen selbst gehostet). Größen 14 / 16 / **18 (Grundschrift)** / 20 / 24 / 30 / 36 px. Seitenüberschrift 30 px, ab Desktop 36 px (setzt `Page`). Fließtext am Handy nie unter 16 px, 14 px nur für Beiwerk am Rechner, 12 px nur für die Beschriftung der Bottom-Navigation. Gewichte 400 / 600 / 700. Zahlen in Tabellen `tabular-nums`.
+- **Abstände:** 8-px-Raster: 8 / 16 / 24 / 32 / 48. Zwischenwerte 4 und 12 nur innerhalb eines Elements (Icon zu Text, Zeile zu Zeile).
 - **Radien:** 8 px (Zeile, kleines Element), 12 px (`rounded-xl`: Knopf, Karte, Hinweis, Sheet oben), voll (Avatar, Zähler, Status-Plakette). 16 px (`rounded-2xl`) nur für die Karten und Flächen der Team-Ansicht. Keine anderen.
-- **Flächen statt Schatten:** Ruhende Elemente ohne Schatten. `shadow-float` nur für schwebende Ebenen (Sheet, Dialog, Menü).
+- **Karten:** `rounded-xl border border-line bg-surface shadow-card`. Rand 1 px, `border-2` nur für die gewählte Auswahl.
+- **Schatten sparsam:** `shadow-card` (1 px, kaum sichtbar, im Dunkeln keiner) nur für Karten direkt auf `bg`, nie für Zeilen oder Karten in Karten. `shadow-float` nur für schwebende Ebenen (Sheet, Dialog, Menü).
 - **Icons:** `lucide-react`, 20 px in Listen, 24 px in Navigation, Strich 2. Immer mit Text, außer Schließen/Zurück mit `aria-label`.
-- **Touch:** Hauptaktionen 56 px (`min-h-14`), sonst mindestens 48 px. Ausnahme dichte Büro-Listen (Team): `size="compact"` am `Button` und `ActionMenu` mit `iconOnly`, 44 px.
+- **Touch:** Hauptaktionen 56 px (`min-h-14`), sonst mindestens 48 x 48 px, auch in dichten Büro-Listen (`size="compact"` am `Button`, `ActionMenu` mit `iconOnly`). Links im Fließtext sind ausgenommen (WCAG 2.5.8).
 - **Bewegung:** Sheet 240 ms, Dialog 160 ms, `cubic-bezier(0.2, 0, 0, 1)`. Navigation ohne Animation. `prefers-reduced-motion` schaltet ab.
+
+## Gemeinsame Bausteine
+
+| Baustein | Einsatz |
+|---|---|
+| `FilterTabs` (`components/filter-tabs.tsx`) | Statusnavigation über einer Liste. Links, aktiver Eintrag mit `aria-current="page"`, Anzahl optional (weglassen, solange unbekannt) |
+| `StatusChip` (`components/status-chip.tsx`) | Status-Plakette, immer Icon und Text. Töne `ok`, `wait`, `danger`, `info`, `neutral` |
+| `IconTile` (`components/icon-tile.tsx`) | Icon auf getönter Fläche (48 px) am Zeilenanfang. Dekorativ (`aria-hidden`), die Bedeutung steht als Text daneben. Töne `accent`, `danger`, `warning`, `success`, `neutral` |
+
+Weitere Bausteine je Muster: [qualitaet.md](qualitaet.md).
 
 ## Layout-Stufen
 
-| | Handy (< 768 px) | Tablet (768 bis 1279 px) | Desktop (≥ 1280 px) |
+Desktop beginnt bei 1024 px (`--breakpoint-xl: 64rem` in `globals.css`), alle `xl:`-Klassen schalten dort gemeinsam um.
+
+| | Handy (< 768 px) | Tablet (768 bis 1023 px) | Desktop (≥ 1024 px) |
 |---|---|---|---|
-| Navigation | Bottom-Navigation (4 + „Mehr“), keine obere Leiste | obere Leiste mit Menü | Sidebar, einklappbar |
-| Liste mit Detail | Liste, Tipp öffnet Route | quer (Container ≥ 800 px): Liste + Detail | Liste + Detail |
+| Navigation | Bottom-Navigation (4 + „Mehr“), keine obere Leiste | wie Handy | Sidebar, einklappbar |
+| Liste mit Detail | Liste, Tipp öffnet Route | ab 800 px Container: Liste + Detail | ab 800 px Container: Liste + Detail (bei 1024 px nur mit eingeklappter Sidebar) |
 | Aktionen | Bottom-Sheet | Menü | Menü, Rechtsklick, Tastenkürzel |
 | Bestätigen | Bottom-Sheet | Dialog | Dialog |
 
-Umsetzung: `components/app-shell.tsx` (Bereiche aus `server/nav.ts`, Icon und Kurztext je Bereich dort in `META`). Am Handy ist die Bottom-Navigation die einzige globale Navigation: Start, die ersten drei Bereiche (lange Namen als `phoneTab` gekürzt, vorgelesen wird der volle Name) und immer „Mehr“ (Base UI Drawer, wischbar) mit „MalerHub“, Namen, den übrigen Bereichen und Abmelden. Seiten beginnen dort mit der Überschrift (16 px Rand, oben 16 px plus Safe Area). Die obere Leiste (nur Tablet, 64 px, klebend) zeigt Menü-Knopf, „MalerHub“ und den Namen; das Menü öffnet von links alle Bereiche und Abmelden. Sidebar 232 px, eingeklappt 104 px; Einklappen merkt sich das Cookie `sidebar`. In der Sidebar scrollen nur die Bereiche, „Abmelden“ bleibt sichtbar. Neue Bereiche brauchen einen Eintrag in `META`, sonst erscheinen sie mit Punkte-Icon. Der Zurück-Link nach „Start“ entfällt auf jeder Breite, Unterseiten behalten ihren Zurück-Link. Tastatur: Strg+K (Mac: Cmd+K) oder „/“ öffnet überall die Suche `/suche` (auf der Suchseite: Feld fokussieren).
+### Navigation
+
+Genau eine Hauptnavigation je Breite, Bereiche aus `server/nav.ts` (nur berechtigte und eingeschaltete), Icon und Kurztext je Bereich in `META` (`components/app-shell.tsx`). Neue Bereiche brauchen dort einen Eintrag, sonst erscheinen sie mit Punkte-Icon.
+
+- **Unter 1024 px:** Bottom-Navigation mit Start, Baustellen, Meldungen, Aushänge und „Mehr“. Unter „Mehr“ stehen alle weiteren Bereiche der Person (Führerscheinkontrolle, Verwaltung, Suche, Hilfe, Konto, Gerät) und Abmelden. Keine obere Leiste, keine Menü-Schublade: Seiten beginnen mit der Überschrift (16 px Rand, oben 16 px plus Safe Area). Der Inhalt hält unten Abstand zur Leiste (Höhe plus Safe Area). Beschriftungen werden nicht abgeschnitten.
+- **Ab 1024 px:** Sidebar mit Wortmarke, 232 px, eingeklappt 104 px (Cookie `sidebar`). Hauptbereiche (Start, Baustellen, Meldungen, Aushänge, Führerscheinkontrolle), Gruppe „Verwaltung“ (Team, WinWorker-Importe, Protokoll, Rechte), darunter Suchen und Hilfe, unten das Benutzerprofil mit Mein Konto, Dieses Gerät und Abmelden. Bei wenig Höhe scrollen nur die Bereiche, das Profil bleibt sichtbar.
+- Der Zurück-Link nach „Start“ entfällt auf jeder Breite, Unterseiten behalten ihren Zurück-Link.
+- Tastatur: Strg+K (Mac: Cmd+K) oder „/“ öffnet überall die Suche `/suche` (auf der Suchseite: Feld fokussieren).
+
+Stand: Dieses Fundament setzt Tokens, Stufen und Bausteine um. Die neue Navigation und Startseite folgen im direkt anschließenden PR (`claude/redesign-meldungen`); bis dahin gibt es am Tablet noch die obere Leiste mit Menü.
 
 Umgesetzt (Stand Dezember 2026):
 
 | Muster | Baustein | Handy | Tablet (ab `md`) | Desktop (ab `xl`) |
 |---|---|---|---|---|
 | Tabelle | `DataTable` | Karten | Karten | Tabelle |
-| Liste mit Detail | `ListDetail`, `ListRow` (`components/list-detail.tsx`) | Karten, Tipp öffnet Route | ab 800 px Containerbreite Auswahl und Detail, Auswahl in `?m=` | wie Tablet quer |
+| Liste mit Detail | `ListDetail`, `ListRow` (`components/list-detail.tsx`) | Karten, Tipp öffnet Route | ab 800 px Containerbreite Auswahl und Detail, Auswahl in `?m=` | gleiche Regel: bei 1024 px neben der Sidebar eine Spalte, spätestens ab 1280 px zwei |
 | Personen mit Zustand und Aktionen (Team) | `app/team/list-layout.ts`, `MemberRow` | Karte, Bereiche untereinander | ab 640 px Platz Karte mit zwei Bereichen, ab 960 px Zeile mit Spalten | Zeile mit Spalten |
-| Karten mit eigenen Aktionen | `ContainerQuery` + `cardGrid` | eine Spalte | ab 800 px zwei Spalten | zwei Spalten |
+| Karten mit eigenen Aktionen | `ContainerQuery` + `cardGrid` | eine Spalte | ab 800 px Platz zwei Spalten | ab 800 px Platz zwei Spalten |
 | Aktionen zu einem Eintrag | `ActionMenu` (`components/action-menu.tsx`) | Bottom-Sheet | Menü | Menü |
 | Rückfrage, Auswahl | `DialogSheet`, `ConfirmDialog` (`components/dialog-sheet.tsx`) | Bottom-Sheet | Dialog | Dialog |
 
 Die Teamliste ist in allen Stufen dasselbe DOM (eine Liste, nur CSS-Grid wechselt), damit Eingaben und offene Einladungen beim Drehen bleiben und Screenreader nichts doppelt lesen. Ihre Stufen sind Container-Tokens (`@tablet:` 640 px, `@desktop:` 960 px in `globals.css`), die Seite nutzt `wide="full"` (ganzer Platz, Rand 16/24 px, Hauptaktion über `action` neben der Überschrift).
 
-Seiten mit Tabelle, Raster oder Liste mit Detail setzen `wide` am `Page` (Tablet quer 1024 px reicht dann für 800 px Container). Liste mit Detail nur, wo es ein eigenes Detail gibt (Meldungen); Aushänge zeigen ihren Text schon in der Karte und bekommen deshalb ein Raster. Nur `md:` und `xl:` für Seitenstufen, kein `lg:` (Strukturtest `layout-stufen.test.ts`); E2E: `ansichten.spec.ts` prüft Handy, Tablet hoch, Tablet quer und Desktop. Die Meldungen haben zusätzlich eine umschaltbare Tafel (Kanban, nur ab `xl:`, Statuswechsel per Knopf, kein Ziehen wegen WCAG 2.5.7); unter `xl` gilt immer die Liste.
+Seiten mit Tabelle, Raster oder Liste mit Detail setzen `wide` am `Page` (Rand am Rechner 24 px bei 1024 px, 40 px ab 1280 px). Bei 1024 px bleiben neben der Sidebar rund 740 px für den Inhalt: Tabellen dort auf wenige, kurze Spalten auslegen; passt es nicht, scrollt nur die Tabelle, nie die Seite. Liste mit Detail nur, wo es ein eigenes Detail gibt (Meldungen); Aushänge zeigen ihren Text schon in der Karte und bekommen deshalb ein Raster. Nur `md:` und `xl:` für Seitenstufen, kein `lg:` (Strukturtest `layout-stufen.test.ts`); E2E: `ansichten.spec.ts` prüft Handy, Tablet hoch, Tablet quer und Desktop. Die Meldungen haben zusätzlich eine umschaltbare Tafel (Kanban, nur ab `xl:`, Statuswechsel per Knopf, kein Ziehen wegen WCAG 2.5.7); unter `xl` gilt immer die Liste.
 
 Komponenten reagieren per Container-Query (`@container`), nicht per Bildschirmbreite. Keine Weichen nach User-Agent für das Layout. Feste Leisten halten Abstand mit `env(safe-area-inset-*)`.
 
 ## Regeln gegen den Einheitslook
 
-1. Keine Verläufe, kein Glas-Effekt, keine Schatten auf ruhenden Karten, keine Emojis.
+1. Keine Verläufe, kein Glas-Effekt, keine Emojis. Schatten nur wie oben unter „Schatten sparsam“.
 2. Eine Akzentfarbe. Status nie nur über Farbe (immer Text oder Icon mit Text).
-3. Keine Kachel-Startseite mit gleich großen Karten: Start („Heute“, `components/today-list.tsx`) zeigt die Aufgaben der Rolle, Aufgaben mit Akzentrahmen vor ruhigen Infos, leer mit `EmptyState`.
+3. Keine Kachel-Startseite: keine Reihe gleich großer Kacheln, keine Kennzahlen ohne Aufgabe, keine Diagramme. Start („Heute“) zeigt je Bereich eine Karte mit echten Einträgen, die direkt zur Aufgabe führen. Bereiche ohne Recht oder ohne Inhalt für die Person fehlen, statt eine 0 zu zeigen. Alles leer: `EmptyState`.
 4. Leer: warum leer, wie es sich füllt, höchstens eine Aktion (`EmptyState`).
 5. Gleiche Absicht, gleiches Wort: Speichern, Senden, Löschen, Abbrechen.
 
