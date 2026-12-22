@@ -37,3 +37,4 @@ Neue Entscheidung = neue Datei; alte nicht umschreiben, sondern als „ersetzt d
 | 0030 | [Base UI für Bedienmuster, shadcn/ui als Vorlage](0030-base-ui-und-shadcn.md) | vorgeschlagen |
 | 0031 | [Konfigurierbare Rechte: freischalten pro Rolle und Person](0031-konfigurierbare-rechte.md) | angenommen |
 | 0032 | [Adresse und Ansprechpartner für eingeplante Baustellen](0032-adresse-fuer-eingeplante-baustellen.md) | angenommen |
+| 0033 | [Betreiber-Übersicht: Jobs, Zeitpläne, Sync-Läufe, System](0033-betreiber-uebersicht.md) | vorgeschlagen |

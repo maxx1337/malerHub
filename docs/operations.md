@@ -94,6 +94,7 @@ Das Skript bricht ab, wenn der letzte Restore-Test älter als 31 Tage oder fehlg
 - Container-Logs: `docker compose logs`, rotiert (5 × 10 MB je Dienst). Caddy schreibt keine Zugriffslogs (IP-Adressen sind personenbezogen); Postgres loggt ohne `DETAIL` (`log_error_verbosity=terse`), damit keine Werte wie E-Mail-Adressen im Log landen.
 - Fehlgeschlagene Backup-Jobs: `malerhub-alert@.service` schreibt ins Journal und ruft optional `ALERT_WEBHOOK_URL` auf (z. B. eigenes Uptime Kuma/ntfy; ein externer Dienst nur mit AV-Vertrag und ohne Personendaten).
 - Hintergrund-Jobs (pg-boss) und Erreichbarkeit: siehe „Überwachung und Alarm“. Zusätzlich empfohlen: Warnung bei Plattenplatz < 20 %.
+- **Betreiber-Übersicht** (`https://<MALERHUB_OPERATOR_DOMAIN>/betreiber`, [ADR 0033](adr/0033-betreiber-uebersicht.md)): Stand der Jobs und Zeitpläne (mit „Ausführen“), Warteschlangen, Sync-Läufe aller Betriebe und Systemprüfungen auf einen Blick. Sie ersetzt die Alarme nicht, sondern zeigt nach einem Alarm, wo es klemmt. Fehlertexte stehen weiter nur in `docker compose logs web`.
 
 ## Überwachung und Alarm
 
