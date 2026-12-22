@@ -74,7 +74,7 @@ const TOPICS: HelpTopic[] = [
     steps: true,
     lines: [
       "Wenn eine Kontrolle fällig ist, steht sie unter „Heute“ und Sie bekommen eine Benachrichtigung.",
-      "„Führerschein“ öffnen und Vorder- und Rückseite fotografieren.",
+      "„Führerscheinkontrolle“ öffnen (am Handy unter „Mehr“) und Vorder- und Rückseite fotografieren.",
       "Das Büro prüft die Fotos. Danach werden die Fotos sofort gelöscht, gespeichert bleibt nur das Ergebnis.",
       "Waren die Fotos unscharf, steht dort der Grund. Dann bitte neu fotografieren.",
     ],
@@ -115,7 +115,7 @@ const TOPICS: HelpTopic[] = [
     title: "Neue Person einladen oder neues Handy",
     permission: "invitations.create",
     lines: [
-      "Unter „Team“ einen Einladungslink erzeugen und als QR-Code zeigen oder per WhatsApp schicken. Der Link gilt nur kurz und nur einmal.",
+      "Unter „Team“ (am Handy unter „Mehr“) einen Einladungslink erzeugen und als QR-Code zeigen oder per WhatsApp schicken. Der Link gilt nur kurz und nur einmal.",
       "Bei einem neuen Handy einfach einen neuen Link für dieselbe Person erzeugen.",
     ],
     link: { href: "/team", label: "Zum Team" },
@@ -124,7 +124,7 @@ const TOPICS: HelpTopic[] = [
     id: "suchen",
     title: "Etwas suchen",
     lines: [
-      "Unter „Suchen“ finden Sie Baustellen, Meldungen, Aushänge und Bereiche. Am Rechner geht die Suche auch mit Strg+K.",
+      "Unter „Suchen“ (am Handy unter „Mehr“) finden Sie Baustellen, Meldungen, Aushänge und Bereiche. Am Rechner geht die Suche auch mit Strg+K.",
     ],
     link: { href: "/suche", label: "Zur Suche" },
   },
@@ -132,8 +132,8 @@ const TOPICS: HelpTopic[] = [
     id: "benachrichtigungen",
     title: "Benachrichtigungen kommen nicht an",
     lines: [
-      "MalerHub muss auf dem Startbildschirm installiert sein. Unter „Dieses Gerät“ steht, wie das geht, und dort schalten Sie Benachrichtigungen ein.",
-      "Unter „Mein Konto“ können Sie einzelne Themen abschalten.",
+      "MalerHub muss auf dem Startbildschirm installiert sein. Unter „Dieses Gerät“ (am Handy unter „Mehr“) steht, wie das geht, und dort schalten Sie Benachrichtigungen ein.",
+      "Unter „Mein Konto“ (am Handy unter „Mehr“) können Sie einzelne Themen abschalten.",
     ],
     link: { href: "/geraet", label: "Zu „Dieses Gerät“" },
   },
@@ -142,7 +142,7 @@ const TOPICS: HelpTopic[] = [
     title: "Neues Handy oder abgemeldet",
     lines: [
       "Es gibt kein Passwort. Bitten Sie das Büro um einen neuen Einladungslink.",
-      "Handy verloren? Unter „Mein Konto“ auf „Auf allen anderen Geräten abmelden“ tippen, oder das Büro anrufen.",
+      "Handy verloren? Unter „Mein Konto“ (am Handy unter „Mehr“) auf „Auf allen anderen Geräten abmelden“ tippen, oder das Büro anrufen.",
     ],
   },
   {

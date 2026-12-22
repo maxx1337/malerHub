@@ -1,10 +1,13 @@
 import { can } from "@malerhub/auth";
+import { ChevronRight, Search } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DataTable, RowTh, SortTh, Td } from "@/components/data-table";
 import { NoAccess, Page } from "@/components/page";
-import { LinkButton, Notice } from "@/components/ui";
+import { Button, EmptyState, LinkButton, Notice } from "@/components/ui";
+import { card, focusRing } from "@/lib/card";
 import { readSort, sortLink } from "@/lib/table-sort";
+import { cn } from "@/lib/utils";
 import { db } from "@/server/db";
 import { requireUser } from "@/server/session";
 import { listSites, SITE_LIST_LIMIT, SITE_SORTS, type SiteListItem, type SiteSort } from "@/server/sites";
@@ -21,6 +24,9 @@ function period(site: SiteListItem): string | null {
   if (end) return `bis ${end}`;
   return null;
 }
+
+const addressOf = (site: SiteListItem) =>
+  [site.street, [site.postalCode, site.city].filter(Boolean).join(" ")].filter(Boolean).join(", ");
 
 export default async function SitesPage({
   searchParams,
@@ -56,21 +62,27 @@ export default async function SitesPage({
         </LinkButton>
       )}
       <search>
-        <form method="get" className="flex flex-col gap-3 xl:max-w-2xl">
+        <form method="get" className={cn(card, "flex flex-col gap-3 p-4")}>
           <label htmlFor="q" className="text-lg font-semibold">
             {mayShowInactive ? "Suchen (Nummer, Name, Ort, Straße)" : "Suchen (Nummer, Name, Ort)"}
           </label>
-          <input
-            id="q"
-            name="q"
-            type="search"
-            defaultValue={query}
-            maxLength={100}
-            enterKeyHint="search"
-            className="min-h-14 rounded-xl border-2 border-line-strong px-4 text-lg"
-          />
+          <div className="flex flex-col gap-3 sm:flex-row">
+            <input
+              id="q"
+              name="q"
+              type="search"
+              defaultValue={query}
+              maxLength={100}
+              enterKeyHint="search"
+              className="min-h-14 w-full min-w-0 rounded-xl border-2 border-line-strong bg-surface px-4 text-lg"
+            />
+            <Button type="submit" className="sm:w-auto">
+              <Search aria-hidden="true" className="size-5 shrink-0" />
+              Suchen
+            </Button>
+          </div>
           {mayShowInactive && (
-            <label className="flex min-h-14 items-center gap-3 text-lg">
+            <label className="flex min-h-12 items-center gap-3 text-lg">
               <input
                 type="checkbox"
                 name="alle"
@@ -81,44 +93,47 @@ export default async function SitesPage({
               Auch abgeschlossene zeigen
             </label>
           )}
-          <button
-            type="submit"
-            className="min-h-14 rounded-xl bg-accent px-5 text-lg font-semibold text-on-accent hover:bg-accent-hover"
-          >
-            Suchen
-          </button>
         </form>
       </search>
 
       {list.length === 0 ? (
-        <p className="text-lg">
+        <EmptyState title={query ? "Keine Baustelle gefunden." : "Noch keine Baustellen."}>
           {query
-            ? "Keine Baustelle gefunden."
-            : "Noch keine Baustellen. Sie kommen automatisch aus WinWorker."}
-        </p>
+            ? "Andere Schreibweise oder einen kürzeren Begriff versuchen."
+            : "Sie kommen automatisch aus WinWorker."}
+        </EmptyState>
       ) : (
         <>
           <ul className="flex flex-col gap-3 xl:hidden" aria-label="Baustellen">
             {list.map((site) => {
-              const address = [site.street, [site.postalCode, site.city].filter(Boolean).join(" ")]
-                .filter(Boolean)
-                .join(", ");
+              const address = addressOf(site);
               const when = period(site);
               return (
                 <li
                   key={site.id}
-                  className={`rounded-xl border-2 p-4 ${site.active ? "border-line" : "border-line bg-surface-2 text-muted"}`}
+                  className={cn(
+                    card,
+                    "relative flex items-center gap-3 p-4 hover:border-accent",
+                    !site.active && "bg-surface-2 text-muted",
+                  )}
                 >
-                  <p className="text-base font-semibold text-muted">Nr. {site.number}</p>
-                  <h2 className="text-xl font-bold">
-                    <Link href={`/baustellen/${site.id}`} className="underline">
-                      {site.name}
-                    </Link>
-                  </h2>
-                  {address && <p className="text-lg">{address}</p>}
-                  {site.customerName && <p className="text-base text-muted">Kunde: {site.customerName}</p>}
-                  {when && <p className="text-base text-muted">{when}</p>}
-                  {!site.active && <p className="text-base font-semibold">Abgeschlossen</p>}
+                  <div className="flex min-w-0 flex-1 flex-col gap-1 break-words">
+                    <h2 className="text-xl font-bold">
+                      {/* Die ganze Karte ist anklickbar (`after`), der Linkname bleibt der Baustellenname. */}
+                      <Link
+                        href={`/baustellen/${site.id}`}
+                        className={cn("after:absolute after:inset-0 after:rounded-xl", focusRing)}
+                      >
+                        {site.name}
+                      </Link>
+                    </h2>
+                    <p className="text-base font-semibold text-muted">Nr. {site.number}</p>
+                    {address && <p className="text-lg">{address}</p>}
+                    {site.customerName && <p className="text-base text-muted">Kunde: {site.customerName}</p>}
+                    {when && <p className="text-base text-muted">{when}</p>}
+                    {!site.active && <p className="text-base font-semibold">Abgeschlossen</p>}
+                  </div>
+                  <ChevronRight aria-hidden="true" className="size-6 shrink-0 text-muted" />
                 </li>
               );
             })}
@@ -128,7 +143,7 @@ export default async function SitesPage({
               <tr>
                 {col("Nr.", "number")}
                 {col("Bezeichnung", "name")}
-                {col("Ort", "city")}
+                {col("Anschrift", "city")}
                 {mayShowInactive && col("Kunde", "customer")}
                 {col("Zeitraum", "period")}
                 {mayShowInactive && col("Status", "status")}
@@ -136,20 +151,18 @@ export default async function SitesPage({
             </thead>
             <tbody>
               {list.map((site) => {
-                const address = [site.street, [site.postalCode, site.city].filter(Boolean).join(" ")]
-                  .filter(Boolean)
-                  .join(", ");
+                const address = addressOf(site);
                 return (
                   <tr key={site.id} className={site.active ? undefined : "bg-surface-2 text-muted"}>
                     <RowTh>{site.number}</RowTh>
-                    <Td className="font-semibold">
+                    <Td className="font-semibold break-words">
                       <Link href={`/baustellen/${site.id}`} className="underline">
                         {site.name}
                       </Link>
                     </Td>
-                    <Td>{address || "–"}</Td>
-                    {mayShowInactive && <Td>{site.customerName ?? "–"}</Td>}
-                    <Td className="whitespace-nowrap">{period(site) ?? "–"}</Td>
+                    <Td>{address}</Td>
+                    {mayShowInactive && <Td>{site.customerName}</Td>}
+                    <Td>{period(site)}</Td>
                     {mayShowInactive && (
                       <Td className="whitespace-nowrap">{site.active ? "Aktiv" : "Abgeschlossen"}</Td>
                     )}

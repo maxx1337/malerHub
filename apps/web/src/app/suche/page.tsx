@@ -2,7 +2,9 @@ import { ChevronRight } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { Page } from "@/components/page";
-import { EmptyState } from "@/components/ui";
+import { Button, EmptyState } from "@/components/ui";
+import { actionLink, card, cardList, cardRow } from "@/lib/card";
+import { cn } from "@/lib/utils";
 import { MAX_QUERY_LENGTH, MIN_QUERY_LENGTH, normalizeQuery } from "@/modules/search";
 import { db } from "@/server/db";
 import { tenantModules } from "@/server/modules";
@@ -32,7 +34,7 @@ export default async function SearchPage({
   return (
     <Page title="Suchen" back={{ href: "/", label: "Start" }}>
       <search>
-        <form method="get" className="flex flex-col gap-3 sm:flex-row sm:items-end">
+        <form method="get" className={cn(card, "flex flex-col gap-3 p-4 sm:flex-row sm:items-end")}>
           <label className="flex flex-1 flex-col gap-1">
             <span className="text-lg font-semibold">Wonach suchen Sie?</span>
             <input
@@ -46,12 +48,9 @@ export default async function SearchPage({
               className="min-h-14 w-full rounded-xl border-2 border-line-strong bg-surface px-4 text-lg"
             />
           </label>
-          <button
-            type="submit"
-            className="min-h-14 rounded-xl bg-accent px-6 text-lg font-semibold text-on-accent hover:bg-accent-hover focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
-          >
+          <Button type="submit" className="sm:w-auto">
             Suchen
-          </button>
+          </Button>
         </form>
       </search>
       <p className="text-base text-muted">
@@ -71,14 +70,11 @@ export default async function SearchPage({
           <h2 id={`treffer-${group.id}`} className="text-xl font-bold">
             {group.title}
           </h2>
-          <ul aria-label={group.title} className="flex flex-col gap-2">
+          <ul aria-label={group.title} className={cardList}>
             {group.hits.map((hit) => (
               <li key={hit.id}>
-                <Link
-                  href={hit.href}
-                  className="flex min-h-14 items-center gap-4 rounded-xl border-2 border-line px-4 py-3 hover:bg-surface-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
-                >
-                  <span className="flex min-w-0 flex-1 flex-col">
+                <Link href={hit.href} className={cardRow}>
+                  <span className="flex min-w-0 flex-1 flex-col break-words">
                     <span className="text-lg font-semibold">{hit.title}</span>
                     {hit.detail && <span className="text-base text-muted">{hit.detail}</span>}
                   </span>
@@ -88,7 +84,7 @@ export default async function SearchPage({
             ))}
           </ul>
           {group.more && (
-            <Link href={group.more.href} className="self-start text-lg font-semibold text-accent underline">
+            <Link href={group.more.href} className={actionLink}>
               {group.more.label}
             </Link>
           )}

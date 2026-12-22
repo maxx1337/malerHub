@@ -4,6 +4,7 @@ import { Page } from "@/components/page";
 import { detectPlatform } from "@/lib/device";
 import { vapidPublicKey } from "@/server/push";
 import { requireUser } from "@/server/session";
+import { SectionCard } from "../konto/section-card";
 import { CameraCheck } from "./camera-check";
 import { OutboxStatus } from "./outbox-status";
 import { PushSettings } from "./push-settings";
@@ -14,27 +15,18 @@ export default async function DevicePage() {
   const platform = detectPlatform((await headers()).get("user-agent") ?? "");
   return (
     <Page title="Dieses Handy" back={{ href: "/", label: "Start" }}>
-      <Section title="Als App nutzen">
+      <SectionCard title="Als App nutzen">
         <InstallGuide platform={platform} />
-      </Section>
-      <Section title="Benachrichtigungen">
+      </SectionCard>
+      <SectionCard title="Benachrichtigungen">
         <PushSettings vapidPublicKey={vapidPublicKey()} />
-      </Section>
-      <Section title="Kamera prüfen">
+      </SectionCard>
+      <SectionCard title="Kamera prüfen">
         <CameraCheck />
-      </Section>
-      <Section title="Uploads">
+      </SectionCard>
+      <SectionCard title="Uploads">
         <OutboxStatus ownerId={user.ctx.userId} />
-      </Section>
+      </SectionCard>
     </Page>
-  );
-}
-
-function Section({ title, children }: { title: string; children: React.ReactNode }) {
-  return (
-    <section className="flex flex-col gap-3">
-      <h2 className="text-xl font-bold">{title}</h2>
-      {children}
-    </section>
   );
 }

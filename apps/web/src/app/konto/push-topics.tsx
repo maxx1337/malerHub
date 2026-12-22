@@ -31,7 +31,7 @@ export function PushTopics({ options, muted }: { options: PushTopicOption[]; mut
       {options.map((o) => (
         <label
           key={o.topic}
-          className="flex min-h-16 cursor-pointer items-center gap-4 rounded-xl border-2 border-line px-4 py-3 hover:bg-surface-2 has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
+          className="flex min-h-16 cursor-pointer items-center gap-4 rounded-xl border border-line px-4 py-3 hover:bg-surface-2 has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent"
         >
           <span className="flex min-w-0 flex-1 flex-col">
             <span className="text-lg font-semibold">{o.label}</span>

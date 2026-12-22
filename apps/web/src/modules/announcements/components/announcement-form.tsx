@@ -1,6 +1,8 @@
 "use client";
 import { useActionState } from "react";
 import { Button, Notice } from "@/components/ui";
+import { card } from "@/lib/card";
+import { cn } from "@/lib/utils";
 import { MAX_BODY_LENGTH, MAX_TITLE_LENGTH } from "../domain";
 
 type FormState = { ok: false; message: string } | null;
@@ -20,7 +22,7 @@ export function AnnouncementForm({
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, null);
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form action={formAction} className={cn(card, "flex flex-col gap-4 p-4 md:p-6")}>
       <label className="flex flex-col gap-1">
         <span className="font-semibold">Überschrift</span>
         <input

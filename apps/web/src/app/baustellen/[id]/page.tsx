@@ -6,6 +6,8 @@ import { notFound } from "next/navigation";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
 import { EmptyState, LinkButton, Notice } from "@/components/ui";
+import { card, cardList } from "@/lib/card";
+import { cn } from "@/lib/utils";
 import { OfflineSnapshot } from "@/modules/reports/components/offline-snapshot";
 import { ReminderControl } from "@/modules/reports/components/reminder-control";
 import { ReportCard } from "@/modules/reports/components/report-card";
@@ -100,10 +102,7 @@ export default async function SitePage({
       {siteList && (
         <OfflineSnapshot ownerId={ctx.userId} firstName={firstNameOf(displayName)} sites={siteList} />
       )}
-      <section
-        aria-label="Angaben zur Baustelle"
-        className="flex flex-col gap-3 rounded-xl border-2 border-line p-4"
-      >
+      <section aria-label="Angaben zur Baustelle" className={cn(card, "flex flex-col gap-3 p-4 md:p-6")}>
         {!site.active && <p className="text-base font-semibold">Abgeschlossen</p>}
         {address ? (
           <p className="flex items-start gap-2 text-lg">
@@ -132,10 +131,7 @@ export default async function SitePage({
       </section>
 
       {contacts.length > 0 && (
-        <section
-          aria-labelledby="ansprechpartner"
-          className="flex flex-col gap-3 rounded-xl border-2 border-line p-4"
-        >
+        <section aria-labelledby="ansprechpartner" className={cn(card, "flex flex-col gap-3 p-4 md:p-6")}>
           <h2 id="ansprechpartner" className="text-xl font-bold">
             Ansprechpartner
           </h2>
@@ -191,7 +187,7 @@ export default async function SitePage({
           {groupByTitle(items).map((group) => (
             <div key={group.items[0]?.id} className="flex flex-col gap-2">
               {group.title && <h2 className="text-xl font-bold">{group.title}</h2>}
-              <ul className="flex flex-col divide-y divide-line rounded-xl border-2 border-line">
+              <ul className={cardList}>
                 {group.items.map((item) => {
                   const amount = formatQuantity(item.quantity, item.unit);
                   return (
@@ -210,10 +206,7 @@ export default async function SitePage({
         </section>
       )}
       {view === "material" && (
-        <ul
-          className="flex flex-col divide-y divide-line rounded-xl border-2 border-line"
-          aria-label="Material"
-        >
+        <ul className={cardList} aria-label="Material">
           {materials.map((m) => {
             const amount = formatQuantity(m.quantity, m.unit);
             return (
