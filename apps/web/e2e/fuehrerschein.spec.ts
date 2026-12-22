@@ -32,7 +32,10 @@ test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, 
 
   // 1. Büro trägt eine Person als Fahrer ein.
   const office = await newPhone(newContext, base, "aoffice@example.test");
-  await office.getByRole("link", { name: "Führerscheinkontrolle" }).click();
+  await office
+    .getByRole("navigation", { name: "Alle Bereiche" })
+    .getByRole("link", { name: "Führerscheinkontrolle" })
+    .click();
   // Büro sieht sofort die Fahrerliste (noch leer) und den Weg zum Eintragen.
   await expect(office.getByRole("heading", { name: "Fahrer", exact: true })).toBeVisible();
   await office.getByRole("link", { name: "Fahrer eintragen und Einstellungen" }).click();
@@ -53,7 +56,10 @@ test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, 
 
   // 2. Fahrer fotografiert Vorder- und Rückseite – die Rückseite ohne Netz.
   const worker = await newPhone(newContext, base, "aworker1@example.test");
-  await worker.getByRole("link", { name: "Führerscheinkontrolle" }).click();
+  await worker
+    .getByRole("navigation", { name: "Alle Bereiche" })
+    .getByRole("link", { name: "Führerscheinkontrolle" })
+    .click();
   await expect(worker.locator('input[type="file"]')).toHaveCount(0); // keine Galerie
   await takePhoto(worker, "Vorderseite");
   await expect(worker.getByRole("listitem").filter({ hasText: "Vorderseite" })).toContainText("angekommen");

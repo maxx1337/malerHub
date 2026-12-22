@@ -62,7 +62,7 @@ Betriebe können die App unter einer eigenen Adresse nutzen (z. B. `app.betrieb.
 | 2 | Betrieb (DNS-Anbieter) | `CNAME <adresse> → <App-Host>` (der angezeigte Host) und `TXT _malerhub-verify.<adresse> = <angezeigter Wert>` anlegen. |
 | 3 | Betreiber | „DNS prüfen und bestätigen“. Erst danach gilt die Adresse; schlägt die Prüfung fehl, ist der Eintrag noch nicht sichtbar (Wartezeit bis zur TTL abwarten, Schreibweise des TXT-Namens prüfen). |
 | 4 | automatisch | Das Zertifikat holt Caddy beim ersten Aufruf der Adresse (on-demand TLS, nur für bestätigte Adressen). Der erste Aufruf kann einige Sekunden dauern. Bei Fehlern: `docker compose -f infra/compose.yaml logs caddy`. |
-| 5 | Betreiber | **Alle Personen des Betriebs brauchen neue Einladungslinks:** Passkeys gelten nur für die Adresse, unter der sie angelegt wurden. Der Admin des Betriebs setzt unter Team „Login zurücksetzen“ und verschickt die Links; den ersten Admin lädt der Betreiber neu ein (`tool.sh invite --tenant <slug> --new-admin "Name"` oder in der Betreiber-Oberfläche). |
+| 5 | Betreiber | **Alle Personen des Betriebs brauchen neue Einladungslinks:** Passkeys gelten nur für die Adresse, unter der sie angelegt wurden. Der Admin des Betriebs setzt unter Team im Drei-Punkte-Menü „Zugang zurücksetzen (Handy verloren)“ und verschickt die Links; den ersten Admin lädt der Betreiber neu ein (`tool.sh invite --tenant <slug> --new-admin "Name"` oder in der Betreiber-Oberfläche). |
 | 6 | Betrieb mit Microsoft-Anmeldung | In der Entra-App-Registrierung die Umleitungs-URI (Web) `https://<adresse>/api/auth/entra/callback` ergänzen; die Betreiber-Oberfläche zeigt sie im Abschnitt „Microsoft-Anmeldung“. |
 
 Hinweise:

@@ -8,8 +8,8 @@ import { getCurrentUser } from "@/server/session";
 import { AppShell } from "./app-shell";
 
 /**
- * App-Rahmen für angemeldete Seiten: Bottom-Navigation (Handy), Rail (Tablet), Sidebar (Desktop),
- * siehe `AppShell`. Ohne Anmeldung nur der Inhalt.
+ * App-Rahmen für angemeldete Seiten: Bottom-Navigation (Handy), obere Leiste mit Menü (Tablet),
+ * Sidebar (Desktop), siehe `AppShell`. Ohne Anmeldung nur der Inhalt.
  */
 async function Shell({ children }: { children: React.ReactNode }) {
   const user = await getCurrentUser();
@@ -50,8 +50,9 @@ export function BackLink({ href, children }: { href: string; children: React.Rea
 }
 
 /**
- * Seitenrahmen. Handy: eine schmale Spalte über der Bottom-Navigation. Ab `md` (Tablet, 768 px): Rail
- * links, Inhalt breiter. Ab `xl` (Desktop, 1280 px): Sidebar, Tabellen und Raster. `shell={false}` für Seiten ohne Anmeldung und die statische Offline-Seite
+ * Seitenrahmen. Handy: eine schmale Spalte über der Bottom-Navigation, ohne obere Leiste; die Seite
+ * beginnt mit der Überschrift. Ab `md`
+ * (Tablet, 768 px): obere Leiste mit Menü, Inhalt breiter. Ab `xl` (Desktop, 1280 px): Sidebar, Tabellen und Raster. `shell={false}` für Seiten ohne Anmeldung und die statische Offline-Seite
  * (ADR 0026: darf keine Serverdaten lesen).
  */
 export function Page({
@@ -59,40 +60,59 @@ export function Page({
   children,
   shell = true,
   wide = false,
+  action,
   back,
 }: {
   title: string;
   children: React.ReactNode;
   shell?: boolean;
-  /** Breiterer Inhalt ab Tablet quer und am Rechner, für Tabellen, Raster und Liste mit Detail. */
-  wide?: boolean;
+  /**
+   * Breiterer Inhalt ab Tablet quer und am Rechner, für Tabellen, Raster und Liste mit Detail.
+   * `"full"`: auf jeder Breite der ganze Platz mit schmalem Rand (16/24 px).
+   */
+  wide?: boolean | "full";
+  /** Hauptaktion der Seite rechts neben der Überschrift; rutscht bei wenig Platz darunter. */
+  action?: React.ReactNode;
   /** Weg eine Ebene höher, mit Ziel im Text („Start“, „Führerscheine“). */
   back?: { href: string; label: string };
 }) {
+  const full = wide === "full";
+  // Mit Rahmen führt die Navigation auf jeder Breite zum Start, „Start“ wäre doppelt.
+  const up = shell && back?.href === "/" ? undefined : back;
   const content = (
     <main
       className={cn(
-        "mx-auto flex min-h-dvh w-full max-w-md flex-col gap-6 px-5 pt-[max(2rem,env(safe-area-inset-top))] pb-8",
+        "mx-auto flex w-full max-w-md flex-col gap-6 pb-8",
+        // Mit Rahmen: am Handy Abstand zur Notch hier, am Tablet hält ihn die obere Leiste.
+        shell
+          ? "flex-1 px-4 pt-[calc(1rem+env(safe-area-inset-top))] md:pt-6 xl:pt-[max(2.5rem,env(safe-area-inset-top))]"
+          : "min-h-dvh px-5 pt-[max(2rem,env(safe-area-inset-top))]",
         shell && (wide ? "md:max-w-5xl md:px-8" : "md:max-w-3xl md:px-8"),
         shell && (wide ? "xl:max-w-7xl" : "xl:max-w-5xl"),
-        shell && "xl:px-10 xl:pt-10",
+        shell && "xl:px-10",
+        full &&
+          "max-w-none gap-5 px-4 md:px-6 md:pt-5 xl:gap-6 xl:px-[clamp(1.5rem,20vw-14.5rem,3.5rem)] xl:pt-8",
       )}
     >
-      {back && (
-        // Ab Tablet führt die Navigation zum Start, dort wäre „Start“ doppelt.
-        <div className={cn(shell && back.href === "/" && "md:hidden")}>
-          <BackLink href={back.href}>{back.label}</BackLink>
+      {up && (
+        <div>
+          <BackLink href={up.href}>{up.label}</BackLink>
         </div>
       )}
-      <h1
+      <div
         className={cn(
-          "text-3xl font-bold tracking-tight",
-          back && "-mt-4",
-          back && shell && back.href === "/" && "md:mt-0",
+          "flex flex-wrap items-center justify-between gap-x-4 gap-y-2",
+          full && "min-h-11",
+          up && !full && "-mt-4",
         )}
       >
-        {title}
-      </h1>
+        <h1
+          className={cn("text-3xl font-bold tracking-tight", full && "text-[2rem] leading-tight xl:text-4xl")}
+        >
+          {title}
+        </h1>
+        {action}
+      </div>
       {children}
     </main>
   );

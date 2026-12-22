@@ -4,30 +4,58 @@ import { cn } from "@/lib/utils";
 
 /** Große Touch-Ziele (mind. 56 px hoch), gut lesbar auf der Baustelle. */
 const base =
-  "inline-flex min-h-14 w-full items-center justify-center gap-2 rounded-xl px-5 text-lg font-semibold " +
+  "inline-flex w-full items-center justify-center gap-2 font-semibold " +
   "transition-colors focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent " +
-  "disabled:cursor-not-allowed disabled:opacity-60";
+  "disabled:cursor-not-allowed disabled:opacity-60 aria-disabled:cursor-not-allowed aria-disabled:opacity-60";
+
+const sizes = {
+  default: "min-h-14 rounded-xl px-5 text-lg",
+  /** Dichte Listen und Seitenkopf (Team): 44 px, Text darf umbrechen. */
+  compact: "min-h-11 rounded-lg px-4 py-2 text-base leading-snug",
+} as const;
 
 const variants = {
   primary: "bg-accent text-on-accent hover:bg-accent-hover active:bg-accent-hover",
   secondary: "border-2 border-line-strong bg-surface text-fg hover:bg-surface-2",
+  /** Ruhige Aktion in einer Liste: feiner Rand, Schrift in Akzentfarbe. */
+  outline: "border border-line-strong bg-surface text-accent hover:bg-surface-2",
+  /** Hervorgehobene Aktion in einer Liste, ohne die Hauptaktion der Seite zu übertönen. */
+  tonal: "border border-accent/25 bg-accent-subtle text-accent hover:border-accent",
   danger: "border-2 border-danger/50 bg-surface text-danger hover:bg-danger-subtle",
 } as const;
 
 export function Button({
   variant = "primary",
+  size = "default",
+  busy = false,
   className,
+  onClick,
   ...props
-}: ComponentProps<"button"> & { variant?: keyof typeof variants }) {
-  return <button type="button" className={cn(base, variants[variant], className)} {...props} />;
+}: ComponentProps<"button"> & {
+  variant?: keyof typeof variants;
+  size?: keyof typeof sizes;
+  /** Aktion läuft: weitere Klicks (auch Absenden) sind gesperrt, der Fokus bleibt auf dem Knopf. */
+  busy?: boolean;
+}) {
+  return (
+    <button
+      type="button"
+      className={cn(base, sizes[size], variants[variant], className)}
+      aria-busy={busy || undefined}
+      aria-disabled={busy || undefined}
+      onClick={busy ? (e) => e.preventDefault() : onClick}
+      {...props}
+    />
+  );
 }
 
 export function LinkButton({
   variant = "primary",
+  size = "default",
   className,
   ...props
-}: ComponentProps<"a"> & { variant?: keyof typeof variants }) {
-  return <a className={cn(base, variants[variant], className)} {...props} />;
+}: ComponentProps<"a"> & { variant?: keyof typeof variants; size?: keyof typeof sizes }) {
+  return <a className={cn(base, sizes[size], variants[variant], className)} {...props} />;
 }
 
 const tones = {

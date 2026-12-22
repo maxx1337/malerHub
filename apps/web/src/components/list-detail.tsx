@@ -41,7 +41,10 @@ export function ListDetail({
     <ContainerQuery>
       <div className="@min-[800px]:hidden">{mobile}</div>
       <div className="hidden items-start gap-6 @min-[800px]:grid @min-[800px]:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
-        <nav aria-label={listLabel} className="sticky top-4 max-h-[calc(100dvh-2rem)] overflow-y-auto">
+        <nav
+          aria-label={listLabel}
+          className="sticky top-20 max-h-[calc(100dvh-6rem)] overflow-y-auto xl:top-4 xl:max-h-[calc(100dvh-2rem)]"
+        >
           <ul className="flex flex-col gap-2">{list}</ul>
         </nav>
         <section aria-label={detailLabel} className="min-w-0">

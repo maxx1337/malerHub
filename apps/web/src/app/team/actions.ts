@@ -9,6 +9,7 @@ import { setEmployeeLink } from "@/server/employee-links";
 import { serverEnv } from "@/server/env";
 import { permittedContext } from "@/server/session";
 import {
+  type CreateUserResult,
   changeRole,
   createInvite,
   createUser,
@@ -17,8 +18,13 @@ import {
   resetLogin,
   setUserStatus,
 } from "@/server/team";
+import { CREATE_USER_ERRORS, type CreateUserFieldErrors } from "./create-user-fields";
 
 export type ActionResult<T = undefined> = { ok: true; data: T } | { ok: false; message: string };
+
+/** Ergebnis von „Person hinzufügen“: bei ungültigen Eingaben mit Text je Feld. */
+export type CreateUserState =
+  { ok: true; data: undefined } | { ok: false; message: string; fields?: CreateUserFieldErrors };
 
 const uuid = z.uuid();
 const NO_PERMISSION = { ok: false, message: "Dafür haben Sie keine Berechtigung." } as const;
@@ -33,7 +39,7 @@ const createUserSchema = z.object({
 });
 
 /** Person anlegen (Admin/Büro; Büro nie mit Admin-Rolle). */
-export async function createUserAction(_prev: unknown, form: FormData): Promise<ActionResult> {
+export async function createUserAction(_prev: unknown, form: FormData): Promise<CreateUserState> {
   const ctx = await permittedContext("users.create");
   if (!ctx) return NO_PERMISSION;
   const parsed = createUserSchema.safeParse({
@@ -41,15 +47,24 @@ export async function createUserAction(_prev: unknown, form: FormData): Promise<
     roleKey: form.get("roleKey"),
     email: form.get("email") ?? "",
   });
-  if (!parsed.success) return { ok: false, message: "Bitte Name (mind. 2 Zeichen) und Rolle prüfen." };
-  let result: Result;
+  if (!parsed.success) {
+    const invalid = new Set(parsed.error.issues.map((issue) => issue.path[0]));
+    const fields: CreateUserFieldErrors = {};
+    if (invalid.has("displayName")) fields.displayName = CREATE_USER_ERRORS.displayName;
+    if (invalid.has("roleKey")) fields.roleKey = CREATE_USER_ERRORS.roleKey;
+    if (invalid.has("email")) fields.email = CREATE_USER_ERRORS.email;
+    return { ok: false, message: "Bitte die markierten Felder prüfen.", fields };
+  }
+  let result: CreateUserResult;
   try {
     result = await createUser(db(), ctx, parsed.data);
   } catch {
     // Keine Details nach außen (könnten Personendaten enthalten).
-    return { ok: false, message: "Konnte nicht gespeichert werden. Ist die E-Mail schon vergeben?" };
+    return { ok: false, message: "Konnte nicht gespeichert werden. Bitte erneut versuchen." };
   }
-  if (!result.ok) return result;
+  if (!result.ok) {
+    return result.field ? { ...result, fields: { [result.field]: result.message } } : result;
+  }
   revalidatePath("/team");
   return { ok: true, data: undefined };
 }

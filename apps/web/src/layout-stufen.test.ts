@@ -28,10 +28,10 @@ describe("Layout-Stufen", () => {
   });
 
   it("Container-Schwelle: Tablet quer (1024 px) hat sicher Platz, Tablet hoch (820 px) nicht", () => {
-    // Platz im Seitenrahmen = Fensterbreite - Rail (104, `w-26` in app-shell.tsx) - Rand (2 x 32, `md:px-8` in
-    // page.tsx) - Trennlinie (1) - Scrollbalken (bis 20). Ändern sich diese Maße, hier nachziehen.
-    const quer = 1024 - 104 - 64 - 1 - 20;
-    const hoch = 820 - 104 - 64 - 1;
+    // Platz im Seitenrahmen = Fensterbreite - Rand (2 x 32, `md:px-8` in page.tsx) - Scrollbalken (bis 20).
+    // Unter `xl` liegt die Navigation oben und kostet keine Breite. Ändern sich diese Maße, hier nachziehen.
+    const quer = 1024 - 64 - 20;
+    const hoch = 820 - 64;
     const thresholds = sources(srcDir).flatMap((f) =>
       [...readFileSync(f, "utf8").matchAll(/@min-\[(\d+)px\]/g)].map((m) => Number(m[1])),
     );
@@ -42,5 +42,15 @@ describe("Layout-Stufen", () => {
       );
       expect(t, "Schwelle darf auf Tablet hoch nicht erreicht werden").toBeGreaterThan(hoch);
     }
+  });
+
+  it('Team (`wide="full"`): 768 px Fenster erreicht `@tablet`, 1280 px `@desktop`, 639 px keins', () => {
+    const css = readFileSync(join(srcDir, "app/globals.css"), "utf8");
+    const step = (name: string) => Number(css.match(new RegExp(`--container-${name}: (\\d+)px`))?.[1]);
+    // Rand 2 x 16 (Handy), 2 x 24 (`md:px-6`, `xl:` mindestens 1.5rem), Sidebar 232 (`xl:w-58`), Scrollbalken 20.
+    expect(step("tablet")).toBeGreaterThan(639 - 32);
+    expect(step("tablet")).toBeLessThanOrEqual(768 - 48 - 20);
+    expect(step("desktop")).toBeGreaterThan(820 - 48);
+    expect(step("desktop")).toBeLessThanOrEqual(1280 - 232 - 48 - 20);
   });
 });

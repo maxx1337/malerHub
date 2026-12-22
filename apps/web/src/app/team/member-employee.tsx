@@ -3,6 +3,7 @@ import { useState, useTransition } from "react";
 import { DialogSheet } from "@/components/dialog-sheet";
 import { Button, Notice } from "@/components/ui";
 import { setEmployeeLinkAction } from "./actions";
+import { safeAction } from "./safe-action";
 
 const field = "min-h-14 w-full rounded-xl border-2 border-line-strong px-4 text-lg";
 
@@ -11,6 +12,15 @@ export interface EmployeeChoice {
   label: string;
   /** Schon einer anderen Person zugeordnet (nicht wählbar). */
   taken: boolean;
+}
+
+/** Stand der Zuordnung einer Person. */
+export interface EmployeeLinkState {
+  /** Anzeigename des zugeordneten Mitarbeiters, sonst `null`. */
+  linkedLabel: string | null;
+  currentId: string | null;
+  suggestedId: string | null;
+  choices: EmployeeChoice[];
 }
 
 /**
@@ -24,38 +34,52 @@ export function MemberEmployee({
   currentId,
   suggestedId,
   choices,
-}: {
-  userId: string;
-  displayName: string;
-  /** Anzeigename des zugeordneten Mitarbeiters, sonst `null`. */
-  linkedLabel: string | null;
-  currentId: string | null;
-  suggestedId: string | null;
-  choices: EmployeeChoice[];
-}) {
+}: EmployeeLinkState & { userId: string; displayName: string }) {
+  const preselected = currentId ?? suggestedId ?? "";
   const [open, setOpen] = useState(false);
-  const [selected, setSelected] = useState(currentId ?? suggestedId ?? "");
+  const [selected, setSelected] = useState(preselected);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
 
   const save = (employeeExternalId: string | null) => {
     startTransition(async () => {
       setMessage(null);
-      const res = await setEmployeeLinkAction(userId, employeeExternalId);
+      const res = await safeAction(() => setEmployeeLinkAction(userId, employeeExternalId));
       if (res.ok) setOpen(false);
       else setMessage(res.message);
     });
   };
 
   return (
-    <div className="mt-3 flex flex-col gap-2">
-      <p className="text-base text-muted">
-        {linkedLabel ? `WinWorker: ${linkedLabel}` : "Keinem WinWorker-Mitarbeiter zugeordnet"}
-        {!linkedLabel && suggestedId && " · Vorschlag vorhanden"}
-      </p>
-      <Button variant="secondary" onClick={() => setOpen(true)}>
-        {linkedLabel ? "Zuordnung ändern" : "WinWorker-Mitarbeiter zuordnen"}
-      </Button>
+    <>
+      <div className="text-[0.9375rem] leading-snug">
+        <p className="text-muted">
+          {linkedLabel ? (
+            <>
+              Zugeordnet: <span className="font-semibold text-fg">{linkedLabel}</span>
+            </>
+          ) : (
+            "Keinem WinWorker-Mitarbeiter zugeordnet"
+          )}
+        </p>
+        {!linkedLabel && suggestedId && <p className="mt-1 font-semibold text-accent">Vorschlag vorhanden</p>}
+      </div>
+      {/* Knöpfe beider Bereiche unten bündig, außer der lange Einladungsblock steht daneben. */}
+      <div className="mt-auto group-data-invite/row:mt-0">
+        <Button
+          size="compact"
+          variant="outline"
+          className="@desktop:w-auto"
+          onClick={() => {
+            // Immer mit dem aktuellen Stand beginnen (Zuordnung kann sich seit dem Laden geändert haben).
+            setSelected(preselected);
+            setMessage(null);
+            setOpen(true);
+          }}
+        >
+          {linkedLabel ? "Zuordnung ändern" : "WinWorker-Mitarbeiter zuordnen"}
+        </Button>
+      </div>
       <DialogSheet open={open} onOpenChange={setOpen} title={`WinWorker-Mitarbeiter für ${displayName}`}>
         <p className="text-base text-muted">
           Damit sieht die Person ihre Baustellen und die Adresse zur Navigation. Der Vorschlag beruht nur auf
@@ -80,13 +104,14 @@ export function MemberEmployee({
         </label>
         {message && <Notice tone="error">{message}</Notice>}
         <Button
-          disabled={pending || selected === "" || selected === currentId}
+          busy={pending}
+          disabled={selected === "" || selected === currentId}
           onClick={() => save(selected)}
         >
-          Speichern
+          {pending ? "Wird gespeichert …" : "Speichern"}
         </Button>
         {currentId && (
-          <Button variant="secondary" disabled={pending} onClick={() => save(null)}>
+          <Button variant="secondary" busy={pending} onClick={() => save(null)}>
             Zuordnung entfernen
           </Button>
         )}
@@ -94,6 +119,6 @@ export function MemberEmployee({
           Abbrechen
         </Button>
       </DialogSheet>
-    </div>
+    </>
   );
 }

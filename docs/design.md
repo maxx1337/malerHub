@@ -20,26 +20,28 @@ CSS-Variablen in `apps/web/src/app/globals.css`, als Tailwind-Klassen über `@th
 | `accent-subtle` | `#e3f0f5` | `#11303d` | Hinweis-Fläche, aktive Zeile |
 | `danger` / `-subtle` | `#b42318` / `#fdecea` | `#f27a6e` / `#3a1a17` | Fehler, Löschen |
 | `success` / `-subtle` | `#1e7a3d` / `#e7f4ec` | `#5cc98a` / `#15291d` | erledigt, gespeichert |
+| `state-ok`, `state-wait`, `state-locked` / `-subtle` | `#126447`, `#814d04`, `#a52b31` / `#def4eb`, `#fff3d9`, `#fde8e8` | siehe `globals.css` | Status-Plaketten (Team: Zugang), immer mit Icon und Text |
+| `avatar-1` bis `-3` / `-subtle` | siehe `globals.css` | siehe `globals.css` | Initialen-Avatar, Farbe ohne Bedeutung |
 | `warning` / `-subtle` | `#8a5a00` / `#fff4db` | `#e8b04b` / `#2b2210` | wartet, Frist |
 
 - **Schrift:** Atkinson Hyperlegible Next (`next/font/google`, beim Bauen selbst gehostet). Größen 14 / 16 / **18 (Grundschrift)** / 20 / 24 / 30 px. Gewichte 400 / 600 / 700. Zahlen in Tabellen `tabular-nums`.
 - **Abstände:** 4-px-Raster: 4 / 8 / 12 / 16 / 24 / 32 / 48.
-- **Radien:** 8 px (Zeile, kleines Element), 12 px (`rounded-xl`: Knopf, Karte, Hinweis, Sheet oben), voll (Avatar, Zähler). Keine anderen.
+- **Radien:** 8 px (Zeile, kleines Element), 12 px (`rounded-xl`: Knopf, Karte, Hinweis, Sheet oben), voll (Avatar, Zähler, Status-Plakette). 16 px (`rounded-2xl`) nur für die Karten und Flächen der Team-Ansicht. Keine anderen.
 - **Flächen statt Schatten:** Ruhende Elemente ohne Schatten. `shadow-float` nur für schwebende Ebenen (Sheet, Dialog, Menü).
 - **Icons:** `lucide-react`, 20 px in Listen, 24 px in Navigation, Strich 2. Immer mit Text, außer Schließen/Zurück mit `aria-label`.
-- **Touch:** Hauptaktionen 56 px (`min-h-14`), sonst mindestens 48 px.
+- **Touch:** Hauptaktionen 56 px (`min-h-14`), sonst mindestens 48 px. Ausnahme dichte Büro-Listen (Team): `size="compact"` am `Button` und `ActionMenu` mit `iconOnly`, 44 px.
 - **Bewegung:** Sheet 240 ms, Dialog 160 ms, `cubic-bezier(0.2, 0, 0, 1)`. Navigation ohne Animation. `prefers-reduced-motion` schaltet ab.
 
 ## Layout-Stufen
 
 | | Handy (< 768 px) | Tablet (768 bis 1279 px) | Desktop (≥ 1280 px) |
 |---|---|---|---|
-| Navigation | Bottom-Navigation (max. 4 + „Mehr“) | Navigation Rail | Sidebar, einklappbar |
+| Navigation | Bottom-Navigation (4 + „Mehr“), keine obere Leiste | obere Leiste mit Menü | Sidebar, einklappbar |
 | Liste mit Detail | Liste, Tipp öffnet Route | quer (Container ≥ 800 px): Liste + Detail | Liste + Detail |
 | Aktionen | Bottom-Sheet | Menü | Menü, Rechtsklick, Tastenkürzel |
 | Bestätigen | Bottom-Sheet | Dialog | Dialog |
 
-Umsetzung: `components/app-shell.tsx` (Bereiche aus `server/nav.ts`, Icon und Kurztext je Bereich dort in `META`). Bottom-Navigation zeigt Start und die ersten drei Bereiche, der Rest liegt im Bottom-Sheet „Mehr“ (Base UI Drawer, wischbar) samt Abmelden. Rail 104 px, Sidebar 256 px; Einklappen merkt sich das Cookie `sidebar`. Neue Bereiche brauchen einen Eintrag in `META`, sonst erscheinen sie mit Punkte-Icon. Der Zurück-Link nach „Start“ entfällt ab Tablet. Tastatur: Strg+K (Mac: Cmd+K) oder „/“ öffnet überall die Suche `/suche` (auf der Suchseite: Feld fokussieren).
+Umsetzung: `components/app-shell.tsx` (Bereiche aus `server/nav.ts`, Icon und Kurztext je Bereich dort in `META`). Am Handy ist die Bottom-Navigation die einzige globale Navigation: Start, die ersten drei Bereiche (lange Namen als `phoneTab` gekürzt, vorgelesen wird der volle Name) und immer „Mehr“ (Base UI Drawer, wischbar) mit „MalerHub“, Namen, den übrigen Bereichen und Abmelden. Seiten beginnen dort mit der Überschrift (16 px Rand, oben 16 px plus Safe Area). Die obere Leiste (nur Tablet, 64 px, klebend) zeigt Menü-Knopf, „MalerHub“ und den Namen; das Menü öffnet von links alle Bereiche und Abmelden. Sidebar 232 px, eingeklappt 104 px; Einklappen merkt sich das Cookie `sidebar`. In der Sidebar scrollen nur die Bereiche, „Abmelden“ bleibt sichtbar. Neue Bereiche brauchen einen Eintrag in `META`, sonst erscheinen sie mit Punkte-Icon. Der Zurück-Link nach „Start“ entfällt auf jeder Breite, Unterseiten behalten ihren Zurück-Link. Tastatur: Strg+K (Mac: Cmd+K) oder „/“ öffnet überall die Suche `/suche` (auf der Suchseite: Feld fokussieren).
 
 Umgesetzt (Stand Dezember 2026):
 
@@ -47,9 +49,12 @@ Umgesetzt (Stand Dezember 2026):
 |---|---|---|---|---|
 | Tabelle | `DataTable` | Karten | Karten | Tabelle |
 | Liste mit Detail | `ListDetail`, `ListRow` (`components/list-detail.tsx`) | Karten, Tipp öffnet Route | ab 800 px Containerbreite Auswahl und Detail, Auswahl in `?m=` | wie Tablet quer |
+| Personen mit Zustand und Aktionen (Team) | `app/team/list-layout.ts`, `MemberRow` | Karte, Bereiche untereinander | ab 640 px Platz Karte mit zwei Bereichen, ab 960 px Zeile mit Spalten | Zeile mit Spalten |
 | Karten mit eigenen Aktionen | `ContainerQuery` + `cardGrid` | eine Spalte | ab 800 px zwei Spalten | zwei Spalten |
 | Aktionen zu einem Eintrag | `ActionMenu` (`components/action-menu.tsx`) | Bottom-Sheet | Menü | Menü |
 | Rückfrage, Auswahl | `DialogSheet`, `ConfirmDialog` (`components/dialog-sheet.tsx`) | Bottom-Sheet | Dialog | Dialog |
+
+Die Teamliste ist in allen Stufen dasselbe DOM (eine Liste, nur CSS-Grid wechselt), damit Eingaben und offene Einladungen beim Drehen bleiben und Screenreader nichts doppelt lesen. Ihre Stufen sind Container-Tokens (`@tablet:` 640 px, `@desktop:` 960 px in `globals.css`), die Seite nutzt `wide="full"` (ganzer Platz, Rand 16/24 px, Hauptaktion über `action` neben der Überschrift).
 
 Seiten mit Tabelle, Raster oder Liste mit Detail setzen `wide` am `Page` (Tablet quer 1024 px reicht dann für 800 px Container). Liste mit Detail nur, wo es ein eigenes Detail gibt (Meldungen); Aushänge zeigen ihren Text schon in der Karte und bekommen deshalb ein Raster. Nur `md:` und `xl:` für Seitenstufen, kein `lg:` (Strukturtest `layout-stufen.test.ts`); E2E: `ansichten.spec.ts` prüft Handy, Tablet hoch, Tablet quer und Desktop. Die Meldungen haben zusätzlich eine umschaltbare Tafel (Kanban, nur ab `xl:`, Statuswechsel per Knopf, kein Ziehen wegen WCAG 2.5.7); unter `xl` gilt immer die Liste.
 

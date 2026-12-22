@@ -59,31 +59,17 @@ test("Ansichten: Liste mit Detail, Tabelle und Raster je nach Stufe", async ({ p
       visible: stufe !== "desktop",
     });
 
-    // Raster: Team hat ab Tablet quer zwei Spalten, sonst eine.
+    // Team: gleiche Einträge als Karten (Handy, Tablet hoch) oder Zeilen mit Spalten (ab 960 px Platz).
     await page.goto("/team");
-    await expect(page.getByRole("heading", { name: "Team", level: 1 })).toBeVisible();
-    // Erst messen, wenn die Liste da ist (nicht schon beim Skelett mit gleichem Titel); Spaltenzahl
-    // mit Polling, damit Layout und Schriften fertig sind. Breite des Containers in der Meldung.
-    const raster = page.locator("main ul").first();
-    await expect(raster.getByRole("button", { name: /^Aktionen für / }).first()).toBeVisible();
-    const spalten = raster.locator("> li");
-    const messen = async () => {
-      const xs = new Set<number>();
-      for (let i = 0; i < Math.min(await spalten.count(), 4); i++) {
-        xs.add(Math.round((await spalten.nth(i).boundingBox())?.x ?? 0));
-      }
-      const breite = await raster.evaluate((el) => el.parentElement?.clientWidth ?? 0);
-      return `${xs.size} Spalte(n) bei ${breite} px`;
-    };
-    await expect
-      .poll(messen, { message: `Team-Spalten (${stufe})` })
-      .toMatch(new RegExp(`^${mitDetail ? 2 : 1} Spalte`));
+    const personen = page.getByRole("list", { name: "Personen im Team" });
+    await expect(personen.getByRole("button", { name: /^Weitere Aktionen für / }).first()).toBeVisible();
+    await expect(page.getByText("Person und Rolle")).toBeVisible({ visible: mitDetail });
 
     // Aktionen: am Handy Bottom-Sheet, ab Tablet Menü.
-    const aktionen = page.getByRole("button", { name: /^Aktionen für / }).first();
+    const aktionen = page.getByRole("button", { name: /^Weitere Aktionen für / }).first();
     await aktionen.click();
     if (stufe === "handy") {
-      await expect(page.getByRole("dialog", { name: /^Aktionen für / })).toBeVisible();
+      await expect(page.getByRole("dialog", { name: /^Weitere Aktionen für / })).toBeVisible();
       await expect(page.getByRole("menu")).toHaveCount(0);
     } else {
       await expect(page.getByRole("menu")).toBeVisible();
@@ -91,7 +77,7 @@ test("Ansichten: Liste mit Detail, Tabelle und Raster je nach Stufe", async ({ p
     }
     await page.keyboard.press("Escape");
     await expect(page.getByRole("menu")).toHaveCount(0);
-    await expect(page.getByRole("dialog", { name: /^Aktionen für / })).toHaveCount(0);
+    await expect(page.getByRole("dialog", { name: /^Weitere Aktionen für / })).toHaveCount(0);
   }
 });
 
@@ -104,7 +90,7 @@ test("Ansichten: Rückfrage und Rollenwahl als Dialog statt Browser-Dialog", asy
   await page.setViewportSize(VIEWPORTS.tabletQuer);
   await page.goto("/team");
   await page
-    .getByRole("button", { name: /^Aktionen für / })
+    .getByRole("button", { name: /^Weitere Aktionen für / })
     .first()
     .click();
   await page.getByRole("menuitem", { name: "Rolle ändern" }).click();
