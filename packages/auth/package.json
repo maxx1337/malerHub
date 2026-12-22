@@ -10,9 +10,9 @@
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json",
-    "invite": "tsx scripts/create-invite.ts",
-    "entra": "tsx scripts/configure-entra.ts",
-    "operator": "tsx scripts/operator.ts"
+    "invite": "tsx --env-file-if-exists=../../.env scripts/create-invite.ts",
+    "entra": "tsx --env-file-if-exists=../../.env scripts/configure-entra.ts",
+    "operator": "tsx --env-file-if-exists=../../.env scripts/operator.ts"
   },
   "dependencies": {
     "@better-auth/passkey": "^1.7.30",

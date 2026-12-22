@@ -75,8 +75,9 @@ Aufgaben sagen, was gebraucht wird, nicht wie gut. Für jedes Element, das du ba
 | Infra-Smoke-Test (Docker: Stack, Backup, Restore) | `infra/test/smoke.sh` |
 | Deployment (auf dem Server) | `infra/scripts/deploy.sh` – siehe docs/operations.md |
 
+Lokale Konfiguration: nur die `.env` im Hauptordner (Kopie von `.env.example`). `pnpm dev` und die Skripte in `packages/auth`/`packages/db` lesen sie (Werte aus der Shell haben Vorrang), dann entfallen die `MIGRATION_DATABASE_URL=…`-Präfixe oben. Keine `apps/web/.env.local` (`pnpm dev` warnt). Produktion: `infra/.env`, `infra/app.env`; Sync-Dienst: `packages/sync-winworker/.env`.
 Lokale DB zurücksetzen: `.pgdata/` löschen, `pnpm dev` migriert und seedet neu.
-Lokal anmelden: bei laufendem `pnpm dev` z. B. `MIGRATION_DATABASE_URL=postgres://postgres:postgres@127.0.0.1:54329/postgres pnpm auth:invite --tenant muster-maler --email aoffice@example.test`, Link im Browser öffnen (Passkey per Chrome-DevTools → WebAuthn simulierbar).
+Lokal anmelden: bei laufendem `pnpm dev` z. B. `pnpm auth:invite --tenant muster-maler --email aoffice@example.test`, Link im Browser öffnen (Passkey per Chrome-DevTools → WebAuthn simulierbar).
 
 ## Konventionen
 
@@ -86,7 +87,7 @@ Lokal anmelden: bei laufendem `pnpm dev` z. B. `MIGRATION_DATABASE_URL=postgres:
 - **RLS-Policies:** Bausteine aus `packages/db/src/schema/_rls.ts` (`appUser`, `currentTenantId`, `currentUserId`, `roleIn`). `FORCE RLS` + `GRANT`s per Custom-Migration. Tests mit `createTestDatabase()` / `seedContext()` (siehe docs/testing.md).
 - **Tests:** Jedes neue oder geänderte Verhalten bekommt einen Test, der ohne die Änderung fehlschlägt; ein Bugfix beginnt mit dem Test, der den Fehler zeigt. Während der Arbeit gezielt testen, vor dem PR alles (DoD). Tests nie abschwächen, überspringen (`.skip`/`.only`) oder löschen, um grün zu werden.
 - **Harte Regeln technisch absichern:** Anweisungen hier sind für Agenten kein Zwang. Neue Pflichtregeln wenn möglich zusätzlich per Biome, Strukturtest oder CI prüfen (Vorbild: roher DB-Zugriff, `rls.test.ts`).
-- **Env:** neue Variablen in `packages/shared/src/env.ts` **und** `.env.example`.
+- **Env:** neue Variablen in `packages/shared/src/env.ts` **und** `.env.example`. Neue lokale Skripte in `packages/auth`/`packages/db` mit `tsx --env-file-if-exists=../../.env` (Strukturtest `scripts/local-env.test.ts`).
 - **Commits:** klein, eine Sache, Präfix nach Conventional Commits (`feat:`, `fix:`, `chore:`, `docs:`, `test:`, `ci:`), Beschreibung Deutsch. Arbeit per PR, nicht direkt auf `main`.
 
 ## Arbeitsweise für KI-Agenten
