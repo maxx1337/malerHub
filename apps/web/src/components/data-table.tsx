@@ -13,14 +13,37 @@ import { cn } from "@/lib/utils";
  * Unter 800 px Platz (Fenster ab 1024 px neben der Seitenleiste) rücken die Spalten enger zusammen; passt
  * es dann noch nicht, scrollt nur die Tabelle, nie die Seite. Strukturtest: `data-table.test.ts`.
  */
-export function DataTable({ label, className, ...props }: ComponentProps<"table"> & { label: string }) {
+export function DataTable({
+  label,
+  className,
+  visibility = "xl:block",
+  stickyHead = false,
+  ...props
+}: ComponentProps<"table"> & {
+  label: string;
+  /** Ab wann die Tabelle statt der Karten erscheint (Klasse mit `:block`). */
+  visibility?: "xl:block" | "xl:@site-table:block";
+  /**
+   * Kopf bleibt beim Scrollen der Seite stehen. Nur für Tabellen, die immer in die Breite passen:
+   * dafür entfällt das eigene seitliche Scrollen.
+   */
+  stickyHead?: boolean;
+}) {
   return (
-    <div className="@container hidden overflow-x-auto rounded-xl border border-line bg-surface shadow-card xl:block">
+    <div
+      className={cn(
+        "@container hidden rounded-xl border border-line bg-surface shadow-card",
+        !stickyHead && "overflow-x-auto",
+        visibility,
+      )}
+    >
       <table
         aria-label={label}
         className={cn(
           "w-full border-collapse text-left text-base",
           "[&_tbody_tr:nth-child(even)]:bg-surface-2/60 [&_tbody_tr]:hover:bg-accent-subtle",
+          stickyHead &&
+            "[&_thead_th]:sticky [&_thead_th]:top-[var(--bar-height,0px)] [&_thead_th]:z-10 [&_thead_th]:shadow-[inset_0_-1px_0_var(--line)] [&_thead_th:first-child]:rounded-tl-xl [&_thead_th:last-child]:rounded-tr-xl [&_tbody_tr:last-child>*:first-child]:rounded-bl-xl [&_tbody_tr:last-child>*:last-child]:rounded-br-xl",
           className,
         )}
         {...props}

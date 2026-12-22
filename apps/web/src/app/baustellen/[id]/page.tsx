@@ -96,7 +96,11 @@ export default async function SitePage({
   const reportsHref = `/meldungen/neu?baustelle=${site.id}`;
 
   return (
-    <Page title={`${site.number} ${site.name}`} back={{ href: "/baustellen", label: "Baustellen" }} wide>
+    <Page
+      title={`${site.number} ${site.name}`}
+      back={{ href: "/baustellen", label: "Baustellen", remember: true }}
+      wide
+    >
       {reportsOn && <LiveRefresh topics={["reports"]} />}
       {siteList && (
         <OfflineSnapshot ownerId={ctx.userId} firstName={firstNameOf(displayName)} sites={siteList} />

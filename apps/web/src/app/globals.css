@@ -164,6 +164,8 @@
 @theme {
   --container-tablet: 640px;
   --container-desktop: 960px;
+  /* Baustellen: Tabelle statt Liste (nur zusammen mit `xl:`, siehe layout-stufen.test.ts). */
+  --container-site-table: 920px;
 }
 
 /* Basis: große Touch-Ziele, gut lesbar auf der Baustelle. */
