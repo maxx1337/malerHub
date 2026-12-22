@@ -123,13 +123,14 @@ describe("Demo-Daten", () => {
 
   it("deckt die Zustände der Führerscheinkontrolle ab", async () => {
     const checks = await t.owner.select().from(licenseChecks).where(eq(licenseChecks.tenantId, A));
-    expect(checks.filter((c) => c.status === "approved").length).toBe(4);
+    expect(checks.filter((c) => c.status === "approved").length).toBe(5);
     expect(checks.some((c) => c.escalatedAt !== null && c.status === "open")).toBe(true);
     expect(checks.some((c) => c.rejectionReason !== null)).toBe(true);
     expect(checks.some((c) => c.licenseExpiresOn === "2027-01-06")).toBe(true);
-    expect((await t.owner.select().from(licenseDrivers).where(eq(licenseDrivers.tenantId, A))).length).toBe(
-      9,
-    );
+    const drivers = await t.owner.select().from(licenseDrivers).where(eq(licenseDrivers.tenantId, A));
+    expect(drivers.length).toBe(10);
+    // Das Büro fährt selbst: eigener Stand oben auf der Seite (Issue #88).
+    expect(drivers.some((d) => d.userId === SEED.users.aOffice.id)).toBe(true);
   });
 
   it("enthält einen zurückgehaltenen Importlauf zum Prüfen", async () => {
