@@ -39,6 +39,7 @@ Je Muster ein Baustein, der den Standard schon enthält. Seiten nutzen ihn und b
 | Bericht/PDF | `server/report-pdf.ts` (`buildTableReport`, `loadReportFonts`, `reportFileName`) | A4 quer, Titel und Stand, Tabellenkopf auf jeder Seite, Zeilenstreifen, Fuß mit Hinweis links und „Seite X von Y“ rechts, eingebettete Schrift, Metadaten, Dateiname mit Datum | `server/report-pdf.test.ts`: Aufbau je Seite; PDFs nur über diesen Baustein |
 | Leer | `EmptyState` (`components/ui.tsx`) | warum leer, wie es sich füllt, höchstens eine Aktion | Zählskript `ui-feinschliff` |
 | Hinweis, Fehler, Erfolg | `Notice` (`components/ui.tsx`) | Icon und Text, nie nur Farbe | Zählskript `ui-feinschliff` |
+| Formatierter Text | `components/markdown-field.tsx` (`MarkdownField`), `components/formatted-text.tsx` (`FormattedText`), `lib/markdown.ts` (`plainText` für Auszüge) | Knöpfe mit Text, Strg+B/I, Enter setzt Listen fort, Rückgängig, Vorschau, Restzeichen; Anzeige per Positivliste ohne HTML und fremde Bilder | `lib/markdown.test.ts`, `lib/markdown-edit.test.ts` |
 | Seitenrahmen | `Page` (`components/page.tsx`), `NoAccess` | Navigation je Gerät, Zurück-Weg mit Ziel im Text | `app/navigation.test.ts` |
 | Fehlerseite | `app/error.tsx`, `app/not-found.tsx` | deutsche Meldung, Weg zur Startseite | |
 
