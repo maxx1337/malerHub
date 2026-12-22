@@ -36,7 +36,6 @@ Bearbeite Issue #<nr> in maxx1337/malerhub.
 
 | Schritt | Wo | Kosten |
 |---|---|---|
-| Labels `agent`, `braucht-entscheidung`, `qualitaet`, `in-arbeit` anlegen | GitHub, Issues → Labels | keine |
 | Offene Punkte aus [aufgaben.md](aufgaben.md) als Issues anlegen, 🔒 als `braucht-entscheidung` | GitHub | keine |
 | Branch-Schutz `main`: CI grün und eine Freigabe nötig | GitHub, Settings → Branches | keine |
 | Routine „Issue bearbeiten“: GitHub-Ereignis „Issue mit Label `agent`“, Prompt oben | claude.ai/code/routines | im Claude-Abo |

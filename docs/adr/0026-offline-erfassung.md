@@ -1,6 +1,6 @@
 # 0026 Offline-Erfassung von Meldungen
 
-**Status:** angenommen (2026-12-16). Weicht in einem Punkt von [0017](0017-pwa-offline-push.md) ab (eine Seite im Cache), ergänzt [0025](0025-meldungen.md). Umsetzung: Aufgabe A2 in [aufgaben.md](../aufgaben.md).
+**Status:** angenommen (2026-12-16). Weicht in einem Punkt von [0017](0017-pwa-offline-push.md) ab (eine Seite im Cache), ergänzt [0025](0025-meldungen.md).
 
 **Kontext:** Die Baustelle öffnet die App oft ohne Netz neu (Keller, Rohbau, Land). Der Service Worker liefert dann für jede Seite nur `offline.html` ([sw.js](../../apps/web/public/sw.js)), weil ADR 0017 keine Seiten und Daten auf dem Handy speichert. Die Outbox kann Meldungen ohne Netz schon senden, aber nur, wenn `/meldungen` vorher online geladen wurde und die App seitdem offen ist. Wer die App kalt startet, kann nichts erfassen und ruft wieder an oder schreibt per WhatsApp.
 
@@ -13,7 +13,7 @@
   - Zeitstempel der letzten Aktualisierung.
 - **Erneuern und Löschen:** Bei jedem Online-Aufruf von `/meldungen` werden alle Werte vollständig ersetzt (nicht ergänzt). Abmelden löscht sie zusammen mit der Outbox (`clearOutbox`-Pfad im Abmelde-Knopf). Ist die Liste älter als **14 Tage**, zeigt die Seite keine Baustellen mehr, nur „Keine Baustelle“, und bittet, die App einmal mit Netz zu öffnen.
 - **Ohne lokale Daten** (auf diesem Handy noch nie online in `/meldungen`, abgemeldet oder Modul nie geöffnet) zeigt die Seite nur einen Hinweis „Bitte einmal mit Netz anmelden“ und kein Formular.
-- **Abgelaufene Sitzung:** Erfassen geht weiter (die Seite prüft keine Sitzung). Beim Senden antwortet der Server mit 401, die Outbox pausiert wie bisher; die App zeigt „Bitte anmelden, damit wartende Meldungen gesendet werden“. Gesendet wird erst, wenn **dieselbe Person** sich wieder anmeldet. Meldet sich eine andere Person an, antwortet der Server mit 409; diese Einträge werden übersprungen und nicht mitgezählt, bis die ursprüngliche Person zurück ist (Aufgabe A4). Beim nächsten Online-Aufruf von `/meldungen` gehören `ownerId` und Baustellenliste dann der neuen Person.
+- **Abgelaufene Sitzung:** Erfassen geht weiter (die Seite prüft keine Sitzung). Beim Senden antwortet der Server mit 401, die Outbox pausiert wie bisher; die App zeigt „Bitte anmelden, damit wartende Meldungen gesendet werden“. Gesendet wird erst, wenn **dieselbe Person** sich wieder anmeldet. Meldet sich eine andere Person an, antwortet der Server mit 409; diese Einträge werden übersprungen und nicht mitgezählt, bis die ursprüngliche Person zurück ist. Beim nächsten Online-Aufruf von `/meldungen` gehören `ownerId` und Baustellenliste dann der neuen Person.
 - **Senden nur bei offener App**, auf Android und iPhone (iOS 26) gleich: kein Background Sync (gibt es auf dem iPhone nicht, ADR 0017). Die Outbox sendet beim Start, bei `online`, beim Zurückkehren in die App und alle 30 s, solange etwas wartet. Die Seite sagt nach dem Abschicken ohne Netz klar: „Wird gesendet, sobald Netz da ist und die App offen ist.“
 
 **Begründung (Datensparsamkeit):** Gespeichert wird nur, was das Formular ohne Netz braucht. Baustellennummer und -name sieht die Baustelle in der App ohnehin; Adressen und Kundendatensätze (oft Privatpersonen, ADR 0024) bleiben auf dem Server. Von der Person nur der Vorname (gegen Meldungen unter falschem Namen nach einem Personenwechsel auf dem Handy), keine Rolle, keine früheren Meldungen, keine Fotos außer den wartenden in der Outbox. Die Daten werden bei jedem Online-Besuch überschrieben und beim Abmelden gelöscht, damit auf dem Handy nichts Veraltetes oder Fremdes (z. B. nach Weitergabe eines Firmenhandys) liegen bleibt.
@@ -34,7 +34,7 @@
 - Auf einem Handy mit abgelaufener Sitzung, das inzwischen jemand anderes nutzt (z. B. weitergegebenes Firmenhandy), kann jemand anderes eine Meldung erfassen, die später unter der zuletzt angemeldeten Person gesendet wird. Die Seite zeigt deshalb den Vornamen, unter dem gesendet wird.
 - Sitzungen der Baustelle laufen weiter 30 Tage; bei abgelaufener Sitzung genügt der Hinweis, sich anzumelden. Das Büro verlängert keine Sitzungen.
 - E2E-Test offline (Kaltstart → erfassen → online → genau eine Meldung) wird Pflicht für Änderungen an `sw.js` und der Erfassungsseite.
-- Gerätetests auf Android und iOS 26 (Aufgabe A5) prüfen den Kaltstart ohne Netz.
+- Gerätetests auf Android und iOS 26 (Aufgabe A5 in [aufgaben.md](../aufgaben.md)) prüfen den Kaltstart ohne Netz.
 
 **Ergänzung 2026-12-17 (Geräte):** Handys werden nicht reihum geteilt. Wer ein Firmenhandy hat, nutzt es allein; die anderen nutzen ihr privates Handy. Die Schutzmaßnahmen für Personenwechsel bleiben, weil Firmenhandys bei Wechsel oder Ausscheiden weitergegeben werden. Auf privaten Handys kann der Betrieb nichts aus der Ferne löschen; das stützt die Datensparsamkeit dieses ADR zusätzlich.
 
