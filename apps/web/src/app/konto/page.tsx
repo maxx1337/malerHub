@@ -16,7 +16,7 @@ import { SectionCard } from "./section-card";
 import { SignOutOthers } from "./sign-out-others";
 import { ThemePicker } from "./theme-picker";
 
-export const metadata: Metadata = { title: "Mein Konto – MalerHub" };
+export const metadata: Metadata = { title: "Mein Konto" };
 
 const day = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeZone: "Europe/Berlin" });
 

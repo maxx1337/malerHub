@@ -14,7 +14,7 @@ import { CreateUserForm } from "./create-user-form";
 import { listGap, listSurface, rowColumns } from "./list-layout";
 import { MemberRow, type MemberRowData } from "./member-row";
 
-export const metadata: Metadata = { title: "Team – MalerHub" };
+export const metadata: Metadata = { title: "Team" };
 
 export default async function TeamPage() {
   const { ctx } = await requireUser();

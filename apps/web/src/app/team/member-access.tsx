@@ -4,8 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { Button, LinkButton } from "@/components/ui";
 import type { InviteResult } from "./actions";
 
-const shareText = (url: string) =>
-  `Hier ist Ihr Zugang zur MalerHub-App. Link öffnen und Anmeldung einrichten (24 Stunden gültig): ${url}`;
+const shareText = ({ url, appName }: InviteResult) =>
+  `Hier ist Ihr Zugang zur App ${appName}. Link öffnen und Anmeldung einrichten (24 Stunden gültig): ${url}`;
 
 /** Zugangsaktion unter dem Status: erster Einladungslink oder weiteres Gerät. */
 export function InviteButton({
@@ -62,7 +62,7 @@ export function InviteShare({ invite, displayName }: { invite: InviteResult; dis
       <LinkButton
         size="compact"
         className="min-h-14"
-        href={`https://wa.me/?text=${encodeURIComponent(shareText(invite.url))}`}
+        href={`https://wa.me/?text=${encodeURIComponent(shareText(invite))}`}
         target="_blank"
         rel="noopener noreferrer"
       >

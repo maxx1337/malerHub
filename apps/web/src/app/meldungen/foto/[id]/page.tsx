@@ -12,7 +12,7 @@ import { requireUser } from "@/server/session";
 import { signedUrlKey } from "@/server/storage";
 import { signPath } from "@/server/storage/signed-url";
 
-export const metadata: Metadata = { title: "Foto zur Meldung – MalerHub" };
+export const metadata: Metadata = { title: "Foto zur Meldung" };
 
 /** Detailansicht: Originalfoto einer Meldung mit Zoom (die Liste zeigt nur das Vorschaubild). */
 export default async function ReportPhotoPage({ params }: { params: Promise<{ id: string }> }) {

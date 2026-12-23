@@ -4,7 +4,7 @@ Verbindlich für alle Oberflächen. Was jedes Muster (Tabelle, Formular, PDF, La
 
 ## Tokens
 
-CSS-Variablen in `apps/web/src/app/globals.css`, als Tailwind-Klassen über `@theme inline` (`bg-surface`, `text-muted`, `bg-accent`, …). Dunkel folgt dem System, `data-theme="light|dark"` an `<html>` überschreibt (Wahl unter „Mein Konto“, Cookie `theme` pro Gerät, `lib/theme.ts`; Root-Layout setzt Attribut und Statusleistenfarbe serverseitig, kein Aufblitzen). `bg` steht zusätzlich in `lib/theme.ts` und `app/manifest.ts`: bei Änderungen mitziehen. Keine Tailwind-Palettenklassen (`sky-800`, `neutral-200`) mehr in neuem Code.
+CSS-Variablen in `apps/web/src/app/globals.css`, als Tailwind-Klassen über `@theme inline` (`bg-surface`, `text-muted`, `bg-accent`, …). Dunkel folgt dem System, `data-theme="light|dark"` an `<html>` überschreibt (Wahl unter „Mein Konto“, Cookie `theme` pro Gerät, `lib/theme.ts`; Root-Layout setzt Attribut und Statusleistenfarbe serverseitig, kein Aufblitzen). `bg` steht zusätzlich in `lib/theme.ts` und `lib/brand-meta.ts`: bei Änderungen mitziehen. Keine Tailwind-Palettenklassen (`sky-800`, `neutral-200`) mehr in neuem Code.
 
 | Token | Hell | Dunkel | Einsatz |
 |---|---|---|---|
@@ -94,6 +94,19 @@ Reihenfolge: Datum, Hauptaktion „Meldung erfassen“ (am Handy volle Breite di
 
 `PwaClient` zeigt oben auf jeder Seite „1 Meldung wartet“, solange eigene Einträge auf dem Handy liegen, dazu „Noch nicht im Büro angekommen“. Grün („angekommen“) erst nach Bestätigung des Servers. Der Hinweis setzt seine Höhe als `--bar-height` an `<html>`, die Seitenleiste beginnt darunter.
 
+## Erscheinungsbild des Betriebs ([ADR 0034](adr/0034-erscheinungsbild.md))
+
+Ohne eigene Angaben sieht alles nach MalerHub aus. Bausteine `SidebarBrand` und `BrandHeader` (`components/brand-mark.tsx`).
+
+| Ort | Mit Logo | Nur Symbol | Nur Name |
+|---|---|---|---|
+| Seitenleiste offen | Logo | Symbol und Kurzname | Kurzname |
+| Seitenleiste eingeklappt | Symbol, sonst Initialen | Symbol | Initialen |
+| Anmeldung, Einladung | Logo, darunter Anzeigename | Symbol, darunter Anzeigename | Anzeigename |
+| PDF, erste Seite | Logo links, Name und Kontaktdaten rechts, Linie | Name und Kontaktdaten | Name |
+
+Logos sind Rasterbilder und liegen im Dunkeln auf heller Fläche (`bg-logo`).
+
 ## Regeln gegen den Einheitslook
 
 1. Keine Verläufe, kein Glas-Effekt, keine Emojis. Schatten nur wie oben unter „Schatten sparsam“.
@@ -104,7 +117,7 @@ Reihenfolge: Datum, Hauptaktion „Meldung erfassen“ (am Handy volle Breite di
 
 ## Bilder
 
-Master-Dateien in `apps/web/assets/brand/`, daraus `pnpm --filter @malerhub/web assets:icons` (Icons 192/512, maskable 192/512, Badge 96, Apple 180, Favicon). Fehlt ein Master, dient `src/app/icon.svg` als Vorlage.
+Master-Dateien in `apps/web/assets/brand/`, daraus `pnpm --filter @malerhub/web assets:icons` (Icons 192/512, maskable 192/512, Badge 96, Apple 180, Favicon). Fehlt ein Master, dient `public/icons/icon.svg` als Vorlage.
 
 | Datei | Format |
 |---|---|
@@ -120,7 +133,7 @@ Stil für Bildgeneratoren: ruhige, flache Illustration, keine Verläufe, kein Te
 
 | Bild | Einsatz |
 |---|---|
-| `icon-master.png` | `public/icons/icon-192.png`, `icon-512.png`, `public/favicon.ico`, `src/app/apple-icon.png` (per `assets:icons`) |
+| `icon-master.png` | `public/icons/icon-192.png`, `icon-512.png`, `public/favicon.ico`, `public/icons/apple-180.png` (per `assets:icons`) |
 | `icon-maskable-master.png` | `public/icons/icon-maskable-192.png`, `icon-maskable-512.png` |
 | `icon-monochrome-master.png` | `public/icons/badge-96.png` (Android-Statusleiste, nur die Form zählt) |
 | `empty-first-use.png` | leerer Start „Heute“ (`today-list.tsx`) über die Prop `illustration` von `EmptyState`. Nur bei erster Nutzung, nicht in Listen. WebP 800 und 1600 px breit |

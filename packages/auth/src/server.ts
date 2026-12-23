@@ -4,6 +4,7 @@ import { betterAuth } from "better-auth";
 import { nextCookies } from "better-auth/next-js";
 import { and, eq } from "drizzle-orm";
 import { authSchema, rlsDrizzleAdapter } from "./adapter";
+import { findPublicBranding } from "./branding";
 import { entraPlugin } from "./entra";
 import { consumeInvitation, findOpenInvitation } from "./invitations";
 import { DISABLED_PATHS, logger, passkeyWithInvite } from "./passkey-invite";
@@ -118,6 +119,12 @@ export function createAuth(config: AuthConfig) {
             return invite && (config.tenantId === undefined || invite.tenantId === config.tenantId)
               ? invite
               : null;
+          },
+          branding: async (tenantId) => {
+            const row = await findPublicBranding(authDb, { tenantId });
+            if (!row) return null;
+            const { tenantId: _, ...brand } = row;
+            return brand;
           },
           consume: async (token, userId) => (await consumeInvitation(authDb, token, userId)) !== null,
         },

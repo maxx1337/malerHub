@@ -7,7 +7,7 @@ import { requireModule } from "@/server/modules";
 import { requireUser } from "@/server/session";
 import { createAnnouncementAction } from "../actions";
 
-export const metadata: Metadata = { title: "Neuer Aushang – MalerHub" };
+export const metadata: Metadata = { title: "Neuer Aushang" };
 
 export default async function NewAnnouncementPage() {
   const { ctx } = await requireUser();

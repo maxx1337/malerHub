@@ -22,6 +22,7 @@ export const AUDIT_ENTITIES: Record<string, string> = {
   invitation: "Einladungslink",
   tenant: "Betrieb (Name, Status, Module)",
   tenant_domain: "Eigene Adresse",
+  tenant_branding: "Betrieb (Name, Symbol, Logo, Kontaktdaten)",
   customer: "Kunden",
   employee_link: "Zuordnung WinWorker-Mitarbeiter",
   site_contact: "Ansprechpartner der Baustelle",

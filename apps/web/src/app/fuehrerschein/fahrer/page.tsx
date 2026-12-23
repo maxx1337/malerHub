@@ -15,7 +15,7 @@ import { db } from "@/server/db";
 import { requireModule } from "@/server/modules";
 import { requireUser } from "@/server/session";
 
-export const metadata: Metadata = { title: "Fahrer und Einstellungen – MalerHub" };
+export const metadata: Metadata = { title: "Fahrer und Einstellungen" };
 
 export default async function DriversPage() {
   const { ctx } = await requireUser();

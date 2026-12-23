@@ -1,4 +1,5 @@
 "use server";
+import { currentBrand } from "./brand";
 import { db } from "./db";
 import { sendPushToSelf } from "./push";
 import * as subscriptions from "./push-subscriptions";
@@ -25,8 +26,10 @@ export async function deletePushSubscription(input: string): Promise<void> {
 /** Testnachricht an die eigenen Geräte. Gibt die Anzahl erreichter Geräte zurück. */
 export async function sendTestPush(): Promise<number> {
   const { ctx } = await requireUser();
+  const brand = await currentBrand();
   return sendPushToSelf(ctx, {
-    title: "MalerHub",
+    title: brand.name,
+    icon: brand.icons?.["icon-192.png"],
     body: "Benachrichtigungen funktionieren auf diesem Handy.",
     url: "/geraet",
   });

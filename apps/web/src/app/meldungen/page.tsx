@@ -18,7 +18,7 @@ import { requireUser } from "@/server/session";
 import { signedUrlKey } from "@/server/storage";
 import { signPath } from "@/server/storage/signed-url";
 
-export const metadata: Metadata = { title: "Neue Meldung – MalerHub" };
+export const metadata: Metadata = { title: "Neue Meldung" };
 
 export default async function ReportsPage() {
   const { ctx, displayName } = await requireUser();

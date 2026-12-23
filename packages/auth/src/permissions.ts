@@ -42,6 +42,8 @@ export const PERMISSIONS = {
   "license.review": ["admin", "office"],
   /** Rechte für Rollen und Personen freischalten (ADR 0031). Selbst nie freischaltbar. */
   "permissions.manage": ["admin"],
+  /** Betrieb: Anzeigename, Symbol, Logo und Kontaktdaten ändern (lesen alle im Betrieb). */
+  "branding.manage": ["admin"],
 } as const satisfies Record<string, readonly RoleKey[]>;
 
 export type Permission = keyof typeof PERMISSIONS;

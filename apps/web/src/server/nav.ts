@@ -44,6 +44,8 @@ export async function navItems(ctx: TenantContext): Promise<NavItem[]> {
     items.push({ href: "/verwaltung/protokoll", label: "Protokoll", group: "admin" });
   if (can(ctx, "permissions.manage"))
     items.push({ href: "/verwaltung/rechte", label: "Rechte", group: "admin" });
+  if (can(ctx, "branding.manage"))
+    items.push({ href: "/verwaltung/betrieb", label: "Betrieb", group: "admin" });
   items.push({ href: "/suche", label: "Suchen", group: "help" });
   items.push({ href: "/hilfe", label: "Hilfe", group: "help" });
   items.push({ href: "/konto", label: "Mein Konto", group: "profile" });

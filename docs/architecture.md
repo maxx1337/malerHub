@@ -99,7 +99,7 @@ Jede Seite/Server Action: `requireUser()`/`requirePermission()` → `TenantConte
 
 | Teil | Ort |
 |---|---|
-| Manifest, Icons | `apps/web/src/app/manifest.ts`, `public/icons/`, `src/app/apple-icon.png`, `src/app/icon.svg` |
+| Manifest, Icons | `apps/web/src/app/manifest.webmanifest/route.ts`, `src/lib/brand-meta.ts` (Kopfdaten und Manifest je Betrieb, [ADR 0034](adr/0034-erscheinungsbild.md)), Standard-Icons in `public/icons/` |
 | Service Worker | `apps/web/public/sw.js` (nur statische Dateien + `public/offline.html` + Erfassungsseite `/meldungen/neu` nach ADR 0026; Push-Anzeige) |
 | Registrierung, Outbox senden, Offline-Hinweis | `src/components/pwa-client.tsx` (im Root-Layout) |
 | Upload-Outbox (IndexedDB/Dexie) | `src/lib/outbox/outbox.ts`; Vertrag `src/lib/outbox/protocol.ts`, Prüfung für Upload-Endpunkte `src/lib/outbox/server.ts` |

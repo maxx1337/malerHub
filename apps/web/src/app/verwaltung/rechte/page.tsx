@@ -17,7 +17,7 @@ import { requireUser } from "@/server/session";
 import { saveRoleGrantsAction, saveUserGrantsAction } from "./actions";
 import { type GrantOption, GrantsForm } from "./grants-form";
 
-export const metadata: Metadata = { title: "Rechte – MalerHub" };
+export const metadata: Metadata = { title: "Rechte" };
 
 /** Rechte, die die Geschäftsführung schon als Standard hat (dort nicht zur Auswahl). */
 const BASE_MANAGEMENT = new Set<GrantablePermission>(

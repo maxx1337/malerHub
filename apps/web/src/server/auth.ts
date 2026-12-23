@@ -1,5 +1,5 @@
 import "server-only";
-import { type Auth, createAuth, findVerifiedDomain } from "@malerhub/auth";
+import { type Auth, createAuth, findPublicBranding, findVerifiedDomain } from "@malerhub/auth";
 import { customDomainUrl } from "@malerhub/shared/custom-domain";
 import { authDb } from "./db";
 import { serverEnv } from "./env";
@@ -94,4 +94,14 @@ export async function authForHost(hostHeader: string | null): Promise<HostAuth |
 /** Für die TLS-Freigabe (Caddy on-demand): ist `host` eine bestätigte eigene Adresse? Ohne Cache. */
 export async function isVerifiedDomain(host: string): Promise<boolean> {
   return (await findVerifiedDomain(authDb(), host)) !== null;
+}
+
+/** Öffentliches Erscheinungsbild ohne Anmeldung (eigene Adresse, Manifest, Icons). */
+export function publicBranding(by: { tenantId: string } | { publicId: string }) {
+  return findPublicBranding(authDb(), by);
+}
+
+/** Betrieb der eigenen Adresse; `null` auf der gemeinsamen Adresse oder einem fremden Host. */
+export async function hostTenantId(hostHeader: string | null): Promise<string | null> {
+  return (await authForHost(hostHeader))?.tenantId ?? null;
 }

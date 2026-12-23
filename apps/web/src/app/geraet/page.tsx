@@ -2,6 +2,7 @@ import { headers } from "next/headers";
 import { InstallGuide } from "@/components/install-guide";
 import { Page } from "@/components/page";
 import { detectPlatform } from "@/lib/device";
+import { currentBrand } from "@/server/brand";
 import { vapidPublicKey } from "@/server/push";
 import { requireUser } from "@/server/session";
 import { SectionCard } from "../konto/section-card";
@@ -16,7 +17,7 @@ export default async function DevicePage() {
   return (
     <Page title="Dieses Handy" back={{ href: "/", label: "Start" }}>
       <SectionCard title="Als App nutzen">
-        <InstallGuide platform={platform} />
+        <InstallGuide platform={platform} brand={await currentBrand()} />
       </SectionCard>
       <SectionCard title="Benachrichtigungen">
         <PushSettings vapidPublicKey={vapidPublicKey()} />

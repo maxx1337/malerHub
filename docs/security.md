@@ -83,6 +83,13 @@ Regeln:
 - VAPID-Schlüssel nur per Env (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`), alle drei oder keiner. Schlüsselwechsel macht alle Abos ungültig (Nutzer müssen neu einschalten).
 - Outbox-Uploads: `Idempotency-Key` (UUID) + `X-Outbox-Owner`; Endpunkte prüfen mit `checkOutboxRequest`, dass das Foto zur angemeldeten Person gehört (409 sonst), und speichern den Key eindeutig. Die Outbox fragt die angemeldete Person über `GET /api/outbox/owner` ab (nur die eigene ID, `no-store`) und sendet und zählt nur deren Einträge; Einträge anderer Personen auf demselben Handy bleiben liegen, bis diese wieder angemeldet ist; nach 30 Tagen gelten sie als verwaist, werden als fehlgeschlagen markiert (nicht gesendet) und können unter „Dieses Handy“ gelöscht werden. Abmelden löscht bewusst alle wartenden Einträge des Handys, auch die anderer Anmeldungen (Datensparsamkeit, z. B. vor Weitergabe eines Firmenhandys); die Warnung davor sagt das ausdrücklich. Upload-Endpunkte verwenden 409 nur für „gehört zu einer anderen Anmeldung“, weil die Outbox bei 409 pausiert.
 
+## Öffentliche Adressen für Name und Symbol ([ADR 0034](adr/0034-erscheinungsbild.md))
+
+- Ohne Anmeldung erreichbar, weil Startbildschirm, Anmeldeseite und Manifest (Chrome sendet keine Cookies) sie brauchen: `/api/branding/<publicId>/<version>/<datei>` und `/manifest.webmanifest?b=<publicId>`. Sie geben nur Anzeige- und Kurzname, Symbol und Logo preis, nie Kontaktdaten, Betriebs-ID oder Personendaten.
+- `publicId` ist eine zufällige UUID. Ausgeliefert wird nur die aktuelle Version; die Bilder sind serverseitig neu erzeugte PNGs (kein SVG, keine Metadaten der Vorlage).
+- `POST /invite/start` nennt zusätzlich Name und Bilder des Betriebs, nur mit gültigem Einladungs-Token (Rate Limit wie bisher).
+- Benachrichtigungen laden das Symbol nur von der eigenen Adresse (`sw.js` verwirft fremde URLs).
+
 ## Fotos ([ADR 0019](adr/0019-hintergrund-jobs.md))
 
 - Speicher nie öffentlich. Abruf nur über `/api/fuehrerschein/fotos/<id>` mit signierter URL (HMAC-SHA256 über Pfad + Ablauf, 120 s, Schlüssel per HKDF aus `BETTER_AUTH_SECRET`) **und** Sitzung + `license.review`; Antwort `no-store`. Meldungsfotos ebenso über `/api/meldungen/fotos/<id>` (Sitzung + Recht auf die Meldung per RLS: eigene, sonst `reports.view`).

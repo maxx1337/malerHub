@@ -5,7 +5,7 @@ import { createTenantAction } from "../../actions";
 import { OperatorForm, TextField } from "../../operator-form";
 import { OperatorPage, Panel, StatusBadge } from "../../operator-ui";
 
-export const metadata: Metadata = { title: "Betriebe – MalerHub Betreiber" };
+export const metadata: Metadata = { title: "Betriebe" };
 
 export default async function OperatorTenants() {
   const operator = await requireOperator();

@@ -10,7 +10,7 @@ import { type ImportEntity, listImportRuns } from "@/server/imports";
 import { requireUser } from "@/server/session";
 import { HeldRunActions } from "./held-run-actions";
 
-export const metadata: Metadata = { title: "WinWorker-Importe – MalerHub" };
+export const metadata: Metadata = { title: "WinWorker-Importe" };
 
 const ENTITY_LABELS: Record<ImportEntity, string> = {
   customers: "Kunden",

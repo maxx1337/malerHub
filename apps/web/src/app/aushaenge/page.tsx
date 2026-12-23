@@ -18,7 +18,7 @@ import { db } from "@/server/db";
 import { requireModule } from "@/server/modules";
 import { requireUser } from "@/server/session";
 
-export const metadata: Metadata = { title: "Aushänge – MalerHub" };
+export const metadata: Metadata = { title: "Aushänge" };
 
 const day = new Intl.DateTimeFormat("de-DE", { dateStyle: "medium", timeZone: "Europe/Berlin" });
 const isoDay = (d: string) => day.format(new Date(`${d}T12:00:00Z`));
