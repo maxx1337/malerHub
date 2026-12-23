@@ -119,6 +119,13 @@ describe("searchAll", () => {
     expect((await search("aOffice", "treppenhaus")).reports).toHaveLength(1);
   });
 
+  it("Meldungen: „in Arbeit“ heißt im Treffer nicht „erledigt“", async () => {
+    await report("aWorker1", "Gerüst wackelt");
+    const [row] = await t.owner.select({ id: reports.id }).from(reports);
+    await setReportStatus(t.app, ctx("aOffice"), { reportId: row?.id ?? "", status: "in_progress" });
+    expect((await search("aWorker1", "gerüst")).reports).toEqual([expect.stringContaining("· in Arbeit |")]);
+  });
+
   it("Meldungen: Antwort des Büros ist durchsuchbar, Link führt zur richtigen Liste", async () => {
     await report("aWorker1", "Farbe fehlt");
     const [row] = await t.owner.select({ id: reports.id }).from(reports);

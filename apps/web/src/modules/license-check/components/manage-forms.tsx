@@ -1,11 +1,12 @@
 "use client";
-import { useActionState, useState, useTransition } from "react";
+import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import {
   type ActionState,
   removeDriverAction,
   saveDriverAction,
   saveSettingsAction,
 } from "@/app/fuehrerschein/actions";
+import { keepInput } from "@/components/keep-input";
 import { Button, Notice } from "@/components/ui";
 
 const field = "min-h-14 w-full rounded-xl border border-line-strong bg-surface px-4 text-lg";
@@ -18,8 +19,12 @@ export function DriverForm({
   classes: readonly string[];
 }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(saveDriverAction, null);
+  const form = useRef<HTMLFormElement>(null);
+  useEffect(() => {
+    if (state?.ok) form.current?.reset();
+  }, [state]);
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form ref={form} action={action} onSubmit={keepInput(action, pending)} className="flex flex-col gap-4">
       <label className="flex flex-col gap-1">
         <span className="font-semibold">Person</span>
         <select name="userId" required defaultValue="" className={field}>
@@ -106,7 +111,7 @@ export function SettingsForm({
 }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(saveSettingsAction, null);
   return (
-    <form action={action} className="flex flex-col gap-4">
+    <form action={action} onSubmit={keepInput(action, pending)} className="flex flex-col gap-4">
       <label className="flex flex-col gap-1">
         <span className="font-semibold">Zuständig im Büro (bekommt Hinweise per E-Mail)</span>
         <select name="responsibleUserId" defaultValue={responsibleUserId ?? ""} className={field}>

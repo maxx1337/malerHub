@@ -126,8 +126,13 @@ test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, 
   // Rückseite unleserlich: nur sie neu anfordern, mit Nachricht an die Person.
   await office.getByRole("button", { name: "Neue Fotos anfordern" }).click();
   const dialog = office.getByRole("dialog", { name: "Neue Fotos anfordern" });
+  const message = dialog.getByLabel("Nachricht an Willi Werker");
+  await message.fill("Rückseite unscharf, Klassen und Daten lesbar?");
+  // Ohne gewählte Seite: Fehler, die getippte Nachricht bleibt stehen.
+  await dialog.getByRole("button", { name: "Anfrage senden" }).click();
+  await expect(dialog.getByRole("alert")).toContainText("welche Seite");
+  await expect(message).toHaveValue("Rückseite unscharf, Klassen und Daten lesbar?");
   await dialog.getByRole("checkbox", { name: "Rückseite" }).check();
-  await dialog.getByLabel("Nachricht an Willi Werker").fill("Rückseite unscharf, Klassen und Daten lesbar?");
   await dialog.getByRole("button", { name: "Anfrage senden" }).click();
   await expect(office.getByText("Neue Fotos angefordert.")).toBeVisible();
   await expect(row).toContainText("Abgelehnt");

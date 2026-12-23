@@ -2,6 +2,7 @@
 import type { GrantablePermission } from "@malerhub/db";
 import { Lock } from "lucide-react";
 import { useActionState, useId, useState } from "react";
+import { keepInput } from "@/components/keep-input";
 import { Button, Notice } from "@/components/ui";
 import type { GrantsState } from "./actions";
 
@@ -40,7 +41,7 @@ export function GrantsForm({
     setChecked(next);
   };
   return (
-    <form action={formAction} className="flex flex-col gap-3">
+    <form action={formAction} onSubmit={keepInput(formAction, pending)} className="flex flex-col gap-3">
       <fieldset className="flex flex-col gap-1">
         <legend className="sr-only">{legend}</legend>
         {options.map((o) => {

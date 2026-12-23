@@ -1,5 +1,15 @@
 import { randomUUID } from "node:crypto";
-import { auditLog, employeeLinks, sessions, siteAssignments, sites, userPermissions } from "@malerhub/db";
+import {
+  auditLog,
+  employeeLinks,
+  inboxReads,
+  reminders,
+  reports,
+  sessions,
+  siteAssignments,
+  sites,
+  userPermissions,
+} from "@malerhub/db";
 import {
   createTestDatabase,
   SEED,
@@ -141,5 +151,36 @@ describe("myDataExport: Zuständigkeiten", () => {
     } finally {
       await t.owner.delete(userPermissions);
     }
+  });
+});
+
+describe("myDataExport: Status, Erinnerungen, zuletzt angesehen", () => {
+  it("nennt „in Arbeit“ und enthält nur eigene Erinnerungen und Zeitpunkte, ohne fremden Text", async () => {
+    const A = SEED.tenants.a.id;
+    const own = SEED.users.aWorker1.id;
+    const other = SEED.users.aWorker2.id;
+    const [mine] = await t.owner.select({ id: reports.id }).from(reports).where(eq(reports.createdBy, own));
+    const reportId = mine?.id ?? "";
+    await t.owner.update(reports).set({ status: "in_progress" }).where(eq(reports.createdBy, own));
+    await t.owner.insert(reminders).values([
+      { tenantId: A, userId: own, reportId, remindAt: new Date("2027-01-05T06:00:00Z") },
+      { tenantId: A, userId: other, reportId, remindAt: new Date("2027-02-05T06:00:00Z") },
+    ]);
+    await t.owner.insert(inboxReads).values([
+      { tenantId: A, userId: own, inbox: "announcements", seenAt: new Date("2027-01-01T08:00:00Z") },
+      { tenantId: A, userId: other, inbox: "reports", seenAt: new Date("2027-01-02T08:00:00Z") },
+    ]);
+    const data = await myDataExport(t.app, ctx("aWorker1"), await session("aWorker1"));
+    expect(data?.meldungen).toEqual([expect.objectContaining({ status: "in Arbeit" })]);
+    expect(data?.erinnerungen).toEqual([
+      {
+        zeitpunkt: "2027-01-05T06:00:00.000Z",
+        angelegt: expect.any(String),
+        meldung: "Material fehlt",
+        baustelle: null,
+      },
+    ]);
+    expect(data?.zuletztAngesehen).toEqual([{ bereich: "Aushänge", zeitpunkt: "2027-01-01T08:00:00.000Z" }]);
+    expect(JSON.stringify(data)).not.toContain("Leiter kaputt");
   });
 });

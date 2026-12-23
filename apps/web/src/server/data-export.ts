@@ -1,12 +1,14 @@
 import {
   type AppDatabase,
   employeeLinks,
+  inboxReads,
   licenseCheckPhotos,
   licenseChecks,
   licenseDrivers,
   pushMutes,
   pushQuietHours,
   pushSubscriptions,
+  reminders,
   reports,
   siteAssignments,
   sites,
@@ -15,8 +17,10 @@ import {
   writeAudit,
 } from "@malerhub/db";
 import { and, asc, count, eq, isNull } from "drizzle-orm";
+import { ANNOUNCEMENTS_INBOX } from "@/modules/announcements/domain";
 import { formatMinute } from "@/modules/quiet-hours";
-import { KIND_LABEL } from "@/modules/reports/domain";
+import { REPORTS_INBOX } from "@/modules/reports/badge";
+import { KIND_LABEL, STATUS_WORD } from "@/modules/reports/domain";
 import { myAccount } from "./account";
 import { GRANT_LABELS } from "./rights";
 
@@ -26,6 +30,11 @@ const isGrantLabel = (p: string): p is keyof typeof GRANT_LABELS => Object.hasOw
 export const EXPORT_FILENAME = "malerhub-meine-daten.json";
 
 const day = (d: Date | null) => d?.toISOString() ?? null;
+
+const INBOX_LABEL: Record<string, string> = {
+  [REPORTS_INBOX]: "Meldungen",
+  [ANNOUNCEMENTS_INBOX]: "Aushänge",
+};
 
 /**
  * „Meine Daten herunterladen“ (Art. 15 Abs. 3 und Art. 20 DSGVO, für den Alltag): alles, was
@@ -95,6 +104,25 @@ export async function myDataExport(db: AppDatabase, ctx: TenantContext, sessionI
       .leftJoin(sites, eq(sites.id, reports.siteId))
       .where(eq(reports.createdBy, ctx.userId))
       .orderBy(asc(reports.createdAt));
+    // Erinnerungen können an fremden Meldungen hängen: nur Art und Baustelle, kein Text.
+    const myReminders = await tx
+      .select({
+        remindAt: reminders.remindAt,
+        createdAt: reminders.createdAt,
+        kind: reports.kind,
+        siteNumber: sites.number,
+        siteName: sites.name,
+      })
+      .from(reminders)
+      .leftJoin(reports, eq(reports.id, reminders.reportId))
+      .leftJoin(sites, eq(sites.id, reports.siteId))
+      .where(eq(reminders.userId, ctx.userId))
+      .orderBy(asc(reminders.remindAt));
+    const seen = await tx
+      .select({ inbox: inboxReads.inbox, seenAt: inboxReads.seenAt })
+      .from(inboxReads)
+      .where(eq(inboxReads.userId, ctx.userId))
+      .orderBy(asc(inboxReads.inbox));
     const grants = await tx
       .select({ permission: userPermissions.permission })
       .from(userPermissions)
@@ -185,11 +213,21 @@ export async function myDataExport(db: AppDatabase, ctx: TenantContext, sessionI
             })),
           }
         : null,
+      erinnerungen: myReminders.map((r) => ({
+        zeitpunkt: day(r.remindAt),
+        angelegt: day(r.createdAt),
+        meldung: r.kind ? KIND_LABEL[r.kind] : null,
+        baustelle: r.siteNumber ? `${r.siteNumber} – ${r.siteName}` : null,
+      })),
+      zuletztAngesehen: seen.map((s) => ({
+        bereich: INBOX_LABEL[s.inbox] ?? s.inbox,
+        zeitpunkt: day(s.seenAt),
+      })),
       meldungen: myReports.map((r) => ({
         art: KIND_LABEL[r.kind],
         text: r.text,
         baustelle: r.siteNumber ? `${r.siteNumber} – ${r.siteName}` : null,
-        status: r.status === "open" ? "offen" : "erledigt",
+        status: STATUS_WORD[r.status],
         gemeldet: day(r.createdAt),
         erledigt: day(r.doneAt),
         antwortVomBuero: r.reply,

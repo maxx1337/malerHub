@@ -2,7 +2,7 @@ import { can } from "@malerhub/auth";
 import { type AppDatabase, reports, sites, type TenantContext, writeAudit } from "@malerhub/db";
 import { desc, eq, ilike, or } from "drizzle-orm";
 import { excerpt, likePattern, type SearchGroup } from "../search";
-import { KIND_LABEL } from "./domain";
+import { KIND_LABEL, STATUS_WORD } from "./domain";
 
 /**
  * Meldungen durchsuchen: Text, Antwort des Büros, Baustellennummer und -name. Bewusst nicht nach der
@@ -53,12 +53,11 @@ export async function searchReports(
         ? `/meldungen/alle?${r.status === "done" ? "erledigt=1&" : ""}m=${r.id}`
         : "/meldungen";
       const site = r.siteNumber ? `Baustelle ${r.siteNumber}` : "Ohne Baustelle";
-      const status = r.status === "open" ? "offen" : "erledigt";
       const inReply =
         r.reply !== null && !r.text.toLocaleLowerCase("de-DE").includes(query.toLocaleLowerCase("de-DE"));
       return {
         id: r.id,
-        title: `${KIND_LABEL[r.kind]} · ${site} · ${status}`,
+        title: `${KIND_LABEL[r.kind]} · ${site} · ${STATUS_WORD[r.status]}`,
         detail: excerpt(inReply && r.reply ? r.reply : r.text, query),
         href: `${list}#meldung-${r.id}`,
       };

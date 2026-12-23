@@ -1,5 +1,6 @@
 "use client";
-import { useActionState } from "react";
+import { useActionState, useEffect, useRef } from "react";
+import { keepInput } from "@/components/keep-input";
 import { Button, Notice } from "@/components/ui";
 import type { OperatorResult } from "./actions";
 
@@ -18,8 +19,18 @@ export function OperatorForm({
   children?: React.ReactNode;
 }) {
   const [state, formAction, pending] = useActionState(action, null);
+  const form = useRef<HTMLFormElement>(null);
+  // Nach Erfolg leeren (Schlüssel, Geheimnisse), nach einem Fehler bleiben die Eingaben.
+  useEffect(() => {
+    if (state?.ok) form.current?.reset();
+  }, [state]);
   return (
-    <form action={formAction} className="flex flex-col gap-4">
+    <form
+      ref={form}
+      action={formAction}
+      onSubmit={keepInput(formAction, pending)}
+      className="flex flex-col gap-4"
+    >
       {children}
       <Button type="submit" variant={variant} disabled={pending}>
         {pending ? "Bitte warten …" : submitLabel}
