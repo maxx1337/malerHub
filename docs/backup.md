@@ -6,21 +6,21 @@
 
 | Ebene | Werkzeug | Ziel | Häufigkeit | Aufbewahrung |
 |---|---|---|---|---|
-| WAL-Archiv (PITR) | pgBackRest `archive-push` | Bucket 1 (Server-Standort) | laufend, spätestens alle 5 min (`archive_timeout`) | wie Full-Backups |
+| WAL-Archiv (PITR) | pgBackRest `archive-push` | Bucket 1 | laufend, spätestens alle 5 min (`archive_timeout`) | wie Full-Backups |
 | Basis-Backups | pgBackRest `backup` | Bucket 1 | Full So 01:30, Diff Mo–Sa 01:30 | `BACKUP_RETENTION_DAYS` (28 Tage PITR-Fenster; das Full-Backup davor bleibt, also bis ~35 Tage) |
 | Logischer Dump | `pg_dump` + age | Bucket 2 (anderer Standort) | täglich 02:30 | `DUMP_RETENTION_DAYS` (30 Tage) |
-| Server-Snapshot | Hetzner Backups | Hetzner | täglich | 7 Stände (Hetzner-Vorgabe) |
+| Server-Snapshot | Backup-Funktion des Hosters | beim Hoster | je nach Tarif (täglich oder wöchentlich) | je nach Tarif |
 | Restore-Test | `mh-restore-test` | Bericht lokal + Bucket 2 `reports/` | monatlich am 1., 04:00 | Berichte unbegrenzt (keine Personendaten) |
 
 **Ziele:** Datenverlust (RPO) ≤ 5 min; Wiederherstellung (RTO) < 2 h bei der aktuellen Datenmenge.
 
 **Verschlüsselung:** pgBackRest verschlüsselt client-seitig (AES-256, `BACKUP_CIPHER_PASS`). Dumps werden mit [age](https://age-encryption.org) an einen öffentlichen Schlüssel verschlüsselt. Ohne diese Schlüssel sind die Backups wertlos – sie liegen zusätzlich offline (siehe [operations.md](operations.md)).
 
-**Server-Snapshots** sind nicht crash-konsistent für Postgres garantiert und nur für die Server-Konfiguration gedacht. Die Datenbank wird immer aus pgBackRest oder dem Dump wiederhergestellt.
+**Server-Snapshots** sind nicht crash-konsistent für Postgres garantiert und nur für die Server-Konfiguration gedacht. Sie ersetzen die beiden Buckets nicht (gleiches Konto, zu selten, kein Restore-Test). Die Datenbank wird immer aus pgBackRest oder dem Dump wiederhergestellt. Auch Snapshots enthalten Personendaten: Ihre Aufbewahrung darf die Löschfrist unten nicht überschreiten.
 
-## Buckets (Hetzner Object Storage)
+## Buckets (S3-kompatibler Object Storage)
 
-- Bucket 1 `…-pgbackrest` am Server-Standort (z. B. `fsn1`), Bucket 2 `…-dumps` am anderen deutschen Standort (z. B. `nbg1`). Kein Standort außerhalb Deutschlands.
+- Bucket 1 `…-pgbackrest`, Bucket 2 `…-dumps` an einem anderen Standort. Beide in Deutschland und möglichst bei einem anderen Anbieter als der Server: Dann überstehen die Backups auch ein gesperrtes oder gekapertes Hoster-Konto. Der Anbieter muss Object Lock (Compliance) und Lifecycle-Regeln können.
 - Beide privat, eigene Zugangsschlüssel. Keine Versionierung auf Bucket 1 (pgBackRest verwaltet die Aufbewahrung selbst).
 - Bucket 2 **unveränderlich** (Schutz gegen Ransomware und gestohlene Zugangsschlüssel): beim Anlegen Object Lock aktivieren (geht nachträglich nicht), Standard-Aufbewahrung **Compliance, 30 Tage** (kann niemand verkürzen, auch der Betreiber nicht; Governance ließe sich mit dem Zugangsschlüssel umgehen). Lifecycle-Regeln: `dumps/` nach 31 Tagen ablaufen lassen (Expiration) **und** alte Versionen nach 1 Tag endgültig löschen (`NoncurrentDays: 1`) – sonst lebt ein gelöschter Dump als alte Version weiter. Das Skript löscht zusätzlich selbst (`rclone delete` setzt bei Versionierung nur eine Löschmarke). Aufbewahrung nie länger als die Löschfrist (unten).
 - **Fotos-Bucket:** **ohne** Object Lock und **ohne** Versionierung – Führerscheinfotos müssen nach der Prüfung sofort und endgültig weg; unveränderlicher Speicher widerspricht dieser Löschpflicht. Lifecycle-Regel als Sicherheitsnetz: alles unter `license-check/` nach 30 Tagen löschen (normal löscht die App Fotos schon bei Bestätigung/Ablehnung; ein 30 Tage ungeprüftes Foto ist danach nicht mehr abrufbar → Kontrolle ablehnen, Fahrer fotografiert neu). Fotos sind bewusst **nicht** Teil der Backups und liegen nicht in der Datenbank (sie würden sonst ~35 Tage in Backups weiterleben).
@@ -54,7 +54,7 @@ Getestet im Smoke-Test (Schritt „Notfall-PITR“).
 ```bash
 cd /opt/malerhub/infra
 docker compose stop web caddy
-# Vorher ggf. Hetzner-Volume-/Server-Snapshot als Rückfallebene anlegen.
+# Vorher ggf. Server-Snapshot beim Hoster als Rückfallebene anlegen.
 docker compose exec postgres mh-backup info   # nur für "name": Label des letzten Backups VOR dem Restore-Punkt
 docker compose stop postgres
 docker compose run --rm --no-deps postgres mh-restore name deploy-<commit> <backup-label>   # Restore-Punkt eines Deployments
@@ -71,7 +71,7 @@ docker compose up -d --wait
 ### B) Aus dem pg_dump (Bucket 1 verloren oder beschädigt)
 
 ```bash
-# Auf einem Rechner mit der age-Identität (Datei aus Bucket 2 laden, z. B. per Hetzner-Konsole oder rclone):
+# Auf einem Rechner mit der age-Identität (Datei aus Bucket 2 laden, z. B. per Web-Konsole des Anbieters oder rclone):
 age -d -i dump-age-identity.txt <datei>.tar.age | tar -xf -     # globals.sql, db.dump
 # Neuer, leerer Stack (Rollen legt mh-db-roles an), dann:
 docker compose cp db.dump postgres:/tmp/db.dump

@@ -9,11 +9,11 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/datenbank.md](docs/
 
 ## Nicht verhandelbar
 
-- **DSGVO:** Produktion in Deutschland (Hetzner). Datensparsamkeit, Löschfristen, Rollen-/Rechtekonzept. **Keine Personendaten in Logs.**
+- **DSGVO:** Produktion in Deutschland, Hoster austauschbar (AV-Vertrag nötig). Datensparsamkeit, Löschfristen, Rollen-/Rechtekonzept. **Keine Personendaten in Logs.**
 - **Keine Leistungs-/Verhaltenskontrolle:** keine Auswertungen pro Person, keine Bewegungsprofile. Standort nur wenn zwingend, nur letzter Ort (Lager/Baustelle), kurz aufbewahrt, Zugriffe protokolliert.
 - **WinWorker:** nur **lesend** über separaten Sync-Dienst. Niemals in die WinWorker-DB schreiben.
 - **Riffado/OpenPlaud (AGPL):** nur Architektur-Vorbild, **kein Code übernehmen**.
-- **Keine echten Kundendaten** in Dev, Tests, CI oder Fremddiensten – nur generierte Seed-Daten.
+- **Keine echten Kundendaten** in Dev, Staging, Tests, CI oder Fremddiensten – nur generierte Seed-Daten.
 - **App-Sprache Deutsch**, einfache Sprache, große Touch-Ziele. Baustelle: Android; Geschäftsführung: iPhone.
 - **Vorher den Menschen fragen bei:** Schema-Änderungen mit Datenverlust, neuen externen Diensten mit Kosten, allem zu Standort-/Personendaten, Änderungen an RLS-Grundprinzipien, Abweichungen vom Stack.
 
@@ -22,9 +22,9 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/datenbank.md](docs/
 - Next.js 16 (App Router) + TypeScript 6 strict · Tailwind 4 (mobile first) · Base UI für Bedienmuster, shadcn/ui-Registry als Vorlage ([ADR 0030](docs/adr/0030-base-ui-und-shadcn.md)) · `lucide-react` · `pdf-lib`
 - PostgreSQL + Drizzle ORM (versionierte SQL-Migrationen)
 - Better Auth: Passkey + Einladungslink (QR/WhatsApp), kein Passwort ([ADR 0014](docs/adr/0014-anmeldung.md)); optional Microsoft/Entra pro Betrieb ([ADR 0015](docs/adr/0015-entra-pro-betrieb.md))
-- Hetzner Object Storage (S3, signierte URLs) · pg-boss · Web Push (VAPID) · Service Worker + Dexie (Outbox)
+- S3-kompatibler Object Storage (signierte URLs) · pg-boss · Web Push (VAPID) · Service Worker + Dexie (Outbox)
 - PGlite für Dev/Tests (kein Docker) · Vitest · Playwright · Biome
-- Produktion: Docker Compose auf Hetzner, Caddy · Später: H5P, pgvector
+- Produktion und Staging: Docker Compose auf einem Server ([ADR 0034](docs/adr/0034-staging-auf-einem-server.md)), Caddy · Später: H5P, pgvector
 - **Bewusst nicht:** Supabase ([ADR 0002](docs/adr/0002-kein-supabase.md))
 
 ## Architektur
@@ -69,7 +69,7 @@ Aufgaben sagen, was gebraucht wird, nicht wie gut. Für jedes Element, das du ba
 
 Betreiber-Befehle (Einladung, Import-Schlüssel, Module, Entra, Betreiber-Konto, VAPID, Smoke-Test, Deployment): [docs/operations.md](docs/operations.md#betreiber-befehle).
 
-Lokale Konfiguration: nur die `.env` im Hauptordner (Kopie von `.env.example`). `pnpm dev` und die Skripte in `packages/auth`/`packages/db` lesen sie (Werte aus der Shell haben Vorrang), dann entfallen die `MIGRATION_DATABASE_URL=…`-Präfixe oben. Keine `apps/web/.env.local` (`pnpm dev` warnt). Produktion: `infra/.env`, `infra/app.env`; Sync-Dienst: `packages/sync-winworker/.env`.
+Lokale Konfiguration: nur die `.env` im Hauptordner (Kopie von `.env.example`). `pnpm dev` und die Skripte in `packages/auth`/`packages/db` lesen sie (Werte aus der Shell haben Vorrang), dann entfallen die `MIGRATION_DATABASE_URL=…`-Präfixe oben. Keine `apps/web/.env.local` (`pnpm dev` warnt). Produktion: `infra/.env`, `infra/app.env` (Staging: eigener Klon mit `infra/.env`); Sync-Dienst: `packages/sync-winworker/.env`.
 Lokale DB zurücksetzen: `.pgdata/` löschen, `pnpm dev` migriert und seedet neu.
 Lokal anmelden: bei laufendem `pnpm dev` z. B. `pnpm auth:invite --tenant muster-maler --email aoffice@example.test`, Link im Browser öffnen (Passkey per Chrome-DevTools → WebAuthn simulierbar).
 

@@ -31,7 +31,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: shellcheck -x infra/scripts/*.sh infra/test/*.sh infra/postgres/bin/* infra/postgres/initdb/*.sh infra/monitoring/*.sh
+      - run: shellcheck -x infra/scripts/*.sh infra/server/*.sh infra/test/*.sh infra/postgres/bin/* infra/postgres/initdb/*.sh infra/monitoring/*.sh
 
   monitoring:
     name: Monitoring-Server (Compose, Caddyfile)
@@ -56,6 +56,8 @@ jobs:
         run: |
           sed 's/=$/=x/' infra/.env.example >"$RUNNER_TEMP/env"
           docker compose -f infra/compose.yaml --env-file "$RUNNER_TEMP/env" --profile tools config --quiet
+          sed 's/=$/=x/' infra/staging.env.example >"$RUNNER_TEMP/env-staging"
+          docker compose -f infra/compose.yaml -f infra/compose.staging.yaml --env-file "$RUNNER_TEMP/env-staging" --profile tools --profile demo config --quiet
       # Build-Cache der Images im GitHub-Actions-Cache (infra/test/compose.ci.yaml).
       - uses: docker/setup-buildx-action@v4
         id: buildx
