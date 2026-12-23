@@ -4,7 +4,7 @@ import { Page } from "@/components/page";
 import { getOperator } from "@/server/operator";
 import { OperatorLogin } from "./operator-login";
 
-export const metadata: Metadata = { title: "Anmelden – MalerHub Betreiber" };
+export const metadata: Metadata = { title: "Anmelden" };
 
 export default async function OperatorSignIn() {
   if (await getOperator()) redirect("/betreiber");

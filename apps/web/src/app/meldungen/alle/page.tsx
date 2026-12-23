@@ -36,7 +36,7 @@ import { requireUser } from "@/server/session";
 import { signedUrlKey } from "@/server/storage";
 import { signPath } from "@/server/storage/signed-url";
 
-export const metadata: Metadata = { title: "Alle Meldungen – MalerHub" };
+export const metadata: Metadata = { title: "Alle Meldungen" };
 
 const STATUSES = [
   { id: "open", label: "Offen", empty: "Keine offenen Meldungen." },

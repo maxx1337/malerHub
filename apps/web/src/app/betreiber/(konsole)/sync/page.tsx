@@ -8,7 +8,7 @@ import { SyncRunsTable } from "../../operator-sections";
 import { formatAgo, formatStand, OperatorPage, Panel, StatusBadge } from "../../operator-ui";
 import { OperatorRefresh } from "../../refresh";
 
-export const metadata: Metadata = { title: "Sync-Läufe – MalerHub Betreiber" };
+export const metadata: Metadata = { title: "Sync-Läufe" };
 
 export default async function OperatorSyncPage() {
   const operator = await requireOperator();

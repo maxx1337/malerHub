@@ -32,7 +32,7 @@ import { getSite } from "@/server/sites";
 import { signedUrlKey } from "@/server/storage";
 import { signPath } from "@/server/storage/signed-url";
 
-export const metadata: Metadata = { title: "Baustelle – MalerHub" };
+export const metadata: Metadata = { title: "Baustelle" };
 
 const formatDate = (d: string | null) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString("de-DE") : null);
 

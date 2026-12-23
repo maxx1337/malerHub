@@ -12,7 +12,7 @@ import { requireModule } from "@/server/modules";
 import { requireUser } from "@/server/session";
 import { deleteAnnouncementAction, updateAnnouncementAction } from "../actions";
 
-export const metadata: Metadata = { title: "Aushang bearbeiten – MalerHub" };
+export const metadata: Metadata = { title: "Aushang bearbeiten" };
 
 export default async function EditAnnouncementPage({ params }: { params: Promise<{ id: string }> }) {
   const { ctx } = await requireUser();

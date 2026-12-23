@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import { Page } from "@/components/page";
 import { LinkButton } from "@/components/ui";
 
-export const metadata: Metadata = { title: "Seite nicht gefunden – MalerHub" };
+export const metadata: Metadata = { title: "Seite nicht gefunden" };
 
 /** Unbekannte Adresse oder Eintrag, der nicht (mehr) da ist: immer mit Weg zurück. */
 export default function NotFound() {

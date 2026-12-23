@@ -134,6 +134,26 @@ describe("Better Auth über auth_service", () => {
     expect(body.user.name).toBe(SEED.users.aWorker1.displayName);
   });
 
+  it("Einladung nennt Name und Bilder des Betriebs, aber keine Kontaktdaten", async () => {
+    await t.owner.execute(
+      sql`insert into tenant_branding (tenant_id, display_name, short_name, phone) values (${SEED.tenants.a.id}, 'Farbkiebitz', 'Kiebitz', '030 1')`,
+    );
+    try {
+      const created = await invite("aWorker1");
+      const res = await request("/invite/start", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ token: created.token }),
+      });
+      const body = (await res.json()) as { brand: Record<string, unknown> };
+      expect(body.brand).toMatchObject({ displayName: "Farbkiebitz", shortName: "Kiebitz" });
+      expect(body.brand).not.toHaveProperty("tenantId");
+      expect(body.brand).not.toHaveProperty("phone");
+    } finally {
+      await t.owner.execute(sql`delete from tenant_branding where tenant_id = ${SEED.tenants.a.id}`);
+    }
+  });
+
   it("ungültige Einladung: 400, Passkey-Einrichtung ohne Cookie: abgelehnt", async () => {
     const bad = await request("/invite/start", {
       method: "POST",

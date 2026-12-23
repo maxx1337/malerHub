@@ -37,6 +37,8 @@ export interface PushMessage {
   url: string;
   /** Zähler am App-Symbol (absoluter Stand vom Server, nie „+1“). Fehlt: Badge bleibt unverändert. */
   badge?: number;
+  /** Symbol des Betriebs (Pfad in der App). Fehlt: MalerHub-Symbol. */
+  icon?: string;
 }
 
 /** Kennung des Declarative-Web-Push-Formats (W3C Push API, „Hommage an RFC 8030“). */
@@ -57,6 +59,7 @@ export function toPushPayload(message: PushMessage): string {
       navigate: message.url,
       lang: "de",
       dir: "ltr",
+      ...(message.icon ? { icon: message.icon } : {}),
       ...(message.badge === undefined ? {} : { app_badge: String(Math.max(0, Math.trunc(message.badge))) }),
     },
   });

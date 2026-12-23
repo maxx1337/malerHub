@@ -184,13 +184,19 @@ export function IosAddToHome({ label = "Zum Home-Bildschirm" }: { label?: string
   );
 }
 
-export function IosConfirm({ webAppSwitch = false }: { webAppSwitch?: boolean }) {
+/** Name und Symbol, unter denen die App auf dem Handy liegt. */
+export interface AppLabel {
+  name: string;
+  icon: string | null;
+}
+
+export function IosConfirm({ app, webAppSwitch = false }: { app: AppLabel; webAppSwitch?: boolean }) {
   return (
     <Scene
       label={
         webAppSwitch
           ? "Auf dem iPhone ist „Als Web-App öffnen“ eingeschaltet. Oben rechts „Hinzufügen“ antippen."
-          : "Auf dem iPhone oben rechts „Hinzufügen“ antippen. Daneben steht das Symbol und der Name MalerHub."
+          : `Auf dem iPhone oben rechts „Hinzufügen“ antippen. Daneben steht das Symbol und der Name ${app.name}.`
       }
     >
       <rect x="14" y="10" width="212" height="130" rx="14" fill="#ffffff" stroke="#d4d4d4" />
@@ -201,9 +207,9 @@ export function IosConfirm({ webAppSwitch = false }: { webAppSwitch?: boolean })
         Hinzufügen
       </text>
       <Target cx={179} cy={30} r={17} rx={42} />
-      <AppIcon x={30} y={60} size={44} />
+      <AppIcon app={app} x={30} y={60} size={44} />
       <text x="88" y="80" fontSize="13" fontWeight="700" fill="#1a1a1a">
-        MalerHub
+        {app.name}
       </text>
       <rect x="88" y="90" width="110" height="8" rx="4" fill="#e5e5e5" />
       {webAppSwitch && (
@@ -219,7 +225,8 @@ export function IosConfirm({ webAppSwitch = false }: { webAppSwitch?: boolean })
   );
 }
 
-function AppIcon({ x, y, size }: { x: number; y: number; size: number }) {
+function AppIcon({ app, x, y, size }: { app: AppLabel; x: number; y: number; size: number }) {
+  if (app.icon) return <image href={app.icon} x={x} y={y} width={size} height={size} />;
   return (
     <g>
       <rect x={x} y={y} width={size} height={size} rx={size * 0.22} fill={BRAND} />
@@ -238,19 +245,21 @@ function AppIcon({ x, y, size }: { x: number; y: number; size: number }) {
 }
 
 /** Letzter Schritt (beide Systeme): die App über das neue Symbol öffnen. */
-export function HomeScreen() {
+export function HomeScreen({ app }: { app: AppLabel }) {
   const grey = [14, 70, 126];
   return (
-    <Scene label="Der Startbildschirm des Handys. Neben den anderen Apps liegt jetzt das blaue Symbol MalerHub.">
+    <Scene
+      label={`Der Startbildschirm des Handys. Neben den anderen Apps liegt jetzt das Symbol ${app.name}.`}
+    >
       {grey.map((x) => (
         <rect key={`a${x}`} x={x + 8} y="18" width="38" height="38" rx="9" fill="#d4d4d4" />
       ))}
       <rect x="22" y="76" width="38" height="38" rx="9" fill="#d4d4d4" />
       <rect x="134" y="76" width="38" height="38" rx="9" fill="#d4d4d4" />
       <g className="guide-pop">
-        <AppIcon x={78} y={76} size={38} />
+        <AppIcon app={app} x={78} y={76} size={38} />
         <text x="97" y="130" fontSize="10" fontWeight="700" textAnchor="middle" fill="#1a1a1a">
-          MalerHub
+          {app.name}
         </text>
       </g>
       <Target cx={97} cy={95} r={26} />
@@ -306,14 +315,14 @@ export function AndroidInstallItem() {
   );
 }
 
-export function AndroidConfirm() {
+export function AndroidConfirm({ app }: { app: AppLabel }) {
   return (
     <Scene label="Auf dem Android-Handy erscheint eine Frage. Auf „Installieren“ oder „Hinzufügen“ tippen.">
       <Lines y={14} />
       <rect x="24" y="40" width="192" height="100" rx="14" fill="#ffffff" stroke="#d4d4d4" />
-      <AppIcon x={36} y={52} size={34} />
+      <AppIcon app={app} x={36} y={52} size={34} />
       <text x="78" y="68" fontSize="12" fontWeight="700" fill="#1a1a1a">
-        MalerHub
+        {app.name}
       </text>
       <text x="78" y="82" fontSize="9" fill="#525252">
         App installieren?

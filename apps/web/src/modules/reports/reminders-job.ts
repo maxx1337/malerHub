@@ -4,7 +4,7 @@ import { errorName } from "@/lib/error-name";
 import type { PushMessage } from "@/lib/push/subscription";
 import type { JobsDatabase } from "@/server/db";
 import type { PushSender } from "@/server/push-delivery";
-import { activePeople, removeExpired, subscriptionsFor } from "../job-push";
+import { activePeople, removeExpired, subscriptionsFor, withBrandIcon } from "../job-push";
 import { quietNow } from "../quiet-hours";
 import { MODULE_ID } from "./domain";
 
@@ -111,11 +111,12 @@ async function remindTenant(
   summary.due += claimed.length;
   if (!deps.push || subs.length === 0) return;
   const expired: string[] = [];
+  const send = await withBrandIcon(deps.push, deps.jobs, tenantId);
   for (const c of claimed) {
     const url =
       OFFICE_ROLES.includes(c.role) && c.reportId ? `/meldungen/alle?m=${c.reportId}` : "/meldungen";
     try {
-      const result = await deps.push(
+      const result = await send(
         subs.filter((s) => s.userId === c.userId),
         REMINDER_MESSAGE(c.siteNumber, url),
       );

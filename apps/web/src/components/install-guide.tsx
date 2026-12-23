@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useState } from "react";
+import type { Brand } from "@/lib/brand";
 import { detectPlatform, type IosLayout, iosLayout, type Platform } from "@/lib/device";
 import { isStandalone } from "@/lib/pwa";
 import { Illustration } from "./illustration";
@@ -8,6 +9,7 @@ import {
   AndroidConfirm,
   AndroidInstallItem,
   AndroidMenu,
+  type AppLabel,
   HomeScreen,
   IosAddToHome,
   IosConfirm,
@@ -20,24 +22,24 @@ import { Notice } from "./ui";
 
 type Step = { title: string; text: React.ReactNode; art: React.ReactNode };
 
-const OPEN_FROM_ICON: Step = {
-  title: "MalerHub über das neue Symbol öffnen",
+const openFromIcon = (app: AppLabel): Step => ({
+  title: `${app.name} über das neue Symbol öffnen`,
   text: (
     <>
       Ab jetzt immer <strong>über dieses Symbol</strong> starten, nicht über Safari. Beim ersten Öffnen melden
       Sie sich dort einmal an.
     </>
   ),
-  art: <HomeScreen />,
-};
+  art: <HomeScreen app={app} />,
+});
 
 /** Ab iOS 27: „Seitenmenü“ (drei Striche) in der Adressleiste, laut Apple-Anleitung für iOS 27. */
-const IOS_STEPS_MENU: Step[] = [
+const iosStepsMenu = (app: AppLabel): Step[] => [
   {
     title: "Menü öffnen",
     text: (
       <>
-        Öffnen Sie MalerHub in <strong>Safari</strong>. Tippen Sie unten in der Adressleiste auf das Symbol
+        Öffnen Sie {app.name} in <strong>Safari</strong>. Tippen Sie unten in der Adressleiste auf das Symbol
         mit den <strong>drei Strichen</strong> (Seitenmenü).
       </>
     ),
@@ -70,19 +72,19 @@ const IOS_STEPS_MENU: Step[] = [
         <strong>„Hinzufügen“</strong> tippen.
       </>
     ),
-    art: <IosConfirm webAppSwitch />,
+    art: <IosConfirm app={app} webAppSwitch />,
   },
-  OPEN_FROM_ICON,
+  openFromIcon(app),
 ];
 
 /** iOS 26 (Safari-Layout „Kompakt“): Teilen steckt im Menü „•••“ neben der Adressleiste. */
-const IOS_STEPS_COMPACT: Step[] = [
+const iosStepsCompact = (app: AppLabel): Step[] => [
   {
     title: "Menü öffnen",
     text: (
       <>
-        Öffnen Sie MalerHub in <strong>Safari</strong>. Tippen Sie unten rechts neben der Adressleiste auf den
-        runden Knopf mit den <strong>drei Punkten (•••)</strong>.
+        Öffnen Sie {app.name} in <strong>Safari</strong>. Tippen Sie unten rechts neben der Adressleiste auf
+        den runden Knopf mit den <strong>drei Punkten (•••)</strong>.
       </>
     ),
     art: <IosMoreButton />,
@@ -114,18 +116,18 @@ const IOS_STEPS_COMPACT: Step[] = [
         <strong>„Hinzufügen“</strong> tippen.
       </>
     ),
-    art: <IosConfirm webAppSwitch />,
+    art: <IosConfirm app={app} webAppSwitch />,
   },
-  OPEN_FROM_ICON,
+  openFromIcon(app),
 ];
 
 /** Bis iOS 18 (und ab iOS 26 mit Tab-Layout „Unten“ oder „Oben“): Teilen-Symbol direkt in der Leiste. */
-const IOS_STEPS_CLASSIC: Step[] = [
+const iosStepsClassic = (app: AppLabel): Step[] => [
   {
     title: "Teilen antippen",
     text: (
       <>
-        Öffnen Sie MalerHub in <strong>Safari</strong>. Tippen Sie auf das Symbol <strong>Teilen</strong>{" "}
+        Öffnen Sie {app.name} in <strong>Safari</strong>. Tippen Sie auf das Symbol <strong>Teilen</strong>{" "}
         (Quadrat mit Pfeil nach oben). Es sitzt am iPhone unten in der Leiste, am iPad oben.
       </>
     ),
@@ -147,15 +149,15 @@ const IOS_STEPS_CLASSIC: Step[] = [
         Oben rechts auf <strong>„Hinzufügen“</strong> tippen.
       </>
     ),
-    art: <IosConfirm />,
+    art: <IosConfirm app={app} />,
   },
-  OPEN_FROM_ICON,
+  openFromIcon(app),
 ];
 
-const IOS_STEPS: Record<IosLayout, Step[]> = {
-  menu: IOS_STEPS_MENU,
-  compact: IOS_STEPS_COMPACT,
-  classic: IOS_STEPS_CLASSIC,
+const IOS_STEPS: Record<IosLayout, (app: AppLabel) => Step[]> = {
+  menu: iosStepsMenu,
+  compact: iosStepsCompact,
+  classic: iosStepsClassic,
 };
 
 const IOS_LAYOUTS: IosLayout[] = ["menu", "compact", "classic"];
@@ -167,12 +169,12 @@ const IOS_OTHER: Record<IosLayout, string> = {
   classic: "Sehen Sie unten in der Leiste direkt ein Teilen-Symbol? Dann diese Schritte",
 };
 
-const ANDROID_STEPS: Step[] = [
+const androidSteps = (app: AppLabel): Step[] => [
   {
     title: "Menü öffnen",
     text: (
       <>
-        Öffnen Sie MalerHub in <strong>Chrome</strong>. Tippen Sie oben rechts auf die{" "}
+        Öffnen Sie {app.name} in <strong>Chrome</strong>. Tippen Sie oben rechts auf die{" "}
         <strong>drei Punkte</strong>.
       </>
     ),
@@ -195,16 +197,16 @@ const ANDROID_STEPS: Step[] = [
         Auf <strong>„Installieren“</strong> bzw. <strong>„Hinzufügen“</strong> tippen.
       </>
     ),
-    art: <AndroidConfirm />,
+    art: <AndroidConfirm app={app} />,
   },
   {
-    title: "MalerHub über das neue Symbol öffnen",
+    title: `${app.name} über das neue Symbol öffnen`,
     text: (
       <>
         Ab jetzt immer <strong>über dieses Symbol</strong> starten, nicht über Chrome.
       </>
     ),
-    art: <HomeScreen />,
+    art: <HomeScreen app={app} />,
   },
 ];
 
@@ -213,7 +215,8 @@ const ANDROID_STEPS: Step[] = [
  * Ohne die App gehen Benachrichtigungen nicht (iPhone) bzw. nur unzuverlässig, deshalb der deutliche Hinweis.
  * Erkennung „schon installiert“ nur im Client; bis dahin wird die Anleitung gezeigt.
  */
-export function InstallGuide({ platform }: { platform: Platform }) {
+export function InstallGuide({ platform, brand }: { platform: Platform; brand: Brand }) {
+  const app: AppLabel = { name: brand.shortName, icon: brand.icons?.["icon-192.png"] ?? null };
   // null: Prüfung im Browser läuft noch (nichts zeigen, sonst blitzt die Anleitung in der installierten App auf).
   const [installed, setInstalled] = useState<boolean | null>(null);
   const [layout, setLayout] = useState<IosLayout>("compact");
@@ -224,13 +227,13 @@ export function InstallGuide({ platform }: { platform: Platform }) {
 
   if (installed === null) return null;
   if (installed) {
-    return <Notice tone="success">MalerHub ist auf diesem Handy schon als App installiert.</Notice>;
+    return <Notice tone="success">{app.name} ist auf diesem Handy schon als App installiert.</Notice>;
   }
   if (platform === "other") {
     return <p>Im Browser-Menü „App installieren“ wählen. Am besten auf dem Handy öffnen.</p>;
   }
 
-  const steps = platform === "ios" ? IOS_STEPS[layout] : ANDROID_STEPS;
+  const steps = platform === "ios" ? IOS_STEPS[layout](app) : androidSteps(app);
   return (
     <div className="flex flex-col gap-5">
       <Illustration name="onboarding-install" className="mx-auto h-60 w-auto rounded-xl sm:h-72" />
@@ -250,7 +253,7 @@ export function InstallGuide({ platform }: { platform: Platform }) {
               {IOS_OTHER[other]}
             </summary>
             <div className="mt-4">
-              <StepList steps={IOS_STEPS[other]} />
+              <StepList steps={IOS_STEPS[other](app)} />
             </div>
           </details>
         ))}

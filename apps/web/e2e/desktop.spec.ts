@@ -56,6 +56,7 @@ test("App-Rahmen: unter 1024 px nur Bottom-Navigation mit Mehr, darüber Seitenl
     "WinWorker-Importe",
     "Protokoll",
     "Rechte",
+    "Betrieb",
     "Suchen",
     "Hilfe",
     "Mein Konto",

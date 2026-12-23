@@ -24,7 +24,7 @@ import { requireUser } from "@/server/session";
 import { signedUrlKey } from "@/server/storage";
 import { signPath } from "@/server/storage/signed-url";
 
-export const metadata: Metadata = { title: "Führerschein prüfen – MalerHub" };
+export const metadata: Metadata = { title: "Führerschein prüfen" };
 
 /**
  * Fotoprüfung. Handy: Detailansicht mit Umschalter Vorder-/Rückseite. Tablet quer und Rechner (ab

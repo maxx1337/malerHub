@@ -12,7 +12,7 @@ import { requireUser } from "@/server/session";
 import { listSites, SITE_LIST_LIMIT, SITE_SORTS, type SiteSort } from "@/server/sites";
 import { SiteCards, SiteTable } from "./site-list";
 
-export const metadata: Metadata = { title: "Baustellen – MalerHub" };
+export const metadata: Metadata = { title: "Baustellen" };
 
 const SORT_LABEL: Record<SiteSort, string> = {
   number: "Nr.",

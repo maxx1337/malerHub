@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- Erscheinungsbild je Betrieb (ADR 0034): Anzeigename, Symbol und Logo des Betriebs stehen in Seitentiteln, Favicon, App-Symbol und Manifest, Seitenleiste, Anmeldung, Einladung, Installationshilfe, Einladungstext, Benachrichtigungen (Symbol) und im Briefkopf des Führerschein-Nachweises. Ohne eigene Angaben bleibt alles wie bisher. `/manifest.webmanifest` kommt jetzt aus einer Route (Adresse, `id` und `start_url` unverändert), die Standard-Icons liegen unter `public/icons/`. Service Worker `VERSION` 7. Keine neuen Env-Variablen.
 - Fehler behoben: Fehlermeldung `cookies()` inside `after()` im Server-Log, wenn ein Formular vor dem Laden der Seite abgeschickt und die Seite währenddessen verlassen wurde. Zwei wacklige E2E-Stellen (Sortierung der Baustellenliste) warten jetzt auf die geladene Seite.
 - Intern: gemeinsame Bausteine für Ergebnis-Typen, Datum in Berlin und die Foto-Auslieferung. Neuer Index `reports (tenant_id, site_id)` (Migration ohne Datenverlust). Die Suche nach verwaisten Meldungsfotos läuft je Betrieb nur noch einmal am Tag (und nach einem Neustart oder Löschfehler). Keine Env-Variablen.
 - Formularfelder sehen überall gleich aus (gemeinsame Bausteine in `components/form.tsx`, auch Team-Dialoge und Betreiber-Oberfläche), Ankreuzfelder in der Akzentfarbe, laufende Aktionen behalten den Fokus auf dem Knopf. Keine Migration, keine Env-Variablen.

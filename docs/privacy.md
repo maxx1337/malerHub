@@ -34,6 +34,10 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - **Ruhezeiten** (ADR 0029): Standard 20–6 Uhr und Wochenende, je Person änderbar. Gespeichert werden nur die Einstellung und „seit wann ein Hinweis wartet“ (`held_at`, wird beim Sammel-Hinweis gelöscht), keine Historie. Lesbar nur für die Person und den Job-Dienst; nicht als Arbeitszeit ausgewertet.
 - Keine Auswertung, wer Benachrichtigungen erhält oder öffnet.
 
+## Erscheinungsbild des Betriebs
+
+Anzeigename, Symbol, Logo und Kontaktdaten sind Angaben zum Betrieb, keine Personendaten (bei Einzelunternehmen die geschäftlichen Angaben, die der Admin selbst einträgt). Name und Bilder sind ohne Anmeldung abrufbar ([security.md](security.md)), Kontaktdaten stehen nur in PDFs.
+
 ## Führerscheinkontrolle
 
 - Fotos (Vorder-/Rückseite) nur mit dem Recht `license.review` (Standard `admin`/`office`, freischaltbar, [ADR 0031](adr/0031-konfigurierbare-rechte.md)), nur über signierte URLs (120 s) mit Anmeldung; jedes Ansehen der Prüfseite steht im Audit-Log (nur IDs). Die Geschäftsführung hat diese Rechte nicht, solange sie nicht freigeschaltet werden.

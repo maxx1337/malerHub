@@ -11,6 +11,7 @@ import {
   SHORT_NAME_MAX,
 } from "@/lib/brand";
 import { type Crop, iconSource, renderIcons, renderLogo } from "./branding-images";
+import type { Letterhead } from "./report-pdf";
 import type { FileStorage } from "./storage/types";
 
 const ICON_SOURCE = "source.png";
@@ -50,6 +51,25 @@ export async function loadBranding(db: AppDatabase, ctx: TenantContext) {
     const [tenant] = await tx.select({ name: tenants.name }).from(tenants);
     return { tenantName: tenant?.name ?? "", branding: row ?? null };
   });
+}
+
+/** Briefkopf für PDFs; `undefined` ohne Name, Logo und Kontaktdaten (dann PDF ohne Kopf). */
+export async function loadLetterhead(
+  db: AppDatabase,
+  storage: FileStorage,
+  ctx: TenantContext,
+): Promise<Letterhead | undefined> {
+  const { tenantName, branding } = await loadBranding(db, ctx);
+  if (!branding) return undefined;
+  const { displayName, address, phone, email, logoVersion, logoWidth, logoHeight } = branding;
+  const lines = [address, phone, email].filter((line): line is string => Boolean(line));
+  const data = logoVersion && (await storage.get(brandingKey(ctx.tenantId, logoVersion, LOGO_FILE)));
+  if (!displayName && !data && lines.length === 0) return undefined;
+  return {
+    name: displayName ?? tenantName,
+    lines,
+    ...(data && logoWidth && logoHeight && { logo: { data, width: logoWidth, height: logoHeight } }),
+  };
 }
 
 /**

@@ -1,9 +1,12 @@
 "use client";
 import { authClient } from "@malerhub/auth/client";
+import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { InstallGuide } from "@/components/install-guide";
 import { Button, LinkButton, Notice } from "@/components/ui";
+import { type BrandSource, toBrand } from "@/lib/brand";
 import { detectPlatform, type Platform, passkeyErrorMessage } from "@/lib/device";
+import { useInviteBrand } from "./invite-brand";
 
 type State =
   | { step: "checking" }
@@ -18,6 +21,8 @@ export function InviteSetup() {
   const [platform, setPlatform] = useState<Platform>("other");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const { brand, setBrand } = useInviteBrand();
+  const router = useRouter();
 
   useEffect(() => {
     setPlatform(detectPlatform(navigator.userAgent));
@@ -48,10 +53,11 @@ export function InviteSetup() {
         setState({ step: "invalid", message: INVALID });
         return;
       }
-      const data = (await res.json()) as { displayName: string };
+      const data = (await res.json()) as { displayName: string; brand?: BrandSource };
+      if (data.brand) setBrand(toBrand(data.brand));
       setState({ step: "ready", displayName: data.displayName });
     })().catch(() => setState({ step: "invalid", message: INVALID }));
-  }, []);
+  }, [setBrand]);
 
   async function setup() {
     setBusy(true);
@@ -66,6 +72,8 @@ export function InviteSetup() {
       return;
     }
     setState({ step: "done" });
+    // Angemeldet: Manifest und Symbol des Betriebs in den Seitenkopf, bevor die App installiert wird.
+    router.refresh();
   }
 
   if (state.step === "checking") return <p>Einladung wird geprüft …</p>;
@@ -83,7 +91,7 @@ export function InviteSetup() {
     return (
       <div className="flex flex-col gap-5">
         <Notice tone="success">Fertig! Ihr Zugang ist eingerichtet und Sie sind angemeldet.</Notice>
-        <InstallGuide platform={platform} />
+        <InstallGuide platform={platform} brand={brand} />
         <LinkButton href="/" variant={platform === "other" ? "primary" : "secondary"}>
           Zur App
         </LinkButton>

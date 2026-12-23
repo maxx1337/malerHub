@@ -22,7 +22,7 @@ import {
 import { OperatorForm, TextField } from "../../../operator-form";
 import { OperatorPage } from "../../../operator-ui";
 
-export const metadata: Metadata = { title: "Betrieb – MalerHub Betreiber" };
+export const metadata: Metadata = { title: "Betrieb" };
 
 const date = (d: Date) => d.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin" });
 

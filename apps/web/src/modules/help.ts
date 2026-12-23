@@ -147,6 +147,16 @@ const TOPICS: HelpTopic[] = [
     ],
   },
   {
+    id: "betrieb",
+    title: "Name und Logo des Betriebs ändern",
+    permission: "branding.manage",
+    lines: [
+      "Unter „Betrieb“ (am Handy unter „Mehr“) stellen Sie Anzeigename, Symbol, Logo und Kontaktdaten ein.",
+      "Schon installierte Apps übernehmen Name und Symbol nicht immer sofort. Auf dem iPhone die App vom Home-Bildschirm entfernen und neu hinzufügen.",
+    ],
+    link: { href: "/verwaltung/betrieb", label: "Zu „Betrieb“" },
+  },
+  {
     id: "daten",
     title: "Was speichert MalerHub über mich?",
     lines: [

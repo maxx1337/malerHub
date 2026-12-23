@@ -9,6 +9,7 @@
   color-scheme: light dark;
   --bg: #f5f7f9;
   --surface: #ffffff;
+  --logo-bg: transparent;
   --surface-2: #e9eef2;
   --line: #d9e0e6;
   --line-strong: #75808c;
@@ -44,6 +45,7 @@
   :root:not([data-theme="light"]) {
     --bg: #10151a;
     --surface: #181f26;
+    --logo-bg: #ffffff;
     --surface-2: #222b34;
     --line: #313c47;
     --line-strong: #6f7c89;
@@ -80,6 +82,7 @@
   color-scheme: dark;
   --bg: #10151a;
   --surface: #181f26;
+  --logo-bg: #ffffff;
   --surface-2: #222b34;
   --line: #313c47;
   --line-strong: #6f7c89;
@@ -119,6 +122,7 @@
   --font-sans: var(--font-atkinson), ui-sans-serif, system-ui, sans-serif;
   --color-bg: var(--bg);
   --color-surface: var(--surface);
+  --color-logo: var(--logo-bg);
   --color-surface-2: var(--surface-2);
   --color-line: var(--line);
   --color-line-strong: var(--line-strong);

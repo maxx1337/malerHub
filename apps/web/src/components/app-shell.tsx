@@ -14,7 +14,6 @@ import {
   type LucideIcon,
   Megaphone,
   MessageSquare,
-  PaintRoller,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
@@ -26,7 +25,9 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useState } from "react";
+import type { Brand } from "@/lib/brand";
 import { cn } from "@/lib/utils";
+import { SidebarBrand } from "./brand-mark";
 
 export interface ShellItem {
   href: string;
@@ -92,12 +93,14 @@ function sections(items: ShellItem[]) {
  */
 export function AppShell({
   items,
+  brand,
   displayName,
   collapsed: initialCollapsed,
   footer,
   children,
 }: {
   items: ShellItem[];
+  brand: Brand;
   displayName: string;
   collapsed: boolean;
   /** Im Benutzerprofil und unten in „Mehr“ (Abmelden). */
@@ -134,10 +137,7 @@ export function AppShell({
             collapsed ? "flex-col" : "justify-between pl-2",
           )}
         >
-          <p className="flex items-center gap-2 text-xl font-bold tracking-tight">
-            <PaintRoller aria-hidden="true" className="size-7 shrink-0 text-accent" />
-            <span className={cn(collapsed && "sr-only")}>MalerHub</span>
-          </p>
+          <SidebarBrand brand={brand} collapsed={collapsed} />
           <button
             type="button"
             onClick={toggle}

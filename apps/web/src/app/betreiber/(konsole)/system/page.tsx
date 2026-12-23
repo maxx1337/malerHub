@@ -5,7 +5,7 @@ import { SystemList } from "../../operator-sections";
 import { formatStand, OperatorPage, Panel } from "../../operator-ui";
 import { OperatorRefresh } from "../../refresh";
 
-export const metadata: Metadata = { title: "System – MalerHub Betreiber" };
+export const metadata: Metadata = { title: "System" };
 
 function uptime(seconds: number): string {
   const days = Math.floor(seconds / 86_400);

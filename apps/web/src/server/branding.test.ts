@@ -5,8 +5,10 @@ import { eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { toBrand } from "@/lib/brand";
-import { brandingInput, brandingKey, loadBranding, saveBranding } from "./branding";
+import { withBrandIcon } from "@/modules/job-push";
+import { brandingInput, brandingKey, loadBranding, loadLetterhead, saveBranding } from "./branding";
 import { BrandingImageError, iconSource, renderIcons } from "./branding-images";
+import type { PushSender } from "./push-delivery";
 import { createMemoryStorage } from "./storage/types";
 
 let t: TestDatabase;
@@ -103,5 +105,33 @@ describe("Erscheinungsbild", () => {
       tx.select().from(auditLog).where(eq(auditLog.entityType, "tenant_branding")),
     );
     expect(rows).toHaveLength(3);
+  });
+});
+
+describe("Erscheinungsbild in PDF und Benachrichtigungen", () => {
+  const sent: (string | undefined)[] = [];
+  const push: PushSender = async (subs, message) => {
+    sent.push(message.icon);
+    return { sent: subs.length, expired: [] };
+  };
+  const send = async (tenantId: string) =>
+    (await withBrandIcon(push, t.jobs, tenantId))([], { title: "T", body: "B", url: "/" });
+
+  it("Briefkopf und Push-Symbol nur beim eigenen Betrieb", async () => {
+    await saveBranding(t.app, storage, admin, input, {
+      icon: { data: await image(512, 512), crop },
+      logo: await image(1600, 400),
+    });
+    expect(await loadLetterhead(t.app, storage, admin)).toMatchObject({
+      name: "Farbkiebitz Malerbetrieb",
+      lines: ["030 23125 418"],
+      logo: { width: 800, height: 200 },
+    });
+    expect(await loadLetterhead(t.app, storage, seedContext("bAdmin"))).toBeUndefined();
+
+    await send(admin.tenantId);
+    await send(seedContext("bAdmin").tenantId);
+    const row = (await loadBranding(t.app, admin)).branding;
+    expect(sent).toEqual([`/api/branding/${row?.publicId}/${row?.iconVersion}/icon-192.png`, undefined]);
   });
 });

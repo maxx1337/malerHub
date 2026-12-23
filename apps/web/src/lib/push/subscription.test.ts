@@ -47,6 +47,11 @@ it("base64UrlToBytes dekodiert Base64url ohne Padding", () => {
 });
 
 describe("toPushPayload", () => {
+  it("schickt das Symbol des Betriebs mit, wenn es eines gibt", () => {
+    const icon = "/api/branding/p/v/icon-192.png";
+    expect(JSON.parse(toPushPayload({ title: "T", body: "B", url: "/", icon })).notification.icon).toBe(icon);
+  });
+
   it("erzeugt Declarative Web Push mit Pfad und Badge als Zeichenkette", () => {
     expect(
       JSON.parse(toPushPayload({ title: "Neue Meldung", body: "Text", url: "/meldungen/alle", badge: 3 })),

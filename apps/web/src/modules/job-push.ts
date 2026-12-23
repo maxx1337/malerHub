@@ -1,5 +1,14 @@
-import { pushSubscriptions, ROLE_KEYS, type RoleKey, type TenantTx, users } from "@malerhub/db";
+import {
+  pushSubscriptions,
+  ROLE_KEYS,
+  type RoleKey,
+  type TenantTx,
+  tenantBranding,
+  users,
+} from "@malerhub/db";
 import { and, eq, inArray } from "drizzle-orm";
+import { brandingUrl } from "@/lib/brand";
+import { errorName } from "@/lib/error-name";
 import type { PushMessage } from "@/lib/push/subscription";
 import type { JobsDatabase } from "@/server/db";
 import type { PushSender, StoredSubscription } from "@/server/push-delivery";
@@ -50,6 +59,27 @@ export async function subscriptionsFor(
     .where(inArray(pushSubscriptions.userId, [...userIds]));
 }
 
+/** Versand, der das Symbol des Betriebs mitschickt. Ohne eigenes Symbol oder bei Fehlern unverändert. */
+export async function withBrandIcon(
+  push: PushSender,
+  jobs: JobsDatabase,
+  tenantId: string,
+): Promise<PushSender> {
+  try {
+    const [row] = await jobs.withTenant(tenantId, (tx) =>
+      tx
+        .select({ publicId: tenantBranding.publicId, iconVersion: tenantBranding.iconVersion })
+        .from(tenantBranding),
+    );
+    if (!row?.iconVersion) return push;
+    const icon = brandingUrl(row.publicId, row.iconVersion, "icon-192.png");
+    return (subs, message) => push(subs, { ...message, icon });
+  } catch (error) {
+    console.warn(`Push: Symbol für Betrieb ${tenantId} nicht lesbar (${errorName(error)})`);
+    return push;
+  }
+}
+
 /** Vom Push-Dienst als ungültig gemeldete Abos löschen. */
 export async function removeExpired(
   jobs: JobsDatabase,
@@ -83,8 +113,9 @@ export async function pushToSubscriptions(
   }
   let sent = 0;
   const expired: string[] = [];
+  const send = batches.size > 0 ? await withBrandIcon(push, jobs, tenantId) : push;
   for (const batch of batches.values()) {
-    const result = await push(batch.subs, batch.message);
+    const result = await send(batch.subs, batch.message);
     sent += result.sent;
     expired.push(...result.expired);
   }

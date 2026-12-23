@@ -43,7 +43,9 @@ export const logger = {
 
 export interface InviteStore {
   /** Offene Einladung zum Token (Person/Betreiber aktiv), sonst `null`. */
-  find(token: string | null): Promise<{ userId: string; displayName: string } | null>;
+  find(token: string | null): Promise<{ userId: string; displayName: string; tenantId?: string } | null>;
+  /** Öffentliches Erscheinungsbild des Betriebs der Einladung (Logo und Name auf der Einladungsseite). */
+  branding?(tenantId: string): Promise<Record<string, unknown> | null>;
   /** Löst genau einmal ein; `false`, wenn ungültig oder für jemand anderen. */
   consume(token: string, userId: string): Promise<boolean>;
 }
@@ -88,7 +90,9 @@ export function passkeyWithInvite(opts: {
             sameSite: "strict",
             maxAge: INVITE_COOKIE_MAX_AGE,
           });
-          return ctx.json({ displayName: invite.displayName });
+          // Nur, was ohnehin öffentlich ist (Name, Bildadressen), und nur mit gültigem Token.
+          const brand = invite.tenantId ? await invites.branding?.(invite.tenantId) : null;
+          return ctx.json({ displayName: invite.displayName, ...(brand && { brand }) });
         },
       ),
     },

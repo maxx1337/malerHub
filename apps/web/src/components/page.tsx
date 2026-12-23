@@ -4,6 +4,7 @@ import { BackLink } from "@/components/back-link";
 import { RememberedBackLink } from "@/components/list-memory";
 import { LinkButton, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
+import { currentBrand } from "@/server/brand";
 import { navItems } from "@/server/nav";
 import { getCurrentUser } from "@/server/session";
 import { AppShell } from "./app-shell";
@@ -22,7 +23,13 @@ async function Shell({ children }: { children: React.ReactNode }) {
   const items = await navItems(user.ctx);
   const collapsed = cookieStore.get("sidebar")?.value === "collapsed";
   return (
-    <AppShell items={items} displayName={user.displayName} collapsed={collapsed} footer={<SignOutButton />}>
+    <AppShell
+      items={items}
+      brand={await currentBrand()}
+      displayName={user.displayName}
+      collapsed={collapsed}
+      footer={<SignOutButton />}
+    >
       {children}
     </AppShell>
   );
@@ -42,6 +49,7 @@ export function Page({
   wide = false,
   action,
   back,
+  header,
 }: {
   title: string;
   /** Kurze Zeile unter der Überschrift, z. B. das Datum auf „Heute“. */
@@ -60,6 +68,8 @@ export function Page({
   /** Weg eine Ebene höher, mit Ziel im Text („Start“, „Führerscheine“). */
   /** `remember`: Zurück führt zur Liste, wie sie verlassen wurde (`RememberList`). */
   back?: { href: string; label: string; remember?: boolean };
+  /** Über der Überschrift, z. B. der Betrieb auf Anmeldung und Einladung. */
+  header?: React.ReactNode;
 }) {
   const full = wide === "full";
   // Mit Rahmen führt die Navigation auf jeder Breite zum Start, „Start“ wäre doppelt.
@@ -80,6 +90,7 @@ export function Page({
           "max-w-none gap-4 px-4 md:px-6 md:pt-[max(1.5rem,env(safe-area-inset-top))] xl:gap-6 xl:px-[clamp(1.5rem,20vw-14.5rem,3.5rem)] xl:pt-8",
       )}
     >
+      {header}
       {up && (
         <div>
           {up.remember ? (
