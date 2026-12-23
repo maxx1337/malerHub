@@ -1,9 +1,10 @@
-import { pushSubscriptions, ROLE_KEYS, type RoleKey, reminders, reports, sites, users } from "@malerhub/db";
+import { type RoleKey, reminders, reports, sites } from "@malerhub/db";
 import { and, eq, inArray, isNotNull, lte } from "drizzle-orm";
 import { errorName } from "@/lib/error-name";
 import type { PushMessage } from "@/lib/push/subscription";
 import type { JobsDatabase } from "@/server/db";
 import type { PushSender } from "@/server/push-delivery";
+import { activePeople, removeExpired, subscriptionsFor } from "../job-push";
 import { quietNow } from "../quiet-hours";
 import { MODULE_ID } from "./domain";
 
@@ -40,7 +41,6 @@ export const REMINDER_MESSAGE = (siteNumber: string | null, url: string): PushMe
   url,
 });
 
-const isRoleKey = (value: string): value is RoleKey => (ROLE_KEYS as readonly string[]).includes(value);
 /** Büro-Rollen öffnen die Liste mit der Meldung, die Baustelle die eigene Liste. */
 const OFFICE_ROLES: readonly RoleKey[] = ["admin", "office", "management"];
 
@@ -90,11 +90,8 @@ async function remindTenant(
             .leftJoin(sites, eq(sites.id, reports.siteId))
             .where(inArray(reports.id, reportIds));
     const byReport = new Map(reportRows.map((r) => [r.id, r]));
-    const people = await tx
-      .select({ id: users.id, role: users.roleKey })
-      .from(users)
-      .where(and(inArray(users.id, [...new Set(deleted.map((d) => d.userId))]), eq(users.status, "active")));
-    const roleOf = new Map(people.flatMap((p) => (isRoleKey(p.role) ? [[p.id, p.role] as const] : [])));
+    const people = await activePeople(tx, { ids: [...new Set(deleted.map((d) => d.userId))] });
+    const roleOf = new Map(people.map((p) => [p.id, p.role]));
     const claimed = deleted.flatMap((d) => {
       const report = d.reportId ? byReport.get(d.reportId) : undefined;
       const role = roleOf.get(d.userId);
@@ -105,20 +102,10 @@ async function remindTenant(
       return [{ ...d, siteNumber: report.siteNumber, role }];
     });
     if (claimed.length === 0 || !deps.push) return { claimed, subs: [] };
-    const subs = await tx
-      .select({
-        userId: pushSubscriptions.userId,
-        endpoint: pushSubscriptions.endpoint,
-        p256dh: pushSubscriptions.p256dh,
-        auth: pushSubscriptions.auth,
-      })
-      .from(pushSubscriptions)
-      .where(
-        inArray(
-          pushSubscriptions.userId,
-          claimed.map((c) => c.userId),
-        ),
-      );
+    const subs = await subscriptionsFor(
+      tx,
+      claimed.map((c) => c.userId),
+    );
     return { claimed, subs };
   });
   summary.due += claimed.length;
@@ -138,9 +125,5 @@ async function remindTenant(
       console.warn(`Erinnerungen: Push für Betrieb ${tenantId} fehlgeschlagen (${errorName(error)})`);
     }
   }
-  if (expired.length > 0) {
-    await deps.jobs.withTenant(tenantId, (tx) =>
-      tx.delete(pushSubscriptions).where(inArray(pushSubscriptions.endpoint, expired)),
-    );
-  }
+  await removeExpired(deps.jobs, tenantId, expired);
 }

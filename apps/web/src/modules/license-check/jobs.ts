@@ -2,7 +2,6 @@ import {
   licenseCheckPhotos,
   licenseChecks,
   licenseDrivers,
-  pushSubscriptions,
   type TenantTx,
   tenantAppUrl,
   users,
@@ -14,6 +13,7 @@ import type { JobsDatabase } from "@/server/db";
 import type { Mailer } from "@/server/mail";
 import type { PushSender } from "@/server/push-delivery";
 import type { FileStorage } from "@/server/storage/types";
+import { pushToSubscriptions, subscriptionsFor } from "../job-push";
 import { holdQuiet } from "../quiet-hours";
 import {
   daysSince,
@@ -139,33 +139,12 @@ async function tickTenant(deps: LicenseJobDeps, tenantId: string, summary: TickS
         ),
       )
     ).map((p) => p.id);
-    const subs =
-      userIds.length === 0
-        ? []
-        : await deps.jobs.withTenant(tenantId, (tx) =>
-            tx
-              .select({
-                userId: pushSubscriptions.userId,
-                endpoint: pushSubscriptions.endpoint,
-                p256dh: pushSubscriptions.p256dh,
-                auth: pushSubscriptions.auth,
-              })
-              .from(pushSubscriptions)
-              .where(inArray(pushSubscriptions.userId, userIds)),
-          );
-    const expired: string[] = [];
-    for (const kind of PRIORITY) {
-      const targets = subs.filter((s) => claims.messages.get(s.userId) === kind);
-      if (targets.length === 0) continue;
-      const result = await deps.push(targets, MESSAGES[kind]);
-      summary.pushed += result.sent;
-      expired.push(...result.expired);
-    }
-    if (expired.length > 0) {
-      await deps.jobs.withTenant(tenantId, (tx) =>
-        tx.delete(pushSubscriptions).where(inArray(pushSubscriptions.endpoint, expired)),
-      );
-    }
+    const subs = await deps.jobs.withTenant(tenantId, (tx) => subscriptionsFor(tx, userIds));
+    // Abos gibt es nur zu Personen aus `claims.messages`.
+    summary.pushed += await pushToSubscriptions(deps.push, deps.jobs, tenantId, subs, (userId) => {
+      const kind = claims.messages.get(userId) as MessageKind;
+      return MESSAGES[kind];
+    });
   }
 
   if ((claims.escalated > 0 || claims.expiring > 0) && claims.responsibleEmail) {
