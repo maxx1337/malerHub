@@ -1,5 +1,6 @@
 "use client";
 import { useActionState, useState } from "react";
+import { keepInput } from "@/components/keep-input";
 import { Button, Notice } from "@/components/ui";
 import { type QuietHoursState, saveQuietHoursAction } from "./actions";
 
@@ -15,7 +16,7 @@ export function QuietHoursForm({
   const [state, action, pending] = useActionState<QuietHoursState, FormData>(saveQuietHoursAction, null);
   const [enabled, setEnabled] = useState(initial.enabled);
   return (
-    <form action={action} className="flex flex-col gap-3">
+    <form action={action} onSubmit={keepInput(action, pending)} className="flex flex-col gap-3">
       <label className="flex min-h-14 items-center gap-3 text-lg font-semibold">
         <input
           type="checkbox"

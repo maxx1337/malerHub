@@ -2,6 +2,7 @@
 import { useActionState, useId, useState } from "react";
 import { type ActionState, approveAction, rejectAction } from "@/app/fuehrerschein/actions";
 import { DialogSheet } from "@/components/dialog-sheet";
+import { keepInput } from "@/components/keep-input";
 import { Button, Notice } from "@/components/ui";
 
 const field = "min-h-14 w-full rounded-xl border border-line-strong bg-surface px-4 text-lg";
@@ -41,6 +42,7 @@ export function ApproveForm({
   return (
     <form
       action={action}
+      onSubmit={keepInput(action, pending)}
       className="flex flex-col gap-4 rounded-xl border border-success/60 bg-surface p-4 md:p-6"
     >
       <h2 className="text-2xl font-bold">Prüfung bestätigen</h2>
@@ -128,7 +130,7 @@ export function RequestPhotos({ checkId, personName }: { checkId: string; person
         title="Neue Fotos anfordern"
         description={`${personName} bekommt die Nachricht und fotografiert die gewählten Seiten neu.`}
       >
-        <form action={action} className="flex flex-col gap-4">
+        <form action={action} onSubmit={keepInput(action, pending)} className="flex flex-col gap-4">
           <input type="hidden" name="checkId" value={checkId} />
           <fieldset className="flex flex-col gap-2">
             <legend className="mb-1 font-semibold">Welche Seite neu fotografieren?</legend>

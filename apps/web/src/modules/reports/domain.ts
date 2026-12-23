@@ -52,6 +52,13 @@ export const STATUS_LABEL: Record<ReportStatus, string> = {
   done: "Erledigt",
 };
 
+/** Status mitten im Text (Suche, Datenexport). */
+export const STATUS_WORD: Record<ReportStatus, string> = {
+  open: "offen",
+  in_progress: "in Arbeit",
+  done: "erledigt",
+};
+
 /** Erlaubte Übergänge (Ziel je Ausgangsstatus). */
 export const STATUS_TRANSITIONS: Record<ReportStatus, readonly ReportStatus[]> = {
   open: ["in_progress", "done"],

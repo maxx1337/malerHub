@@ -1,6 +1,7 @@
 "use client";
-import { type FormEvent, startTransition, useActionState } from "react";
+import { useActionState } from "react";
 import { FormattedTextarea } from "@/components/formatted-textarea";
+import { keepInput } from "@/components/keep-input";
 import { Button, Notice } from "@/components/ui";
 import { card } from "@/lib/card";
 import { cn } from "@/lib/utils";
@@ -22,15 +23,12 @@ export function AnnouncementForm({
   today: string;
 }) {
   const [state, formAction, pending] = useActionState<FormState, FormData>(action, null);
-  /** Selbst absenden statt `action`: React leert das Formular sonst auch nach einem Fehler. */
-  function submit(e: FormEvent<HTMLFormElement>) {
-    e.preventDefault();
-    if (pending) return;
-    const form = new FormData(e.currentTarget);
-    startTransition(() => formAction(form));
-  }
   return (
-    <form action={formAction} onSubmit={submit} className={cn(card, "flex flex-col gap-4 p-4 md:p-6")}>
+    <form
+      action={formAction}
+      onSubmit={keepInput(formAction, pending)}
+      className={cn(card, "flex flex-col gap-4 p-4 md:p-6")}
+    >
       <label className="flex flex-col gap-1">
         <span className="font-semibold">Überschrift</span>
         <input
