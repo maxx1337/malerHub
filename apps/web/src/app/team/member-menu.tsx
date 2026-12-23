@@ -2,11 +2,10 @@
 import { useState } from "react";
 import { ActionMenu, type ActionMenuItem } from "@/components/action-menu";
 import { ConfirmDialog, DialogSheet } from "@/components/dialog-sheet";
+import { inputClass } from "@/components/form";
 import { Button } from "@/components/ui";
 import { changeRoleAction, deleteUserAction, resetLoginAction, setStatusAction } from "./actions";
 import type { RunAction } from "./member-row";
-
-const field = "min-h-14 w-full rounded-xl border-2 border-line-strong px-4 text-lg";
 
 type Confirm = { title: string; text: string; label: string; run: () => void };
 
@@ -134,7 +133,7 @@ export function MemberMenu({
         <DialogSheet open={roleOpen} onOpenChange={setRoleOpen} title={`Rolle von ${displayName}`}>
           <label className="flex flex-col gap-1">
             <span className="font-semibold">Rolle</span>
-            <select value={role} onChange={(e) => setRole(e.target.value)} className={field}>
+            <select value={role} onChange={(e) => setRole(e.target.value)} className={inputClass}>
               {manage.roles.map((r) => (
                 <option key={r.key} value={r.key}>
                   {r.label}
@@ -143,7 +142,8 @@ export function MemberMenu({
             </select>
           </label>
           <Button
-            disabled={busy || role === roleKey}
+            busy={busy}
+            disabled={role === roleKey}
             onClick={() => {
               setRoleOpen(false);
               run(() => changeRoleAction(userId, role), "Rolle gespeichert.");

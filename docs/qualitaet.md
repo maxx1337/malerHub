@@ -38,6 +38,7 @@ Je Muster ein Baustein, der den Standard schon enthält. Seiten nutzen ihn und b
 | Laden | `components/skeleton.tsx` (`PageSkeleton`, `Skeleton`) in `loading.tsx` je Route | gleicher Rahmen, Titel und Zurück-Weg wie die fertige Seite; Form `list`, `table`, `form`, `detail`; ohne Pulsieren bei „weniger Bewegung“ | `app/loading.test.ts`: jede Seite mit App-Rahmen hat `loading.tsx`; Seiten ohne Rahmen unter einem Skelett haben ein eigenes ohne Rahmen |
 | Bericht/PDF | `server/report-pdf.ts` (`buildTableReport`, `loadReportFonts`, `reportFileName`) | A4 quer, Titel und Stand, Tabellenkopf auf jeder Seite, Zeilenstreifen, Fuß mit Hinweis links und „Seite X von Y“ rechts, eingebettete Schrift, Metadaten, Dateiname mit Datum | `server/report-pdf.test.ts`: Aufbau je Seite; PDFs nur über diesen Baustein |
 | Formatierter Text | `components/formatted-textarea.tsx` (`FormattedTextarea`) zum Schreiben, `components/formatted-text.tsx` (`FormattedText`) zum Anzeigen, `markdownToText` für Auszüge | Knöpfe mit Text (Base UI Toolbar), Strg+B/Strg+I, Liste geht mit Enter weiter, Vorschau, Rückgängig; gespeichert als Markdown, kein HTML, keine fremden Bilder, Internetadressen werden Links | `components/formatted-text.test.ts`, `lib/markdown-edit.test.ts` |
+| Formularfeld | `components/form.tsx` (`Field`, `inputClass`, `compactInputClass`, `checkboxClass`), `components/keep-input.ts`, `Button` mit `busy` | einheitliche Höhe, Rahmen und Fokus, Eingaben bleiben nach Fehlern, Fokus bleibt beim Senden auf dem Knopf | `components/form.test.ts`, `components/keep-input.test.ts` |
 | Leer | `EmptyState` (`components/ui.tsx`) | warum leer, wie es sich füllt, höchstens eine Aktion | Zählskript `ui-feinschliff` |
 | Hinweis, Fehler, Erfolg | `Notice` (`components/ui.tsx`) | Icon und Text, nie nur Farbe | Zählskript `ui-feinschliff` |
 | Seitenrahmen | `Page` (`components/page.tsx`), `NoAccess` | Navigation je Gerät, Zurück-Weg mit Ziel im Text | `app/navigation.test.ts` |
@@ -45,7 +46,7 @@ Je Muster ein Baustein, der den Standard schon enthält. Seiten nutzen ihn und b
 | Rückfrage, Auswahl, Aktionen | `ConfirmDialog`, `DialogSheet` (`components/dialog-sheet.tsx`), `ActionMenu` | Bottom-Sheet am Handy, Dialog bzw. Menü ab Tablet | `ui-libraries.test.ts` (nur Base UI) |
 | Filter, Status, Zeilen-Icon | `FilterTabs`, `StatusChip`, `IconTile` | siehe [design.md](design.md#gemeinsame-bausteine) | |
 
-Noch ohne Baustein (beim nächsten Vorkommen anlegen): Formularfeld mit Fehler am Feld und Fokus auf den ersten Fehler, CSV-Export.
+Noch ohne Baustein (beim nächsten Vorkommen anlegen): Fehler am Feld mit Fokus auf den ersten Fehler als gemeinsamer Baustein, CSV-Export.
 
 ## 4. Schwaches Netz und offline
 

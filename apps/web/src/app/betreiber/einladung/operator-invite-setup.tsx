@@ -63,7 +63,7 @@ export function OperatorInviteSetup() {
       <p className="text-xl">
         Hallo <strong>{state.displayName}</strong>!
       </p>
-      <Button onClick={setup} disabled={busy}>
+      <Button onClick={setup} busy={busy}>
         {busy ? "Bitte bestätigen …" : "Passkey einrichten"}
       </Button>
       {error && <Notice tone="error">{error}</Notice>}

@@ -1,11 +1,10 @@
 "use client";
 import { useState, useTransition } from "react";
 import { DialogSheet } from "@/components/dialog-sheet";
+import { inputClass } from "@/components/form";
 import { Button, Notice } from "@/components/ui";
 import { setEmployeeLinkAction } from "./actions";
 import { safeAction } from "./safe-action";
-
-const field = "min-h-14 w-full rounded-xl border-2 border-line-strong px-4 text-lg";
 
 export interface EmployeeChoice {
   externalId: string;
@@ -87,7 +86,7 @@ export function MemberEmployee({
         </p>
         <label className="flex flex-col gap-1">
           <span className="font-semibold">Mitarbeiter</span>
-          <select value={selected} onChange={(e) => setSelected(e.target.value)} className={field}>
+          <select value={selected} onChange={(e) => setSelected(e.target.value)} className={inputClass}>
             <option value="">Bitte wählen</option>
             {choices.map((c) => (
               <option

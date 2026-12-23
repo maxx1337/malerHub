@@ -76,7 +76,7 @@ export function GrantsForm({
           );
         })}
       </fieldset>
-      <Button type="submit" variant="secondary" disabled={pending} className="sm:self-start">
+      <Button type="submit" variant="secondary" busy={pending} className="sm:self-start">
         {pending ? "Wird gespeichert …" : "Speichern"}
       </Button>
       {state?.ok === true && <Notice tone="success">Gespeichert. Gilt ab dem nächsten Seitenaufruf.</Notice>}

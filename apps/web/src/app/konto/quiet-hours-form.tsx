@@ -1,11 +1,9 @@
 "use client";
 import { useActionState, useState } from "react";
+import { checkboxClass, inputClass } from "@/components/form";
 import { keepInput } from "@/components/keep-input";
 import { Button, Notice } from "@/components/ui";
 import { type QuietHoursState, saveQuietHoursAction } from "./actions";
-
-const field =
-  "min-h-14 w-full rounded-xl border border-line-strong bg-surface px-4 text-lg disabled:opacity-60";
 
 /** Ruhezeit: keine Benachrichtigungen in dieser Zeit, danach ein Sammel-Hinweis. */
 export function QuietHoursForm({
@@ -23,7 +21,7 @@ export function QuietHoursForm({
           name="enabled"
           defaultChecked={initial.enabled}
           onChange={(e) => setEnabled(e.currentTarget.checked)}
-          className="size-6 accent-accent"
+          className={checkboxClass}
         />
         Ruhezeit einhalten
       </label>
@@ -36,7 +34,7 @@ export function QuietHoursForm({
             required
             defaultValue={initial.start}
             disabled={!enabled}
-            className={field}
+            className={inputClass}
           />
         </label>
         <label className="flex flex-col gap-1">
@@ -47,7 +45,7 @@ export function QuietHoursForm({
             required
             defaultValue={initial.end}
             disabled={!enabled}
-            className={field}
+            className={inputClass}
           />
         </label>
       </div>
@@ -57,7 +55,7 @@ export function QuietHoursForm({
           name="weekends"
           defaultChecked={initial.weekends}
           disabled={!enabled}
-          className="size-6 accent-accent"
+          className={checkboxClass}
         />
         Auch am Wochenende ganztags
       </label>
@@ -69,7 +67,7 @@ export function QuietHoursForm({
           {initial.weekends && <input type="hidden" name="weekends" value="on" />}
         </>
       )}
-      <Button type="submit" variant="secondary" disabled={pending} className="sm:self-start">
+      <Button type="submit" variant="secondary" busy={pending} className="sm:self-start">
         {pending ? "Wird gespeichert …" : "Ruhezeit speichern"}
       </Button>
       {state?.ok === true && <Notice tone="success">Gespeichert.</Notice>}
