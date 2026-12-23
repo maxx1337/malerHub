@@ -1,10 +1,11 @@
-import { announcements, pushSubscriptions, ROLE_KEYS, type RoleKey, users } from "@malerhub/db";
-import { eq, inArray, isNull, sql } from "drizzle-orm";
+import { announcements } from "@malerhub/db";
+import { isNull, sql } from "drizzle-orm";
 import { errorName } from "@/lib/error-name";
 import type { PushMessage } from "@/lib/push/subscription";
 import type { JobsDatabase } from "@/server/db";
 import type { PushSender } from "@/server/push-delivery";
 import { badgeCounts } from "../badge-counts";
+import { activePeople, pushToSubscriptions, subscriptionsFor } from "../job-push";
 import { withoutMuted } from "../push-mutes";
 import { holdQuiet } from "../quiet-hours";
 import { MODULE_ID as REPORTS_MODULE } from "../reports/domain";
@@ -37,8 +38,6 @@ export const NEW_ANNOUNCEMENT_MESSAGE = (badge?: number): PushMessage => ({
   url: "/aushaenge",
   ...(badge === undefined ? {} : { badge }),
 });
-
-const isRoleKey = (value: string): value is RoleKey => (ROLE_KEYS as readonly string[]).includes(value);
 
 export async function runAnnouncementsTick(deps: AnnouncementsJobDeps): Promise<AnnouncementsTickSummary> {
   const summary: AnnouncementsTickSummary = { tenants: 0, notified: 0, pushed: 0, deleted: 0 };
@@ -81,9 +80,7 @@ async function notifyTenant(
       .where(isNull(announcements.notifiedAt))
       .returning({ id: announcements.id });
     if (claimed.length === 0 || !deps.push) return { claimed, subs: [], badges: new Map<string, number>() };
-    const people = (
-      await tx.select({ id: users.id, role: users.roleKey }).from(users).where(eq(users.status, "active"))
-    ).flatMap((p) => (isRoleKey(p.role) ? [{ id: p.id, role: p.role }] : []));
+    const people = await activePeople(tx);
     const unseen = await unseenAnnouncementCounts(
       tx,
       people.map((p) => p.id),
@@ -99,42 +96,18 @@ async function notifyTenant(
       deps.now?.() ?? new Date(),
     );
     if (targets.length === 0) return { claimed, subs: [], badges: new Map<string, number>() };
-    const subs = await tx
-      .select({
-        userId: pushSubscriptions.userId,
-        endpoint: pushSubscriptions.endpoint,
-        p256dh: pushSubscriptions.p256dh,
-        auth: pushSubscriptions.auth,
-      })
-      .from(pushSubscriptions)
-      .where(
-        inArray(
-          pushSubscriptions.userId,
-          targets.map((p) => p.id),
-        ),
-      );
+    const subs = await subscriptionsFor(
+      tx,
+      targets.map((p) => p.id),
+    );
     return { claimed, subs, badges: await badgeCounts(tx, targets, modules) };
   });
   summary.notified += claimed.length;
   if (!deps.push || subs.length === 0) return;
   try {
-    // Je Zählerstand eine Nachricht.
-    const groups = new Map<number, typeof subs>();
-    for (const sub of subs) {
-      const badge = badges.get(sub.userId) ?? 0;
-      groups.set(badge, [...(groups.get(badge) ?? []), sub]);
-    }
-    const expired: string[] = [];
-    for (const [badge, group] of groups) {
-      const result = await deps.push(group, NEW_ANNOUNCEMENT_MESSAGE(badge));
-      summary.pushed += result.sent;
-      expired.push(...result.expired);
-    }
-    if (expired.length > 0) {
-      await deps.jobs.withTenant(tenantId, (tx) =>
-        tx.delete(pushSubscriptions).where(inArray(pushSubscriptions.endpoint, expired)),
-      );
-    }
+    summary.pushed += await pushToSubscriptions(deps.push, deps.jobs, tenantId, subs, (userId) =>
+      NEW_ANNOUNCEMENT_MESSAGE(badges.get(userId) ?? 0),
+    );
   } catch (error) {
     // Vermerkt ist schon: nicht erneut senden.
     console.warn(`Aushänge: Push für Betrieb ${tenantId} fehlgeschlagen (${errorName(error)})`);
