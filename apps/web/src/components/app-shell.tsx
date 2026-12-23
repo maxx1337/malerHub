@@ -19,6 +19,7 @@ import {
   PanelLeftOpen,
   Search,
   Smartphone,
+  Store,
   UserRound,
   Users,
 } from "lucide-react";
@@ -49,6 +50,7 @@ const META: { prefix: string; icon: LucideIcon; tab: string }[] = [
   { prefix: "/verwaltung/importe", icon: FileDown, tab: "Importe" },
   { prefix: "/verwaltung/protokoll", icon: History, tab: "Protokoll" },
   { prefix: "/verwaltung/rechte", icon: KeyRound, tab: "Rechte" },
+  { prefix: "/verwaltung/betrieb", icon: Store, tab: "Betrieb" },
   { prefix: "/suche", icon: Search, tab: "Suchen" },
   { prefix: "/hilfe", icon: CircleHelp, tab: "Hilfe" },
   { prefix: "/konto", icon: UserRound, tab: "Konto" },
