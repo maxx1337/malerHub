@@ -188,6 +188,8 @@ test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, 
   const bea = office.getByRole("listitem").filter({ hasText: "Bea Büro" });
   await bea.getByRole("button", { name: "Darf nicht mehr fahren" }).click();
   await bea.getByRole("button", { name: "Ja, austragen" }).click();
+  // Erst weiter, wenn das Austragen durch ist: ein Seitenwechsel davor kann die Aktion abbrechen.
+  await expect(bea).toHaveCount(0);
   await office.goto("/fuehrerschein");
   await expect(office.getByRole("heading", { name: "Fahrer", exact: true })).toBeVisible();
   await expect(office.getByRole("region", { name: "Mein Führerschein", exact: true })).toHaveCount(0);
