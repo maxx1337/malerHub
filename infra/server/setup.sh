@@ -1,5 +1,7 @@
 #!/usr/bin/env bash
-# Grundeinrichtung und Härtung eines frischen Servers (Ubuntu LTS oder Debian). Idempotent, als root:
+# Grundeinrichtung und Härtung eines frischen Servers (Ubuntu LTS oder Debian), unabhängig von MalerHub.
+# Jede Einstellung liegt am Standardort des jeweiligen Dienstes (Übersicht: docs/operations.md, „Was liegt
+# wo?“). Was MalerHub selbst braucht, legt danach setup-malerhub.sh an. Idempotent, als root:
 #   sudo ADMIN_USER=ubuntu infra/server/setup.sh
 #   sudo ADMIN_USER=ubuntu SSH_ALLOW_FROM="203.0.113.7 2001:db8::/64" infra/server/setup.sh
 #
@@ -15,7 +17,8 @@ umask 022
 
 SSH_ALLOW_FROM="${SSH_ALLOW_FROM:-}"
 SWAP_GB="${SWAP_GB:-4}"
-DEPLOY_USER=malerhub
+here="$(cd "$(dirname "$0")" && pwd)"
+note="# Angelegt von infra/server/setup.sh. Ein erneuter Lauf überschreibt Änderungen an dieser Datei."
 
 step() { printf '\n==> %s\n' "$*"; }
 die() { echo "ABBRUCH: $*" >&2; exit 1; }
@@ -26,8 +29,7 @@ die() { echo "ABBRUCH: $*" >&2; exit 1; }
 . /etc/os-release
 case "$ID" in ubuntu | debian) ;; *) die "nur Ubuntu oder Debian, gefunden: $ID" ;; esac
 [ -n "${ADMIN_USER:-}" ] || die "ADMIN_USER fehlt, z. B. sudo ADMIN_USER=ubuntu $0"
-[ "$ADMIN_USER" != "root" ] && [ "$ADMIN_USER" != "$DEPLOY_USER" ] ||
-  die "ADMIN_USER muss ein eigener Benutzer sein, nicht $ADMIN_USER."
+[ "$ADMIN_USER" != "root" ] || die "ADMIN_USER muss ein eigener Benutzer sein, nicht root."
 admin_home="$(getent passwd "$ADMIN_USER" | cut -d: -f6)"
 [ -n "$admin_home" ] || die "Benutzer $ADMIN_USER gibt es nicht."
 [[ " $(id -nG "$ADMIN_USER") " =~ \ (sudo|admin)\  ]] || die "$ADMIN_USER ist nicht in der Gruppe sudo."
@@ -72,14 +74,6 @@ apt-get install -y -q docker-ce docker-ce-cli containerd.io docker-buildx-plugin
 systemctl enable -q docker
 systemctl reload-or-restart docker
 
-step "Benutzer $DEPLOY_USER und Ordner"
-# Ohne Passwort und ohne SSH: Wechsel nur mit "sudo -iu malerhub". Achtung: Gruppe docker = root-Rechte.
-id "$DEPLOY_USER" >/dev/null 2>&1 || useradd --create-home --shell /bin/bash "$DEPLOY_USER"
-usermod -aG docker "$DEPLOY_USER"
-install -d -o "$DEPLOY_USER" -g "$DEPLOY_USER" -m 0750 /opt/malerhub /opt/malerhub-staging
-install -d -o "$DEPLOY_USER" -g "$DEPLOY_USER" -m 0755 /var/lib/malerhub
-install -d -m 0755 /etc/malerhub
-
 step "Auslagerungsdatei"
 if [ "$SWAP_GB" != "0" ] && [ -z "$(swapon --show --noheadings)" ]; then
   fallocate -l "${SWAP_GB}G" /swapfile
@@ -90,7 +84,8 @@ if [ "$SWAP_GB" != "0" ] && [ -z "$(swapon --show --noheadings)" ]; then
 fi
 
 step "Kernel-Einstellungen"
-cat >/etc/sysctl.d/90-malerhub.conf <<'CONF'
+cat >/etc/sysctl.d/90-hardening.conf <<CONF
+$note
 vm.swappiness = 10
 kernel.kptr_restrict = 2
 kernel.dmesg_restrict = 1
@@ -112,27 +107,41 @@ APT::Periodic::Unattended-Upgrade "1";
 CONF
 # Neustart nur, wenn ein Update ihn verlangt (meist Kernel). Einspielen ab 21:00, Neustart um 22:00: Geht etwas
 # schief, bleibt die Nacht zum Beheben, und die Backups (01:30 bis 05:00) laufen schon auf dem neuen Stand.
-cat >/etc/apt/apt.conf.d/52malerhub <<'CONF'
+# 50unattended-upgrades gehört dem Paket, eigene Werte stehen in einer später gelesenen Datei daneben.
+cat >/etc/apt/apt.conf.d/52unattended-upgrades-local <<CONF
+$note
 Unattended-Upgrade::Automatic-Reboot "true";
 Unattended-Upgrade::Automatic-Reboot-Time "22:00";
 Unattended-Upgrade::Remove-Unused-Dependencies "true";
 CONF
 # Ubuntu und Debian spielen Updates sonst zwischen 6 und 7 Uhr ein, also kurz vor Arbeitsbeginn.
 install -d /etc/systemd/system/apt-daily-upgrade.timer.d
-printf '[Timer]\nOnCalendar=\nOnCalendar=*-*-* 21:00\nRandomizedDelaySec=15m\n' \
-  >/etc/systemd/system/apt-daily-upgrade.timer.d/malerhub.conf
+cat >/etc/systemd/system/apt-daily-upgrade.timer.d/override.conf <<CONF
+$note
+[Timer]
+OnCalendar=
+OnCalendar=*-*-* 21:00
+RandomizedDelaySec=15m
+CONF
 systemctl daemon-reload
 systemctl restart apt-daily-upgrade.timer
 systemctl enable -q --now unattended-upgrades
 
 step "Systemprotokoll: 14 Tage (enthält IP-Adressen von SSH-Zugriffen)"
 install -d /etc/systemd/journald.conf.d
-printf '[Journal]\nStorage=persistent\nMaxRetentionSec=14day\nSystemMaxUse=1G\n' >/etc/systemd/journald.conf.d/malerhub.conf
+cat >/etc/systemd/journald.conf.d/retention.conf <<CONF
+$note
+[Journal]
+Storage=persistent
+MaxRetentionSec=14day
+SystemMaxUse=1G
+CONF
 systemctl restart systemd-journald
 
 step "SSH: nur Schlüssel, kein root, nur $ADMIN_USER"
 # 00-: Bei sshd gilt der erste Wert, die Datei von cloud-init (50-) erlaubt oft Passwörter.
-cat >/etc/ssh/sshd_config.d/00-malerhub.conf <<CONF
+cat >/etc/ssh/sshd_config.d/00-hardening.conf <<CONF
+$note
 PermitRootLogin no
 PubkeyAuthentication yes
 PasswordAuthentication no
@@ -145,8 +154,9 @@ X11Forwarding no
 AllowAgentForwarding no
 AllowTcpForwarding no
 CONF
+# Arbeitsordner von sshd, fehlt nach einem Start bis zur ersten Verbindung. Ohne ihn scheitert "sshd -t".
 install -d -m 0755 /run/sshd
-sshd -t || { rm -f /etc/ssh/sshd_config.d/00-malerhub.conf; die "sshd lehnt die Konfiguration ab, zurückgenommen."; }
+sshd -t || { rm -f /etc/ssh/sshd_config.d/00-hardening.conf; die "sshd lehnt die Konfiguration ab, zurückgenommen."; }
 effective="$(sshd -T -C "user=$ADMIN_USER,host=localhost,addr=127.0.0.1")"
 [ "$(grep -cxE '(passwordauthentication|permitrootlogin) no' <<<"$effective")" = "2" ] ||
   die "SSH-Einstellungen greifen nicht. Lädt /etc/ssh/sshd_config den Ordner sshd_config.d?"
@@ -155,11 +165,9 @@ mapfile -t ssh_ports < <(awk '$1 == "port" { print $2 }' <<<"$effective" | sort 
 ports="$(IFS=,; echo "${ssh_ports[*]}")"
 
 step "Firewall (nftables, IPv4 und IPv6): nur 80, 443 und SSH ($ports)"
-# Eigene Tabelle statt /etc/nftables.conf ("flush ruleset" dort würde die Regeln von Docker löschen)
-# und statt ufw (Docker veröffentlicht Ports an ufw vorbei). Die forward-Kette läuft vor Docker: Auch ein
-# versehentlich veröffentlichter Port ist von außen zu.
+# Standarddienst nftables mit /etc/nftables.conf statt ufw: Docker veröffentlicht Ports an ufw vorbei. Die
+# forward-Kette läuft vor Docker, auch ein versehentlich veröffentlichter Port ist von außen zu.
 if command -v ufw >/dev/null; then ufw --force disable >/dev/null; fi
-systemctl disable -q --now nftables 2>/dev/null || true
 wan="$( (ip -4 route show default; ip -6 route show default) | grep -o 'dev [^ ]*' | cut -d' ' -f2 | sort -u || true)"
 [ -n "$wan" ] || die "keine Netzwerkkarte mit Standardroute gefunden."
 wan_set="\"${wan//$'\n'/\",\"}\""
@@ -171,11 +179,16 @@ else
   [ "${#allow6[@]}" = "0" ] || ssh_rules="$ssh_rules
     ip6 saddr { $(IFS=,; echo "${allow6[*]}") } tcp dport { $ports } accept"
 fi
-cat >/etc/malerhub/firewall.nft.neu <<NFT
-# Erzeugt von infra/server/setup.sh, nicht von Hand ändern.
-table inet malerhub
-delete table inet malerhub
-table inet malerhub {
+new="$(mktemp)"
+cat >"$new" <<NFT
+#!/usr/sbin/nft -f
+$note
+# Bewusst ohne "flush ruleset" (steht in der Vorlage des Pakets): Das würde auch die Regeln von Docker und
+# fail2ban löschen. Ersetzt wird nur die eigene Tabelle. Übernehmen: systemctl reload nftables
+
+table inet filter
+delete table inet filter
+table inet filter {
   chain input {
     type filter hook input priority filter; policy drop;
     ct state established,related accept
@@ -201,32 +214,24 @@ table inet malerhub {
   }
 }
 NFT
-nft -c -f /etc/malerhub/firewall.nft.neu || die "Firewall-Regeln ungültig, nichts geändert."
-mv /etc/malerhub/firewall.nft.neu /etc/malerhub/firewall.nft
-chmod 600 /etc/malerhub/firewall.nft
-cat >/etc/systemd/system/malerhub-firewall.service <<'UNIT'
-[Unit]
-Description=MalerHub: Firewall (nur 80, 443, SSH)
-DefaultDependencies=no
-Before=network-pre.target docker.service
-Wants=network-pre.target
-After=local-fs.target
-
+nft -c -f "$new" || { rm -f "$new"; die "Firewall-Regeln ungültig, nichts geändert."; }
+install -m 0755 "$new" /etc/nftables.conf
+rm -f "$new"
+# Auch beim Stoppen und Neustarten nur die eigene Tabelle entfernen (Standard wäre "flush ruleset").
+install -d /etc/systemd/system/nftables.service.d
+cat >/etc/systemd/system/nftables.service.d/override.conf <<CONF
+$note
 [Service]
-Type=oneshot
-RemainAfterExit=yes
-ExecStart=/usr/sbin/nft -f /etc/malerhub/firewall.nft
-ExecReload=/usr/sbin/nft -f /etc/malerhub/firewall.nft
-
-[Install]
-WantedBy=sysinit.target
-UNIT
+ExecStop=
+ExecStop=/usr/sbin/nft delete table inet filter
+CONF
 systemctl daemon-reload
-systemctl enable -q malerhub-firewall
-systemctl restart malerhub-firewall
+systemctl enable -q nftables
+if systemctl is-active -q nftables; then systemctl reload nftables; else systemctl start nftables; fi
 
 step "fail2ban für SSH"
-cat >/etc/fail2ban/jail.d/malerhub.local <<CONF
+cat >/etc/fail2ban/jail.local <<CONF
+$note
 [DEFAULT]
 backend = systemd
 banaction = nftables-multiport
@@ -245,11 +250,17 @@ CONF
 systemctl enable -q fail2ban
 systemctl restart fail2ban
 
+step "Warnung bei voller Platte (ab 80 %, alle sechs Stunden)"
+install -m 0755 "$here/disk-check.sh" /usr/local/sbin/disk-check
+install -m 0644 "$here/disk-check.service" "$here/disk-check.timer" /etc/systemd/system/
+systemctl daemon-reload
+systemctl enable -q --now disk-check.timer
+
 step "Fertig"
 cat <<TEXT
 Diese Sitzung offen lassen und in einem zweiten Fenster testen: ssh $ADMIN_USER@<server>
-Klappt das nicht: sudo rm /etc/ssh/sshd_config.d/00-malerhub.conf && sudo systemctl restart ssh
-                  sudo nft delete table inet malerhub
+Klappt das nicht: sudo rm /etc/ssh/sshd_config.d/00-hardening.conf && sudo systemctl restart ssh
+                  sudo systemctl stop nftables
 Danach prüfen: sudo infra/server/check.sh
 TEXT
 [ ! -e /var/run/reboot-required ] || echo "Ein Neustart ist nötig (neuer Kernel): sudo reboot"

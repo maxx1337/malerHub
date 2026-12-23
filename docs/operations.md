@@ -32,7 +32,7 @@ Der Smoke-Test prüft: `app_login` hat ohne `SET ROLE` keine Rechte, als `app_us
 
 ## Server einrichten (einmalig)
 
-Schritte 2 bis 4 erledigt `infra/server/setup.sh` (Ubuntu LTS oder Debian, wiederholbar).
+Zwei wiederholbare Skripte für Ubuntu LTS oder Debian: `infra/server/setup.sh` härtet jeden Server, auch ohne MalerHub. `infra/server/setup-malerhub.sh` legt danach an, was MalerHub braucht.
 
 1. **Server:** Standort Deutschland, AV-Vertrag mit dem Hoster, aktuelles Ubuntu LTS. Mindestens 4 vCPU / 8 GB RAM, weil die Images auf dem Server gebaut werden. Snapshots des Hosters einschalten, falls im Tarif enthalten (Kosten vorher freigeben lassen). Hoster-Konto mit 2FA schützen: Wer das Konto hat, hat den Server.
 2. **SSH-Schlüssel hinterlegen** (vom eigenen Rechner) und Startpasswort ändern:
@@ -43,13 +43,13 @@ Schritte 2 bis 4 erledigt `infra/server/setup.sh` (Ubuntu LTS oder Debian, wiede
    ```
 3. **Härten:** Skripte auf den Server kopieren und ausführen. `SSH_ALLOW_FROM` nur mit festen Adressen setzen, sonst weglassen.
    ```bash
-   scp -r infra/server <benutzer>@<server>:malerhub-server
-   ssh -t <benutzer>@<server> 'sudo ADMIN_USER=$USER SSH_ALLOW_FROM="" malerhub-server/setup.sh'
+   scp -r infra/server <benutzer>@<server>:server-setup
+   ssh -t <benutzer>@<server> 'sudo ADMIN_USER=$USER SSH_ALLOW_FROM="" server-setup/setup.sh && sudo server-setup/setup-malerhub.sh'
    ```
-   Das Skript richtet ein: SSH nur mit Schlüssel und ohne root, Firewall für IPv4 und IPv6 (nur 80, 443, SSH), fail2ban, automatische Sicherheitsupdates (ab 21:00, Neustart um 22:00 nur bei Bedarf), Docker aus dem offiziellen Repo, 4 GB Auslagerungsdatei, Zeitzone, Systemprotokoll 14 Tage, Benutzer `malerhub` ohne SSH und Passwort (Gruppe `docker`, also faktisch root-Rechte). Ohne hinterlegten Schlüssel bricht es ab, bevor es etwas ändert.
+   `setup.sh` richtet ein: SSH nur mit Schlüssel und ohne root, Firewall für IPv4 und IPv6 (nur 80, 443, SSH), fail2ban, automatische Sicherheitsupdates (ab 21:00, Neustart um 22:00 nur bei Bedarf), Docker aus dem offiziellen Repo, 4 GB Auslagerungsdatei, Zeitzone, Systemprotokoll 14 Tage, Warnung ab 80 % Plattenbelegung. `setup-malerhub.sh` legt den Benutzer `malerhub` ohne SSH und Passwort an (Gruppe `docker`, also faktisch root-Rechte) und die Ordner in `/opt`, `/etc` und `/var/lib`. Ohne hinterlegten Schlüssel bricht `setup.sh` ab, bevor es etwas ändert.
    **Danach die Sitzung offen lassen und in einem zweiten Fenster die Anmeldung testen.** Ausgesperrt? Notfall-Konsole des Hosters, dann die beiden Rücknahme-Befehle aus der Ausgabe des Skripts.
    Bietet der Hoster eine eigene Firewall, dort dieselben Ports freigeben (zweite Schicht). `ufw` bleibt aus: Docker veröffentlicht Ports daran vorbei.
-4. **Prüfen:** `sudo malerhub-server/check.sh` meldet jede Einstellung mit `ok` oder `FEHLER` (keine Secrets, keine IP-Adressen; die Ausgabe darf weitergegeben werden). Nach dem Deployment erneut ausführen.
+4. **Prüfen:** `sudo server-setup/check.sh` meldet jede Einstellung mit `ok` oder `FEHLER` (keine Secrets, keine IP-Adressen; die Ausgabe darf weitergegeben werden). Nach dem Deployment erneut ausführen.
 5. **Repo klonen** als `malerhub` (`sudo -iu malerhub`): `ssh-keygen -t ed25519`, öffentlichen Schlüssel als Deploy-Key (nur lesend) im Repo eintragen, dann nach `/opt/malerhub` klonen.
 6. **Object Storage:** zwei Buckets anlegen (privat): `…-pgbackrest` und `…-dumps` an einem **anderen** Standort, beide in Deutschland und möglichst bei einem anderen Anbieter als der Server (bei `…-dumps` beim Anlegen Object Lock aktivieren). Je Bucket eigene Zugangsschlüssel. Details: [backup.md](backup.md).
 7. **Secrets:** `infra/scripts/new-env.sh production` legt `infra/.env` an (Rechte 600) und erzeugt alle Passwörter; Domains und Bucket-Zugangsdaten von Hand eintragen.
@@ -61,10 +61,31 @@ Schritte 2 bis 4 erledigt `infra/server/setup.sh` (Ubuntu LTS oder Debian, wiede
 9. **Erstes Deployment:** `ALLOW_WITHOUT_RESTORE_TEST=1 infra/scripts/deploy.sh`
 10. **Erster Betrieb und Admin:** Mandant per SQL als `app_owner` anlegen, dann `infra/scripts/tool.sh invite --tenant <slug> --new-admin "Name"`; den ausgegebenen Link der Person geben. Weitere Betreiber-Skripte: `tool.sh import-key` (Schlüssel für den Sync-Dienst; Einrichtung im Büro: [winworker-sync.md](winworker-sync.md)), `tool.sh module` (Modul ein-/ausschalten), `ENTRA_CLIENT_SECRET=… tool.sh entra` (Microsoft-Anmeldung; Secret nur in der Shell, nie in einer Datei).
 11. **Backups starten:** `docker compose -f infra/compose.yaml exec postgres mh-backup init`, dann `infra/scripts/backup-job.sh full`, `… dump`, `… restore-test`.
-12. **Timer** (Backups und Warnung ab 80 % Plattenbelegung): `sudo cp infra/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now malerhub-backup-full.timer malerhub-backup-diff.timer malerhub-dump.timer malerhub-restore-test.timer malerhub-disk-check.timer`
+12. **Timer** für Backups und Alarm: `sudo cp infra/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now malerhub-backup-full.timer malerhub-backup-diff.timer malerhub-dump.timer malerhub-restore-test.timer`
 13. **Betreiber-Oberfläche (optional, [ADR 0021](adr/0021-betreiber-oberflaeche.md)):** DNS-Eintrag für eine eigene Subdomain (z. B. `betreiber.example.de`) auf den Server, `MALERHUB_OPERATOR_DOMAIN` in `infra/.env` setzen, deployen. Konto anlegen: `infra/scripts/tool.sh operator --new "Name"`, Link auf dem eigenen Gerät öffnen und Passkey einrichten. Danach gehen Betrieb anlegen, Module, Import-Schlüssel, Entra und erster Admin auch im Browser. Sperren: `tool.sh operator --disable <id>`. Optional den Host in Caddy zusätzlich auf feste IP-Adressen beschränken.
 
 14. **Eigene Adresse eines Betriebs (optional, [ADR 0022](adr/0022-eigene-domains.md)):** Schritt für Schritt unter „Eigene Adresse für einen Betrieb einrichten“.
+
+### Was liegt wo?
+
+Grunddienste nutzen die Standardorte ihres Pakets, damit sich jeder Administrator ohne Projektwissen zurechtfindet. Nur was zu MalerHub gehört, heißt `malerhub`. Jede angelegte Datei nennt oben das Skript, von dem sie stammt (außer JSON und `20auto-upgrades`).
+
+| Bereich | Datei | Nachsehen |
+|---|---|---|
+| Firewall | `/etc/nftables.conf` | `systemctl status nftables`, `sudo nft list table inet filter` |
+| SSH | `/etc/ssh/sshd_config.d/00-hardening.conf` | `sudo sshd -T` |
+| Sperre nach Fehlversuchen | `/etc/fail2ban/jail.local` | `sudo fail2ban-client status sshd` |
+| Sicherheitsupdates | `/etc/apt/apt.conf.d/20auto-upgrades`, `52unattended-upgrades-local` | `/var/log/unattended-upgrades/`, `systemctl list-timers` |
+| Kernel | `/etc/sysctl.d/90-hardening.conf` | `sysctl <name>` |
+| Systemprotokoll | `/etc/systemd/journald.conf.d/retention.conf` | `journalctl` |
+| Docker | `/etc/docker/daemon.json` | `docker info`, `docker ps` |
+| Plattenwarnung | `/usr/local/sbin/disk-check`, `/etc/systemd/system/disk-check.*` | `systemctl status disk-check` |
+| Angepasste Paket-Units | `/etc/systemd/system/<unit>.d/override.conf` | `systemctl cat nftables apt-daily-upgrade.timer` |
+| MalerHub: Code, Konfiguration | `/opt/malerhub`, `/opt/malerhub-staging` (jeweils `infra/.env`) | im Ordner `infra/`: `docker compose ps` |
+| MalerHub: Schlüssel, Berichte | `/etc/malerhub`, `/var/lib/malerhub` | |
+| MalerHub: Backup-Timer | `/etc/systemd/system/malerhub-*` | `systemctl list-timers 'malerhub-*'` |
+
+Firewall ändern: `/etc/nftables.conf` bearbeiten, `sudo nft -c -f /etc/nftables.conf` prüft, `sudo systemctl reload nftables` übernimmt. Kein `flush ruleset` einbauen und nicht von Hand ausführen: Das löscht auch die Regeln von Docker, danach ist die App bis zu `systemctl restart docker` nicht erreichbar. Dauerhafte Änderungen gehören zusätzlich in `infra/server/setup.sh`, sonst überschreibt sie der nächste Lauf.
 
 ## Staging
 
@@ -122,7 +143,7 @@ Das Skript bricht ab, wenn der letzte Restore-Test älter als 31 Tage oder fehlg
 
 - Container-Logs: `docker compose logs`, rotiert (5 × 10 MB je Dienst). Caddy schreibt keine Zugriffslogs (IP-Adressen sind personenbezogen); Postgres loggt ohne `DETAIL` (`log_error_verbosity=terse`), damit keine Werte wie E-Mail-Adressen im Log landen.
 - Fehlgeschlagene Backup-Jobs: `malerhub-alert@.service` schreibt ins Journal und ruft optional `ALERT_WEBHOOK_URL` auf (z. B. eigenes Uptime Kuma/ntfy; ein externer Dienst nur mit AV-Vertrag und ohne Personendaten).
-- Hintergrund-Jobs (pg-boss) und Erreichbarkeit: siehe „Überwachung und Alarm“. Plattenplatz: `malerhub-disk-check.timer` meldet ab 80 % Belegung über denselben Weg.
+- Hintergrund-Jobs (pg-boss) und Erreichbarkeit: siehe „Überwachung und Alarm“. Plattenplatz: `disk-check.timer` scheitert ab 80 % Belegung und meldet das über `malerhub-alert@.service`.
 - **Betreiber-Übersicht** (`https://<MALERHUB_OPERATOR_DOMAIN>/betreiber`, [ADR 0033](adr/0033-betreiber-uebersicht.md)): Stand der Jobs und Zeitpläne (mit „Ausführen“), Warteschlangen, Sync-Läufe aller Betriebe und Systemprüfungen auf einen Blick. Sie ersetzt die Alarme nicht, sondern zeigt nach einem Alarm, wo es klemmt. Fehlertexte stehen weiter nur in `docker compose logs web`.
 
 ## Überwachung und Alarm
@@ -183,7 +204,7 @@ App-Server ─443─> caddy ──> uptime-kuma   (Oberfläche, Push-URLs der Jo
 Alle mit `no-new-privileges`. Updates: neuen Tag prüfen (Kuma nur stabile 2.x, keine Beta), Digest mit `docker buildx imagetools inspect <image>:<tag>` in `compose.yaml` eintragen, per PR. CI (Workflow „Infra“) prüft Compose-Datei, Caddyfile und `backup.sh`.
 
 1. **Server bestellen** (Kosten, Freigabe liegt vor): kleinster Cloud-Server in Deutschland (amd64 oder Arm, die Images gibt es für beide), Ubuntu LTS. Möglichst anderer Standort oder Hoster als der App-Server. Snapshots nicht nötig (eigenes Backup, Schritt 9).
-2. **Härten:** wie beim App-Server (Schritte 2 bis 4 in „Server einrichten“) mit `infra/server/setup.sh`.
+2. **Härten:** wie beim App-Server (Schritte 2 bis 4 in „Server einrichten“) mit beiden Skripten.
 3. **Repo** nach `/opt/malerhub` klonen (Deploy-Key, nur lesend); genutzt wird nur `infra/monitoring/`.
 4. **DNS:** A/AAAA-Records für zwei Subdomains auf den Monitoring-Server, z. B. `status.example.test` (Uptime Kuma) und `ntfy.example.test` (ntfy).
 5. **Konfiguration und Start:**

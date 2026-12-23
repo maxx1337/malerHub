@@ -15,8 +15,8 @@ ssh_is() { grep -qx "$1" <<<"$ssh_config"; }
 check "SSH: keine Passwörter" ssh_is "passwordauthentication no"
 check "SSH: keine Tastatur-Anmeldung" ssh_is "kbdinteractiveauthentication no"
 check "SSH: kein root" ssh_is "permitrootlogin no"
-check "Firewall geladen" nft list table inet malerhub
-for unit in malerhub-firewall docker fail2ban unattended-upgrades; do
+check "Firewall geladen" nft list chain inet filter input
+for unit in nftables docker fail2ban unattended-upgrades disk-check.timer; do
   check "Dienst $unit läuft" systemctl is-active "$unit"
   check "Dienst $unit startet automatisch" systemctl is-enabled "$unit"
 done
@@ -30,6 +30,7 @@ open="$(ss -Hltn | awk '{ print $4 }' | grep -vE '^(127\.|\[::1\])' | sed 's/.*:
   grep -vxE "80|443|${ssh_ports:-22}" | paste -sd' ')"
 if [ -z "$open" ]; then ok "keine weiteren offenen Ports"; else bad "weitere lauschende TCP-Ports: $open"; fi
 
+# --- MalerHub (nur, wenn eingerichtet) ---
 for dir in /opt/malerhub /opt/malerhub-staging; do
   for file in "$dir/infra/.env" "$dir/infra/app.env"; do
     [ -e "$file" ] || continue
@@ -37,7 +38,7 @@ for dir in /opt/malerhub /opt/malerhub-staging; do
   done
 done
 if [ -e /opt/malerhub/infra/.env ]; then
-  for timer in backup-full backup-diff dump restore-test disk-check; do
+  for timer in backup-full backup-diff dump restore-test; do
     check "Timer malerhub-$timer aktiv" systemctl is-active "malerhub-$timer.timer"
   done
 fi

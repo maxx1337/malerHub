@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Warnt, wenn eine Platte zu voll wird (Timer malerhub-disk-check, Alarm über OnFailure):
-#   infra/scripts/disk-check.sh [grenze-in-prozent]     Standard: 80
+# Scheitert, wenn eine Platte zu voll wird. Auf dem Server /usr/local/sbin/disk-check (Timer disk-check):
+#   disk-check [grenze-in-prozent]     Standard: 80
 set -euo pipefail
 limit="${1:-80}"
 full="$(df --local --output=pcent,target -x tmpfs -x devtmpfs -x overlay -x squashfs -x efivarfs |

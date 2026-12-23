@@ -100,7 +100,7 @@ Regeln:
 
 ## Betrieb
 
-Postgres nie öffentlich (kein veröffentlichter Port, App-Netz `internal`); Firewall auf dem Server für IPv4 und IPv6 nur 80/443 und SSH mit Schlüssel (`infra/server/setup.sh`, eigene nftables-Tabelle vor den Docker-Regeln, damit auch versehentlich veröffentlichte Container-Ports zu bleiben), fail2ban, automatische Sicherheitsupdates, Systemprotokoll mit IP-Adressen nur 14 Tage; Staging getrennt mit eigenen Secrets, Netzen und nur Demo-Daten ([ADR 0034](adr/0034-staging-auf-einem-server.md)); Caddy mit automatischem HTTPS/HSTS; `web` und `caddy` ohne Capabilities (Caddy behält `NET_BIND_SERVICE`), `no-new-privileges` für `caddy`, `web` und `postgres`, App-Dateisystem schreibgeschützt. Details: [operations.md](operations.md), Backups: [backup.md](backup.md).
+Postgres nie öffentlich (kein veröffentlichter Port, App-Netz `internal`); Firewall auf dem Server für IPv4 und IPv6 nur 80/443 und SSH mit Schlüssel (`infra/server/setup.sh`, nftables über `/etc/nftables.conf`, vor den Docker-Regeln, damit auch versehentlich veröffentlichte Container-Ports zu bleiben), fail2ban, automatische Sicherheitsupdates, Systemprotokoll mit IP-Adressen nur 14 Tage; Staging getrennt mit eigenen Secrets, Netzen und nur Demo-Daten ([ADR 0034](adr/0034-staging-auf-einem-server.md)); Caddy mit automatischem HTTPS/HSTS; `web` und `caddy` ohne Capabilities (Caddy behält `NET_BIND_SERVICE`), `no-new-privileges` für `caddy`, `web` und `postgres`, App-Dateisystem schreibgeschützt. Details: [operations.md](operations.md), Backups: [backup.md](backup.md).
 
 ## Eigene Adressen der Betriebe ([ADR 0022](adr/0022-eigene-domains.md))
 
