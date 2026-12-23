@@ -68,7 +68,7 @@ export function MicrosoftLogin({ initialTenantSlug }: { initialTenantSlug?: stri
         maxLength={100}
         className="min-h-14 rounded-xl border border-line-strong bg-surface px-4 text-lg"
       />
-      <Button type="submit" variant="secondary" disabled={busy || !tenantSlug.trim()}>
+      <Button type="submit" variant="secondary" busy={busy} disabled={!tenantSlug.trim()}>
         {busy ? "Weiter zu Microsoft …" : "Mit Microsoft anmelden"}
       </Button>
       {error && <Notice tone="error">{error}</Notice>}

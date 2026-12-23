@@ -25,7 +25,7 @@ export function PasskeyLogin() {
 
   return (
     <div className="flex flex-col gap-4">
-      <Button onClick={signIn} disabled={busy}>
+      <Button onClick={signIn} busy={busy}>
         {busy ? "Bitte am Handy bestätigen …" : "Mit Passkey anmelden"}
       </Button>
       {error && <Notice tone="error">{error}</Notice>}

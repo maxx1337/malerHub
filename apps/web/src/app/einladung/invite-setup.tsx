@@ -98,7 +98,7 @@ export function InviteSetup() {
       </p>
       <p>Richten Sie jetzt Ihren Zugang ein. Das dauert nur einen Moment, ein Passwort brauchen Sie nicht.</p>
       <PlatformHint platform={platform} />
-      <Button onClick={setup} disabled={busy}>
+      <Button onClick={setup} busy={busy}>
         {busy ? "Bitte am Handy bestätigen …" : "Zugang einrichten"}
       </Button>
       {error && <Notice tone="error">{error}</Notice>}

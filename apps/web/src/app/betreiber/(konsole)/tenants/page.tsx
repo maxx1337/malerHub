@@ -2,7 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { requireOperator } from "@/server/operator";
 import { createTenantAction } from "../../actions";
-import { Field, OperatorForm } from "../../operator-form";
+import { OperatorForm, TextField } from "../../operator-form";
 import { OperatorPage, Panel, StatusBadge } from "../../operator-ui";
 
 export const metadata: Metadata = { title: "Betriebe – MalerHub Betreiber" };
@@ -37,8 +37,8 @@ export default async function OperatorTenants() {
         </ul>
         <Panel title="Betrieb anlegen">
           <OperatorForm action={createTenantAction} submitLabel="Betrieb anlegen">
-            <Field label="Name" name="name" required minLength={2} maxLength={100} />
-            <Field
+            <TextField label="Name" name="name" required minLength={2} maxLength={100} />
+            <TextField
               label="Kürzel"
               name="slug"
               required

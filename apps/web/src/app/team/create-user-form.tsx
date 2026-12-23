@@ -1,6 +1,7 @@
 "use client";
 import { ChevronDown } from "lucide-react";
 import { type FormEvent, startTransition, useActionState, useEffect, useRef, useState } from "react";
+import { compactInputClass } from "@/components/form";
 import { Button, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { type CreateUserState, createUserAction } from "./actions";
@@ -11,10 +12,6 @@ import {
   type CreateUserFieldErrors,
 } from "./create-user-fields";
 import { safeAction } from "./safe-action";
-
-// `scroll-mb`: Feld samt Fehlertext bleibt über Bottom-Navigation und Bildschirmtastatur sichtbar.
-const control =
-  "min-h-12 w-full scroll-mt-24 scroll-mb-32 rounded-lg border border-line-strong bg-surface px-3.5 text-base focus-visible:outline-3 focus-visible:outline-offset-1 focus-visible:outline-accent aria-invalid:border-danger";
 
 const FIELD_ORDER: CreateUserField[] = ["displayName", "roleKey", "email"];
 
@@ -103,7 +100,7 @@ export function CreateUserForm({ roles }: { roles: { key: string; label: string 
           minLength={2}
           maxLength={100}
           autoComplete="off"
-          className={control}
+          className={`${compactInputClass} scroll-mt-24 scroll-mb-32`}
           aria-invalid={errors.displayName ? true : undefined}
           aria-describedby={errors.displayName ? "person-name-fehler" : undefined}
           onChange={() => clear("displayName")}
@@ -119,7 +116,7 @@ export function CreateUserForm({ roles }: { roles: { key: string; label: string 
             id="person-rolle"
             name="roleKey"
             defaultValue="worker"
-            className={cn(control, "appearance-none pr-11")}
+            className={cn(compactInputClass, "scroll-mt-24 scroll-mb-32", "appearance-none pr-11")}
             aria-invalid={errors.roleKey ? true : undefined}
             aria-describedby={errors.roleKey ? "person-rolle-fehler" : undefined}
             onChange={() => clear("roleKey")}
@@ -150,7 +147,7 @@ export function CreateUserForm({ roles }: { roles: { key: string; label: string 
           autoComplete="off"
           spellCheck={false}
           maxLength={200}
-          className={control}
+          className={`${compactInputClass} scroll-mt-24 scroll-mb-32`}
           aria-invalid={errors.email ? true : undefined}
           aria-describedby={errors.email ? "person-email-fehler person-email-hilfe" : "person-email-hilfe"}
           onChange={() => clear("email")}

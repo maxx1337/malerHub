@@ -1,10 +1,9 @@
 "use client";
 import { useActionState, useEffect, useRef } from "react";
+import { Field, inputClass } from "@/components/form";
 import { keepInput } from "@/components/keep-input";
 import { Button, Notice } from "@/components/ui";
 import type { OperatorResult } from "./actions";
-
-export const field = "min-h-14 w-full rounded-xl border-2 border-line-strong px-4 text-lg";
 
 /** Formular der Betreiber-Oberfläche: zeigt Ergebnis und ggf. einmalig ein Geheimnis (Schlüssel/Link). */
 export function OperatorForm({
@@ -32,7 +31,7 @@ export function OperatorForm({
       className="flex flex-col gap-4"
     >
       {children}
-      <Button type="submit" variant={variant} disabled={pending}>
+      <Button type="submit" variant={variant} busy={pending}>
         {pending ? "Bitte warten …" : submitLabel}
       </Button>
       {state && (
@@ -49,16 +48,14 @@ export function OperatorForm({
   );
 }
 
-export function Field({
+export function TextField({
   label,
   hint,
   ...props
 }: React.ComponentProps<"input"> & { label: string; hint?: string }) {
   return (
-    <label className="flex flex-col gap-1">
-      <span className="font-semibold">{label}</span>
-      <input autoComplete="off" className={field} {...props} />
-      {hint && <span className="text-base text-muted">{hint}</span>}
-    </label>
+    <Field label={label} hint={hint}>
+      <input autoComplete="off" className={inputClass} {...props} />
+    </Field>
   );
 }

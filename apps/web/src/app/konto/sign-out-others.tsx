@@ -18,7 +18,7 @@ export function SignOutOthers({ others }: { others: number }) {
   return (
     <Button
       variant="secondary"
-      disabled={pending}
+      busy={pending}
       onClick={() =>
         startTransition(async () => {
           setDone((await signOutOtherDevicesAction()).removed);

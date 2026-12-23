@@ -1,5 +1,6 @@
 "use client";
 import { useActionState } from "react";
+import { checkboxClass, inputClass } from "@/components/form";
 import { FormattedTextarea } from "@/components/formatted-textarea";
 import { keepInput } from "@/components/keep-input";
 import { Button, Notice } from "@/components/ui";
@@ -8,7 +9,6 @@ import { cn } from "@/lib/utils";
 import { MAX_BODY_LENGTH, MAX_TITLE_LENGTH } from "../domain";
 
 type FormState = { ok: false; message: string } | null;
-const field = "min-h-14 w-full rounded-xl border border-line-strong bg-surface px-4 text-lg";
 
 /** Aushang schreiben oder ändern. Einfache Felder, Ablaufdatum freiwillig. */
 export function AnnouncementForm({
@@ -37,7 +37,7 @@ export function AnnouncementForm({
           maxLength={MAX_TITLE_LENGTH}
           defaultValue={initial?.title}
           autoComplete="off"
-          className={field}
+          className={inputClass}
         />
       </label>
       <FormattedTextarea
@@ -48,12 +48,7 @@ export function AnnouncementForm({
         hint="Bitte keine Gesundheits- oder Privatangaben über Personen."
       />
       <label className="flex min-h-14 items-center gap-3 text-lg">
-        <input
-          type="checkbox"
-          name="pinned"
-          defaultChecked={initial?.pinned}
-          className="size-6 accent-accent"
-        />
+        <input type="checkbox" name="pinned" defaultChecked={initial?.pinned} className={checkboxClass} />
         Oben anheften
       </label>
       <label className="flex flex-col gap-1">
@@ -63,11 +58,11 @@ export function AnnouncementForm({
           name="expiresOn"
           min={today}
           defaultValue={initial?.expiresOn ?? ""}
-          className={field}
+          className={inputClass}
         />
         <span className="text-base text-muted">Danach verschwindet der Aushang und wird gelöscht.</span>
       </label>
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" busy={pending}>
         {pending ? "Wird gespeichert …" : submitLabel}
       </Button>
       {state && !state.ok && <Notice tone="error">{state.message}</Notice>}

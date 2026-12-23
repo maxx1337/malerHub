@@ -2,6 +2,7 @@ import { customDomainUrl, domainVerificationRecord } from "@malerhub/shared/cust
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { checkboxClass, inputClass } from "@/components/form";
 import { Button } from "@/components/ui";
 import { MODULES } from "@/modules/registry";
 import { serverEnv } from "@/server/env";
@@ -18,7 +19,7 @@ import {
   updateTenantAction,
   verifyDomainAction,
 } from "../../../actions";
-import { Field, field, OperatorForm } from "../../../operator-form";
+import { OperatorForm, TextField } from "../../../operator-form";
 import { OperatorPage } from "../../../operator-ui";
 
 export const metadata: Metadata = { title: "Betrieb – MalerHub Betreiber" };
@@ -62,7 +63,7 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
       <div className="flex max-w-3xl flex-col gap-6">
         <Section title="Stammdaten und Module">
           <OperatorForm action={updateTenantAction.bind(null, slug)} submitLabel="Speichern">
-            <Field
+            <TextField
               label="Name"
               name="name"
               required
@@ -72,7 +73,7 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
             />
             <label className="flex flex-col gap-1">
               <span className="font-semibold">Status</span>
-              <select name="status" defaultValue={tenant.status} className={field}>
+              <select name="status" defaultValue={tenant.status} className={inputClass}>
                 <option value="active">aktiv</option>
                 <option value="suspended">gesperrt (niemand kann sich anmelden)</option>
               </select>
@@ -86,7 +87,7 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
                     name="modules"
                     value={m.id}
                     defaultChecked={tenant.modules.includes(m.id)}
-                    className="size-6"
+                    className={checkboxClass}
                   />
                   {m.name}
                 </label>
@@ -120,8 +121,8 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
           </ul>
           <h3 className="text-xl font-semibold">Admin hinzufügen</h3>
           <OperatorForm action={createAdminAction.bind(null, slug)} submitLabel="Admin anlegen und einladen">
-            <Field label="Name" name="displayName" required minLength={2} maxLength={100} />
-            <Field
+            <TextField label="Name" name="displayName" required minLength={2} maxLength={100} />
+            <TextField
               label="E-Mail (freiwillig)"
               name="email"
               type="email"
@@ -154,7 +155,7 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
             ))}
           </ul>
           <OperatorForm action={createImportKeyAction.bind(null, slug)} submitLabel="Schlüssel erstellen">
-            <Field
+            <TextField
               label="Bezeichnung"
               name="name"
               required
@@ -209,7 +210,7 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
             action={setDomainAction.bind(null, slug)}
             submitLabel={domain ? "Adresse ändern" : "Adresse eintragen"}
           >
-            <Field
+            <TextField
               label="Adresse"
               name="hostname"
               required
@@ -233,19 +234,19 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
             Anmelde-Link fürs Büro: {new URL(`/anmelden?betrieb=${tenant.slug}`, appUrl).toString()}
           </p>
           <OperatorForm action={saveEntraAction.bind(null, slug)} submitLabel="Einrichten / ändern">
-            <Field
+            <TextField
               label="Verzeichnis-ID (Tenant-ID)"
               name="directoryId"
               required
               defaultValue={details.entra?.directoryId}
             />
-            <Field
+            <TextField
               label="Anwendungs-ID (Client-ID)"
               name="clientId"
               required
               defaultValue={details.entra?.clientId}
             />
-            <Field
+            <TextField
               label="Client-Secret"
               name="clientSecret"
               type="password"

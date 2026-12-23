@@ -2,10 +2,9 @@
 import { useActionState, useId, useState } from "react";
 import { type ActionState, approveAction, rejectAction } from "@/app/fuehrerschein/actions";
 import { DialogSheet } from "@/components/dialog-sheet";
+import { checkboxClass, inputClass } from "@/components/form";
 import { keepInput } from "@/components/keep-input";
 import { Button, Notice } from "@/components/ui";
-
-const field = "min-h-14 w-full rounded-xl border border-line-strong bg-surface px-4 text-lg";
 
 /**
  * Bestätigen: Klassen, Ablaufdatum, Prüfdatum; Prüfer ist die angemeldete Person. „Prüfung
@@ -60,7 +59,7 @@ export function ApproveForm({
                 value={c}
                 checked={checked.has(c)}
                 onChange={(e) => toggle(c, e.target.checked)}
-                className="size-6 shrink-0"
+                className={checkboxClass}
               />
               <span className="text-lg">{c}</span>
             </label>
@@ -74,7 +73,7 @@ export function ApproveForm({
           type="date"
           disabled={unlimited}
           required={!unlimited}
-          className={field}
+          className={inputClass}
         />
       </label>
       <label className="flex min-h-12 items-center gap-3">
@@ -83,13 +82,20 @@ export function ApproveForm({
           name="unlimited"
           checked={unlimited}
           onChange={(e) => setUnlimited(e.target.checked)}
-          className="size-6"
+          className={checkboxClass}
         />
         <span className="text-lg">unbefristet (alter Führerschein)</span>
       </label>
       <label className="flex flex-col gap-1">
         <span className="font-semibold">Prüfdatum</span>
-        <input name="checkedOn" type="date" defaultValue={today} max={today} required className={field} />
+        <input
+          name="checkedOn"
+          type="date"
+          defaultValue={today}
+          max={today}
+          required
+          className={inputClass}
+        />
       </label>
       <p className="text-base text-muted">
         Prüfer: {reviewerName}. Nach dem Bestätigen werden die Fotos gelöscht.
@@ -102,7 +108,8 @@ export function ApproveForm({
       )}
       <Button
         type="submit"
-        disabled={pending || missing.length > 0}
+        busy={pending}
+        disabled={missing.length > 0}
         aria-describedby={missing.length > 0 ? hintId : undefined}
       >
         {pending ? "Wird gespeichert …" : "Prüfung bestätigen"}
@@ -144,7 +151,7 @@ export function RequestPhotos({ checkId, personName }: { checkId: string; person
                 key={value}
                 className="flex min-h-12 items-center gap-3 rounded-lg border border-line px-3"
               >
-                <input type="checkbox" name="sides" value={value} className="size-6" />
+                <input type="checkbox" name="sides" value={value} className={checkboxClass} />
                 <span className="text-lg">{label}</span>
               </label>
             ))}
@@ -158,11 +165,11 @@ export function RequestPhotos({ checkId, personName }: { checkId: string; person
               maxLength={300}
               rows={3}
               placeholder="z. B. Foto unscharf, Klassen und Daten müssen lesbar sein."
-              className={`${field} py-3`}
+              className={`${inputClass} py-3`}
             />
           </label>
           {state && !state.ok && <Notice tone="error">{state.message}</Notice>}
-          <Button type="submit" disabled={pending}>
+          <Button type="submit" busy={pending}>
             {pending ? "Wird gesendet …" : "Anfrage senden"}
           </Button>
           <Button variant="secondary" onClick={() => setOpen(false)}>

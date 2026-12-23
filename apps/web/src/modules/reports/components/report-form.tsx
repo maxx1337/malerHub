@@ -4,6 +4,7 @@ import { Camera, CircleAlert, Images, Send, Trash2 } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { CameraCapture } from "@/components/camera-capture";
+import { inputClass } from "@/components/form";
 import { Button, Notice } from "@/components/ui";
 import { enqueueUpload, outboxDb } from "@/lib/outbox/outbox";
 import { OUTBOX_CHANGED, REPORT_UPLOAD_URL } from "@/lib/outbox/protocol";
@@ -13,7 +14,6 @@ import { KIND_HINT, KIND_LABEL, MAX_TEXT_LENGTH, REPORT_KINDS } from "../domain"
 import { KindTile } from "./kind-tile";
 
 const ARRIVED_TEXT = "Danke! Die Meldung ist angekommen.";
-const field = "min-h-14 w-full rounded-xl border border-line-strong bg-surface px-4 text-lg";
 
 /** Fehler direkt am Feld (`aria-describedby`), verschwindet mit der nächsten Eingabe. */
 function FieldError({ id, children }: { id: string; children: string }) {
@@ -209,7 +209,7 @@ export function ReportForm({
 
       <label className="flex flex-col gap-1">
         <span className="text-lg font-semibold">Baustelle</span>
-        <select value={siteId} onChange={(e) => setSiteId(e.target.value)} className={field}>
+        <select value={siteId} onChange={(e) => setSiteId(e.target.value)} className={inputClass}>
           <option value="">Keine Baustelle (z. B. Lager, Fahrzeug)</option>
           {sites.map((s) => (
             <option key={s.id} value={s.id}>
@@ -236,7 +236,7 @@ export function ReportForm({
           aria-required="true"
           aria-invalid={errors.text ? true : undefined}
           aria-describedby={errors.text ? "text-fehler text-hinweis" : "text-hinweis"}
-          className={cn(field, "py-3", errors.text && "border-danger ring-1 ring-danger")}
+          className={cn(inputClass, "py-3", errors.text && "border-danger ring-1 ring-danger")}
         />
         {errors.text && (
           <div role="alert">
@@ -298,7 +298,7 @@ export function ReportForm({
       </section>
 
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
-      <Button type="submit" disabled={sending || preparing}>
+      <Button type="submit" busy={sending} disabled={preparing}>
         <Send aria-hidden="true" className="size-5" />
         {sending ? "Wird gespeichert …" : "Meldung abschicken"}
       </Button>
