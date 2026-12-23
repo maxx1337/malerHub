@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { signInWithSession } from "./helpers";
+import { hydrated, signInWithSession } from "./helpers";
 
 test("Baustelle sieht aktive Baustellen ohne Kunden, Büro sucht mit Kunden und Abgeschlossenen", async ({
   newContext,
@@ -88,6 +88,7 @@ test("Baustellenliste: Suche, Filter, Sortierung und Scrollposition bleiben, kei
   await page.goto("/baustellen?alle=1");
   const sort = page.getByRole("combobox", { name: /^Sortierung/ });
   await expect(sort).toHaveValue("number:1");
+  await hydrated(page);
   await sort.selectOption({ label: "Bezeichnung ↑" });
   await expect(page).toHaveURL(/alle=1&sort=name$/);
   // Suchen behält Sortierung und Filter.
@@ -95,6 +96,8 @@ test("Baustellenliste: Suche, Filter, Sortierung und Scrollposition bleiben, kei
   await page.getByRole("searchbox").press("Enter");
   await expect(page).toHaveURL(/q=a&sort=name&alle=1$/);
   await expect(sort).toHaveValue("name:0");
+  // Die Suche lädt die Seite neu: ohne Hydrierung gingen die Tasten ins Leere.
+  await hydrated(page);
   // Pfeiltasten allein sortieren nicht, erst Enter.
   await sort.focus();
   await sort.press("ArrowDown");
