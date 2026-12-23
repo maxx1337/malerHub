@@ -8,7 +8,9 @@
  * vorhandene Zeilen bleiben unverändert. Zeitangaben relativ zu `now`, damit Zustände wie
  * „überfällig“ oder „läuft bald ab“ beim Laden stimmen.
  */
+
 import { readFile } from "node:fs/promises";
+import { berlinDay } from "@malerhub/shared/berlin";
 import {
   DEMO_CUSTOMERS,
   DEMO_EMPLOYEES,
@@ -81,7 +83,6 @@ export interface DemoSummary {
 }
 
 /** Heutiger Kalendertag in deutscher Zeit (`YYYY-MM-DD`). */
-const berlinDay = (now: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(now);
 const addDays = (day: string, days: number) =>
   new Date(Date.parse(`${day}T00:00:00Z`) + days * DAY).toISOString().slice(0, 10);
 

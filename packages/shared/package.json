@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     "./env": "./src/env.ts",
+    "./berlin": "./src/berlin.ts",
     "./winworker-import": "./src/winworker-import.ts",
     "./import-key": "./src/import-key.ts",
     "./tenant-slug": "./src/tenant-slug.ts",

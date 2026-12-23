@@ -1,3 +1,4 @@
+import { TIME_ZONE } from "@malerhub/shared/berlin";
 /**
  * Erinnerungen „Erinnere mich in …“: feste Zeitspannen, berechnet in der Zeitzone Europe/Berlin
  * (Sommer-/Winterzeit). Reine Funktionen ohne Datenbank, testbar.
@@ -23,7 +24,6 @@ const DAY_MS = 24 * HOUR_MS;
 /** Uhrzeit für „Morgen früh“, „In 3 Tagen“ und „Nächste Woche“. */
 const MORNING_HOUR = 7;
 
-const TIME_ZONE = "Europe/Berlin";
 const partsFormat = new Intl.DateTimeFormat("en-CA", {
   timeZone: TIME_ZONE,
   hourCycle: "h23",
