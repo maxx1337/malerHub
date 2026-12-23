@@ -46,7 +46,7 @@ Schritte 2 bis 4 erledigt `infra/server/setup.sh` (Ubuntu LTS oder Debian, wiede
    scp -r infra/server <benutzer>@<server>:malerhub-server
    ssh -t <benutzer>@<server> 'sudo ADMIN_USER=$USER SSH_ALLOW_FROM="" malerhub-server/setup.sh'
    ```
-   Das Skript richtet ein: SSH nur mit Schlüssel und ohne root, Firewall für IPv4 und IPv6 (nur 80, 443, SSH), fail2ban, automatische Sicherheitsupdates mit Neustart um 05:30 bei Bedarf, Docker aus dem offiziellen Repo, 4 GB Auslagerungsdatei, Zeitzone, Systemprotokoll 14 Tage, Benutzer `malerhub` ohne SSH und Passwort (Gruppe `docker`, also faktisch root-Rechte). Ohne hinterlegten Schlüssel bricht es ab, bevor es etwas ändert.
+   Das Skript richtet ein: SSH nur mit Schlüssel und ohne root, Firewall für IPv4 und IPv6 (nur 80, 443, SSH), fail2ban, automatische Sicherheitsupdates (ab 21:00, Neustart um 22:00 nur bei Bedarf), Docker aus dem offiziellen Repo, 4 GB Auslagerungsdatei, Zeitzone, Systemprotokoll 14 Tage, Benutzer `malerhub` ohne SSH und Passwort (Gruppe `docker`, also faktisch root-Rechte). Ohne hinterlegten Schlüssel bricht es ab, bevor es etwas ändert.
    **Danach die Sitzung offen lassen und in einem zweiten Fenster die Anmeldung testen.** Ausgesperrt? Notfall-Konsole des Hosters, dann die beiden Rücknahme-Befehle aus der Ausgabe des Skripts.
    Bietet der Hoster eine eigene Firewall, dort dieselben Ports freigeben (zweite Schicht). `ufw` bleibt aus: Docker veröffentlicht Ports daran vorbei.
 4. **Prüfen:** `sudo malerhub-server/check.sh` meldet jede Einstellung mit `ok` oder `FEHLER` (keine Secrets, keine IP-Adressen; die Ausgabe darf weitergegeben werden). Nach dem Deployment erneut ausführen.
@@ -116,7 +116,7 @@ Das Skript bricht ab, wenn der letzte Restore-Test älter als 31 Tage oder fehlg
 
 - **Basis-Images** (Postgres-Minor, Caddy, Node): `deploy.sh` baut mit `--pull`. Renovate/CI-Job „Infra“ prüft wöchentlich.
 - **Postgres-Major-Upgrade:** nicht automatisch. Über `pg_dump`/Restore oder `pg_upgrade` in einem eigenen, geplanten Schritt; danach neues Full-Backup und `mh-backup init` (neue Stanza-Version).
-- **Server:** Sicherheitsupdates des Betriebssystems laufen automatisch, Neustart bei Bedarf um 05:30 (nach den Backup-Zeiten 01:30 bis 05:00). Docker kommt aus einem eigenen Repo und wird bewusst nicht automatisch aktualisiert: monatlich `sudo apt update && sudo apt upgrade`, danach `check.sh`.
+- **Server:** Sicherheitsupdates des Betriebssystems laufen automatisch ab 21:00. Verlangt ein Update einen Neustart (meist der Kernel), startet der Server um 22:00 neu: nach Feierabend, mit der Nacht als Puffer und vor den Backups (01:30 bis 05:00). Alle Dienste starten von selbst wieder; dass etwas hängt, meldet nur das Monitoring. Docker kommt aus einem eigenen Repo und wird bewusst nicht automatisch aktualisiert: monatlich `sudo apt update && sudo apt upgrade`, danach `check.sh`.
 
 ## Logs und Überwachung
 

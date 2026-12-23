@@ -110,12 +110,19 @@ cat >/etc/apt/apt.conf.d/20auto-upgrades <<'CONF'
 APT::Periodic::Update-Package-Lists "1";
 APT::Periodic::Unattended-Upgrade "1";
 CONF
-# Neustart nur wenn nötig und nach den Backup-Zeiten (01:30 bis 05:00).
+# Neustart nur, wenn ein Update ihn verlangt (meist Kernel). Einspielen ab 21:00, Neustart um 22:00: Geht etwas
+# schief, bleibt die Nacht zum Beheben, und die Backups (01:30 bis 05:00) laufen schon auf dem neuen Stand.
 cat >/etc/apt/apt.conf.d/52malerhub <<'CONF'
 Unattended-Upgrade::Automatic-Reboot "true";
-Unattended-Upgrade::Automatic-Reboot-Time "05:30";
+Unattended-Upgrade::Automatic-Reboot-Time "22:00";
 Unattended-Upgrade::Remove-Unused-Dependencies "true";
 CONF
+# Ubuntu und Debian spielen Updates sonst zwischen 6 und 7 Uhr ein, also kurz vor Arbeitsbeginn.
+install -d /etc/systemd/system/apt-daily-upgrade.timer.d
+printf '[Timer]\nOnCalendar=\nOnCalendar=*-*-* 21:00\nRandomizedDelaySec=15m\n' \
+  >/etc/systemd/system/apt-daily-upgrade.timer.d/malerhub.conf
+systemctl daemon-reload
+systemctl restart apt-daily-upgrade.timer
 systemctl enable -q --now unattended-upgrades
 
 step "Systemprotokoll: 14 Tage (enthält IP-Adressen von SSH-Zugriffen)"

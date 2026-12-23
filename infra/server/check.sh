@@ -47,5 +47,5 @@ for name in $(docker ps -a --filter name=^malerhub --format '{{.Names}}'); do
 done
 failed_units="$(systemctl list-units --failed --plain --no-legend | awk '{ print $1 }' | paste -sd' ')"
 if [ -z "$failed_units" ]; then ok "keine gescheiterten Dienste"; else bad "gescheiterte Dienste: $failed_units"; fi
-if [ -e /var/run/reboot-required ]; then echo "Hinweis Neustart nötig (Updates), spätestens automatisch um 05:30."; fi
+if [ -e /var/run/reboot-required ]; then echo "Hinweis Neustart nötig (Updates), automatisch um 22:00."; fi
 exit "$failed"
