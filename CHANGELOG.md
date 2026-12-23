@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- Fehler behoben: Fehlermeldung `cookies()` inside `after()` im Server-Log, wenn ein Formular vor dem Laden der Seite abgeschickt und die Seite währenddessen verlassen wurde. Zwei wacklige E2E-Stellen (Sortierung der Baustellenliste) warten jetzt auf die geladene Seite.
 - Intern: gemeinsame Bausteine für Ergebnis-Typen, Datum in Berlin und die Foto-Auslieferung. Neuer Index `reports (tenant_id, site_id)` (Migration ohne Datenverlust). Die Suche nach verwaisten Meldungsfotos läuft je Betrieb nur noch einmal am Tag (und nach einem Neustart oder Löschfehler). Keine Env-Variablen.
 - Formularfelder sehen überall gleich aus (gemeinsame Bausteine in `components/form.tsx`, auch Team-Dialoge und Betreiber-Oberfläche), Ankreuzfelder in der Akzentfarbe, laufende Aktionen behalten den Fokus auf dem Knopf. Keine Migration, keine Env-Variablen.
 - Fehler behoben: Suche und „Meine Daten herunterladen“ zeigten Meldungen „In Arbeit“ als „erledigt“. Der Datenexport enthält jetzt auch eigene Erinnerungen und „zuletzt angesehen“-Zeitpunkte. Formulare (Führerscheinkontrolle, Ruhezeit, Aushang, Rechte, Betreiber) behalten die Eingaben nach einem Fehler. Keine Migration, keine Env-Variablen.

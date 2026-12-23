@@ -363,7 +363,10 @@ test("Meldungen Büro: Tafel ab Desktop-Breite, Filter bleiben, Statuswechsel pe
   await expect(eintrag.getByText("Gemeldet von:")).toBeVisible();
 
   // Unter Desktop-Breite gibt es keinen Umschalter; der Parameter wird ignoriert.
-  await page.goto(`/meldungen/alle?ansicht=tafel&q=${encodeURIComponent(run)}`);
+  // Nach dem Statuswechsel kann LiveRefresh die Seite noch neu laden; das unterbricht in WebKit das goto.
+  await expect(async () => {
+    await page.goto(`/meldungen/alle?ansicht=tafel&q=${encodeURIComponent(run)}`);
+  }).toPass({ timeout: 15_000 });
   await expect(page.getByRole("region", { name: /^Offen/ })).toBeVisible();
   await page.setViewportSize({ width: 412, height: 800 });
   await expect(views).toBeHidden();

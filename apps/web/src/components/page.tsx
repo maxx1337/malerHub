@@ -13,10 +13,14 @@ import { AppShell } from "./app-shell";
  * siehe `AppShell`. Ohne Anmeldung nur der Inhalt.
  */
 async function Shell({ children }: { children: React.ReactNode }) {
+  // Vor allen anderen `await`: Bricht der Browser die Anfrage während des Renderns ab (Formular
+  // ohne JavaScript abgeschickt, dann Seitenwechsel), schaltet Next wegen `after()` (server/live.ts)
+  // in die Phase „after“, und ein späteres `cookies()` wirft einen Fehler ins Server-Log.
+  const cookieStore = await cookies();
   const user = await getCurrentUser();
   if (!user) return <>{children}</>;
   const items = await navItems(user.ctx);
-  const collapsed = (await cookies()).get("sidebar")?.value === "collapsed";
+  const collapsed = cookieStore.get("sidebar")?.value === "collapsed";
   return (
     <AppShell items={items} displayName={user.displayName} collapsed={collapsed} footer={<SignOutButton />}>
       {children}
