@@ -441,7 +441,7 @@ describe("Job", () => {
     expect(await reportPhotoKey(t.app, ctx("aWorker1"), await idOf("kaputt"), "thumb")).toBe(badKey);
   });
 
-  it("löscht verwaiste Fotos erst nach einer Stunde", async () => {
+  it("löscht verwaiste Fotos erst nach einer Stunde, gesucht wird nur einmal am Tag", async () => {
     let clock = new Date("2026-12-01T10:00:00Z");
     const storage = createMemoryStorage(() => clock);
     const orphan = `${storagePrefix(A)}${randomUUID()}.jpg`;
@@ -449,6 +449,9 @@ describe("Job", () => {
     await runReportsTick({ jobs: t.jobs, storage, push: null, now: () => clock });
     expect(storage.files.has(orphan)).toBe(true);
     clock = new Date(clock.getTime() + 61 * 60 * 1000);
+    await runReportsTick({ jobs: t.jobs, storage, push: null, now: () => clock });
+    expect(storage.files.has(orphan)).toBe(true);
+    clock = new Date(clock.getTime() + 24 * 60 * 60 * 1000);
     await runReportsTick({ jobs: t.jobs, storage, push: null, now: () => clock });
     expect(storage.files.has(orphan)).toBe(false);
   });

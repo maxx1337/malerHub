@@ -1,3 +1,4 @@
+import { berlinDay } from "@malerhub/shared/berlin";
 import * as z from "zod";
 
 /** Reine Fachlogik der Aushänge (ohne Datenbank, auch im Browser nutzbar). */
@@ -10,9 +11,7 @@ export const MAX_TITLE_LENGTH = 120;
 export const MAX_BODY_LENGTH = 4000;
 
 /** Heutiges Datum in Deutschland (YYYY-MM-DD), wie die Löschregel in der Datenbank. */
-export function berlinDay(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Europe/Berlin" }).format(now);
-}
+export { berlinDay };
 
 /** Gilt der Aushang heute noch? Ohne Ablaufdatum immer. */
 export const isCurrent = (expiresOn: string | null, day: string) => expiresOn === null || expiresOn >= day;

@@ -18,7 +18,7 @@ const DYNAMIC_IMPORT = /\bimport\s*\(\s*["']([^"']+)["']/g;
  * `@malerhub/shared` nur mit Unterpfaden, die im Browser laufen (kein Node, keine Umgebung):
  * `env` und `import-key` (Node-Krypto) sind es nicht, `demo-data` ist nur für Dev und Seeds.
  */
-const ALLOWED = /^(?:zod|@malerhub\/shared\/(?:tenant-slug|custom-domain|winworker-import))$/;
+const ALLOWED = /^(?:zod|@malerhub\/shared\/(?:berlin|tenant-slug|custom-domain|winworker-import))$/;
 
 /** Wertimporte, die nicht erlaubt sind (Typ-Importe sind es immer). */
 export function forbiddenImports(source: string): string[] {

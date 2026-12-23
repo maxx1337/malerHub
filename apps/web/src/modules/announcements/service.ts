@@ -1,11 +1,12 @@
 import { authorize } from "@malerhub/auth";
 import { type AppDatabase, announcements, type TenantContext, writeAudit } from "@malerhub/db";
 import { desc, eq, sql } from "drizzle-orm";
+import type { Result } from "@/lib/result";
 import { withModule } from "@/server/module-guard";
 import { markAnnouncementsSeen, seenAtOf } from "./badge";
 import { type AnnouncementInput, announcementInput, berlinDay, isCurrent, MODULE_ID } from "./domain";
 
-export type Result<T = undefined> = { ok: true; data: T } | { ok: false; message: string };
+export type { Result };
 
 export interface AnnouncementItem {
   id: string;

@@ -9,6 +9,7 @@ import type { FileStorage } from "@/server/storage/types";
 import { makeThumbnail } from "@/server/thumbnail";
 import { MODULE_ID as ANNOUNCEMENTS_MODULE } from "../announcements/domain";
 import { badgeCounts } from "../badge-counts";
+import { dailyDue, forgetDaily, markDailyDone } from "../daily";
 import { activePeople, pushToSubscriptions, type Recipient, subscriptionsFor } from "../job-push";
 import { withoutMuted } from "../push-mutes";
 import { holdQuiet } from "../quiet-hours";
@@ -244,6 +245,11 @@ async function purgeTenant(
   );
   summary.photosDeleted += results.filter((r) => r.status === "fulfilled" && r.value).length;
 
+  // Konnte eine Datei nicht gelöscht werden, sucht der nächste Lauf wieder.
+  const prefix = storagePrefix(tenantId);
+  if (results.some((r) => r.status === "rejected")) forgetDaily(deps.storage, prefix);
+  if (!dailyDue(deps.storage, prefix, now)) return;
+
   // Verwaiste Fotos.
   const known = new Set(
     (
@@ -255,15 +261,18 @@ async function purgeTenant(
       )
     ).flatMap((r) => [r.photo, r.thumb]),
   );
-  for (const object of await deps.storage.list(storagePrefix(tenantId))) {
+  let complete = true;
+  for (const object of await deps.storage.list(prefix)) {
     if (known.has(object.key) || now.getTime() - object.lastModified.getTime() < ORPHAN_AFTER_MS) continue;
     try {
       await deps.storage.delete(object.key);
       summary.photosDeleted++;
     } catch (error) {
+      complete = false;
       console.warn(`Meldungen: Foto nicht gelöscht, neuer Versuch folgt (${errorName(error)})`);
     }
   }
+  if (complete) markDailyDone(deps.storage, prefix, now);
 }
 
 /**

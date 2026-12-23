@@ -1,0 +1,1 @@
+CREATE INDEX "reports_tenant_site_idx" ON "reports" USING btree ("tenant_id","site_id");

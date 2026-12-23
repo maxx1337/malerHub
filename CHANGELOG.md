@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- Intern: gemeinsame Bausteine für Ergebnis-Typen, Datum in Berlin und die Foto-Auslieferung. Neuer Index `reports (tenant_id, site_id)` (Migration ohne Datenverlust). Die Suche nach verwaisten Meldungsfotos läuft je Betrieb nur noch einmal am Tag (und nach einem Neustart oder Löschfehler). Keine Env-Variablen.
 - Formularfelder sehen überall gleich aus (gemeinsame Bausteine in `components/form.tsx`, auch Team-Dialoge und Betreiber-Oberfläche), Ankreuzfelder in der Akzentfarbe, laufende Aktionen behalten den Fokus auf dem Knopf. Keine Migration, keine Env-Variablen.
 - Fehler behoben: Suche und „Meine Daten herunterladen“ zeigten Meldungen „In Arbeit“ als „erledigt“. Der Datenexport enthält jetzt auch eigene Erinnerungen und „zuletzt angesehen“-Zeitpunkte. Formulare (Führerscheinkontrolle, Ruhezeit, Aushang, Rechte, Betreiber) behalten die Eingaben nach einem Fehler. Keine Migration, keine Env-Variablen.
 - Aushänge (#102): Der Text lässt sich formatieren (Überschrift, fett, kursiv, Listen), mit Knöpfen über dem Textfeld, Strg+B/Strg+I und Vorschau. Internetadressen werden zu Links. Gespeichert wird Markdown, HTML und Bilder werden nicht ausgeführt bzw. geladen; bisherige Texte bleiben lesbar. Die Suche findet Text auch über Formatzeichen hinweg und zeigt Auszüge ohne sie. Neue Bausteine `FormattedTextarea` und `FormattedText`, neue Abhängigkeiten `react-markdown`, `remark-breaks` und die GFM-Erweiterung für Adressen (alle MIT). Keine Migration, keine Env-Variablen.

@@ -1,3 +1,4 @@
+import { berlinDay } from "@malerhub/shared/berlin";
 import * as z from "zod";
 
 /**
@@ -28,8 +29,6 @@ export const LICENSE_CLASSES = [
 ] as const;
 export type LicenseClass = (typeof LICENSE_CLASSES)[number];
 
-export const TIME_ZONE = "Europe/Berlin";
-
 export interface LicenseSettings {
   responsibleUserId: string | null;
   intervalMonths: number;
@@ -52,7 +51,7 @@ const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Heutiger Kalendertag in deutscher Zeit. */
 export function today(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: TIME_ZONE }).format(now);
+  return berlinDay(now);
 }
 
 /** Tag + n Monate (Monatsende wird gekappt: 31.08. + 6 Monate = 28./29.02.). */

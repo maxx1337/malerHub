@@ -1,5 +1,5 @@
 "use server";
-import { ForbiddenError, type Permission } from "@malerhub/auth";
+import type { Permission } from "@malerhub/auth";
 import type { TenantContext } from "@malerhub/db";
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
@@ -23,7 +23,7 @@ import { db } from "@/server/db";
 import { triggerLicenseCheckRun } from "@/server/jobs";
 import { publishAfterResponse } from "@/server/live";
 import { requireModule } from "@/server/modules";
-import { requirePermission } from "@/server/session";
+import { permittedContext } from "@/server/session";
 import { fileStorage } from "@/server/storage";
 
 export type ActionState = Result | null;
@@ -32,14 +32,9 @@ const NO_PERMISSION = { ok: false, message: "Dafür haben Sie keine Berechtigung
 const INVALID = { ok: false, message: "Bitte die Angaben prüfen." } as const;
 
 async function guard(permission: Permission): Promise<TenantContext | null> {
-  try {
-    const { ctx } = await requirePermission(permission);
-    await requireModule(ctx, MODULE_ID);
-    return ctx;
-  } catch (e) {
-    if (e instanceof ForbiddenError) return null;
-    throw e;
-  }
+  const ctx = await permittedContext(permission);
+  if (ctx) await requireModule(ctx, MODULE_ID);
+  return ctx;
 }
 
 /** Fotos nach dem Commit löschen; Fehler holt der Job nach. */

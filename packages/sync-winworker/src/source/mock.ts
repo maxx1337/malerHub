@@ -1,3 +1,4 @@
+import { berlinDay } from "@malerhub/shared/berlin";
 import {
   DEMO_CUSTOMERS,
   DEMO_EMPLOYEES,
@@ -28,7 +29,6 @@ const MATERIALS = [
 const pick = <T>(list: readonly T[], i: number): T => list[i % list.length] as T;
 const asSqlDate = (day: string | null) => (day === null ? null : new Date(`${day}T00:00:00Z`));
 /** Heutiger Kalendertag in deutscher Zeit. */
-const berlinDay = (now: Date) => new Intl.DateTimeFormat("sv-SE", { timeZone: "Europe/Berlin" }).format(now);
 
 function customers(): RawRow[] {
   return DEMO_CUSTOMERS.map((c) => ({ external_id: c.externalId, name: c.name }));

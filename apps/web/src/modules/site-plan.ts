@@ -1,14 +1,15 @@
+import { berlinDay } from "@malerhub/shared/berlin";
+
 /**
  * Reine Hilfen für die Ansichten „Heute auf der Baustelle“, „Meine Woche“ und die Baustellenseite
  * (Tage in deutscher Zeit, Navigationslink, Telefonlink, Mengen, Gruppierung der Leistungen).
  */
 
-const TIME_ZONE = "Europe/Berlin";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 /** Heutiger Kalendertag in deutscher Zeit (`YYYY-MM-DD`). */
 export function berlinToday(now: Date = new Date()): string {
-  return new Intl.DateTimeFormat("sv-SE", { timeZone: TIME_ZONE }).format(now);
+  return berlinDay(now);
 }
 
 /** Tag plus n Tage (`YYYY-MM-DD`, ohne Zeitzonenfehler). */

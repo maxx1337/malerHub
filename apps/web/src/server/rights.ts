@@ -12,6 +12,7 @@ import {
   writeAudit,
 } from "@malerhub/db";
 import { and, asc, eq, inArray } from "drizzle-orm";
+import type { Outcome } from "@/lib/result";
 
 /**
  * Konfigurierbare Rechte (ADR 0031): Admins schalten für Geschäftsführung und Baustelle zusätzliche
@@ -19,7 +20,7 @@ import { and, asc, eq, inArray } from "drizzle-orm";
  * steht in `GRANTABLE_PERMISSIONS` und wird von der Datenbank (CHECK, RLS) erneut geprüft.
  */
 
-export type Result = { ok: true } | { ok: false; message: string };
+export type Result = Outcome;
 
 /** Bezeichnung und Erklärung in einfacher Sprache (Seite „Rechte“). */
 export const GRANT_LABELS: Record<GrantablePermission, { label: string; hint: string }> = {
