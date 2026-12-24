@@ -13,6 +13,7 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 ## Keine Leistungs- oder Verhaltenskontrolle
 
 - Keine Auswertungen wie „wer meldet wie oft“, keine Ranglisten, keine Aktivitätsstatistiken pro Person.
+- **Einzige Ausnahme:** Pflichtunterweisungen brauchen einen Nachweis je Person ([ADR 0035](adr/0035-sicherheitsunterweisung.md), unten). Gespeichert wird nur, dass bestanden wurde, nie Punkte, Antworten, Versuche oder Dauer.
 - Keine Bewegungsprofile. Standort nur, wo zwingend nötig, nur letzter bekannter Ort als Lager/Baustelle, kurze Aufbewahrung, Zugriffe protokolliert. `Permissions-Policy` sperrt Geolocation standardmäßig.
 
 ## Anmeldung
@@ -30,7 +31,7 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 - Kamera: Führerscheinfotos nur als Live-Aufnahme, keine Galerie. Andere Fotos (Meldungen, Aushänge) dürfen auch aus Galerie oder Kamera-App kommen (höchstens 4096 px). Alle Fotos werden auf dem Handy neu erzeugt, ohne EXIF-Daten (kein Aufnahmeort, kein Gerätemodell).
 - Push: Erlaubnis nur nach Tipp. Gespeichert werden nur Endpunkt und Schlüssel (keine Gerätekennung, kein Browser). Löschen beim Ausschalten, Abmelden, wenn der Push-Dienst das Abo ablehnt, und mit der Person. **Benachrichtigungstexte ohne Namen oder andere Personendaten** (laufen über Google/Apple/Mozilla/Microsoft, verschlüsselt). Abos gesperrter Personen löscht der tägliche Job.
 - Zähler am App-Symbol: gespeichert wird je Person und Eingang nur **ein** Zeitpunkt „zuletzt angesehen“ (`inbox_reads`), überschrieben bei jedem Ansehen, keine Historie. Lesbar nur für die Person selbst (auch Admin sieht ihn nicht) und für den Job-Dienst zum Berechnen der Zahl im Push. Keine Auswertung, wer wann etwas gelesen hat. Gelöscht mit der Person. Der Push trägt nur die Zahl.
-- Benachrichtigungen je Thema abschaltbar unter „Mein Konto“ (neue Meldungen, eigene Meldung erledigt, neue Aushänge). Gespeichert wird nur, welches Thema aus ist (`push_mutes`, ohne Historie), lesbar nur für die Person selbst und den Job-Dienst beim Senden; gelöscht mit der Person. Hinweise zur Führerscheinkontrolle sind Pflicht und nicht abschaltbar.
+- Benachrichtigungen je Thema abschaltbar unter „Mein Konto“ (neue Meldungen, eigene Meldung erledigt, neue Aushänge). Gespeichert wird nur, welches Thema aus ist (`push_mutes`, ohne Historie), lesbar nur für die Person selbst und den Job-Dienst beim Senden; gelöscht mit der Person. Hinweise zur Führerscheinkontrolle und zu Unterweisungen sind Pflicht und nicht abschaltbar.
 - **Ruhezeiten** (ADR 0029): Standard 20–6 Uhr und Wochenende, je Person änderbar. Gespeichert werden nur die Einstellung und „seit wann ein Hinweis wartet“ (`held_at`, wird beim Sammel-Hinweis gelöscht), keine Historie. Lesbar nur für die Person und den Job-Dienst; nicht als Arbeitszeit ausgewertet.
 - Keine Auswertung, wer Benachrichtigungen erhält oder öffnet.
 
@@ -78,6 +79,26 @@ Nach [ADR 0028](adr/0028-aushaenge.md):
 - **Bild** (optional, eins): nur Sachbilder. Das Formular bittet, keine erkennbaren Personen, Kennzeichen, privaten Angaben oder Kundendaten zu zeigen; eine automatische Erkennung gibt es nicht. Neu erzeugt ohne EXIF/GPS (auf dem Gerät und noch einmal auf dem Server), kein ursprünglicher Dateiname. Sehen können es alle im Betrieb, nur angemeldet und über signierte Adressen (120 s, bei jedem Abruf neu geprüft). Keine Statistik über Aufrufe.
 - Push an alle ohne Inhalt („Es gibt einen neuen Aushang vom Büro.“).
 - **Löschfrist:** mit „gilt bis“ am Folgetag samt Bild (Job, auch bei ausgeschaltetem Modul). Ohne Datum bis zum Löschen durch Büro/Admin. Ersetzte und entfernte Bilder werden sofort gelöscht, bei einem Speicherfehler beim nächsten Job-Lauf (alle 15 min); Reste abgebrochener Uploads nach einer Stunde.
+
+## Sicherheitsunterweisung
+
+Nach [ADR 0035](adr/0035-sicherheitsunterweisung.md). Zweck: Unterweisungspflicht erfüllen und nachweisen (§ 12 ArbSchG, § 4 DGUV Vorschrift 1, § 14 GefStoffV). Nicht zur Beurteilung nutzen.
+
+| Datenkategorie | Inhalt | Wer sieht es | Löschfrist (Job, auch bei ausgeschaltetem Modul) |
+|---|---|---|---|
+| Zuweisung | Person, Thema, Termin, eigener Abstand, letzter Hinweis | Recht `training.view` (Standard Admin, Büro, Geschäftsführung); die Person: eigene | mit dem Entfernen oder mit der Person |
+| Gespräch | Person, Thema, Tag, unterweisende Person | wie Zuweisung | Ende des dritten Folgejahres |
+| Nachweis | bestanden am, unterschrieben am, Unterschrift als Bild (oder „per Knopf bestätigt“), Papierliste abgelegt am, storniert am | wie Zuweisung | Ende des dritten Folgejahres; ohne Unterschrift nach einem Jahr |
+| Rückfrage | Frage, Antwort | nur `training.instruct` (Standard Admin, Büro) und die fragende Person, **nicht** die Geschäftsführung | 30 Tage nach der Klärung |
+
+- **Nie gespeichert:** Punkte, Antworten, Anzahl der Versuche, Dauer, Zeichenbewegung der Unterschrift, Geburtsdatum. Für Jugendliche trägt das Büro nur einen kürzeren Abstand ein.
+- Keine Auswertung je Person, keine Rangliste, kein Vergleich. Die Übersicht zeigt nur den aktuellen Stand je Thema.
+- Falsche Nachweise werden storniert, nicht verändert. Ausgaben als PDF und Änderungen stehen im Protokoll (nur IDs).
+- Pushes nennen weder Thema noch Inhalt noch Namen. Sie sind Pflicht, Ruhezeiten gelten.
+- Lernpakete laufen abgeschottet: keine Verbindung nach außen, keine Personendaten an das Paket. Der Zwischenstand liegt nur im Browser-Fenster (`sessionStorage`) und wird beim Abmelden gelöscht.
+- Ein Video-Link öffnet erst nach Tipp in einem neuen Fenster beim Anbieter.
+- Begründung der Frist: Eine jährliche Unterweisung belegt höchstens das folgende Jahr, Ansprüche verjähren regelmäßig nach drei Jahren zum Jahresende (§§ 195, 199 BGB). Eine allgemeine gesetzliche Aufbewahrungsfrist gibt es nicht. Verlangt die Berufsgenossenschaft mehr, Nachweise als PDF ablegen.
+- **Mitbestimmung:** In Betrieben mit Betriebsrat vor dem Einschalten vereinbaren (§ 87 Abs. 1 Nr. 6 BetrVG).
 
 ## Suche
 
@@ -133,8 +154,8 @@ Nach [ADR 0028](adr/0028-aushaenge.md):
 
 ## Konto, Auskunft und weitere Regeln
 
-- **Personen löschen** (Team, nur Admin): erst sperren, dann endgültig löschen. Anmeldedaten, Einladungen, Push-Abos und Fahrer-Eintrag gehen mit; das Protokoll behält nur die ID. Nicht möglich, solange Führerscheinkontrollen bestehen (offene: erst als Fahrer entfernen, Fotos werden gelöscht; geprüfte: Aufbewahrungsfrist, die Person bleibt bis dahin gesperrt). Sperren meldet sofort auf allen Geräten ab.
-- **Mein Konto** (`/konto`, jede Person): zeigt Name, E-Mail, Rolle, Betrieb, eigene Anmeldungen und Passkeys (Auskunft im Alltag, Art. 15 DSGVO; vollständige Auskunft weiter über den Betrieb). Anmeldungen ohne Zeiten, IP oder Gerät: die App darf Zeitstempel von Sitzungen nicht lesen (keine Login-Auswertung). „Auf allen anderen Geräten abmelden“ löscht nur eigene Sitzungen und wird ohne Inhalte protokolliert. „Meine Daten herunterladen“ (`/konto/daten`) gibt alle eigenen Daten als JSON aus (Art. 15 Abs. 3, Art. 20): Konto, Anzahl Anmeldungen und Push-Geräte, Passkeys, eigene Führerscheinkontrollen (ohne Fotos, nur Anzahl), eigene Meldungen samt Antwort, eigene Erinnerungen (Zeitpunkt, Art und Baustelle der Meldung, nie fremder Text) und die Zeitpunkte „zuletzt angesehen“. Nie Daten anderer Personen außer dem Namen der prüfenden Person; Download wird protokolliert (`export`/`user`, ohne Inhalte), Dateiname ohne Namen.
+- **Personen löschen** (Team, nur Admin): erst sperren, dann endgültig löschen. Anmeldedaten, Einladungen, Push-Abos und Fahrer-Eintrag gehen mit; das Protokoll behält nur die ID. Nicht möglich, solange Führerscheinkontrollen bestehen (offene: erst als Fahrer entfernen, Fotos werden gelöscht; geprüfte: Aufbewahrungsfrist, die Person bleibt bis dahin gesperrt) oder Nachweise und Gespräche der Unterweisung aufbewahrt werden. Sperren meldet sofort auf allen Geräten ab.
+- **Mein Konto** (`/konto`, jede Person): zeigt Name, E-Mail, Rolle, Betrieb, eigene Anmeldungen und Passkeys (Auskunft im Alltag, Art. 15 DSGVO; vollständige Auskunft weiter über den Betrieb). Anmeldungen ohne Zeiten, IP oder Gerät: die App darf Zeitstempel von Sitzungen nicht lesen (keine Login-Auswertung). „Auf allen anderen Geräten abmelden“ löscht nur eigene Sitzungen und wird ohne Inhalte protokolliert. „Meine Daten herunterladen“ (`/konto/daten`) gibt alle eigenen Daten als JSON aus (Art. 15 Abs. 3, Art. 20): Konto, Anzahl Anmeldungen und Push-Geräte, Passkeys, eigene Führerscheinkontrollen (ohne Fotos, nur Anzahl), eigene Meldungen samt Antwort, eigene Erinnerungen (Zeitpunkt, Art und Baustelle der Meldung, nie fremder Text), eigene Unterweisungen (Zuweisungen, Gespräche, Nachweise, Rückfragen; das Bild der Unterschrift steht im PDF-Nachweis unter „Unterweisungen“) und die Zeitpunkte „zuletzt angesehen“. Nie Daten anderer Personen außer dem Namen der prüfenden oder unterweisenden Person; Download wird protokolliert (`export`/`user`, ohne Inhalte), Dateiname ohne Namen.
 - **Protokoll** (`/verwaltung/protokoll`): nur Admin, zeigt wer wann welchen Bereich angesehen/geändert hat, ohne Inhalte und ohne Auswertung oder Filter pro Person. Das Ansehen selbst wird protokolliert.
 - Löschkonzept je Modul. Backups halten gelöschte Daten noch bis ca. 35 Tage; Lösch-Jobs müssen nach einem Restore erneut laufen ([backup.md](backup.md)).
 - Verzeichnis von Verarbeitungstätigkeiten, AV-Verträge (Hetzner, SMTP-Anbieter mit EU-Verarbeitung) – organisatorisch, außerhalb des Repos.

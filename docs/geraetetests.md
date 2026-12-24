@@ -221,3 +221,18 @@ Android und iPhone je einmal.
 | Datum | Wer | Geräte | Offene Fehler (Aufgaben) |
 |---|---|---|---|
 | | | | |
+
+### G14 · Unterweisung: Lernpaket und Unterschrift
+Android und iPhone je einmal. Modul einschalten (`pnpm db:module --tenant muster-maler --enable training`). Paket mit Ton oder Video verwenden, für das Nutzungsrechte bestehen; nie ins Repo legen.
+
+**Schritte:**
+1. Als `aoffice` Thema mit Lernpaket anlegen, in der Vorschau bis zum Ende durchspielen, veröffentlichen, `aworker1` zuweisen.
+2. Als `aworker1` „Unterweisungen“ öffnen, Lernpaket im Hochformat und im Querformat bis zum Ende durchspielen.
+3. Als `aoffice` das Gespräch bestätigen.
+4. Als `aworker1` mit dem Finger unterschreiben, einmal „Noch einmal zeichnen“, dann „Unterschreiben“. PDF-Nachweis öffnen.
+
+**Erwartet:** Paket ist bedienbar, Ton und Video laufen, nach dem Ende erscheint „Geschafft“ bzw. der nächste Schritt. Beim Unterschreiben scrollt die Seite nicht mit. Das PDF zeigt die Unterschrift vollständig.
+
+| Datum | Gerät | OS / Browser | Ergebnis | Bemerkung |
+|---|---|---|---|---|
+| | | | | |
