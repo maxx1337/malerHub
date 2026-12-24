@@ -41,11 +41,14 @@ export interface ShellItem {
   match?: string;
 }
 
-/** Icon und sehr kurzer Text (Bottom-Navigation, eingeklappte Leiste) je Bereich. Unbekannte: Punkte. */
-const META: { prefix: string; icon: LucideIcon; tab: string }[] = [
+/**
+ * Icon und sehr kurzer Text (Bottom-Navigation, eingeklappte Leiste) je Bereich. Unbekannte: Punkte.
+ * `wide`: Name für die ausgeklappte Leiste mit weichem Trennzeichen, falls er dort nicht in eine Zeile passt.
+ */
+const META: { prefix: string; icon: LucideIcon; tab: string; wide?: string }[] = [
   { prefix: "/baustellen", icon: HardHat, tab: "Baustellen" },
   { prefix: "/meldungen", icon: MessageSquare, tab: "Meldungen" },
-  { prefix: "/fuehrerschein", icon: IdCard, tab: "Führerschein" },
+  { prefix: "/fuehrerschein", icon: IdCard, tab: "Führerschein", wide: "Führerschein\u00ADkontrolle" },
   { prefix: "/aushaenge", icon: Megaphone, tab: "Aushänge" },
   { prefix: "/team", icon: Users, tab: "Team" },
   { prefix: "/verwaltung/importe", icon: FileDown, tab: "Importe" },
@@ -59,7 +62,7 @@ const META: { prefix: string; icon: LucideIcon; tab: string }[] = [
 ];
 const START: ShellItem = { href: "/", label: "Start", match: "/", group: "main", tab: true };
 
-function meta(item: ShellItem): { icon: LucideIcon; tab: string } {
+function meta(item: ShellItem): { icon: LucideIcon; tab: string; wide?: string } {
   if (item.href === "/") return { icon: House, tab: "Start" };
   const base = item.match ?? item.href;
   return (
@@ -248,7 +251,7 @@ function SidebarLink({
   pathname: string;
   collapsed: boolean;
 }) {
-  const { icon: Icon, tab } = meta(item);
+  const { icon: Icon, tab, wide } = meta(item);
   const active = isActive(pathname, item);
   return (
     <Link
@@ -266,7 +269,7 @@ function SidebarLink({
         className={cn("shrink-0", collapsed ? "size-6" : "size-5")}
         strokeWidth={active ? 2.5 : 2}
       />
-      <span className="min-w-0">{collapsed ? tab : item.label}</span>
+      <span className="min-w-0">{collapsed ? tab : (wide ?? item.label)}</span>
     </Link>
   );
 }
