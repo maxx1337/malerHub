@@ -16,6 +16,9 @@ export const GRANTABLE_PERMISSIONS = [
   "license.view",
   "license.manage",
   "license.review",
+  "training.view",
+  "training.manage",
+  "training.instruct",
 ] as const;
 export type GrantablePermission = (typeof GRANTABLE_PERMISSIONS)[number];
 
@@ -28,6 +31,8 @@ export const GRANT_IMPLIES: Readonly<Partial<Record<GrantablePermission, readonl
   "reports.manage": ["reports.view"],
   "license.manage": ["license.view"],
   "license.review": ["license.view"],
+  "training.manage": ["training.view"],
+  "training.instruct": ["training.view"],
 };
 
 const sqlList = (values: readonly string[]) => sql.raw(values.map((v) => `'${v}'`).join(", "));

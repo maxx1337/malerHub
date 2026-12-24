@@ -63,7 +63,12 @@ describe("Betreiber-Zugang", () => {
   it("sieht alle Betriebe und nur sich selbst", async () => {
     const list = await t.operator.listTenants(operatorId);
     expect(list.map((x) => x.slug).sort()).toEqual([SEED.tenants.a.slug, SEED.tenants.b.slug].sort());
-    expect(list.find((x) => x.id === A)?.modules).toEqual(["license-check", "reports", "announcements"]);
+    expect(list.find((x) => x.id === A)?.modules).toEqual([
+      "license-check",
+      "reports",
+      "announcements",
+      "training",
+    ]);
     expect(await t.operator.self(operatorId)).toEqual({ displayName: "Otto Betreiber" });
     expect(await asOperator(null, sql`select id from operators`)).toHaveLength(1);
   });

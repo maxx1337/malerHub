@@ -40,6 +40,12 @@ export const PERMISSIONS = {
   "license.manage": ["admin", "office"],
   /** Führerscheinkontrolle: Fotos ansehen und Prüfung bestätigen/ablehnen (nie die eigene). */
   "license.review": ["admin", "office"],
+  /** Unterweisungen: Übersicht und Nachweise des Betriebs sehen (ohne Rückfragen). */
+  "training.view": ["admin", "office", "management"],
+  /** Unterweisungen: Themen, Inhalte, Zuweisungen; Nachweise stornieren. */
+  "training.manage": ["admin", "office"],
+  /** Unterweisungen: Gespräche bestätigen (nie das eigene) und Rückfragen beantworten. */
+  "training.instruct": ["admin", "office"],
   /** Rechte für Rollen und Personen freischalten (ADR 0031). Selbst nie freischaltbar. */
   "permissions.manage": ["admin"],
   /** Betrieb: Anzeigename, Symbol, Logo und Kontaktdaten ändern (lesen alle im Betrieb). */
