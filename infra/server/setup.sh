@@ -38,8 +38,20 @@ ssh-keygen -lf "$admin_home/.ssh/authorized_keys" >/dev/null 2>&1 ||
 [[ "$SWAP_GB" =~ ^[0-9]+$ ]] || die "SWAP_GB muss eine Zahl sein."
 allow4=()
 allow6=()
+if [ -n "$SSH_ALLOW_FROM" ]; then
+  command -v python3 >/dev/null || die "SSH_ALLOW_FROM braucht python3: apt-get install python3"
+  # Prüft die Adressen und fasst überlappende Netze zusammen, die nftables sonst ablehnt.
+  SSH_ALLOW_FROM="$(python3 -I - "$SSH_ALLOW_FROM" 2>/dev/null <<'PY'
+import ipaddress, sys
+nets = [ipaddress.ip_network(n, strict=False) for n in sys.argv[1].split()]
+for version in (4, 6):
+    print(*ipaddress.collapse_addresses(n for n in nets if n.version == version))
+PY
+  )" || die "SSH_ALLOW_FROM enthält eine ungültige Adresse."
+  SSH_ALLOW_FROM="$(xargs <<<"$SSH_ALLOW_FROM")"
+  [ -n "$SSH_ALLOW_FROM" ] || die "SSH_ALLOW_FROM enthält keine Adresse."
+fi
 for net in $SSH_ALLOW_FROM; do
-  [[ "$net" =~ ^[0-9a-fA-F.:]+(/[0-9]+)?$ ]] || die "SSH_ALLOW_FROM: $net ist keine Adresse."
   if [[ "$net" == *:* ]]; then allow6+=("$net"); else allow4+=("$net"); fi
 done
 
@@ -47,7 +59,7 @@ step "Pakete und Zeitzone"
 export DEBIAN_FRONTEND=noninteractive
 apt-get update -q
 apt-get -y -q -o Dpkg::Options::=--force-confold upgrade
-apt-get install -y -q ca-certificates curl git jq age gnupg openssl iproute2 nftables fail2ban python3-systemd unattended-upgrades
+apt-get install -y -q ca-certificates curl git jq age gnupg openssl iproute2 logrotate nftables fail2ban python3-systemd unattended-upgrades
 timedatectl set-timezone Europe/Berlin
 
 step "Docker Engine aus dem offiziellen Repo"
@@ -98,7 +110,8 @@ net.ipv4.conf.all.accept_source_route = 0
 net.ipv6.conf.all.accept_redirects = 0
 net.ipv6.conf.default.accept_redirects = 0
 CONF
-sysctl -q --system >/dev/null
+# Fehlt ein Wert im Kernel (z. B. IPv6 abgeschaltet), trotzdem weiter: SSH und Firewall kommen erst noch.
+sysctl -q --system >/dev/null || echo "Hinweis: Nicht alle Kernel-Einstellungen ließen sich setzen (siehe oben)."
 
 step "Automatische Sicherheitsupdates"
 cat >/etc/apt/apt.conf.d/20auto-upgrades <<'CONF'
@@ -127,7 +140,7 @@ systemctl daemon-reload
 systemctl restart apt-daily-upgrade.timer
 systemctl enable -q --now unattended-upgrades
 
-step "Systemprotokoll: 14 Tage (enthält IP-Adressen von SSH-Zugriffen)"
+step "Protokolle: 14 Tage (enthalten IP-Adressen von SSH-Zugriffen)"
 install -d /etc/systemd/journald.conf.d
 cat >/etc/systemd/journald.conf.d/retention.conf <<CONF
 $note
@@ -137,6 +150,14 @@ MaxRetentionSec=14day
 SystemMaxUse=1G
 CONF
 systemctl restart systemd-journald
+# auth.log, fail2ban.log und die Anmeldelisten rotieren über die Dateien ihrer Pakete, Standard sind vier Wochen
+# und mehr. Hier täglich, 13 alte plus die laufende Datei. ifempty: sonst bleiben alte Dateien liegen.
+for file in rsyslog fail2ban wtmp btmp; do
+  file="/etc/logrotate.d/$file"
+  [ -e "$file" ] || continue
+  sed -i -E 's/^([[:space:]]*)(weekly|monthly)$/\1daily/; s/^([[:space:]]*)rotate [0-9]+$/\1rotate 13/
+    s/^([[:space:]]*)notifempty$/\1ifempty/; /^[[:space:]]*minsize /d' "$file"
+done
 
 step "SSH: nur Schlüssel, kein root, nur $ADMIN_USER"
 # 00-: Bei sshd gilt der erste Wert, die Datei von cloud-init (50-) erlaubt oft Passwörter.
@@ -214,7 +235,7 @@ table inet filter {
   }
 }
 NFT
-nft -c -f "$new" || { rm -f "$new"; die "Firewall-Regeln ungültig, nichts geändert."; }
+nft -c -f "$new" || { rm -f "$new"; die "Firewall-Regeln ungültig, Firewall nicht geändert."; }
 install -m 0755 "$new" /etc/nftables.conf
 rm -f "$new"
 # Auch beim Stoppen und Neustarten nur die eigene Tabelle entfernen (Standard wäre "flush ruleset").

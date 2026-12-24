@@ -46,7 +46,7 @@ Zwei wiederholbare Skripte für Ubuntu LTS oder Debian: `infra/server/setup.sh` 
    scp -r infra/server <benutzer>@<server>:server-setup
    ssh -t <benutzer>@<server> 'sudo ADMIN_USER=$USER SSH_ALLOW_FROM="" server-setup/setup.sh && sudo server-setup/setup-malerhub.sh'
    ```
-   `setup.sh` richtet ein: SSH nur mit Schlüssel und ohne root, Firewall für IPv4 und IPv6 (nur 80, 443, SSH), fail2ban, automatische Sicherheitsupdates (ab 21:00, Neustart um 22:00 nur bei Bedarf), Docker aus dem offiziellen Repo, 4 GB Auslagerungsdatei, Zeitzone, Systemprotokoll 14 Tage, Warnung ab 80 % Plattenbelegung. `setup-malerhub.sh` legt den Benutzer `malerhub` ohne SSH und Passwort an (Gruppe `docker`, also faktisch root-Rechte) und die Ordner in `/opt`, `/etc` und `/var/lib`. Ohne hinterlegten Schlüssel bricht `setup.sh` ab, bevor es etwas ändert.
+   `setup.sh` richtet ein: SSH nur mit Schlüssel und ohne root, Firewall für IPv4 und IPv6 (nur 80, 443, SSH), fail2ban, automatische Sicherheitsupdates (ab 21:00, Neustart um 22:00 nur bei Bedarf), Docker aus dem offiziellen Repo, 4 GB Auslagerungsdatei, Zeitzone, Protokolle mit IP-Adressen 14 Tage, Warnung ab 80 % Plattenbelegung. `setup-malerhub.sh` legt den Benutzer `malerhub` ohne SSH und Passwort an (Gruppe `docker`, also faktisch root-Rechte) und die Ordner in `/opt`, `/etc` und `/var/lib`. Ohne hinterlegten Schlüssel bricht `setup.sh` ab, bevor es etwas ändert.
    **Danach die Sitzung offen lassen und in einem zweiten Fenster die Anmeldung testen.** Ausgesperrt? Notfall-Konsole des Hosters, dann die beiden Rücknahme-Befehle aus der Ausgabe des Skripts.
    Bietet der Hoster eine eigene Firewall, dort dieselben Ports freigeben (zweite Schicht). `ufw` bleibt aus: Docker veröffentlicht Ports daran vorbei.
 4. **Prüfen:** `sudo server-setup/check.sh` meldet jede Einstellung mit `ok` oder `FEHLER` (keine Secrets, keine IP-Adressen; die Ausgabe darf weitergegeben werden). Nach dem Deployment erneut ausführen.
@@ -68,7 +68,7 @@ Zwei wiederholbare Skripte für Ubuntu LTS oder Debian: `infra/server/setup.sh` 
 
 ### Was liegt wo?
 
-Grunddienste nutzen die Standardorte ihres Pakets, damit sich jeder Administrator ohne Projektwissen zurechtfindet. Nur was zu MalerHub gehört, heißt `malerhub`. Jede angelegte Datei nennt oben das Skript, von dem sie stammt (außer JSON und `20auto-upgrades`).
+Grunddienste nutzen die Standardorte ihres Pakets, damit sich jeder Administrator ohne Projektwissen zurechtfindet. Nur was zu MalerHub gehört, heißt `malerhub`. Jede angelegte Datei nennt oben das Skript, von dem sie stammt (außer JSON, `20auto-upgrades` und `logrotate.d`).
 
 | Bereich | Datei | Nachsehen |
 |---|---|---|
@@ -78,6 +78,7 @@ Grunddienste nutzen die Standardorte ihres Pakets, damit sich jeder Administrato
 | Sicherheitsupdates | `/etc/apt/apt.conf.d/20auto-upgrades`, `52unattended-upgrades-local` | `/var/log/unattended-upgrades/`, `systemctl list-timers` |
 | Kernel | `/etc/sysctl.d/90-hardening.conf` | `sysctl <name>` |
 | Systemprotokoll | `/etc/systemd/journald.conf.d/retention.conf` | `journalctl` |
+| Aufbewahrung in `/var/log` | `/etc/logrotate.d/{rsyslog,fail2ban,wtmp,btmp}` (Dateien der Pakete, angepasst) | `sudo logrotate -d /etc/logrotate.conf` |
 | Docker | `/etc/docker/daemon.json` | `docker info`, `docker ps` |
 | Plattenwarnung | `/usr/local/sbin/disk-check`, `/etc/systemd/system/disk-check.*` | `systemctl status disk-check` |
 | Angepasste Paket-Units | `/etc/systemd/system/<unit>.d/override.conf` | `systemctl cat nftables apt-daily-upgrade.timer` |
@@ -205,9 +206,9 @@ Alle mit `no-new-privileges`. Updates: neuen Tag prüfen (Kuma nur stabile 2.x, 
 
 1. **Server bestellen** (Kosten, Freigabe liegt vor): kleinster Cloud-Server in Deutschland (amd64 oder Arm, die Images gibt es für beide), Ubuntu LTS. Möglichst anderer Standort oder Hoster als der App-Server. Snapshots nicht nötig (eigenes Backup, Schritt 9).
 2. **Härten:** wie beim App-Server (Schritte 2 bis 4 in „Server einrichten“) mit beiden Skripten.
-3. **Repo** nach `/opt/malerhub` klonen (Deploy-Key, nur lesend); genutzt wird nur `infra/monitoring/`.
+3. **Repo** als `malerhub` nach `/opt/malerhub` klonen (Deploy-Key, nur lesend); genutzt werden nur `infra/monitoring/` und der Alarm bei voller Platte: `sudo cp /opt/malerhub/infra/systemd/malerhub-alert@.service /etc/systemd/system/ && sudo systemctl daemon-reload`.
 4. **DNS:** A/AAAA-Records für zwei Subdomains auf den Monitoring-Server, z. B. `status.example.test` (Uptime Kuma) und `ntfy.example.test` (ntfy).
-5. **Konfiguration und Start:**
+5. **Konfiguration und Start** (als `malerhub`):
    ```bash
    cd /opt/malerhub/infra/monitoring
    cp .env.example .env && chmod 600 .env   # MONITOR_DOMAIN, NTFY_DOMAIN, ACME_EMAIL
@@ -242,6 +243,7 @@ Alle mit `no-new-privileges`. Updates: neuen Tag prüfen (Kuma nur stabile 2.x, 
    - `infra/app.env`: `JOB_PING_URLS=license-check-tick=https://…,winworker-apply=https://…,reports-tick=https://…,announcements-tick=https://…,quiet-hours-release=https://…,reminders-tick=https://…,cleanup-daily=https://…` (die sieben Push-URLs).
    - `infra/.env`: `ALERT_WEBHOOK_URL=https://<NTFY_DOMAIN>/malerhub-alarm?auth=<wert>` mit `<wert>` aus `printf 'Bearer %s' 'tk_…' | base64 -w0 | tr '+/' '-_' | tr -d '='` (Token des Kontos `melder`). Gilt für Job- und Backup-Alarme.
    - Deployen (`infra/scripts/deploy.sh`). Prüfen: Test-Alarm `curl -fsS -H 'Content-Type: text/plain' --data 'MalerHub: Test' "$ALERT_WEBHOOK_URL"` kommt auf dem Handy an; nach dem nächsten Lauf werden die Push-Monitore grün; `docker compose logs web | grep "Jobs:"` zeigt keine Warnung zu `JOB_PING_URLS`.
+   - Auf dem Monitoring-Server denselben Wert als `ALERT_WEBHOOK_URL` in `infra/monitoring/.env` eintragen: Seine Plattenwarnung kommt so ab 80 %, solange ntfy noch läuft. Prüfen: `sudo systemctl start malerhub-alert@test`, danach `check.sh`.
 9. **Backup:** `infra/monitoring/backup.sh` stoppt Uptime Kuma und ntfy kurz, sichert beide SQLite-Volumes als `tar.gz` nach `/var/backups/malerhub-monitoring` (nur root lesbar, 14 Tage) und startet sie wieder. Täglich per root-Crontab, außerhalb der Job-Zeiten: `40 4 * * * /opt/malerhub/infra/monitoring/backup.sh >/dev/null`. Gelegentlich das neueste Archiv per `scp` auf einen Admin-Rechner holen (enthält Tokens, verschlüsselt ablegen). Wiederherstellen: `docker compose down && docker volume rm malerhub-monitoring_kuma_data malerhub-monitoring_ntfy_data`, dann `docker compose run --rm -T --no-deps --entrypoint tar uptime-kuma -xzf - -C /app/data < kuma-….tar.gz` und `docker compose run --rm -T --no-deps --entrypoint tar ntfy -xzf - -C /var/lib/ntfy < ntfy-….tar.gz`, danach `docker compose up -d`. Geht beides verloren: Server neu aufsetzen, Monitore neu anlegen und die neuen URLs auf dem App-Server eintragen (Schritt 7 und 8).
 
 **Datenschutz:** Monitore und Alarme enthalten keine Personendaten: Monitor-Namen nur Job- oder Dienstnamen, keine Betriebsnamen, keine Status-Seite öffentlich. Die App schickt nur Job-Name, Zeitpunkt und Anzahlen (siehe oben). Caddy schreibt keine Zugriffslogs. Tokens (Push-URLs, ntfy) gehören nicht in Tickets oder Chats; bei Verdacht im Monitor bzw. mit `ntfy token remove` neu erzeugen und `app.env`/`.env` anpassen.
