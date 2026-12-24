@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- Fehler behoben (#113): In der Seitenleiste am Rechner stand beim Eintrag „Führerscheinkontrolle“ das „e“ allein in der zweiten Zeile, wenn eine Bildlaufleiste Platz wegnahm. Der Name bricht jetzt nur noch zwischen „Führerschein“ und „kontrolle“ um.
 - Aushänge (#73): Angeheftete Aushänge stehen in einem eigenen Bereich „Angeheftet“ über „Weitere Aushänge“ (ohne angeheftete bleibt eine Liste). Karten einer Zeile sind gleich hoch, „Bearbeiten“ steht unten. Keine Migration, keine Env-Variablen.
 - Erscheinungsbild je Betrieb (ADR 0034): Anzeigename, Symbol und Logo des Betriebs stehen in Seitentiteln, Favicon, App-Symbol und Manifest, Seitenleiste, Anmeldung, Einladung, Installationshilfe, Einladungstext, Benachrichtigungen (Symbol) und im Briefkopf des Führerschein-Nachweises. Ohne eigene Angaben bleibt alles wie bisher. `/manifest.webmanifest` kommt jetzt aus einer Route (Adresse, `id` und `start_url` unverändert), die Standard-Icons liegen unter `public/icons/`. Service Worker `VERSION` 7. Keine neuen Env-Variablen.
 - Fehler behoben: Fehlermeldung `cookies()` inside `after()` im Server-Log, wenn ein Formular vor dem Laden der Seite abgeschickt und die Seite währenddessen verlassen wurde. Zwei wacklige E2E-Stellen (Sortierung der Baustellenliste) warten jetzt auf die geladene Seite.
