@@ -90,7 +90,7 @@ Firewall ändern: `/etc/nftables.conf` bearbeiten, `sudo nft -c -f /etc/nftables
 
 ## Staging
 
-Zweiter Stack auf demselben Server, nur mit Demo-Daten ([ADR 0034](adr/0034-staging-auf-einem-server.md)). Braucht den Caddy der Produktion, also erst nach deren erstem Deployment einrichten.
+Zweiter Stack auf demselben Server, nur mit Demo-Daten ([ADR 0035](adr/0035-staging-auf-einem-server.md)). Braucht den Caddy der Produktion, also erst nach deren erstem Deployment einrichten.
 
 1. DNS-Eintrag für z. B. `staging.example.de`, in `/opt/malerhub/infra/.env` `MALERHUB_STAGING_DOMAIN` setzen, dann `cd /opt/malerhub/infra && docker compose up -d caddy`.
 2. Als `malerhub` dasselbe Repo nach `/opt/malerhub-staging` klonen, `infra/scripts/new-env.sh staging`, in `infra/.env` `MALERHUB_DOMAIN` auf dieselbe Adresse setzen.

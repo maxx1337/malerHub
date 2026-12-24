@@ -1,5 +1,5 @@
 # Produktion: docker compose (im Ordner infra/, Variablen aus infra/.env).
-# Staging auf demselben Server: compose.staging.yaml ergänzt diese Datei (ADR 0034).
+# Staging auf demselben Server: compose.staging.yaml ergänzt diese Datei (ADR 0035).
 # Anleitung: docs/operations.md · Backups: docs/backup.md
 name: malerhub
 

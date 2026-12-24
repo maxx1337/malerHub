@@ -1,14 +1,16 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
+import { BrandHeader } from "@/components/brand-mark";
 import { Page } from "@/components/page";
 import { Notice } from "@/components/ui";
 import { card } from "@/lib/card";
 import { cn } from "@/lib/utils";
+import { currentBrand } from "@/server/brand";
 import { getCurrentUser } from "@/server/session";
 import { MicrosoftLogin } from "./microsoft-login";
 import { PasskeyLogin } from "./passkey-login";
 
-export const metadata: Metadata = { title: "Anmelden – MalerHub" };
+export const metadata: Metadata = { title: "Anmelden" };
 
 /** Fehlercodes aus der Microsoft-Rückleitung → verständlicher Text. */
 const ERRORS: Record<string, string> = {
@@ -33,7 +35,7 @@ export default async function LoginPage({ searchParams }: { searchParams: Search
   const tenantSlug = first(params.betrieb)?.slice(0, 100);
 
   return (
-    <Page title="Anmelden" shell={false}>
+    <Page title="Anmelden" shell={false} header={<BrandHeader brand={await currentBrand()} />}>
       {error && <Notice tone="error">{error}</Notice>}
       <div className={cn(card, "flex flex-col gap-4 p-5")}>
         <p>

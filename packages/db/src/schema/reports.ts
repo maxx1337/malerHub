@@ -65,6 +65,7 @@ export const reports = pgTable(
   (t) => [
     index("reports_tenant_status_created_idx").on(t.tenantId, t.status, t.createdAt),
     index("reports_created_by_idx").on(t.createdBy),
+    index("reports_tenant_site_idx").on(t.tenantId, t.siteId),
     check("reports_text_ck", sql`char_length(${t.text}) between 1 and 1000`),
     check("reports_done_ck", sql`(${t.status} = 'done') = (${t.doneAt} is not null)`),
     check("reports_reply_ck", sql`char_length(${t.reply}) between 1 and 500`),

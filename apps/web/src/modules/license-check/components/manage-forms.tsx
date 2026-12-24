@@ -6,10 +6,9 @@ import {
   saveDriverAction,
   saveSettingsAction,
 } from "@/app/fuehrerschein/actions";
+import { checkboxClass, inputClass } from "@/components/form";
 import { keepInput } from "@/components/keep-input";
 import { Button, Notice } from "@/components/ui";
-
-const field = "min-h-14 w-full rounded-xl border border-line-strong bg-surface px-4 text-lg";
 
 export function DriverForm({
   people,
@@ -27,7 +26,7 @@ export function DriverForm({
     <form ref={form} action={action} onSubmit={keepInput(action, pending)} className="flex flex-col gap-4">
       <label className="flex flex-col gap-1">
         <span className="font-semibold">Person</span>
-        <select name="userId" required defaultValue="" className={field}>
+        <select name="userId" required defaultValue="" className={inputClass}>
           <option value="" disabled>
             Bitte wählen
           </option>
@@ -48,14 +47,14 @@ export function DriverForm({
                 name="requiredClasses"
                 value={c}
                 defaultChecked={c === "B"}
-                className="size-6"
+                className={checkboxClass}
               />
               <span className="text-lg">{c}</span>
             </label>
           ))}
         </div>
       </fieldset>
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" busy={pending}>
         {pending ? "Wird gespeichert …" : "Speichern"}
       </Button>
       {state && !state.ok && <Notice tone="error">{state.message}</Notice>}
@@ -82,7 +81,7 @@ export function RemoveDriverButton({ userId, name }: { userId: string; name: str
       </p>
       <Button
         variant="danger"
-        disabled={pending}
+        busy={pending}
         onClick={() =>
           startTransition(async () => {
             const result = await removeDriverAction(userId);
@@ -114,7 +113,7 @@ export function SettingsForm({
     <form action={action} onSubmit={keepInput(action, pending)} className="flex flex-col gap-4">
       <label className="flex flex-col gap-1">
         <span className="font-semibold">Zuständig im Büro (bekommt Hinweise per E-Mail)</span>
-        <select name="responsibleUserId" defaultValue={responsibleUserId ?? ""} className={field}>
+        <select name="responsibleUserId" defaultValue={responsibleUserId ?? ""} className={inputClass}>
           <option value="">Niemand</option>
           {office.map((p) => (
             <option key={p.id} value={p.id}>
@@ -133,10 +132,10 @@ export function SettingsForm({
           max={24}
           defaultValue={intervalMonths}
           required
-          className={field}
+          className={inputClass}
         />
       </label>
-      <Button type="submit" disabled={pending}>
+      <Button type="submit" busy={pending}>
         {pending ? "Wird gespeichert …" : "Einstellungen speichern"}
       </Button>
       {state && !state.ok && <Notice tone="error">{state.message}</Notice>}

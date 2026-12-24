@@ -1,5 +1,5 @@
 export { appUser, authService, importService, jobService, operatorService } from "./_rls";
-export { announcements } from "./announcements";
+export { announcementFileDeletions, announcementRequests, announcements } from "./announcements";
 export { AUDIT_LOG_RETENTION, auditLog } from "./audit-log";
 export { accounts, passkeys, sessions, verifications } from "./auth";
 export { employeeLinks, employees } from "./employees";
@@ -38,6 +38,7 @@ export {
   siteMaterials,
 } from "./site-plan";
 export { customers, sites } from "./sites";
+export { tenantBranding } from "./tenant-branding";
 export { tenantDomains } from "./tenant-domains";
 export { tenants } from "./tenants";
 export { users } from "./users";

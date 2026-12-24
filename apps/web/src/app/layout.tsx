@@ -4,8 +4,10 @@ import { Atkinson_Hyperlegible_Next } from "next/font/google";
 import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
 import { PwaClient } from "@/components/pwa-client";
+import { brandMetadata } from "@/lib/brand-meta";
 import { nonceFromCsp } from "@/lib/csp";
 import { parseTheme, THEME_COOKIE, themeColor } from "@/lib/theme";
+import { currentBrand } from "@/server/brand";
 import "./globals.css";
 
 // Gut lesbar auch bei Sonne und kleinem Display (Braille Institute, OFL). Wird beim Bauen geladen und
@@ -16,14 +18,9 @@ const atkinson = Atkinson_Hyperlegible_Next({
   display: "swap",
 });
 
-export const metadata: Metadata = {
-  title: "MalerHub",
-  description: "Die App für Ihren Betrieb – Büro und Baustelle.",
-  applicationName: "MalerHub",
-  // iPhone: als App vom Home-Bildschirm ohne Safari-Leisten (Manifest: app/manifest.ts).
-  appleWebApp: { capable: true, title: "MalerHub", statusBarStyle: "default" },
-  formatDetection: { telephone: false },
-};
+export async function generateMetadata(): Promise<Metadata> {
+  return brandMetadata(await currentBrand());
+}
 
 export async function generateViewport(): Promise<Viewport> {
   const theme = parseTheme((await cookies()).get(THEME_COOKIE)?.value);

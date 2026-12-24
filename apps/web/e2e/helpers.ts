@@ -106,7 +106,9 @@ export async function signIn(context: BrowserContext, page: Page, email: string,
 export async function hydrated(page: Page) {
   await page.waitForFunction(() => {
     const controls = [
-      ...document.querySelectorAll("main a, main button, main input:not([type=hidden]), main summary"),
+      ...document.querySelectorAll(
+        "main a, main button, main input:not([type=hidden]), main select, main summary",
+      ),
     ];
     return (
       controls.length > 0 && controls.every((e) => Object.keys(e).some((k) => k.startsWith("__reactProps")))

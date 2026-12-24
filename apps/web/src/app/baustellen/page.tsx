@@ -1,6 +1,7 @@
 import { can } from "@malerhub/auth";
 import { Search } from "lucide-react";
 import type { Metadata } from "next";
+import { checkboxClass } from "@/components/form";
 import { RememberList } from "@/components/list-memory";
 import { NoAccess, Page } from "@/components/page";
 import { SortSelect } from "@/components/sort-select";
@@ -11,7 +12,7 @@ import { requireUser } from "@/server/session";
 import { listSites, SITE_LIST_LIMIT, SITE_SORTS, type SiteSort } from "@/server/sites";
 import { SiteCards, SiteTable } from "./site-list";
 
-export const metadata: Metadata = { title: "Baustellen – MalerHub" };
+export const metadata: Metadata = { title: "Baustellen" };
 
 const SORT_LABEL: Record<SiteSort, string> = {
   number: "Nr.",
@@ -105,7 +106,7 @@ export default async function SitesPage({
                     name="alle"
                     value="1"
                     defaultChecked={includeInactive}
-                    className="size-6 shrink-0 accent-accent"
+                    className={checkboxClass}
                   />
                   Auch abgeschlossene zeigen
                 </label>

@@ -21,7 +21,7 @@
  * Uploads ohne Netz übernimmt die Outbox in der Seite (IndexedDB), nicht der Service Worker.
  * Bei Änderungen an dieser Datei VERSION erhöhen.
  */
-const VERSION = "6";
+const VERSION = "7";
 const STATIC_CACHE = `malerhub-static-v${VERSION}`;
 const REPORT_CACHE = `malerhub-report-v${VERSION}`;
 const OFFLINE_URL = "/offline.html";
@@ -177,7 +177,7 @@ function safePath(value) {
  * Push-Inhalt lesen: Declarative Web Push oder altes Format. Unbekanntes ergibt eine neutrale
  * Benachrichtigung (Push ohne Anzeige ist nicht erlaubt).
  * @param {unknown} parsed
- * @returns {{ title: string; body: string; url: string; badge: number | undefined }}
+ * @returns {{ title: string; body: string; url: string; icon: string; badge: number | undefined }}
  */
 function readPush(parsed) {
   /** @type {Record<string, unknown>} */
@@ -192,6 +192,7 @@ function readPush(parsed) {
     title: typeof n.title === "string" && n.title ? n.title : "MalerHub",
     body: typeof n.body === "string" ? n.body : "",
     url: safePath(n.navigate),
+    icon: safePath(n.icon) === "/" ? "/icons/icon-192.png" : safePath(n.icon),
     badge: Number.isFinite(badge) && badge >= 0 ? badge : undefined,
   };
 }
@@ -224,7 +225,8 @@ sw.addEventListener("push", (event) => {
     Promise.all([
       sw.registration.showNotification(msg.title, {
         body: msg.body,
-        icon: "/icons/icon-192.png",
+        // Symbol des Betriebs, falls der Server eines mitschickt.
+        icon: msg.icon,
         // Einfarbige Form für die Android-Statusleiste (sonst weißes Quadrat).
         badge: "/icons/badge-96.png",
         lang: "de",

@@ -1,4 +1,4 @@
-# Staging auf demselben Server wie die Produktion (ADR 0034), nur mit Demo-Daten.
+# Staging auf demselben Server wie die Produktion (ADR 0035), nur mit Demo-Daten.
 # Eigener Klon (/opt/malerhub-staging) mit eigener infra/.env (Vorlage: staging.env.example). Dort stehen
 # COMPOSE_PROJECT_NAME und COMPOSE_FILE, deshalb gelten alle Skripte unverändert. Befehle immer im Ordner
 # infra/ ausführen; mit "-f infra/compose.yaml" fehlt diese Datei.

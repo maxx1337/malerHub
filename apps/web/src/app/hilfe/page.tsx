@@ -7,7 +7,7 @@ import { helpTopicsFor } from "@/modules/help";
 import { tenantModules } from "@/server/modules";
 import { requireUser } from "@/server/session";
 
-export const metadata: Metadata = { title: "Hilfe – MalerHub" };
+export const metadata: Metadata = { title: "Hilfe" };
 
 /** Kurze Anleitungen je Rolle und Modul. Aufklappbar (natives `details`, ohne JavaScript). */
 export default async function HelpPage() {

@@ -365,6 +365,41 @@
       "when": 1797883214927,
       "tag": "0051_betreiber_sync_rechte",
       "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1798019813645,
+      "tag": "0052_tired_vector",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1798064628951,
+      "tag": "0053_warm_blue_marvel",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1798064630100,
+      "tag": "0054_erscheinungsbild_rechte",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1798071137284,
+      "tag": "0055_aushang_bilder",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1798071138250,
+      "tag": "0056_aushang_bilder_rechte",
+      "breakpoints": true
     }
   ]
 }

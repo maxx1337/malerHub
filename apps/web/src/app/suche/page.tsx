@@ -13,7 +13,7 @@ import { navItems } from "@/server/nav";
 import { searchAll } from "@/server/search";
 import { requireUser } from "@/server/session";
 
-export const metadata: Metadata = { title: "Suchen – MalerHub" };
+export const metadata: Metadata = { title: "Suchen" };
 
 /** Icon je Treffergruppe (dekorativ, der Gruppenname steht darüber). */
 const GROUP_ICONS: Record<string, typeof Building2> = {

@@ -1,4 +1,4 @@
-# 0034 Staging und Produktion auf einem Server
+# 0035 Staging und Produktion auf einem Server
 
 **Status:** angenommen (2026-12-23), umgesetzt in `infra/compose.staging.yaml` ([operations.md](../operations.md#staging))
 

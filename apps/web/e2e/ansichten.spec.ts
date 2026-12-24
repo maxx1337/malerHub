@@ -39,6 +39,20 @@ test("Ansichten: Aufklappbare Liste, Tabelle und Raster je nach Stufe", async ({
     // Platz im Inhalt ab 800 px: bei 1024 px neben der Seitenleiste nicht, dort eine Spalte.
     const mitSpalten = stufe === "tabletBreit" || stufe === "desktop";
 
+    // Neue Meldung: Formular höchstens 640 px, „Meine Meldungen“ daneben, sobald Platz ist.
+    await page.goto("/meldungen");
+    const formular = page.getByRole("form", { name: "Neue Meldung" });
+    const meine = page.getByRole("heading", { name: "Meine Meldungen" });
+    await expect(formular).toBeVisible();
+    await expect(page.getByRole("link", { name: "Meine Meldungen" })).toBeVisible({ visible: !mitSpalten });
+    await expect(async () => {
+      const links = await formular.boundingBox();
+      const rechts = await meine.boundingBox();
+      if (!links || !rechts) throw new Error("Formular oder Überschrift fehlt");
+      expect(links.width, stufe).toBeLessThanOrEqual(640);
+      expect(rechts.x >= links.x + links.width, stufe).toBe(mitSpalten);
+    }).toPass();
+
     // Meldungen (Büro): auf jeder Breite dieselbe aufklappbare Liste, der offene Eintrag steht in der Adresse.
     await page.goto("/meldungen/alle");
     const eintrag = (text: string) =>

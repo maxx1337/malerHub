@@ -1,5 +1,4 @@
 "use server";
-import { ForbiddenError } from "@malerhub/auth";
 import { revalidatePath } from "next/cache";
 import * as z from "zod";
 import { MODULE_ID, statusInput } from "@/modules/reports/domain";
@@ -9,19 +8,14 @@ import { db } from "@/server/db";
 import { triggerReportsRun } from "@/server/jobs";
 import { publishAfterResponse } from "@/server/live";
 import { requireModule } from "@/server/modules";
-import { requirePermission, requireUser } from "@/server/session";
+import { permittedContext, requireUser } from "@/server/session";
 
 export type ActionState = Result | null;
 
 /** Status ändern: in Arbeit nehmen, erledigen, wieder öffnen (Admin, Büro). */
 export async function setStatusAction(_prev: ActionState, form: FormData): Promise<ActionState> {
-  let ctx: Awaited<ReturnType<typeof requirePermission>>["ctx"];
-  try {
-    ({ ctx } = await requirePermission("reports.manage"));
-  } catch (e) {
-    if (e instanceof ForbiddenError) return { ok: false, message: "Dafür haben Sie keine Berechtigung." };
-    throw e;
-  }
+  const ctx = await permittedContext("reports.manage");
+  if (!ctx) return { ok: false, message: "Dafür haben Sie keine Berechtigung." };
   await requireModule(ctx, MODULE_ID);
   const parsed = statusInput.safeParse({
     reportId: form.get("reportId"),

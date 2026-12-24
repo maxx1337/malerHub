@@ -10,7 +10,7 @@ import { JobsTable, JobsUnavailable, type SyncRow, SyncRunsTable, SystemList } f
 import { formatAgo, formatStand, OperatorPage, Panel, StatusBadge } from "../operator-ui";
 import { OperatorRefresh } from "../refresh";
 
-export const metadata: Metadata = { title: "Übersicht – MalerHub Betreiber" };
+export const metadata: Metadata = { title: "Übersicht" };
 
 const RECENT_SYNC_ROWS = 8;
 

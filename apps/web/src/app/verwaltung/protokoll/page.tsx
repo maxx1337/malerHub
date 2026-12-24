@@ -20,7 +20,7 @@ import {
 import { db } from "@/server/db";
 import { requireUser } from "@/server/session";
 
-export const metadata: Metadata = { title: "Protokoll – MalerHub" };
+export const metadata: Metadata = { title: "Protokoll" };
 
 const formatTime = (d: Date) =>
   `${d.toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" })} Uhr`;

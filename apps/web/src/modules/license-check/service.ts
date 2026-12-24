@@ -13,6 +13,7 @@ import {
 } from "@malerhub/db";
 import { and, asc, eq, inArray, isNull, ne, sql } from "drizzle-orm";
 import type * as z from "zod";
+import type { Result } from "@/lib/result";
 import { withModule } from "@/server/module-guard";
 import type { FileStorage } from "@/server/storage/types";
 import {
@@ -231,7 +232,7 @@ export async function myCheck(
 
 // --- Fahrer und Einstellungen (Admin/Büro) ---
 
-export type Result<T = undefined> = { ok: true; data: T } | { ok: false; message: string };
+export type { Result };
 
 /** Aktive Person im eigenen Betrieb (RLS) – sonst `undefined`. */
 async function activeUser(tx: TenantTx, userId: string) {

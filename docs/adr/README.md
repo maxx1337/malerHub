@@ -38,4 +38,5 @@ Bis zum ersten Produktivbetrieb dürfen überholte ADRs korrigiert oder entfernt
 | 0031 | [Konfigurierbare Rechte: freischalten pro Rolle und Person](0031-konfigurierbare-rechte.md) | angenommen |
 | 0032 | [Adresse und Ansprechpartner für eingeplante Baustellen](0032-adresse-fuer-eingeplante-baustellen.md) | angenommen |
 | 0033 | [Betreiber-Übersicht: Jobs, Zeitpläne, Sync-Läufe, System](0033-betreiber-uebersicht.md) | angenommen |
-| 0034 | [Staging und Produktion auf einem Server](0034-staging-auf-einem-server.md) | angenommen |
+| 0034 | [Erscheinungsbild je Betrieb](0034-erscheinungsbild.md) | angenommen |
+| 0035 | [Staging und Produktion auf einem Server](0035-staging-auf-einem-server.md) | angenommen |

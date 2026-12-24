@@ -11,6 +11,7 @@ import {
   writeAudit,
 } from "@malerhub/db";
 import { and, count, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
+import type { Result } from "@/lib/result";
 import { withModule } from "@/server/module-guard";
 import { boardDoneSince, escapeLike, MODULE_ID, type ReportInput, STATUS_TRANSITIONS } from "./domain";
 import { isValidRemindAt, type ReminderPreset, remindAtFor } from "./reminders";
@@ -21,7 +22,7 @@ import { isValidRemindAt, type ReminderPreset, remindAtFor } from "./reminders";
  * eigene Meldungen und nur aktive Baustellen).
  */
 
-export type Result<T = undefined> = { ok: true; data: T } | { ok: false; message: string };
+export type { Result };
 
 export const REPORT_LIST_LIMIT = 200;
 export const MY_REPORTS_LIMIT = 20;

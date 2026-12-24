@@ -74,7 +74,7 @@ Regeln:
 - Sicherheits-Header in `apps/web/next.config.ts`, CSP im Proxy (CSP, `nosniff`, `frame-ancestors 'none'`, Referrer-Policy, Permissions-Policy: Kamera ja, Standort nein). E2E prüft die Header.
 - HSTS (2 Jahre, `includeSubDomains`, ohne `preload`) setzt Caddy (`infra/caddy/Caddyfile`); der Smoke-Test prüft HSTS, CSP und HTTP→HTTPS.
 - CSP mit Nonce pro Anfrage (`apps/web/src/proxy.ts`, `lib/csp.ts`): Skripte ohne `'unsafe-inline'`. Alle Seiten werden pro Anfrage gerendert (`connection()` im Root-Layout). `style-src` behält `'unsafe-inline'` (React-`style`-Attribute, `offline.html`). Die gespeicherte Offline-Erfassungsseite behält ihren Nonce samt Header.
-- Rate Limiting auf Auth-Endpunkten: Better Auth (Speicher, in Produktion an; Einladung starten: 10 pro 5 min). Import-API (`/api/import/winworker/v1`): 120/min je IP (IPv6 je /64), 60/min je Schlüssel, Body max. 1 MB (Speicher, pro Instanz). Foto-Uploads (`/api/meldungen`, `/api/fuehrerschein/fotos`): 60 je Person in 10 Minuten zusammen (nur Uploads mit Foto, keine Wiederholungen), danach 429 mit `Retry-After`; die Outbox pausiert und wiederholt später (Speicher, pro Instanz).
+- Rate Limiting auf Auth-Endpunkten: Better Auth (Speicher, in Produktion an; Einladung starten: 10 pro 5 min). Import-API (`/api/import/winworker/v1`): 120/min je IP (IPv6 je /64), 60/min je Schlüssel, Body max. 1 MB (Speicher, pro Instanz). Foto-Uploads (`/api/meldungen`, `/api/fuehrerschein/fotos`, `/api/aushaenge`): 60 je Person in 10 Minuten zusammen (nur Uploads mit Foto, keine Wiederholungen), danach 429 mit `Retry-After`; die Outbox pausiert und wiederholt später (Speicher, pro Instanz).
 - Service Worker (`/sw.js`): `Cache-Control: no-cache`, speichert keine Seiten/API-Antworten; einzige Ausnahme ist die Erfassungsseite `/meldungen/neu` ohne Serverdaten ([ADR 0026](adr/0026-offline-erfassung.md)). Push-Klicks öffnen nur Pfade der eigenen App.
 
 ## PWA und Push ([ADR 0017](adr/0017-pwa-offline-push.md))
@@ -83,9 +83,17 @@ Regeln:
 - VAPID-Schlüssel nur per Env (`VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY`, `VAPID_SUBJECT`), alle drei oder keiner. Schlüsselwechsel macht alle Abos ungültig (Nutzer müssen neu einschalten).
 - Outbox-Uploads: `Idempotency-Key` (UUID) + `X-Outbox-Owner`; Endpunkte prüfen mit `checkOutboxRequest`, dass das Foto zur angemeldeten Person gehört (409 sonst), und speichern den Key eindeutig. Die Outbox fragt die angemeldete Person über `GET /api/outbox/owner` ab (nur die eigene ID, `no-store`) und sendet und zählt nur deren Einträge; Einträge anderer Personen auf demselben Handy bleiben liegen, bis diese wieder angemeldet ist; nach 30 Tagen gelten sie als verwaist, werden als fehlgeschlagen markiert (nicht gesendet) und können unter „Dieses Handy“ gelöscht werden. Abmelden löscht bewusst alle wartenden Einträge des Handys, auch die anderer Anmeldungen (Datensparsamkeit, z. B. vor Weitergabe eines Firmenhandys); die Warnung davor sagt das ausdrücklich. Upload-Endpunkte verwenden 409 nur für „gehört zu einer anderen Anmeldung“, weil die Outbox bei 409 pausiert.
 
+## Öffentliche Adressen für Name und Symbol ([ADR 0034](adr/0034-erscheinungsbild.md))
+
+- Ohne Anmeldung erreichbar, weil Startbildschirm, Anmeldeseite und Manifest (Chrome sendet keine Cookies) sie brauchen: `/api/branding/<publicId>/<version>/<datei>` und `/manifest.webmanifest?b=<publicId>`. Sie geben nur Anzeige- und Kurzname, Symbol und Logo preis, nie Kontaktdaten, Betriebs-ID oder Personendaten.
+- `publicId` ist eine zufällige UUID. Ausgeliefert wird nur die aktuelle Version; die Bilder sind serverseitig neu erzeugte PNGs (kein SVG, keine Metadaten der Vorlage).
+- `POST /invite/start` nennt zusätzlich Name und Bilder des Betriebs, nur mit gültigem Einladungs-Token (Rate Limit wie bisher).
+- Benachrichtigungen laden das Symbol nur von der eigenen Adresse (`sw.js` verwirft fremde URLs).
+
 ## Fotos ([ADR 0019](adr/0019-hintergrund-jobs.md))
 
-- Speicher nie öffentlich. Abruf nur über `/api/fuehrerschein/fotos/<id>` mit signierter URL (HMAC-SHA256 über Pfad + Ablauf, 120 s, Schlüssel per HKDF aus `BETTER_AUTH_SECRET`) **und** Sitzung + `license.review`; Antwort `no-store`. Meldungsfotos ebenso über `/api/meldungen/fotos/<id>` (Sitzung + Recht auf die Meldung per RLS: eigene, sonst `reports.view`).
+- Speicher nie öffentlich. Abruf nur über `/api/fuehrerschein/fotos/<id>` mit signierter URL (HMAC-SHA256 über Pfad + Ablauf, 120 s, Schlüssel per HKDF aus `BETTER_AUTH_SECRET`) **und** Sitzung + `license.review`; Antwort `no-store`. Meldungsfotos ebenso über `/api/meldungen/fotos/<id>` (Sitzung + Recht auf die Meldung per RLS: eigene, sonst `reports.view`). Bilder der Aushänge über `/api/aushaenge/fotos/<Bild-ID>` (Sitzung, Modul, gültiger Aushang im eigenen Betrieb); die ID wechselt mit jedem Bild.
+- Bilder der Aushänge werden auf dem Server ganz dekodiert und ohne Metadaten neu erzeugt (`server/jpeg-upload.ts`).
 - Upload nur JPEG (Magic Bytes), max. 10 MB, Speicherschlüssel serverseitig erzeugt (keine Dateinamen vom Client).
 - Lokaler Speicher: Dateien 0600, Ordner 0700. S3: Zugangsdaten nur per Env.
 
@@ -100,7 +108,7 @@ Regeln:
 
 ## Betrieb
 
-Postgres nie öffentlich (kein veröffentlichter Port, App-Netz `internal`); Firewall auf dem Server für IPv4 und IPv6 nur 80/443 und SSH mit Schlüssel (`infra/server/setup.sh`, nftables über `/etc/nftables.conf`, vor den Docker-Regeln, damit auch versehentlich veröffentlichte Container-Ports zu bleiben), fail2ban, automatische Sicherheitsupdates, Protokolle mit IP-Adressen (journald, `/var/log`) nur 14 Tage; Staging getrennt mit eigenen Secrets, Netzen und nur Demo-Daten ([ADR 0034](adr/0034-staging-auf-einem-server.md)); Caddy mit automatischem HTTPS/HSTS; `web` und `caddy` ohne Capabilities (Caddy behält `NET_BIND_SERVICE`), `no-new-privileges` für `caddy`, `web` und `postgres`, App-Dateisystem schreibgeschützt. Details: [operations.md](operations.md), Backups: [backup.md](backup.md).
+Postgres nie öffentlich (kein veröffentlichter Port, App-Netz `internal`); Firewall auf dem Server für IPv4 und IPv6 nur 80/443 und SSH mit Schlüssel (`infra/server/setup.sh`, nftables über `/etc/nftables.conf`, vor den Docker-Regeln, damit auch versehentlich veröffentlichte Container-Ports zu bleiben), fail2ban, automatische Sicherheitsupdates, Protokolle mit IP-Adressen (journald, `/var/log`) nur 14 Tage; Staging getrennt mit eigenen Secrets, Netzen und nur Demo-Daten ([ADR 0035](adr/0035-staging-auf-einem-server.md)); Caddy mit automatischem HTTPS/HSTS; `web` und `caddy` ohne Capabilities (Caddy behält `NET_BIND_SERVICE`), `no-new-privileges` für `caddy`, `web` und `postgres`, App-Dateisystem schreibgeschützt. Details: [operations.md](operations.md), Backups: [backup.md](backup.md).
 
 ## Eigene Adressen der Betriebe ([ADR 0022](adr/0022-eigene-domains.md))
 

@@ -26,6 +26,7 @@ Offene Aufgaben (Ursprung: Architektur-Analyse vom 2026-12-15). Grundsatzentsche
 - Android Chrome: App beenden/Neustart mit wartenden Meldungen; Kamera-Erlaubnis; Push.
 - iPhone (iOS 26, Home-Bildschirm): Push, Kamera-Erlaubnis in der Web-App (wird sie wiederholt abgefragt?), Outbox nach mehreren Tagen ohne Nutzung, Kaltstart offline.
 - Fotos (G12): Galerie, Kamera-App, HEIC, Lesbarkeit des Führerscheins in 4K.
+- Bild am Aushang (G13): Kamera, Galerie, ohne Netz.
 **Fertig, wenn:** Ergebnisse mit Datum und Geräteversion dokumentiert, gefundene Fehler als eigene Aufgaben eingetragen.
 
 ### A6 · Monitoring und Alarm für den Pilot 🔒

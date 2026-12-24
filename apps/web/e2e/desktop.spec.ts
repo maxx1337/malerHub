@@ -56,6 +56,7 @@ test("App-Rahmen: unter 1024 px nur Bottom-Navigation mit Mehr, darüber Seitenl
     "WinWorker-Importe",
     "Protokoll",
     "Rechte",
+    "Betrieb",
     "Suchen",
     "Hilfe",
     "Mein Konto",
@@ -126,6 +127,50 @@ test("Baustelle: Navigation zeigt nur berechtigte Bereiche", async ({ page, cont
     "Dieses Gerät",
   ]);
   await expect(sheet.getByText("Verwaltung")).toHaveCount(0);
+});
+
+test("Seitenleiste: lange Einträge brechen nur zwischen Wörtern um", async ({ page, context, baseURL }) => {
+  await signInWithSession(context, page, "aadmin@example.test", baseURL ?? "");
+  const sidebar = page.getByRole("complementary");
+  /** Sichtbare Zeilen je Eintrag, getrennt anhand der Höhe jedes Zeichens. */
+  const lines = () =>
+    sidebar.evaluate((aside) =>
+      [...aside.querySelectorAll("nav a > span")].map((span) => {
+        const text = span.firstChild as Text;
+        const rows = new Map<number, string>();
+        const range = document.createRange();
+        for (let i = 0; i < text.length; i++) {
+          if (text.data[i] === "\u00ad") continue;
+          range.setStart(text, i);
+          range.setEnd(text, i + 1);
+          // Das Zeichen nach dem Trennzeichen meldet auch den Trennstrich am Zeilenende: das letzte Rechteck zählt.
+          const top = Math.round([...range.getClientRects()].at(-1)?.top ?? 0);
+          rows.set(top, (rows.get(top) ?? "") + text.data[i]);
+        }
+        return [...rows.values()].join("|");
+      }),
+    );
+
+  // Am Rechner nimmt die Bildlaufleiste der Navigation (bis 17 px) Platz weg, im Testbrowser nicht:
+  // deshalb einmal ohne und einmal mit abgezogener Breite.
+  for (const width of [1024, 1280, 1440]) {
+    await page.setViewportSize({ width, height: 768 });
+    for (const path of ["/", "/baustellen", "/fuehrerschein"]) {
+      await page.goto(path);
+      await expect(page.getByText("Wird geladen …")).toHaveCount(0);
+      await expect(sidebar.getByRole("link", { name: "Führerscheinkontrolle" })).toBeVisible();
+      await page.evaluate(() => document.fonts.ready);
+      expect(await lines(), `${path} bei ${width} px`).toContain("Führerscheinkontrolle");
+
+      await page.addStyleTag({ content: "aside nav { padding-right: calc(0.25rem + 17px) !important; }" });
+      const narrow = await lines();
+      expect(narrow, `${path} bei ${width} px mit Bildlaufleiste`).toContain("Führerschein|kontrolle");
+      expect(narrow.filter((l) => l.includes("|"))).toEqual(["Führerschein|kontrolle"]);
+      expect(
+        await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth),
+      ).toBeLessThanOrEqual(0);
+    }
+  }
 });
 
 test("Büro am Rechner: Baustellen und Protokoll als Tabelle, am Handy nur Karten", async ({

@@ -75,16 +75,16 @@ export function PushSettings({ vapidPublicKey }: { vapidPublicKey?: string }) {
     <div className="flex flex-col gap-3">
       <StateText state={state} />
       {state === "off" && (
-        <Button onClick={enable} disabled={busy}>
+        <Button onClick={enable} busy={busy}>
           Benachrichtigungen einschalten
         </Button>
       )}
       {state === "on" && (
         <>
-          <Button onClick={test} disabled={busy}>
+          <Button onClick={test} busy={busy}>
             Testnachricht senden
           </Button>
-          <Button variant="secondary" onClick={disable} disabled={busy}>
+          <Button variant="secondary" onClick={disable} busy={busy}>
             Benachrichtigungen ausschalten
           </Button>
         </>

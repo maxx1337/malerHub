@@ -24,7 +24,7 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/datenbank.md](docs/
 - Better Auth: Passkey + Einladungslink (QR/WhatsApp), kein Passwort ([ADR 0014](docs/adr/0014-anmeldung.md)); optional Microsoft/Entra pro Betrieb ([ADR 0015](docs/adr/0015-entra-pro-betrieb.md))
 - S3-kompatibler Object Storage (signierte URLs) · pg-boss · Web Push (VAPID) · Service Worker + Dexie (Outbox)
 - PGlite für Dev/Tests (kein Docker) · Vitest · Playwright · Biome
-- Produktion und Staging: Docker Compose auf einem Server ([ADR 0034](docs/adr/0034-staging-auf-einem-server.md)), Caddy · Später: H5P, pgvector
+- Produktion und Staging: Docker Compose auf einem Server ([ADR 0035](docs/adr/0035-staging-auf-einem-server.md)), Caddy · Später: H5P, pgvector
 - **Bewusst nicht:** Supabase ([ADR 0002](docs/adr/0002-kein-supabase.md))
 
 ## Architektur

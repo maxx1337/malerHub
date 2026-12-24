@@ -28,7 +28,7 @@ export function ReminderControl({ reportId, current }: { reportId: string; curre
           <Button
             variant="secondary"
             className="min-h-12 w-auto text-base"
-            disabled={pending}
+            busy={pending}
             onClick={() => run(() => clearReminderAction(reportId))}
           >
             Entfernen

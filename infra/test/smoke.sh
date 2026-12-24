@@ -2,7 +2,7 @@
 # Infra-Smoke-Test: baut die Produktions-Images, startet den Stack mit einer S3-Attrappe und prüft
 #   Rollen/RLS, Betreiber-Skripte, Anmeldung, Import-API, Caddy (HTTPS, HSTS), WAL-Archiv + Backup,
 #   pg_dump, den Restore-Test (PITR), eine Notfall-Wiederherstellung auf einen Restore-Punkt und
-#   Staging neben der Produktion (Trennung, Demo-Daten, ADR 0034).
+#   Staging neben der Produktion (Trennung, Demo-Daten, ADR 0035).
 # Nutzt dieselben Skripte wie der Server (infra/scripts/*.sh) über COMPOSE_*-Variablen.
 # Lokal und in CI (.github/workflows/infra.yml). Braucht Docker mit Compose, openssl und jq.
 #   infra/test/smoke.sh            # räumt am Ende auf

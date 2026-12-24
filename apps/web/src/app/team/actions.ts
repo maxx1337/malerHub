@@ -4,6 +4,7 @@ import { ROLE_KEYS, type TenantContext } from "@malerhub/db";
 import { revalidatePath } from "next/cache";
 import QRCode from "qrcode";
 import * as z from "zod";
+import { currentBrand } from "@/server/brand";
 import { db } from "@/server/db";
 import { setEmployeeLink } from "@/server/employee-links";
 import { serverEnv } from "@/server/env";
@@ -73,6 +74,8 @@ export interface InviteResult {
   url: string;
   qrSvg: string;
   expiresAt: string;
+  /** Name der App, wie er im geteilten Text steht. */
+  appName: string;
 }
 
 /** Einladungslink + QR-Code erzeugen. Der Link wird nur jetzt angezeigt. */
@@ -85,7 +88,8 @@ export async function createInviteAction(userId: string): Promise<ActionResult<I
     if (!created) return { ok: false, message: "Für diese Person können Sie keinen Link erstellen." };
     const url = inviteUrl(created.baseUrl, created.token);
     const qrSvg = await QRCode.toString(url, { type: "svg", errorCorrectionLevel: "M", margin: 1 });
-    return { ok: true, data: { url, qrSvg, expiresAt: created.expiresAt.toISOString() } };
+    const appName = (await currentBrand()).name;
+    return { ok: true, data: { url, qrSvg, expiresAt: created.expiresAt.toISOString(), appName } };
   } catch {
     return { ok: false, message: "Für diese Person können Sie keinen Link erstellen." };
   }

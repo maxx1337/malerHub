@@ -4,6 +4,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import * as z from "zod";
 import { FilterTabs } from "@/components/filter-tabs";
+import { inputClass } from "@/components/form";
 import { InboxSeen } from "@/components/inbox-seen";
 import { LiveRefresh } from "@/components/live-refresh";
 import { NoAccess, Page } from "@/components/page";
@@ -35,7 +36,7 @@ import { requireUser } from "@/server/session";
 import { signedUrlKey } from "@/server/storage";
 import { signPath } from "@/server/storage/signed-url";
 
-export const metadata: Metadata = { title: "Alle Meldungen – MalerHub" };
+export const metadata: Metadata = { title: "Alle Meldungen" };
 
 const STATUSES = [
   { id: "open", label: "Offen", empty: "Keine offenen Meldungen." },
@@ -53,7 +54,6 @@ const viewTab = (active: boolean) =>
     "flex min-h-12 items-center justify-center gap-2 rounded-lg px-4 text-base font-semibold focus-visible:outline-3 focus-visible:outline-accent",
     active ? "bg-accent-subtle text-accent" : "text-muted hover:bg-surface-2",
   );
-const field = "min-h-14 w-full min-w-0 rounded-xl border border-line-strong bg-surface px-3 text-lg md:px-4";
 
 type Params = Promise<Record<string, string | string[] | undefined>>;
 const one = (v: string | string[] | undefined) => (Array.isArray(v) ? v[0] : v);
@@ -136,7 +136,7 @@ export default async function AllReportsPage({ searchParams }: { searchParams: P
       wide
       action={
         <LinkButton href="/meldungen" className="md:w-auto">
-          <Plus aria-hidden="true" className="size-6" />
+          <Plus aria-hidden="true" className="size-6 shrink-0" />
           Neue Meldung
         </LinkButton>
       }
@@ -183,7 +183,7 @@ export default async function AllReportsPage({ searchParams }: { searchParams: P
         {board && <input type="hidden" name="ansicht" value="tafel" />}
         <label className="flex min-w-0 flex-col gap-1">
           <span className="font-semibold">Art</span>
-          <select name="art" defaultValue={kind ?? ""} className={field}>
+          <select name="art" defaultValue={kind ?? ""} className={`${inputClass} min-w-0`}>
             <option value="">Alle Arten</option>
             {REPORT_KINDS.map((k) => (
               <option key={k} value={k}>
@@ -194,7 +194,7 @@ export default async function AllReportsPage({ searchParams }: { searchParams: P
         </label>
         <label className="flex min-w-0 flex-col gap-1">
           <span className="font-semibold">Baustelle</span>
-          <select name="baustelle" defaultValue={siteId ?? ""} className={field}>
+          <select name="baustelle" defaultValue={siteId ?? ""} className={`${inputClass} min-w-0`}>
             <option value="">Alle Baustellen</option>
             {siteOptions.map((s) => (
               <option key={s.id} value={s.id}>
@@ -212,7 +212,7 @@ export default async function AllReportsPage({ searchParams }: { searchParams: P
               defaultValue={q ?? ""}
               maxLength={100}
               placeholder="Text, Nummer oder Name"
-              className={field}
+              className={`${inputClass} min-w-0`}
             />
           </label>
           <Button type="submit" variant="secondary" className="w-auto shrink-0">

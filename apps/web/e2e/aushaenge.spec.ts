@@ -43,7 +43,7 @@ test("Aushänge: Büro schreibt, Baustelle sieht ihn unter Heute als neu, Büro 
   await expires.fill("");
   await office.getByRole("button", { name: "Aushang veröffentlichen" }).click();
   await expect(office).toHaveURL(/\/aushaenge$/);
-  const list = office.getByRole("list", { name: "Aushänge" });
+  const list = office.getByRole("list", { name: "Angeheftete Aushänge" });
   await expect(list.getByRole("article", { name: title })).toContainText("Angeheftet");
   // Für die schreibende Person nicht „neu“.
   await expect(list.getByRole("article", { name: title })).not.toContainText("Neu");
@@ -88,4 +88,58 @@ test("Aushänge: Büro schreibt, Baustelle sieht ihn unter Heute als neu, Büro 
 
   await officeContext.close();
   await workerContext.close();
+});
+
+test("Aushänge: angeheftete stehen als eigener Bereich oben, Karten einer Zeile sind gleich hoch", async ({
+  newContext,
+  baseURL,
+}) => {
+  const base = baseURL ?? "";
+  const run = Date.now().toString(36);
+  const context = await newContext();
+  const office = await context.newPage();
+  await office.setViewportSize({ width: 1440, height: 900 });
+  await signInWithSession(context, office, "aoffice@example.test", base);
+
+  const long = Array.from({ length: 8 }, (_, i) => `Zeile ${i + 1} zur neuen Lagerordnung.`).join("\n\n");
+  const entries = [
+    { title: `Fest kurz ${run}`, text: "Kurz.", pinned: true },
+    { title: `Fest lang ${run}`, text: `## Lager\n\n${long}`, pinned: true },
+    { title: `Lose ${run}`, text: "Ohne Anheften.", pinned: false },
+  ];
+  for (const entry of entries) {
+    await office.goto(`${base}/aushaenge/neu`);
+    await office.getByLabel("Überschrift").fill(entry.title);
+    await office.getByRole("textbox", { name: "Text" }).fill(entry.text);
+    if (entry.pinned) await office.getByLabel("Oben anheften").check();
+    await office.getByRole("button", { name: "Aushang veröffentlichen" }).click();
+    await expect(office).toHaveURL(/\/aushaenge$/);
+  }
+
+  const pinned = office.getByRole("region", { name: "Angeheftet" });
+  const others = office.getByRole("region", { name: "Weitere Aushänge" });
+  for (const entry of entries) {
+    const [inside, outside] = entry.pinned ? [pinned, others] : [others, pinned];
+    await expect(inside.getByRole("article", { name: entry.title })).toBeVisible();
+    await expect(outside.getByRole("article", { name: entry.title })).toHaveCount(0);
+  }
+  expect((await pinned.boundingBox())?.y).toBeLessThan((await others.boundingBox())?.y ?? 0);
+  // Überschriften im Text liegen unter der Überschrift des Aushangs.
+  await expect(pinned.getByRole("heading", { level: 4, name: "Lager" }).first()).toBeVisible();
+
+  // Kurz und lang nebeneinander (neueste zuerst): gleiche Höhe, keine Lücke.
+  const cards = pinned.getByRole("article");
+  const [first, second] = [await cards.nth(0).boundingBox(), await cards.nth(1).boundingBox()];
+  expect(first?.y).toBe(second?.y);
+  expect(first?.height).toBe(second?.height);
+
+  // Aufräumen, damit andere Tests die Liste unverändert vorfinden.
+  for (const entry of entries) {
+    await office.getByRole("link", { name: `Bearbeiten: ${entry.title}` }).click();
+    await office.getByRole("button", { name: "Aushang löschen" }).click();
+    await office.getByRole("button", { name: "Ja, löschen" }).click();
+    await expect(office).toHaveURL(/\/aushaenge$/);
+    await expect(office.getByRole("article", { name: entry.title })).toHaveCount(0);
+  }
+  await context.close();
 });

@@ -28,7 +28,7 @@ import { db } from "@/server/db";
 import { requireModule } from "@/server/modules";
 import { requireUser } from "@/server/session";
 
-export const metadata: Metadata = { title: "Führerscheinkontrolle – MalerHub" };
+export const metadata: Metadata = { title: "Führerscheinkontrolle" };
 
 type SearchParams = Promise<{
   geprueft?: string;

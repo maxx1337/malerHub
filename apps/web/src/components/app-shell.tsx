@@ -14,18 +14,20 @@ import {
   type LucideIcon,
   Megaphone,
   MessageSquare,
-  PaintRoller,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
   Smartphone,
+  Store,
   UserRound,
   Users,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useState } from "react";
+import type { Brand } from "@/lib/brand";
 import { cn } from "@/lib/utils";
+import { SidebarBrand } from "./brand-mark";
 
 export interface ShellItem {
   href: string;
@@ -39,16 +41,20 @@ export interface ShellItem {
   match?: string;
 }
 
-/** Icon und sehr kurzer Text (Bottom-Navigation, eingeklappte Leiste) je Bereich. Unbekannte: Punkte. */
-const META: { prefix: string; icon: LucideIcon; tab: string }[] = [
+/**
+ * Icon und sehr kurzer Text (Bottom-Navigation, eingeklappte Leiste) je Bereich. Unbekannte: Punkte.
+ * `wide`: Name für die ausgeklappte Leiste mit weichem Trennzeichen, falls er dort nicht in eine Zeile passt.
+ */
+const META: { prefix: string; icon: LucideIcon; tab: string; wide?: string }[] = [
   { prefix: "/baustellen", icon: HardHat, tab: "Baustellen" },
   { prefix: "/meldungen", icon: MessageSquare, tab: "Meldungen" },
-  { prefix: "/fuehrerschein", icon: IdCard, tab: "Führerschein" },
+  { prefix: "/fuehrerschein", icon: IdCard, tab: "Führerschein", wide: "Führerschein\u00ADkontrolle" },
   { prefix: "/aushaenge", icon: Megaphone, tab: "Aushänge" },
   { prefix: "/team", icon: Users, tab: "Team" },
   { prefix: "/verwaltung/importe", icon: FileDown, tab: "Importe" },
   { prefix: "/verwaltung/protokoll", icon: History, tab: "Protokoll" },
   { prefix: "/verwaltung/rechte", icon: KeyRound, tab: "Rechte" },
+  { prefix: "/verwaltung/betrieb", icon: Store, tab: "Betrieb" },
   { prefix: "/suche", icon: Search, tab: "Suchen" },
   { prefix: "/hilfe", icon: CircleHelp, tab: "Hilfe" },
   { prefix: "/konto", icon: UserRound, tab: "Konto" },
@@ -56,7 +62,7 @@ const META: { prefix: string; icon: LucideIcon; tab: string }[] = [
 ];
 const START: ShellItem = { href: "/", label: "Start", match: "/", group: "main", tab: true };
 
-function meta(item: ShellItem): { icon: LucideIcon; tab: string } {
+function meta(item: ShellItem): { icon: LucideIcon; tab: string; wide?: string } {
   if (item.href === "/") return { icon: House, tab: "Start" };
   const base = item.match ?? item.href;
   return (
@@ -90,12 +96,14 @@ function sections(items: ShellItem[]) {
  */
 export function AppShell({
   items,
+  brand,
   displayName,
   collapsed: initialCollapsed,
   footer,
   children,
 }: {
   items: ShellItem[];
+  brand: Brand;
   displayName: string;
   collapsed: boolean;
   /** Im Benutzerprofil und unten in „Mehr“ (Abmelden). */
@@ -132,10 +140,7 @@ export function AppShell({
             collapsed ? "flex-col" : "justify-between pl-2",
           )}
         >
-          <p className="flex items-center gap-2 text-xl font-bold tracking-tight">
-            <PaintRoller aria-hidden="true" className="size-7 shrink-0 text-accent" />
-            <span className={cn(collapsed && "sr-only")}>MalerHub</span>
-          </p>
+          <SidebarBrand brand={brand} collapsed={collapsed} />
           <button
             type="button"
             onClick={toggle}
@@ -246,7 +251,7 @@ function SidebarLink({
   pathname: string;
   collapsed: boolean;
 }) {
-  const { icon: Icon, tab } = meta(item);
+  const { icon: Icon, tab, wide } = meta(item);
   const active = isActive(pathname, item);
   return (
     <Link
@@ -264,7 +269,7 @@ function SidebarLink({
         className={cn("shrink-0", collapsed ? "size-6" : "size-5")}
         strokeWidth={active ? 2.5 : 2}
       />
-      <span className="min-w-0">{collapsed ? tab : item.label}</span>
+      <span className="min-w-0">{collapsed ? tab : (wide ?? item.label)}</span>
     </Link>
   );
 }

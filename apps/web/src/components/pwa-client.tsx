@@ -4,14 +4,14 @@ import { usePathname } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BADGE_CHANGED, syncBadge } from "@/lib/badge";
 import {
+  bannerCountFor,
   bannerPendingCount,
-  bannerReportCount,
   fetchOutboxOwner,
   outboxCounts,
   processOutbox,
 } from "@/lib/outbox/outbox";
 import { pendingText } from "@/lib/outbox/pending-text";
-import { OUTBOX_CHANGED } from "@/lib/outbox/protocol";
+import { ANNOUNCEMENT_UPLOAD_URL, OUTBOX_CHANGED, REPORT_UPLOAD_URL } from "@/lib/outbox/protocol";
 import { resyncPushSubscription } from "@/lib/push/sync";
 import { cn } from "@/lib/utils";
 import { dropOfflineSnapshotOfOthers } from "@/modules/reports/offline-store";
@@ -37,8 +37,9 @@ export function PwaClient() {
 function AppPwaClient() {
   const [online, setOnline] = useState(true);
   const [pending, setPending] = useState(0);
-  /** Davon Meldungen (der Rest sind einzelne Fotos). */
+  /** Davon Meldungen und Aushänge (der Rest sind einzelne Fotos). */
   const [pendingReports, setPendingReports] = useState(0);
+  const [pendingAnnouncements, setPendingAnnouncements] = useState(0);
   // Wartende Einträge, aber niemand angemeldet (z. B. Sitzung abgelaufen): Hinweis „Bitte anmelden“.
   const [signedOut, setSignedOut] = useState(false);
   const pathname = usePathname();
@@ -109,10 +110,12 @@ function AppPwaClient() {
         // Niemand angemeldet (Sitzung abgelaufen): alles Wartende auf dem Gerät zählen, nur als Zahl.
         const counted = owner ?? undefined;
         const shown = waiting > 0 ? await bannerPendingCount(counted) : 0;
-        const shownReports = shown > 0 ? await bannerReportCount(counted) : 0;
+        const shownReports = shown > 0 ? await bannerCountFor(REPORT_UPLOAD_URL, counted) : 0;
+        const shownAnnouncements = shown > 0 ? await bannerCountFor(ANNOUNCEMENT_UPLOAD_URL, counted) : 0;
         if (!stopped) {
           setPending(shown);
           setPendingReports(Math.min(shown, shownReports));
+          setPendingAnnouncements(Math.min(shown - Math.min(shown, shownReports), shownAnnouncements));
           setSignedOut(waiting > 0 && owner === null && navigator.onLine);
         }
       } finally {
@@ -177,7 +180,10 @@ function AppPwaClient() {
     );
   }
 
-  const waiting = pending > 0 ? pendingText({ total: pending, reports: pendingReports }) : null;
+  const waiting =
+    pending > 0
+      ? pendingText({ total: pending, reports: pendingReports, announcements: pendingAnnouncements })
+      : null;
   const Icon: LucideIcon = signedOut ? LogIn : online ? CloudUpload : WifiOff;
   return (
     <div
@@ -204,7 +210,9 @@ function AppPwaClient() {
         ) : (
           waiting && (
             <p>
-              Noch nicht im Büro angekommen.{" "}
+              {pendingAnnouncements === pending
+                ? "Noch nicht veröffentlicht."
+                : "Noch nicht im Büro angekommen."}{" "}
               {online ? "Wird gerade gesendet." : "Wird automatisch gesendet, sobald wieder Netz da ist."}
             </p>
           )

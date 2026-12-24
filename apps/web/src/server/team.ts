@@ -15,13 +15,14 @@ import {
   writeAudit,
 } from "@malerhub/db";
 import { and, asc, count, eq, isNull, sql } from "drizzle-orm";
+import type { Outcome } from "@/lib/result";
 
 /**
  * Team verwalten: Rolle ändern, sperren/entsperren, löschen. Zusätzlich zu RLS gilt:
  * niemand ändert sich selbst, Büro nie Admins, mindestens ein aktiver Admin bleibt.
  */
 
-export type Result = { ok: true } | { ok: false; message: string };
+export type Result = Outcome;
 
 const fail = (message: string): Result => ({ ok: false, message });
 const OK: Result = { ok: true };

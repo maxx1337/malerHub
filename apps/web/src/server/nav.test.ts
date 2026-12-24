@@ -30,7 +30,13 @@ describe("Navigation", () => {
   });
 
   it("Verwaltung nur mit Recht", async () => {
-    expect(await labels("aAdmin", "admin")).toEqual(["Team", "WinWorker-Importe", "Protokoll", "Rechte"]);
+    expect(await labels("aAdmin", "admin")).toEqual([
+      "Team",
+      "WinWorker-Importe",
+      "Protokoll",
+      "Rechte",
+      "Betrieb",
+    ]);
     expect(await labels("aOffice", "admin")).toEqual(["Team"]);
     expect(await labels("aWorker1", "admin")).toEqual([]);
   });

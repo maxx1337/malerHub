@@ -2,10 +2,9 @@
 import { Check, type LucideIcon, Play, RotateCcw } from "lucide-react";
 import { useActionState, useState } from "react";
 import { type ActionState, setStatusAction } from "@/app/meldungen/actions";
+import { inputClass } from "@/components/form";
 import { Button, Notice } from "@/components/ui";
 import { MAX_REPLY_LENGTH } from "../domain";
-
-const field = "min-h-14 w-full rounded-xl border border-line-strong bg-surface px-4 py-3 text-lg";
 
 type Target = "open" | "in_progress" | "done";
 
@@ -52,14 +51,14 @@ function StatusForm({
             onChange={(e) => setReply(e.target.value)}
             maxLength={MAX_REPLY_LENGTH}
             rows={2}
-            className={field}
+            className={`${inputClass} py-3`}
           />
         </label>
       )}
       <Button
         type="submit"
         variant={variant}
-        disabled={pending}
+        busy={pending}
         className={compact ? "min-h-12 px-3 text-base" : "md:w-auto md:self-end"}
       >
         <Icon aria-hidden="true" className="size-5 shrink-0" />

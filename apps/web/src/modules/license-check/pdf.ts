@@ -1,4 +1,4 @@
-import { buildTableReport, type ReportFonts } from "@/server/report-pdf";
+import { buildTableReport, type Letterhead, type ReportFonts } from "@/server/report-pdf";
 import { formatDay, intervalLabel, STATE_LABEL } from "./domain";
 import type { OverviewRow } from "./service";
 
@@ -39,6 +39,7 @@ export function buildReportPdf(input: {
   intervalMonths: number;
   rows: OverviewRow[];
   fonts: ReportFonts;
+  letterhead?: Letterhead;
 }): Promise<Uint8Array> {
   return buildTableReport({
     title: "Nachweis Führerscheinkontrolle",
@@ -49,5 +50,6 @@ export function buildReportPdf(input: {
     footnote:
       "Fotos werden nach der Prüfung gelöscht; gespeichert sind nur Prüfdatum, Prüfer, Klassen, Ablaufdatum und Ergebnis.",
     fonts: input.fonts,
+    letterhead: input.letterhead,
   });
 }

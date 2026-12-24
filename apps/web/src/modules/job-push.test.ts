@@ -5,13 +5,15 @@ import { pushToSubscriptions } from "./job-push";
 
 const sub = (userId: string, endpoint: string) => ({ userId, endpoint, p256dh: "p", auth: "a" });
 
-/** Zählt nur, wie oft gelöscht wurde. */
+/** Zählt nur, wie oft gelöscht wurde. Erscheinungsbild: Betrieb ohne eigenes Symbol. */
 function fakeJobs() {
   const calls: string[] = [];
   const jobs = {
-    withTenant: async (tenantId: string) => {
-      calls.push(tenantId);
-    },
+    withTenant: async (tenantId: string, fn: (tx: unknown) => unknown) =>
+      fn({
+        select: () => ({ from: async () => [] }),
+        delete: () => ({ where: async () => calls.push(tenantId) }),
+      }),
   } as unknown as JobsDatabase;
   return { jobs, calls };
 }

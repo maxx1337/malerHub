@@ -5,7 +5,7 @@ import { JobsTable, JobsUnavailable } from "../../operator-sections";
 import { formatStand, OperatorPage, Panel } from "../../operator-ui";
 import { OperatorRefresh } from "../../refresh";
 
-export const metadata: Metadata = { title: "Jobs und Zeitpläne – MalerHub Betreiber" };
+export const metadata: Metadata = { title: "Jobs und Zeitpläne" };
 
 export default async function OperatorJobsPage() {
   await requireOperator();

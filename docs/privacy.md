@@ -27,12 +27,16 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 
 - Service Worker speichert nur App-Dateien (Code, Icons), die Offline-Seite und die Erfassungsseite für Meldungen (ohne Daten, siehe unten) – keine Seiten mit Daten.
 - Fotos ohne Netz liegen nur bis zum erfolgreichen Upload in IndexedDB auf dem Handy und werden danach sofort gelöscht. Abmelden löscht sie (mit Warnung). Fehlgeschlagene Uploads löscht die Person selbst unter „Dieses Handy“.
-- Kamera: Führerscheinfotos nur als Live-Aufnahme, keine Galerie. Andere Fotos (Meldungen) dürfen auch aus Galerie oder Kamera-App kommen (höchstens 4096 px). Alle Fotos werden auf dem Handy neu erzeugt, ohne EXIF-Daten (kein Aufnahmeort, kein Gerätemodell).
+- Kamera: Führerscheinfotos nur als Live-Aufnahme, keine Galerie. Andere Fotos (Meldungen, Aushänge) dürfen auch aus Galerie oder Kamera-App kommen (höchstens 4096 px). Alle Fotos werden auf dem Handy neu erzeugt, ohne EXIF-Daten (kein Aufnahmeort, kein Gerätemodell).
 - Push: Erlaubnis nur nach Tipp. Gespeichert werden nur Endpunkt und Schlüssel (keine Gerätekennung, kein Browser). Löschen beim Ausschalten, Abmelden, wenn der Push-Dienst das Abo ablehnt, und mit der Person. **Benachrichtigungstexte ohne Namen oder andere Personendaten** (laufen über Google/Apple/Mozilla/Microsoft, verschlüsselt). Abos gesperrter Personen löscht der tägliche Job.
 - Zähler am App-Symbol: gespeichert wird je Person und Eingang nur **ein** Zeitpunkt „zuletzt angesehen“ (`inbox_reads`), überschrieben bei jedem Ansehen, keine Historie. Lesbar nur für die Person selbst (auch Admin sieht ihn nicht) und für den Job-Dienst zum Berechnen der Zahl im Push. Keine Auswertung, wer wann etwas gelesen hat. Gelöscht mit der Person. Der Push trägt nur die Zahl.
 - Benachrichtigungen je Thema abschaltbar unter „Mein Konto“ (neue Meldungen, eigene Meldung erledigt, neue Aushänge). Gespeichert wird nur, welches Thema aus ist (`push_mutes`, ohne Historie), lesbar nur für die Person selbst und den Job-Dienst beim Senden; gelöscht mit der Person. Hinweise zur Führerscheinkontrolle sind Pflicht und nicht abschaltbar.
 - **Ruhezeiten** (ADR 0029): Standard 20–6 Uhr und Wochenende, je Person änderbar. Gespeichert werden nur die Einstellung und „seit wann ein Hinweis wartet“ (`held_at`, wird beim Sammel-Hinweis gelöscht), keine Historie. Lesbar nur für die Person und den Job-Dienst; nicht als Arbeitszeit ausgewertet.
 - Keine Auswertung, wer Benachrichtigungen erhält oder öffnet.
+
+## Erscheinungsbild des Betriebs
+
+Anzeigename, Symbol, Logo und Kontaktdaten sind Angaben zum Betrieb, keine Personendaten (bei Einzelunternehmen die geschäftlichen Angaben, die der Admin selbst einträgt). Name und Bilder sind ohne Anmeldung abrufbar ([security.md](security.md)), Kontaktdaten stehen nur in PDFs.
 
 ## Führerscheinkontrolle
 
@@ -71,8 +75,9 @@ Nach [ADR 0028](adr/0028-aushaenge.md):
 
 - Gespeichert werden Überschrift, Text, angeheftet, „gilt bis“. **Kein Verfasser, keine Lesebestätigung je Person.** „Neu“ über den eigenen Zeitpunkt in `inbox_reads` (siehe Handy).
 - Das Formular bittet, keine Gesundheits- oder Privatangaben über Personen einzutragen.
+- **Bild** (optional, eins): nur Sachbilder. Das Formular bittet, keine erkennbaren Personen, Kennzeichen, privaten Angaben oder Kundendaten zu zeigen; eine automatische Erkennung gibt es nicht. Neu erzeugt ohne EXIF/GPS (auf dem Gerät und noch einmal auf dem Server), kein ursprünglicher Dateiname. Sehen können es alle im Betrieb, nur angemeldet und über signierte Adressen (120 s, bei jedem Abruf neu geprüft). Keine Statistik über Aufrufe.
 - Push an alle ohne Inhalt („Es gibt einen neuen Aushang vom Büro.“).
-- **Löschfrist:** mit „gilt bis“ am Folgetag (Job, auch bei ausgeschaltetem Modul). Ohne Datum bis zum Löschen durch Büro/Admin.
+- **Löschfrist:** mit „gilt bis“ am Folgetag samt Bild (Job, auch bei ausgeschaltetem Modul). Ohne Datum bis zum Löschen durch Büro/Admin. Ersetzte und entfernte Bilder werden sofort gelöscht, bei einem Speicherfehler beim nächsten Job-Lauf (alle 15 min); Reste abgebrochener Uploads nach einer Stunde.
 
 ## Suche
 

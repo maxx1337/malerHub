@@ -13,7 +13,7 @@ import { tenantModules } from "@/server/modules";
 import { loadMyWeek, WEEK_DAYS } from "@/server/my-sites";
 import { requireUser } from "@/server/session";
 
-export const metadata: Metadata = { title: "Meine Woche – MalerHub" };
+export const metadata: Metadata = { title: "Meine Woche" };
 
 /** „Meine Woche“: auf welcher Baustelle bin ich heute und in den nächsten Tagen eingeteilt (ADR 0032). */
 export default async function MyWeekPage() {

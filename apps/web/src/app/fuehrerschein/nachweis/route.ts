@@ -2,10 +2,12 @@ import { can } from "@malerhub/auth";
 import { MODULE_ID, today } from "@/modules/license-check/domain";
 import { buildReportPdf } from "@/modules/license-check/pdf";
 import { exportOverview } from "@/modules/license-check/service";
+import { loadLetterhead } from "@/server/branding";
 import { db } from "@/server/db";
 import { tenantModules } from "@/server/modules";
 import { loadReportFonts, reportFileName } from "@/server/report-pdf";
 import { getCurrentUser } from "@/server/session";
+import { fileStorage } from "@/server/storage";
 
 /** PDF-Nachweis (Admin, Büro, Geschäftsführung). Der Export wird protokolliert. */
 export async function GET() {
@@ -22,6 +24,7 @@ export async function GET() {
     intervalMonths: settings.intervalMonths,
     rows,
     fonts: await loadReportFonts(),
+    letterhead: await loadLetterhead(db(), fileStorage(), user.ctx),
   });
   return new Response(pdf as BodyInit, {
     headers: {
