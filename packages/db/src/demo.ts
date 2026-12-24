@@ -1,7 +1,7 @@
 /**
  * Demo-Daten zum Durchklicken (`pnpm db:demo`, `pnpm dev --demo`). Ergänzt den Seed im Betrieb
  * `muster-maler` um realistische Abläufe: Mitarbeitende, Kunden, Baustellen, Meldungen (teils mit
- * Foto), Aushänge, Führerscheinkontrollen in allen Zuständen und WinWorker-Importläufe.
+ * Foto), Aushänge, Führerscheinkontrollen und Unterweisungen in allen Zuständen, WinWorker-Importläufe.
  * Betrieb B bleibt klein (zum Prüfen der Mandantentrennung).
  *
  * Ausschließlich erfundene Daten (example.test). Nie in Produktion. Idempotent: feste UUIDs,
@@ -39,6 +39,12 @@ import {
   siteMaterials,
   sites,
   tenants,
+  trainingAssignments,
+  trainingQuestions,
+  trainingRecords,
+  trainingTalks,
+  trainingTopics,
+  trainingVersions,
   users,
 } from "./schema";
 import { SEED } from "./seed";
@@ -573,6 +579,184 @@ export async function loadDemo(db: AnyDatabase, options: DemoOptions = {}): Prom
       }
     }
   }
+
+  // --- Sicherheitsunterweisung ---
+  const topics = [
+    {
+      n: 1000,
+      title: "Leitern und Tritte",
+      hazardous: false,
+      paperRequired: false,
+      publishedAgo: 420 * DAY,
+      body: "## Vor jeder Benutzung\n\n- Holme, Sprossen und Füße ansehen\n- Beschädigte Leitern nicht benutzen, im Büro melden\n\n## Aufstellen\n\n- Fester, ebener Boden\n- Anlegeleiter etwa im Winkel von **70 Grad**\n- Mindestens **1 Meter** über die Austrittsstelle hinaus",
+      questions: [
+        {
+          text: "Was tun Sie mit einer beschädigten Leiter?",
+          options: ["Vorsichtig benutzen", "Nicht benutzen und melden", "Mit Klebeband reparieren"],
+          correct: [1],
+          hint: "Beschädigte Leitern werden nie benutzt. Bitte im Büro melden.",
+        },
+        {
+          text: "Was prüfen Sie vor dem Aufstellen?",
+          options: ["Fester, ebener Boden", "Füße der Leiter", "Farbe der Leiter"],
+          correct: [0, 1],
+          hint: "Boden und Leiterfüße entscheiden, ob die Leiter sicher steht.",
+        },
+      ],
+    },
+    {
+      n: 1001,
+      title: "Umgang mit Lacken und Lösemitteln",
+      hazardous: true,
+      paperRequired: true,
+      publishedAgo: 200 * DAY,
+      body: "## Schützen\n\n- Räume gut lüften\n- Handschuhe und bei Spritzarbeiten Atemschutz tragen\n- Nicht essen, trinken oder rauchen\n\n## Im Notfall\n\n- Augen sofort mit Wasser spülen\n- Betriebsanweisung mitnehmen",
+      questions: [
+        {
+          text: "Lack ist ins Auge gekommen. Was zuerst?",
+          options: ["Abwarten", "Sofort mit Wasser spülen", "Augentropfen kaufen"],
+          correct: [1],
+          hint: "Sofort und lange mit Wasser spülen, dann ärztliche Hilfe holen.",
+        },
+      ],
+    },
+  ];
+  await db
+    .insert(trainingTopics)
+    .values([
+      ...topics.map((x) => ({
+        id: id(x.n),
+        tenantId,
+        title: x.title,
+        hazardous: x.hazardous,
+        paperRequired: x.paperRequired,
+        createdAt: ago(x.publishedAgo),
+      })),
+      // Noch nie veröffentlicht: Entwurf zum Ausprobieren.
+      { id: id(1002), tenantId, title: "Arbeiten auf dem Gerüst", createdAt: ago(DAY) },
+    ])
+    .onConflictDoNothing();
+  await db
+    .insert(trainingVersions)
+    .values([
+      ...topics.map((x) => ({
+        id: id(x.n + 10),
+        tenantId,
+        topicId: id(x.n),
+        title: x.title,
+        body: x.body,
+        questions: x.questions,
+        publishedAt: ago(x.publishedAgo),
+        createdAt: ago(x.publishedAgo),
+      })),
+      {
+        id: id(1012),
+        tenantId,
+        topicId: id(1002),
+        title: "Arbeiten auf dem Gerüst",
+        body: "- Gerüst nur nach Freigabe betreten\n- Nichts selbst umbauen",
+      },
+    ])
+    .onConflictDoNothing();
+
+  interface DemoTraining {
+    n: number;
+    userId: string;
+    /** 0 = Leitern, 1 = Lacke. */
+    topic: 0 | 1;
+    dueIn: number;
+    talkAgo?: number;
+    passedAgo?: number;
+    signedAgo?: number;
+    paperFiled?: boolean;
+  }
+  const demoTrainings: DemoTraining[] = [
+    // Offen, Termin in zwei Wochen (zum Ausprobieren mit dem Worker-Konto).
+    { n: 1100, userId: willi, topic: 0, dueIn: 14 },
+    { n: 1101, userId: wanda, topic: 0, dueIn: 14 },
+    // Überfällig, noch nicht begonnen.
+    { n: 1102, userId: worker(0), topic: 0, dueIn: -6 },
+    // Bestanden, wartet auf das Gespräch.
+    { n: 1103, userId: worker(1), topic: 0, dueIn: 5, passedAgo: 2 },
+    // Gespräch bestätigt, nur die Unterschrift fehlt.
+    { n: 1104, userId: worker(2), topic: 0, dueIn: 5, passedAgo: 3, talkAgo: 1 },
+    // Gültig.
+    { n: 1105, userId: worker(3), topic: 0, dueIn: -90, talkAgo: 100, passedAgo: 101, signedAgo: 100 },
+    // Gültig, aber die unterschriebene Papierliste fehlt noch.
+    { n: 1106, userId: worker(3), topic: 1, dueIn: -20, talkAgo: 30, passedAgo: 30, signedAgo: 30 },
+    {
+      n: 1107,
+      userId: worker(6),
+      topic: 1,
+      dueIn: -20,
+      talkAgo: 30,
+      passedAgo: 31,
+      signedAgo: 30,
+      paperFiled: true,
+    },
+  ];
+  for (const x of demoTrainings) {
+    const topicId = id(1000 + x.topic);
+    const [created] = await db
+      .insert(trainingAssignments)
+      .values({
+        id: id(x.n),
+        tenantId,
+        userId: x.userId,
+        topicId,
+        dueOn: addDays(today, x.dueIn),
+        dueSetAt: ago(150 * DAY),
+        // Wie schon benachrichtigt: beim Start der Jobs keine Push-Flut.
+        notifiedFor: addDays(today, x.dueIn),
+        remindedFor: addDays(today, x.dueIn),
+        createdAt: ago(150 * DAY),
+      })
+      .onConflictDoNothing()
+      .returning({ id: trainingAssignments.id });
+    if (!created) continue;
+    const talkId = x.talkAgo === undefined ? null : id(x.n + 100);
+    if (talkId && x.talkAgo !== undefined) {
+      await db.insert(trainingTalks).values({
+        id: talkId,
+        tenantId,
+        userId: x.userId,
+        topicId,
+        heldOn: addDays(today, -x.talkAgo),
+        instructorUserId: office.id,
+        instructorName: office.displayName,
+        createdAt: ago(x.talkAgo * DAY),
+      });
+    }
+    if (x.passedAgo !== undefined) {
+      const signedAt = x.signedAgo === undefined ? null : ago(x.signedAgo * DAY);
+      await db.insert(trainingRecords).values({
+        id: id(x.n + 200),
+        tenantId,
+        userId: x.userId,
+        topicId,
+        versionId: id(1010 + x.topic),
+        passedAt: ago(x.passedAgo * DAY),
+        talkRequired: true,
+        paperRequired: x.topic === 1,
+        talkId: signedAt ? talkId : null,
+        signedAt,
+        signatureKind: signedAt ? "confirmed" : null,
+        paperFiledOn: x.paperFiled && x.signedAgo !== undefined ? addDays(today, -x.signedAgo) : null,
+        createdAt: ago(x.passedAgo * DAY),
+      });
+    }
+  }
+  await db
+    .insert(trainingQuestions)
+    .values({
+      id: id(1400),
+      tenantId,
+      userId: worker(1),
+      topicId: id(1000),
+      body: "Darf ich die Anlegeleiter auch auf dem Kiesweg vor dem Haus aufstellen?",
+      createdAt: ago(5 * HOUR),
+    })
+    .onConflictDoNothing();
 
   return summary;
 }

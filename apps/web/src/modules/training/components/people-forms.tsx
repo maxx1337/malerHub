@@ -159,6 +159,8 @@ export function TalkForm({
     null,
   );
   const [chosen, setChosen] = useChosen(state);
+  // Alle bestätigt: nur noch die Rückmeldung, sonst bliebe eine leere Karte stehen.
+  if (people.length === 0 && !state) return null;
   return (
     <form
       action={action}
