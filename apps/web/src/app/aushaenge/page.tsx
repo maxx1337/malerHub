@@ -33,6 +33,8 @@ export default async function AnnouncementsPage() {
   await requireModule(ctx, MODULE_ID);
   const list = await listAnnouncements(db(), ctx);
   const mayManage = can(ctx, "announcements.manage");
+  const pinned = list.filter((a) => a.pinned);
+  const others = list.filter((a) => !a.pinned);
   return (
     <Page title="Aushänge" back={{ href: "/", label: "Start" }} wide>
       <LiveRefresh topics={["announcements"]} />
@@ -49,65 +51,116 @@ export default async function AnnouncementsPage() {
             : "Hier erscheinen Infos vom Büro für alle, zum Beispiel Betriebsurlaub oder neue Regeln."}
         </EmptyState>
       ) : (
-        <ContainerQuery>
-          <ul aria-label="Aushänge" className={cardGrid}>
-            {list.map((a) => (
-              <li key={a.id}>
-                <article
-                  aria-labelledby={`aushang-${a.id}`}
-                  className={cn(card, "flex flex-col gap-3 p-4 md:p-6", a.pinned && "border-accent")}
-                >
-                  <div className="flex items-start gap-3">
-                    <IconTile icon={Megaphone} tone="accent" />
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <h2 id={`aushang-${a.id}`} className="text-xl font-bold break-words">
-                        {a.title}
-                      </h2>
-                      <p className="flex flex-wrap gap-x-3 text-base text-muted">
-                        <span>{day.format(a.createdAt)}</span>
-                        {a.expiresOn && <span>gilt bis {isoDay(a.expiresOn)}</span>}
-                      </p>
-                    </div>
-                  </div>
-                  {(a.pinned || a.isNew) && (
-                    <div className="flex flex-wrap items-center gap-2">
-                      {a.pinned && (
-                        <StatusChip tone="neutral" icon={Pin}>
-                          Angeheftet
-                        </StatusChip>
-                      )}
-                      {a.isNew && (
-                        <StatusChip tone="info" icon={BellRing}>
-                          Neu
-                        </StatusChip>
-                      )}
-                    </div>
-                  )}
-                  <FormattedText text={a.body} />
-                  {a.photo && (
-                    <AnnouncementPhoto
-                      key={a.photo.id}
-                      photo={a.photo}
-                      thumbUrl={signPath(signedUrlKey(), photoPath(a.photo.id, "thumb"))}
-                      title={a.title}
-                      urlAction={photoUrlAction}
-                    />
-                  )}
-                  {mayManage && (
-                    <Link
-                      href={`/aushaenge/${a.id}`}
-                      aria-label={`Bearbeiten: ${a.title}`}
-                      className={actionLink}
-                    >
-                      Bearbeiten
-                    </Link>
-                  )}
-                </article>
-              </li>
-            ))}
-          </ul>
+        <ContainerQuery className="flex flex-col gap-8">
+          {pinned.length === 0 ? (
+            <AnnouncementList label="Aushänge" items={others} mayManage={mayManage} heading="h2" />
+          ) : (
+            <>
+              <Group id="angeheftet" title="Angeheftet">
+                <AnnouncementList
+                  label="Angeheftete Aushänge"
+                  items={pinned}
+                  mayManage={mayManage}
+                  heading="h3"
+                />
+              </Group>
+              {others.length > 0 && (
+                <Group id="weitere" title="Weitere Aushänge">
+                  <AnnouncementList
+                    label="Weitere Aushänge"
+                    items={others}
+                    mayManage={mayManage}
+                    heading="h3"
+                  />
+                </Group>
+              )}
+            </>
+          )}
         </ContainerQuery>
       )}
     </Page>
+  );
+}
+
+function Group({ id, title, children }: { id: string; title: string; children: React.ReactNode }) {
+  return (
+    <section aria-labelledby={id} className="flex flex-col gap-3">
+      <h2 id={id} className="text-2xl font-bold">
+        {title}
+      </h2>
+      {children}
+    </section>
+  );
+}
+
+/** Karten einer Zeile sind gleich hoch, damit bei unterschiedlich langen Texten keine Lücken bleiben. */
+function AnnouncementList({
+  label,
+  items,
+  mayManage,
+  heading: Title,
+}: {
+  label: string;
+  items: Awaited<ReturnType<typeof listAnnouncements>>;
+  mayManage: boolean;
+  heading: "h2" | "h3";
+}) {
+  return (
+    <ul aria-label={label} className={cn(cardGrid, "items-stretch")}>
+      {items.map((a) => (
+        <li key={a.id}>
+          <article
+            aria-labelledby={`aushang-${a.id}`}
+            className={cn(card, "flex h-full flex-col gap-3 p-4 md:p-6", a.pinned && "border-accent")}
+          >
+            <div className="flex items-start gap-3">
+              <IconTile icon={Megaphone} tone="accent" />
+              <div className="flex min-w-0 flex-1 flex-col gap-1">
+                <Title id={`aushang-${a.id}`} className="text-xl font-bold break-words">
+                  {a.title}
+                </Title>
+                <p className="flex flex-wrap gap-x-3 text-base text-muted">
+                  <span>{day.format(a.createdAt)}</span>
+                  {a.expiresOn && <span>gilt bis {isoDay(a.expiresOn)}</span>}
+                </p>
+              </div>
+            </div>
+            {(a.pinned || a.isNew) && (
+              <div className="flex flex-wrap items-center gap-2">
+                {a.pinned && (
+                  <StatusChip tone="neutral" icon={Pin}>
+                    Angeheftet
+                  </StatusChip>
+                )}
+                {a.isNew && (
+                  <StatusChip tone="info" icon={BellRing}>
+                    Neu
+                  </StatusChip>
+                )}
+              </div>
+            )}
+            <FormattedText text={a.body} headingLevel={Title === "h2" ? "h3" : "h4"} />
+            {a.photo && (
+              <AnnouncementPhoto
+                key={a.photo.id}
+                photo={a.photo}
+                thumbUrl={signPath(signedUrlKey(), photoPath(a.photo.id, "thumb"))}
+                title={a.title}
+                urlAction={photoUrlAction}
+              />
+            )}
+            {mayManage && (
+              <Link
+                href={`/aushaenge/${a.id}`}
+                aria-label={`Bearbeiten: ${a.title}`}
+                className={cn(actionLink, "mt-auto")}
+              >
+                Bearbeiten
+              </Link>
+            )}
+          </article>
+        </li>
+      ))}
+    </ul>
   );
 }
