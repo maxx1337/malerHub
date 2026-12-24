@@ -8,10 +8,15 @@ import * as z from "zod";
 export const MODULE_ID = "training";
 
 /** So früh vor Ablauf kann und soll die nächste Unterweisung beginnen (auch erster Hinweis per Push). */
-export const LEAD_DAYS = 30;
+const LEAD_DAYS = 30;
+/** Bei kurzen Abständen höchstens die halbe Zeit, sonst wäre ein Nachweis nie gültig. */
+export const leadDays = (intervalMonths: number): number => Math.min(LEAD_DAYS, intervalMonths * 15);
 /** Aufbewahrung der Nachweise: bis Ende des dritten Jahres nach der Unterschrift (docs/privacy.md). */
 export const RETENTION_YEARS = 3;
 
+/** Mindestens jährlich (§ 4 DGUV Vorschrift 1). Die Datenbank ließe mehr zu. */
+export const MAX_INTERVAL = 12;
+const INTERVAL_MESSAGE = `Der Abstand muss zwischen 1 und ${MAX_INTERVAL} Monaten liegen.`;
 export const MAX_TITLE = 120;
 export const MAX_BODY = 20_000;
 export const MAX_QUESTIONS = 20;
@@ -80,7 +85,7 @@ export function trainingState(
   day: string,
 ): TrainingState {
   if (f.open) return f.open.talkRequired && !f.talkHeld ? "talk" : "sign";
-  if (f.lastSignedAt && nextDue(f) > addDays(day, LEAD_DAYS)) return "done";
+  if (f.lastSignedAt && nextDue(f) > addDays(day, leadDays(f.intervalMonths))) return "done";
   return "learn";
 }
 
@@ -142,8 +147,8 @@ export const topicInput = z
     intervalMonths: z.coerce
       .number({ message: "Bitte den Abstand in Monaten angeben." })
       .int()
-      .min(1, "Der Abstand muss zwischen 1 und 24 Monaten liegen.")
-      .max(24, "Der Abstand muss zwischen 1 und 24 Monaten liegen."),
+      .min(1, INTERVAL_MESSAGE)
+      .max(MAX_INTERVAL, INTERVAL_MESSAGE),
     hazardous: z.boolean(),
     talkRequired: z.boolean(),
     paperRequired: z.boolean(),
@@ -201,7 +206,7 @@ export const assignInput = z.object({
   /** Leer: Abstand des Themas. */
   intervalMonths: z.preprocess(
     (v) => (v === "" || v === undefined ? null : v),
-    z.coerce.number().int().min(1).max(24).nullable(),
+    z.coerce.number().int().min(1, INTERVAL_MESSAGE).max(MAX_INTERVAL, INTERVAL_MESSAGE).nullable(),
   ),
 });
 

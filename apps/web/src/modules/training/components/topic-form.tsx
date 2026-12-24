@@ -6,7 +6,7 @@ import { keepInput } from "@/components/keep-input";
 import { Button, Notice } from "@/components/ui";
 import { card } from "@/lib/card";
 import { cn } from "@/lib/utils";
-import { MAX_TITLE } from "../domain";
+import { MAX_INTERVAL, MAX_TITLE } from "../domain";
 
 export interface TopicRules {
   id: string;
@@ -51,7 +51,7 @@ export function TopicForm({ topic }: { topic?: TopicRules }) {
           type="number"
           inputMode="numeric"
           min={1}
-          max={24}
+          max={MAX_INTERVAL}
           required
           defaultValue={topic?.intervalMonths ?? 12}
           className={inputClass}

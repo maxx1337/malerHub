@@ -33,6 +33,13 @@ const instructor = permitted("training.instruct", "admin", "office");
 /** Unterabfragen laufen unter RLS der jeweiligen Tabelle, sehen also nur den eigenen Betrieb. */
 const assignedToMe = (topicId: AnyPgColumn) =>
   sql`exists (select 1 from training_assignments a where a.topic_id = ${topicId} and a.user_id = ${currentUserId})`;
+/** Eigene gespeicherte Daten bleiben lesbar, auch wenn die Zuweisung aufgehoben ist (Auskunft, Nachweis). */
+const inMyData = (topicId: AnyPgColumn) =>
+  sql`(exists (select 1 from training_records r where r.topic_id = ${topicId} and r.user_id = ${currentUserId})
+    or exists (select 1 from training_talks k where k.topic_id = ${topicId} and k.user_id = ${currentUserId})
+    or exists (select 1 from training_questions q where q.topic_id = ${topicId} and q.user_id = ${currentUserId}))`;
+const inMyRecords = (versionId: AnyPgColumn) =>
+  sql`exists (select 1 from training_records r where r.version_id = ${versionId} and r.user_id = ${currentUserId})`;
 const personOfTenant = (userId: AnyPgColumn) =>
   sql`exists (select 1 from users u where u.id = ${userId} and u.tenant_id = app_current_tenant_id())`;
 const topicOfTenant = (topicId: AnyPgColumn) =>
@@ -71,7 +78,7 @@ export const trainingTopics = pgTable(
     pgPolicy("training_topics_select", {
       for: "select",
       to: appUser,
-      using: sql`${sameTenant(t.tenantId)} and (${viewer} or ${assignedToMe(t.id)})`,
+      using: sql`${sameTenant(t.tenantId)} and (${viewer} or ${assignedToMe(t.id)} or ${inMyData(t.id)})`,
     }),
     pgPolicy("training_topics_insert", {
       for: "insert",
@@ -205,7 +212,7 @@ export const trainingVersions = pgTable(
     pgPolicy("training_versions_select", {
       for: "select",
       to: appUser,
-      using: sql`${sameTenant(t.tenantId)} and (${viewer} or (${t.publishedAt} is not null and ${assignedToMe(t.topicId)}))`,
+      using: sql`${sameTenant(t.tenantId)} and (${viewer} or (${t.publishedAt} is not null and (${assignedToMe(t.topicId)} or ${inMyRecords(t.id)})))`,
     }),
     pgPolicy("training_versions_insert", {
       for: "insert",

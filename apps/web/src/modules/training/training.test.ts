@@ -23,6 +23,7 @@ import {
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { PushMessage } from "@/lib/push/subscription";
+import { myDataExport } from "@/server/data-export";
 import type { PushSender } from "@/server/push-delivery";
 import { createMemoryStorage } from "@/server/storage/types";
 import * as content from "./content";
@@ -182,13 +183,15 @@ describe("Lernpakete", () => {
     must(await attach(topicId, first));
     expect((await attach(topicId, first)).ok).toBe(false);
     const second = await upload(topicId);
-    must(await attach(topicId, second));
+    // Neues Paket zählt als Änderung: Wer noch das alte vor sich hat, veröffentlicht nicht das neue.
+    expect(must(await attach(topicId, second))).toEqual({ revision: 2 });
+    expect((await content.publishDraft(t.app, office, topicId, 1)).ok).toBe(false);
     expect([await statusOf(first), await statusOf(second)]).toEqual(["deleting", "ready"]);
 
     must(
-      await content.saveDraft(t.app, office, topicId, 0, { kind: "scorm", body: "Leitern", questions: [] }),
+      await content.saveDraft(t.app, office, topicId, 2, { kind: "scorm", body: "Leitern", questions: [] }),
     );
-    must(await content.publishDraft(t.app, office, topicId, 1));
+    must(await content.publishDraft(t.app, office, topicId, 3));
     must(await assign(topicId, ["aWorker1"]));
     const learning = await service.myTraining(t.app, ctx("aWorker1"), topicId);
     expect(learning?.version.package).toEqual({ id: second, launchPath: "start.html" });
@@ -299,6 +302,65 @@ describe("Lernen, Gespräch, Unterschrift", () => {
       dueOn: addDays(day, 3),
       intervalMonths: 6,
     });
+  });
+
+  it("erneutes Zuweisen ohne Angabe lässt den eigenen Abstand stehen (unter 18)", async () => {
+    const x = await publishedTopic();
+    must(await assign(x.topicId, ["aWorker1"], day, 6));
+    must(await assign(x.topicId, ["aWorker1", "aWorker2"], addDays(day, 3)));
+    expect((await mine("aWorker1"))[0]).toMatchObject({ intervalMonths: 6, dueOn: addDays(day, 3) });
+    expect((await mine("aWorker2"))[0]?.intervalMonths).toBe(12);
+  });
+
+  it("wer auf das Gespräch wartet, bleibt sichtbar, auch wenn das Thema keines mehr verlangt", async () => {
+    const x = await publishedTopic();
+    must(await assign(x.topicId, ["aWorker1", "aWorker2"]));
+    must(await pass("aWorker1", x));
+    must(await content.updateTopic(t.app, ctx("aOffice"), x.topicId, { ...rules, talkRequired: false }));
+    const waiting = await service.talkCandidates(t.app, ctx("aOffice"));
+    expect(waiting.map((r) => r.userId)).toEqual([id("aWorker1")]);
+    expect(await service.openForInstructor(t.app, ctx("aOffice"))).toEqual({ talks: 1, inquiries: 0 });
+    expect(await service.openForInstructor(t.app, ctx("aWorker1"))).toEqual({ talks: 0, inquiries: 0 });
+    must(await talk(x.topicId, ["aWorker1"]));
+    must(await sign("aWorker1", x.topicId));
+  });
+
+  it("Gespräch zählt nur nach der letzten Unterschrift, sonst Meldung statt Bestätigung", async () => {
+    const x = await publishedTopic();
+    must(await assign(x.topicId, ["aWorker1"]));
+    must(await talk(x.topicId, ["aWorker1"]));
+    must(await pass("aWorker1", x));
+    must(await sign("aWorker1", x.topicId));
+    must(await assign(x.topicId, ["aWorker1"]));
+    expect(await talk(x.topicId, ["aWorker1"], addDays(day, -10))).toMatchObject({ ok: false });
+    // Am selben Tag gibt es schon ein (verbrauchtes) Gespräch.
+    expect(await talk(x.topicId, ["aWorker1"])).toMatchObject({ ok: false });
+    expect((await t.owner.select().from(trainingTalks)).length).toBe(1);
+  });
+
+  it("Nachweise bleiben auffindbar: für die Person und das Büro, auch ohne Zuweisung und archiviert", async () => {
+    const x = await publishedTopic({ talkRequired: false });
+    must(await assign(x.topicId, ["aWorker1"]));
+    must(await pass("aWorker1", x));
+    must(await sign("aWorker1", x.topicId));
+    const [row] = await service.overview(t.app, ctx("aOffice"));
+    must(await service.unassign(t.app, ctx("aOffice"), row?.assignmentId ?? ""));
+    must(await content.setTopicArchived(t.app, ctx("aOffice"), x.topicId, true));
+    expect(await service.overview(t.app, ctx("aOffice"))).toEqual([]);
+
+    const { records } = await service.myTrainings(t.app, ctx("aWorker1"));
+    expect(records.map((r) => r.title)).toEqual(["Leitern"]);
+    const recordId = records[0]?.id ?? "";
+    expect(await service.exportRecord(t.app, ctx("aWorker1"), recordId)).not.toBeNull();
+    expect(JSON.stringify(await myDataExport(t.app, ctx("aWorker1"), id("aWorker1")))).toContain(
+      '"thema":"Leitern"',
+    );
+    expect(await service.storedRecords(t.app, ctx("aManagement"))).toMatchObject([
+      { id: recordId, displayName: SEED.users.aWorker1.displayName, title: "Leitern", cancelled: false },
+    ]);
+    // Nur eigene Nachweise öffnen den Inhalt, für andere bleibt er zu.
+    expect((await service.myTrainings(t.app, ctx("aWorker2"))).records).toEqual([]);
+    await expect(service.storedRecords(t.app, ctx("aWorker1"))).rejects.toBeInstanceOf(ForbiddenError);
   });
 
   it("Rückfragen: nur Unterweisende sehen und beantworten sie", async () => {

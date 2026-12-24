@@ -1,5 +1,5 @@
 {
-  "id": "7c100cdf-d74d-4c27-b976-cba174b6037d",
+  "id": "cfe73050-8075-487c-87ad-98ae1d7b2f30",
   "prevId": "be6c02e9-ff10-40af-9e1a-8b78dab4f782",
   "version": "7",
   "dialect": "postgresql",
@@ -7421,7 +7421,7 @@
           "to": [
             "app_user"
           ],
-          "using": "\"training_topics\".\"tenant_id\" = app_current_tenant_id() and ((app_current_role() in ('admin', 'office', 'management') or app_has_grant('training.view')) or exists (select 1 from training_assignments a where a.topic_id = \"training_topics\".\"id\" and a.user_id = app_current_user_id()))"
+          "using": "\"training_topics\".\"tenant_id\" = app_current_tenant_id() and ((app_current_role() in ('admin', 'office', 'management') or app_has_grant('training.view')) or exists (select 1 from training_assignments a where a.topic_id = \"training_topics\".\"id\" and a.user_id = app_current_user_id()) or (exists (select 1 from training_records r where r.topic_id = \"training_topics\".\"id\" and r.user_id = app_current_user_id())\n    or exists (select 1 from training_talks k where k.topic_id = \"training_topics\".\"id\" and k.user_id = app_current_user_id())\n    or exists (select 1 from training_questions q where q.topic_id = \"training_topics\".\"id\" and q.user_id = app_current_user_id())))"
         },
         "training_topics_insert": {
           "name": "training_topics_insert",
@@ -7663,7 +7663,7 @@
           "to": [
             "app_user"
           ],
-          "using": "\"training_versions\".\"tenant_id\" = app_current_tenant_id() and ((app_current_role() in ('admin', 'office', 'management') or app_has_grant('training.view')) or (\"training_versions\".\"published_at\" is not null and exists (select 1 from training_assignments a where a.topic_id = \"training_versions\".\"topic_id\" and a.user_id = app_current_user_id())))"
+          "using": "\"training_versions\".\"tenant_id\" = app_current_tenant_id() and ((app_current_role() in ('admin', 'office', 'management') or app_has_grant('training.view')) or (\"training_versions\".\"published_at\" is not null and (exists (select 1 from training_assignments a where a.topic_id = \"training_versions\".\"topic_id\" and a.user_id = app_current_user_id()) or exists (select 1 from training_records r where r.version_id = \"training_versions\".\"id\" and r.user_id = app_current_user_id()))))"
         },
         "training_versions_insert": {
           "name": "training_versions_insert",

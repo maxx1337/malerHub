@@ -3,6 +3,8 @@ import type { TenantContext } from "@malerhub/db";
 import Link from "next/link";
 import { focusRing } from "@/lib/card";
 import { cn } from "@/lib/utils";
+import { db } from "@/server/db";
+import { openForInstructor } from "../service";
 
 const SECTIONS = [
   { id: "meine", label: "Meine", href: "/unterweisungen", permission: null },
@@ -24,19 +26,23 @@ const SECTIONS = [
     href: "/unterweisungen/rueckfragen",
     permission: "training.instruct",
   },
+  {
+    id: "nachweise",
+    label: "Nachweise",
+    href: "/unterweisungen/nachweise",
+    permission: "training.view",
+  },
   { id: "themen", label: "Themen", href: "/unterweisungen/themen", permission: "training.manage" },
 ] as const;
 
-/** Bereiche der Unterweisungen, je nach Recht. Wer nur eigene hat, sieht keine Leiste. */
-export function SectionNav({
-  ctx,
-  active,
-}: {
-  ctx: Pick<TenantContext, "role" | "grants">;
-  active: (typeof SECTIONS)[number]["id"];
-}) {
+type Section = (typeof SECTIONS)[number]["id"];
+
+/** Bereiche der Unterweisungen, je nach Recht, mit der Zahl offener Gespräche und Rückfragen. Wer nur eigene hat, sieht keine Leiste. */
+export async function SectionNav({ ctx, active }: { ctx: TenantContext; active: Section }) {
   const items = SECTIONS.filter((s) => s.permission === null || can(ctx, s.permission));
   if (items.length < 2) return null;
+  const open = await openForInstructor(db(), ctx);
+  const count: Partial<Record<Section, number>> = { gespraech: open.talks, rueckfragen: open.inquiries };
   return (
     <nav aria-label="Bereiche der Unterweisungen">
       <ul className="flex flex-wrap gap-2">
@@ -53,7 +59,7 @@ export function SectionNav({
                   : "border-line-strong bg-surface text-fg hover:bg-surface-2",
               )}
             >
-              {s.label}
+              {count[s.id] ? `${s.label} (${count[s.id]})` : s.label}
             </Link>
           </li>
         ))}

@@ -189,6 +189,10 @@ const ROLE_CHECKED: Record<
         intervalMonths: null,
       }),
   },
+  "training.storedRecords": {
+    permission: "training.view",
+    call: (c) => training.storedRecords(t.app, c),
+  },
   "training.unassign": { permission: "training.manage", call: (c) => training.unassign(t.app, c, id()) },
   "training.talkCandidates": {
     permission: "training.instruct",
@@ -351,7 +355,7 @@ const OWN_DATA = [
   "dataExport.myDataExport",
 ];
 const EVERYONE = ["announcements.announcementPhotoKey", "announcements.listAnnouncements"];
-const MIXED = ["reports.reportPhotoKey", "training.exportRecord"];
+const MIXED = ["training.openForInstructor", "reports.reportPhotoKey", "training.exportRecord"];
 const HELPERS = [
   // Reine Funktionen ohne Datenbank.
   "reports.storagePrefix",

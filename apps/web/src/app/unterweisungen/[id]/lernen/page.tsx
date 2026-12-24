@@ -27,6 +27,7 @@ export default async function LearnPackagePage({ params }: { params: Promise<{ i
         title={row.title}
         topicId={row.topicId}
         versionId={version.id}
+        ownerId={ctx.userId}
       />
     </Page>
   );

@@ -1,5 +1,5 @@
 import { randomBytes, randomUUID } from "node:crypto";
-import { strFromU8, strToU8 } from "fflate";
+import { strFromU8, strToU8, zipSync } from "fflate";
 import { describe, expect, it } from "vitest";
 import { createMemoryStorage } from "@/server/storage/types";
 import { PACKAGE_PART_BYTES } from "./domain";
@@ -15,6 +15,7 @@ import {
 } from "./packages";
 import {
   extract,
+  filenameDecoder,
   injectBridge,
   inspectPackage,
   normalizePath,
@@ -66,6 +67,29 @@ describe("Paket prüfen", () => {
     expect(() => inspectPackage(testPackage({}, "a/b/").slice(0, 40))).toThrow("keine gültige Zip-Datei");
   });
 
+  it("unkomprimierte Datei mit falscher Größe und mehrfach genutzte Daten werden abgelehnt", () => {
+    const zip = zipSync(
+      { "imsmanifest.xml": strToU8(TEST_MANIFEST()), "a.txt": new Uint8Array(50_000) },
+      { level: 0 },
+    );
+    const raw = Buffer.from(zip);
+    const entry = raw.lastIndexOf(Buffer.from("a.txt")) - 46;
+    raw.writeUInt32LE(1, entry + 24);
+    expect(() => inspectPackage(new Uint8Array(raw))).toThrow("beschädigt");
+    // Beide Einträge zeigen auf dieselben Daten: zusammen mehr als die ganze Datei.
+    const overlap = Buffer.from(zip);
+    const first = overlap.lastIndexOf(Buffer.from("imsmanifest.xml")) - 46;
+    overlap.writeUInt32LE(50_000, first + 20);
+    overlap.writeUInt32LE(50_000, first + 24);
+    expect(() => inspectPackage(new Uint8Array(overlap))).toThrow("beschädigt");
+  });
+
+  it("Umlaute in Dateinamen: DOS-Kodierung, UTF-8 und zerlegte Zeichen", () => {
+    expect(filenameDecoder(Uint8Array.from([0x9a, 0x62, 0x75, 0x6e, 0x67, 0xe1]))).toBe("Übungß");
+    expect(filenameDecoder(strToU8("Übung"))).toBe("Übung");
+    expect(normalizePath("U\u0308bung.png")).toBe("\u00dcbung.png");
+  });
+
   it("falsche Größenangabe im Zip füllt den Speicher nicht", () => {
     const zip = testPackage({ "gross.txt": "a".repeat(200_000) });
     // Angabe „unkomprimierte Größe“ im Verzeichnis auf 10 Byte setzen.
@@ -95,6 +119,42 @@ describe("Schnittstelle und Abschottung", () => {
     const out = Buffer.from(injectBridge(html)).toString("latin1");
     expect(out.indexOf("window.API=API")).toBeLessThan(out.indexOf("src=a.js"));
     expect(out.endsWith("\u00fc\u00e4")).toBe(true);
+  });
+
+  /** Führt die Schnittstelle in einem nachgebauten Fenster aus. */
+  function runBridge() {
+    const sent: { status: string }[] = [];
+    const listeners: ((e: { source: unknown; data: unknown }) => void)[] = [];
+    const host = { postMessage: (m: { status: string }) => sent.push(m) };
+    const win: Record<string, unknown> = {
+      parent: host,
+      name: "",
+      addEventListener: (_: string, fn: (typeof listeners)[number]) => listeners.push(fn),
+      localStorage: {},
+      sessionStorage: {},
+    };
+    const html = Buffer.from(injectBridge(strToU8("<head>"))).toString("latin1");
+    const code = /<script>([\s\S]*)<\/script>/.exec(html)?.[1] ?? "";
+    new Function("window", code)(win);
+    return { sent, listeners, api: win.API as Record<string, (...a: string[]) => string> };
+  }
+  const last = (sent: { status: string }[]) => sent.at(-1)?.status;
+
+  it("Paket ohne eigenen Lernstand gilt am Ende als abgeschlossen, eines mit Lernstand nicht", () => {
+    const silent = runBridge();
+    silent.api.LMSFinish?.("");
+    expect(last(silent.sent)).toBe("completed");
+    const failed = runBridge();
+    failed.api.LMSSetValue?.("cmi.core.lesson_status", "failed");
+    failed.api.LMSFinish?.("");
+    expect(last(failed.sent)).toBe("failed");
+  });
+
+  it("Meldungen aus einem inneren Rahmen werden weitergereicht, andere nicht", () => {
+    const { sent, listeners } = runBridge();
+    listeners[0]?.({ source: {}, data: { type: "malerhub-scorm", status: "passed" } });
+    listeners[0]?.({ source: {}, data: { type: "anderes", status: "passed" } });
+    expect(sent.map((m) => m.status)).toEqual(["passed"]);
   });
 
   it("CSP: leerer Ursprung, nur das eigene Paket, kein Internet", () => {

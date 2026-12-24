@@ -132,7 +132,14 @@ export function DraftEditor({
         </div>
       </fieldset>
 
-      {kind === "scorm" && <PackageUpload topicId={topicId} current={draft.package} />}
+      {kind === "scorm" && (
+        <PackageUpload
+          topicId={topicId}
+          current={draft.package}
+          // Mehr als ein Schritt: Jemand anderes hat auch geändert. Der alte Stand bleibt, Speichern warnt dann.
+          onAttached={(next) => setRevision((mine) => (next === mine + 1 ? next : mine))}
+        />
+      )}
 
       <FormattedTextarea
         label={kind === "quiz" ? "Lerntext" : "Inhalt in Stichworten"}

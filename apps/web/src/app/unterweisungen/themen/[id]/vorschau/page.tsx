@@ -25,12 +25,16 @@ export default async function PackagePreviewPage({ params }: { params: Promise<{
   if (!view || !version?.package) notFound();
   return (
     <Page title={version.package.title} back={{ href: `/unterweisungen/themen/${id}`, label: "Thema" }} wide>
-      <Notice>Vorschau. Hier wird nichts gespeichert.</Notice>
+      <Notice>
+        Vorschau, hier wird nichts gespeichert. Bitte einmal bis zum Ende durchspielen: Erst wenn das Paket
+        „abgeschlossen“ meldet, können es auch die zugewiesenen Personen abschließen.
+      </Notice>
       <PackagePlayer
         src={packageSource(ctx, version.package)}
         title={version.package.title}
         topicId={id}
         versionId={version.id}
+        ownerId={ctx.userId}
         preview
       />
     </Page>

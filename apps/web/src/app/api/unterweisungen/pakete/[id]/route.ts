@@ -65,7 +65,7 @@ export async function POST(request: Request, { params }: Params) {
     }
     await triggerTrainingRun();
     publishAfterResponse(ctx.tenantId, "training");
-    return Response.json({ title: manifest.title });
+    return Response.json({ revision: result.data.revision });
   } catch (error) {
     await reject(ctx, id);
     if (error instanceof PackageError) return Response.json({ message: error.message }, { status: 422 });

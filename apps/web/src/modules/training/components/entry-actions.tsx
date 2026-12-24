@@ -18,7 +18,7 @@ import { cn } from "@/lib/utils";
 import { MAX_ANSWER } from "../domain";
 import { useAction } from "./use-action";
 
-/** Aktionen zu einer Zeile der Übersicht (Person und Thema). */
+/** Aktionen zu einer Zeile: Übersicht (Person und Thema) oder einzelner Nachweis (ohne `assignmentId`). */
 export function RowActions({
   assignmentId,
   person,
@@ -26,10 +26,10 @@ export function RowActions({
   record,
   mayManage,
 }: {
-  assignmentId: string;
+  assignmentId?: string;
   person: string;
   topic: string;
-  record: { id: string; paperMissing: boolean } | null;
+  record: { id: string; paperMissing: boolean; cancelled?: boolean } | null;
   mayManage: boolean;
 }) {
   const router = useRouter();
@@ -50,12 +50,14 @@ export function RowActions({
     });
   }
   if (mayManage) {
-    items.push({
-      label: "Zuweisung aufheben",
-      separated: items.length > 0,
-      onSelect: () => setAsking("unassign"),
-    });
-    if (record) {
+    if (assignmentId) {
+      items.push({
+        label: "Zuweisung aufheben",
+        separated: items.length > 0,
+        onSelect: () => setAsking("unassign"),
+      });
+    }
+    if (record && !record.cancelled) {
       items.push({ label: "Nachweis stornieren", tone: "danger", onSelect: () => setAsking("cancel") });
     }
   }
@@ -74,7 +76,7 @@ export function RowActions({
         open={asking === "cancel"}
         onOpenChange={() => setAsking(null)}
         title="Nachweis stornieren?"
-        description={`${person} muss „${topic}“ dann noch einmal machen. Der alte Nachweis bleibt als storniert gespeichert.`}
+        description={`${person} muss „${topic}“ dann noch einmal machen, wenn kein anderer Nachweis gilt. Der alte Nachweis bleibt als storniert gespeichert.`}
         confirmLabel="Stornieren"
         danger
         onConfirm={() => record && run(() => cancelRecordAction(record.id), refresh)}
@@ -83,9 +85,9 @@ export function RowActions({
         open={asking === "unassign"}
         onOpenChange={() => setAsking(null)}
         title="Zuweisung aufheben?"
-        description={`${person} muss „${topic}“ nicht mehr machen. Vorhandene Nachweise bleiben bis zum Ende der Frist gespeichert.`}
+        description={`${person} muss „${topic}“ nicht mehr machen. Vorhandene Nachweise bleiben unter „Nachweise“ gespeichert.`}
         confirmLabel="Aufheben"
-        onConfirm={() => run(() => unassignAction(assignmentId), refresh)}
+        onConfirm={() => assignmentId && run(() => unassignAction(assignmentId), refresh)}
       />
     </>
   );

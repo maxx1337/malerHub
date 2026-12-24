@@ -4,9 +4,8 @@ import { useEffect, useRef, useState } from "react";
 import { completePackageAction } from "@/app/unterweisungen/actions";
 import { Button, LinkButton, Notice } from "@/components/ui";
 import { PASSED_STATUSES, SCORM_MESSAGE } from "../scorm-bridge";
+import { progressKey } from "./progress-memory";
 import { useAction } from "./use-action";
-
-const storageKey = (versionId: string) => `unterweisung-${versionId}`;
 
 interface PackageMessage {
   type: typeof SCORM_MESSAGE;
@@ -34,12 +33,14 @@ export function PackagePlayer({
   title,
   topicId,
   versionId,
+  ownerId,
   preview = false,
 }: {
   src: string;
   title: string;
   topicId: string;
   versionId: string;
+  ownerId: string;
   /** Vorschau im Büro: nichts speichern. */
   preview?: boolean;
 }) {
@@ -51,7 +52,7 @@ export function PackagePlayer({
   const [saved, setSaved] = useState(false);
   const reported = useRef(false);
   const { run, pending, error } = useAction();
-  const key = storageKey(versionId);
+  const key = progressKey(ownerId, versionId);
 
   useEffect(() => setName(preview ? "{}" : readSaved(key)), [key, preview]);
 

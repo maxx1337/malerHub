@@ -6,11 +6,14 @@ import { keepInput } from "@/components/keep-input";
 import { Button, Notice } from "@/components/ui";
 import { card } from "@/lib/card";
 import { cn } from "@/lib/utils";
+import { MAX_INTERVAL } from "../domain";
 
 export interface PersonChoice {
   id: string;
   name: string;
   detail?: ReactNode;
+  /** Schon zugewiesen: „Alle auswählen“ lässt die Person aus, damit kein Termin aus Versehen neu gesetzt wird. */
+  assigned?: boolean;
 }
 
 /** Personen ankreuzen, mit „Alle auswählen“. */
@@ -23,7 +26,8 @@ function PeopleField({
   chosen: ReadonlySet<string>;
   onChange: (next: Set<string>) => void;
 }) {
-  const all = people.length > 0 && people.every((p) => chosen.has(p.id));
+  const fresh = people.filter((p) => !p.assigned);
+  const all = fresh.length > 0 && fresh.every((p) => chosen.has(p.id));
   const toggle = (id: string, on: boolean) => {
     const next = new Set(chosen);
     if (on) next.add(id);
@@ -35,15 +39,17 @@ function PeopleField({
     <fieldset className="flex min-w-0 flex-col gap-2">
       <legend className="mb-1 font-semibold">Personen</legend>
       <div className="flex flex-col divide-y divide-line overflow-hidden rounded-xl border border-line">
-        {people.length > 1 && (
+        {fresh.length > 1 && (
           <label className={cn(row, "bg-surface-2/60")}>
             <input
               type="checkbox"
               checked={all}
-              onChange={(e) => onChange(new Set(e.target.checked ? people.map((p) => p.id) : []))}
+              onChange={(e) => onChange(new Set(e.target.checked ? fresh.map((p) => p.id) : []))}
               className={checkboxClass}
             />
-            <span className="text-lg font-semibold">Alle auswählen</span>
+            <span className="text-lg font-semibold">
+              {fresh.length < people.length ? "Alle noch nicht zugewiesenen" : "Alle auswählen"}
+            </span>
           </label>
         )}
         {people.map((p) => (
@@ -98,6 +104,7 @@ export function AssignForm({
     null,
   );
   const [chosen, setChosen] = useChosen(state);
+  const replaced = people.filter((p) => p.assigned && chosen.has(p.id)).length;
   return (
     <form
       action={action}
@@ -105,7 +112,7 @@ export function AssignForm({
       className={cn(card, "flex flex-col gap-4 p-4 md:p-6")}
     >
       <PeopleField people={people} chosen={chosen} onChange={setChosen} />
-      <Field label="Erledigen bis" hint="Gilt auch für Personen, die schon einen Nachweis haben.">
+      <Field label="Erledigen bis">
         <input
           type="date"
           name="dueOn"
@@ -117,17 +124,23 @@ export function AssignForm({
       </Field>
       <Field
         label="Eigener Abstand in Monaten (freiwillig)"
-        hint={`Leer: wie beim Thema (${intervalMonths}). Für Personen unter 18 höchstens 6.`}
+        hint={`Leer: wie beim Thema (${intervalMonths}), bei schon zugewiesenen Personen unverändert. Unter 18 höchstens 6.`}
       >
         <input
           type="number"
           name="intervalMonths"
           inputMode="numeric"
           min={1}
-          max={24}
+          max={MAX_INTERVAL}
           className={inputClass}
         />
       </Field>
+      {replaced > 0 && (
+        <Notice tone="warning">
+          {replaced === 1 ? "1 Person ist" : `${replaced} Personen sind`} schon zugewiesen. Der neue Termin
+          ersetzt den bisherigen, auch wenn noch ein Nachweis gültig ist.
+        </Notice>
+      )}
       <Button type="submit" busy={pending} disabled={chosen.size === 0}>
         {pending ? "Wird gespeichert …" : chosen.size > 0 ? `${plural(chosen.size)} zuweisen` : "Zuweisen"}
       </Button>

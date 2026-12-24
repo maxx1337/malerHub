@@ -1,4 +1,4 @@
-import { testPackage } from "../src/modules/training/test-package";
+import { TEST_PAGE, testPackage } from "../src/modules/training/test-package";
 import { devices, expect, type NewContext, type Page, test } from "./fixtures";
 import { hydrated, openMore, signInWithInvite } from "./helpers";
 
@@ -143,8 +143,18 @@ test("Unterweisung: Thema, Quiz, Rückfrage, Gespräch, Unterschrift, Nachweis",
   await expect(
     office.getByRole("table", { name: "Unterweisungen (Tabelle)" }).getByRole("rowheader"),
   ).toHaveText(["Willi Werker"]);
+  await office.goto(`/unterweisungen/nachweise?q=${encodeURIComponent(title)}`);
+  await expect(office.getByRole("table", { name: "Nachweise (Tabelle)" }).getByRole("rowheader")).toHaveText([
+    "Willi Werker",
+  ]);
 });
 
+/** Verbreiteter Aufbau: Die Startseite zeigt den Kurs in einem inneren Rahmen. */
+const NESTED = {
+  "start.html":
+    '<!DOCTYPE html><html><head></head><body><iframe src="kurs.html" width="300" height="300"></iframe></body></html>',
+  "kurs.html": TEST_PAGE,
+};
 /**
  * Der Rahmen läuft in einem eigenen Prozess. Dort teilt die Geräte-Emulation von Chromium die Größe
  * noch einmal durch die Pixeldichte, Tippen geht dann ins Leere. Mit Dichte 1 stimmt beides.
@@ -163,13 +173,17 @@ test("Lernpaket: hochladen, ansehen, abgeschottet lernen, abgeschlossen", async 
     office.locator('input[type="file"]').setInputFiles({ name, mimeType: "application/zip", buffer });
   await upload("kaputt.zip", Buffer.from("kein Zip"));
   await expect(office.getByRole("alert").first()).toBeVisible();
-  await upload("leitern.zip", Buffer.from(testPackage()));
+  await upload("leitern.zip", Buffer.from(testPackage(NESTED)));
   await expect(office.getByText("Das Paket ist hochgeladen und geprüft.")).toBeVisible();
 
   // Vorschau: läuft, speichert aber nichts.
   await office.getByRole("link", { name: "Lernpaket ansehen" }).click();
   const finish = (page: Page) =>
-    page.frameLocator("iframe").getByRole("button", { name: "Kurs abschließen" }).click();
+    page
+      .frameLocator("iframe")
+      .frameLocator("iframe")
+      .getByRole("button", { name: "Kurs abschließen" })
+      .click();
   await finish(office);
   await expect(office.getByText(/In der Vorschau wird nichts gespeichert/)).toBeVisible();
   await office.getByRole("link", { name: "Thema" }).first().click();
@@ -183,11 +197,16 @@ test("Lernpaket: hochladen, ansehen, abgeschottet lernen, abgeschlossen", async 
   await worker.goto("/unterweisungen");
   await worker.getByRole("link", { name: new RegExp(title) }).click();
   await worker.getByRole("link", { name: "Lernpaket starten" }).click();
-  await expect(worker.frameLocator("iframe").getByRole("heading", { name: /Leitern sicher/ })).toBeVisible();
+  await expect(
+    worker
+      .frameLocator("iframe")
+      .frameLocator("iframe")
+      .getByRole("heading", { name: /Leitern sicher/ }),
+  ).toBeVisible();
 
   // Abgeschottet: leerer Ursprung, kein Zugriff auf Cookies, App oder fremde Adressen.
   const src = (await worker.locator("iframe").getAttribute("src")) ?? "";
-  const frame = worker.frames().find((f) => f.url().includes("/lernpaket/"));
+  const frame = worker.frames().find((f) => f.url().endsWith("/kurs.html"));
   if (!frame) throw new Error("Rahmen fehlt");
   const reach = await frame.evaluate(async () => {
     const attempt = async (action: () => unknown) => {
@@ -217,7 +236,6 @@ test("Lernpaket: hochladen, ansehen, abgeschottet lernen, abgeschlossen", async 
   expect((await worker.request.get(src.replace(/\/lernpaket\/./, "/lernpaket/~"))).status()).toBe(403);
   const direct = await worker.request.get(src);
   expect(direct.headers()["content-security-policy"]).toContain("sandbox allow-scripts");
-  expect(direct.headers()["x-frame-options"]).toBe("SAMEORIGIN");
 
   await finish(worker);
   await expect(worker.getByText("Geschafft. Das Lernpaket ist abgeschlossen.")).toBeVisible();

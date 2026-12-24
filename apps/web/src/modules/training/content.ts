@@ -379,7 +379,7 @@ export async function attachPackage(
   db: AppDatabase,
   ctx: TenantContext,
   input: { topicId: string; packageId: string; title: string; launch: string; fileCount: number },
-): Promise<Result> {
+): Promise<Result<{ revision: number }>> {
   authorize(ctx, "training.manage");
   return withModule(db, ctx, MODULE_ID, async (tx) => {
     const [draft] = await tx.select().from(trainingVersions).where(draftOf(input.topicId)).for("update");
@@ -393,11 +393,11 @@ export async function attachPackage(
       return { ok: false, message: "Dieser Upload läuft nicht mehr. Bitte noch einmal." };
     await tx
       .update(trainingVersions)
-      .set({ kind: "scorm", packageId: input.packageId })
+      .set({ kind: "scorm", packageId: input.packageId, revision: draft.revision + 1 })
       .where(eq(trainingVersions.id, draft.id));
     await releasePackage(tx, draft.packageId);
     await writeAudit(tx, { action: "create", entityType: "training_package", entityId: input.packageId });
-    return done;
+    return { ok: true, data: { revision: draft.revision + 1 } };
   });
 }
 

@@ -38,16 +38,20 @@ export default async function AssignPage({ params }: { params: Promise<{ id: str
           today={day}
           defaultDue={addDays(day, 14)}
           intervalMonths={topic.intervalMonths}
-          people={people.map((p) => {
-            const row = rowOf.get(p.id);
-            return {
-              id: p.id,
-              name: p.displayName,
-              detail: row
-                ? `${row.overdue ? "überfällig" : STATE_LABEL[row.state]}, Termin ${formatDay(row.dueOn)}, ${intervalLabel(row.intervalMonths)}`
-                : "noch nicht zugewiesen",
-            };
-          })}
+          people={[...people]
+            // Wer noch fehlt, steht oben.
+            .sort((a, b) => Number(rowOf.has(a.id)) - Number(rowOf.has(b.id)))
+            .map((p) => {
+              const row = rowOf.get(p.id);
+              return {
+                id: p.id,
+                name: p.displayName,
+                assigned: row !== undefined,
+                detail: row
+                  ? `${row.overdue ? "überfällig" : STATE_LABEL[row.state]}, Termin ${formatDay(row.dueOn)}, ${intervalLabel(row.intervalMonths)}`
+                  : "noch nicht zugewiesen",
+              };
+            })}
         />
       ) : (
         <Notice tone="warning">Bitte zuerst den Inhalt veröffentlichen, dann Personen zuweisen.</Notice>

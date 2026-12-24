@@ -15,7 +15,7 @@ export async function GET(request: Request, { params }: { params: Promise<{ acce
   const prefix = readPackageAccess(signedUrlKey(), access);
   if (!prefix) return new Response(null, { status: 403 });
   const base = `${PACKAGE_PATH}/${access}`;
-  const path = safeDecode(new URL(request.url).pathname.slice(base.length + 1));
+  const path = safeDecode(new URL(request.url).pathname.slice(base.length + 1)).normalize("NFC");
   const contentType = contentTypeOf(path);
   reader ??= createPackageReader(fileStorage());
   const stored = contentType && (await reader(prefix, path));

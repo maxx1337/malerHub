@@ -148,7 +148,7 @@ export default async function TrainingOverviewPage({ searchParams }: { searchPar
                   <tr key={row.assignmentId}>
                     <RowTh>{name(row)}</RowTh>
                     <Td className="wrap-anywhere">{row.title}</Td>
-                    <Td>
+                    <Td className="whitespace-nowrap">
                       <StateChip state={row.state} overdue={row.overdue} />
                     </Td>
                     <Td className="whitespace-nowrap tabular-nums">{formatDay(row.dueOn)}</Td>

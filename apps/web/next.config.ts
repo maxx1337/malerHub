@@ -4,7 +4,6 @@ import type { NextConfig } from "next";
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "X-Frame-Options", value: "DENY" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   // Kamera wird später für Führerscheinfotos gebraucht, Standort bewusst aus.
   { key: "Permissions-Policy", value: "camera=(self), geolocation=(), microphone=()" },
@@ -51,8 +50,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
-      // Lernpakete laufen in einem Rahmen der App (sonst nirgends), siehe `packageCsp`.
-      { source: "/lernpaket/:path*", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] },
+      // Lernpakete laufen in einem abgeschotteten Rahmen der App, siehe `packageCsp`.
+      { source: "/((?!lernpaket/).*)", headers: [{ key: "X-Frame-Options", value: "DENY" }] },
       // Service Worker nie aus dem HTTP-Cache: Updates kommen sofort an.
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
     ];

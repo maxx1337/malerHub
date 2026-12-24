@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { TopicItem } from "./content";
 import type { TrainingRow } from "./queries";
-import { filterCount, isOverviewFilter, searchRows, sortTopics, viewRows } from "./view";
+import { filterCount, isOverviewFilter, searchRows, sortRecords, sortTopics, viewRows } from "./view";
 
 const row = (extra: Partial<TrainingRow>): TrainingRow => ({
   assignmentId: "a",
@@ -62,6 +62,22 @@ describe("Übersicht", () => {
     expect(names(viewRows(rows, { filter: "alle", sort: "termin" }))[0]).toBe("Willi");
     expect(names(viewRows(rows, { filter: "alle", sort: "zuletzt", descending: true }))[0]).toBe("Bert");
   });
+});
+
+it("Nachweise: neueste zuerst, gleiche Namen nach Datum", () => {
+  const record = (displayName: string, day: string) => ({
+    id: day,
+    displayName,
+    title: "Leitern",
+    signedAt: new Date(`${day}T10:00:00Z`),
+    paperMissing: false,
+    cancelled: false,
+  });
+  const list = [record("Willi", "2025-01-01"), record("Änne", "2026-01-01"), record("Willi", "2026-06-01")];
+  const ids = (sort: "name" | "datum", descending: boolean) =>
+    sortRecords(list, { sort, descending }).map((r) => r.id);
+  expect(ids("datum", true)).toEqual(["2026-06-01", "2026-01-01", "2025-01-01"]);
+  expect(ids("name", false)).toEqual(["2026-01-01", "2026-06-01", "2025-01-01"]);
 });
 
 it("Themen: archivierte bleiben in jeder Richtung unten", () => {

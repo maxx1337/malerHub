@@ -23,7 +23,16 @@ async function send(url: string, init: RequestInit): Promise<Response> {
 }
 
 /** Lernpaket (SCORM 1.2) in Teilen hochladen. Wer die Seite verlässt, bricht ab; der Rest wird gelöscht. */
-export function PackageUpload({ topicId, current }: { topicId: string; current: { title: string } | null }) {
+export function PackageUpload({
+  topicId,
+  current,
+  onAttached,
+}: {
+  topicId: string;
+  current: { title: string } | null;
+  /** Neuer Stand des Entwurfs, zu dem das Paket jetzt gehört. */
+  onAttached: (revision: number) => void;
+}) {
   const router = useRouter();
   const id = useId();
   const input = useRef<HTMLInputElement>(null);
@@ -62,7 +71,14 @@ export function PackageUpload({ topicId, current }: { topicId: string; current: 
         await send(`${url}?teil=${part}`, { method: "PUT", body, signal });
         setProgress(Math.round(((part + 1) / parts) * 100));
       }
-      await send(url, { method: "POST", headers: json, body: JSON.stringify({ topicId }), signal });
+      const attached = await send(url, {
+        method: "POST",
+        headers: json,
+        body: JSON.stringify({ topicId }),
+        signal,
+      });
+      const { revision }: { revision: number } = await attached.json();
+      onAttached(revision);
       router.refresh();
     } catch (e) {
       if (signal.aborted) return;
@@ -103,15 +119,18 @@ export function PackageUpload({ topicId, current }: { topicId: string; current: 
             {progress < 100 ? `Wird hochgeladen: ${progress} %` : "Wird geprüft und ausgepackt …"}
           </span>
           <progress max={100} value={progress} aria-label="Hochladen" className="h-3 w-full accent-accent" />
-          <Button
-            variant="secondary"
-            onClick={() => {
-              abort.current?.abort();
-              setProgress(null);
-            }}
-          >
-            Abbrechen
-          </Button>
+          {/* Beim Auspacken ist alles auf dem Server: Abbrechen hielte nichts mehr auf. */}
+          {progress < 100 && (
+            <Button
+              variant="secondary"
+              onClick={() => {
+                abort.current?.abort();
+                setProgress(null);
+              }}
+            >
+              Abbrechen
+            </Button>
+          )}
         </div>
       ) : (
         <>

@@ -1,6 +1,7 @@
 import type { TopicItem } from "./content";
 import type { TrainingState } from "./domain";
 import type { TrainingRow } from "./queries";
+import type { StoredRecord } from "./service";
 
 /** Übersicht: Filter, Suche und Sortierung (rein, testbar). */
 
@@ -49,7 +50,10 @@ const KEY: Record<OverviewSort, (row: TrainingRow) => string> = {
 };
 
 /** Trifft, wenn jedes Wort in Name oder Thema vorkommt. */
-export function searchRows(rows: readonly TrainingRow[], query: string): TrainingRow[] {
+export function searchRows<T extends { displayName: string; title: string }>(
+  rows: readonly T[],
+  query: string,
+): T[] {
   const words = lower(query).split(/\s+/).filter(Boolean);
   return rows.filter((r) => words.every((w) => lower(`${r.displayName} ${r.title}`).includes(w)));
 }
@@ -63,6 +67,22 @@ export function viewRows(
   return rows
     .filter(MATCH[opts.filter])
     .sort((a, b) => sign * key(a).localeCompare(key(b), "de") || a.title.localeCompare(b.title, "de"));
+}
+
+export const RECORD_SORTS = ["name", "thema", "datum"] as const;
+type RecordSort = (typeof RECORD_SORTS)[number];
+
+export function sortRecords(
+  records: readonly StoredRecord[],
+  { sort, descending }: { sort?: RecordSort; descending: boolean },
+): StoredRecord[] {
+  const compare: Record<RecordSort, (a: StoredRecord, b: StoredRecord) => number> = {
+    name: (a, b) => a.displayName.localeCompare(b.displayName, "de"),
+    thema: (a, b) => a.title.localeCompare(b.title, "de"),
+    datum: (a, b) => a.signedAt.getTime() - b.signedAt.getTime(),
+  };
+  const sign = descending ? -1 : 1;
+  return [...records].sort((a, b) => sign * compare[sort ?? "datum"](a, b) || compare.datum(b, a));
 }
 
 export const TOPIC_SORTS = ["thema", "stand", "abstand", "personen"] as const;

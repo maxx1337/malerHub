@@ -17,7 +17,7 @@ import type { PushSender } from "@/server/push-delivery";
 import type { FileStorage } from "@/server/storage/types";
 import { pushToSubscriptions, subscriptionsFor } from "../job-push";
 import { holdQuiet } from "../quiet-hours";
-import { addDays, LEAD_DAYS, MODULE_ID, nextDue, today } from "./domain";
+import { addDays, leadDays, MODULE_ID, nextDue, today } from "./domain";
 import { deletePackageFiles, packagePrefix } from "./packages";
 
 /**
@@ -173,13 +173,14 @@ async function claimMessages(tx: TenantTx, now: Date): Promise<Map<string, Messa
     );
   for (const a of assignments) {
     const lastSignedAt = signedAt.get(`${a.userId}/${a.topicId}`) ?? null;
+    const intervalMonths = a.own ?? a.topic;
     const due = nextDue({
       dueOn: a.dueOn,
       dueSetAt: a.dueSetAt,
-      intervalMonths: a.own ?? a.topic,
+      intervalMonths,
       lastSignedAt,
     });
-    if (lastSignedAt && due > addDays(day, LEAD_DAYS)) continue;
+    if (lastSignedAt && due > addDays(day, leadDays(intervalMonths))) continue;
     const overdue = due < day;
     if ((overdue ? a.remindedFor : a.notifiedFor) === due) continue;
     const column = overdue ? trainingAssignments.remindedFor : trainingAssignments.notifiedFor;

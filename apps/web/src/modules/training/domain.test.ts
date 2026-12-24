@@ -109,7 +109,7 @@ describe("Eingaben", () => {
     });
     expect(topicInput.safeParse({ ...topic, videoUrl: "javascript:alert(1)" }).success).toBe(false);
     expect(topicInput.safeParse({ ...topic, videoUrl: "http://example.test" }).success).toBe(false);
-    expect(topicInput.safeParse({ ...topic, intervalMonths: "25" }).success).toBe(false);
+    expect(topicInput.safeParse({ ...topic, intervalMonths: "13" }).success).toBe(false);
   });
 
   it("Fragen: mindestens zwei Antworten, richtige Antwort muss es geben", () => {
@@ -119,6 +119,12 @@ describe("Eingaben", () => {
     expect(parse({ ...q, options: ["ja"] })).toBe(false);
     expect(parse({ ...q, correct: [] })).toBe(false);
     expect(parse({ ...q, correct: [2] })).toBe(false);
+  });
+
+  it("monatliche Unterweisung ist nach der Unterschrift gültig", () => {
+    const f = facts({ intervalMonths: 1, lastSignedAt: at("2027-02-01T10:00:00Z") });
+    expect(trainingState(f, "2027-02-01")).toBe("done");
+    expect(trainingState(f, "2027-02-14")).toBe("learn");
   });
 
   it("eigener Abstand ist freiwillig", () => {

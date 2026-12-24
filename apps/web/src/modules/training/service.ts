@@ -26,6 +26,7 @@ import {
   MODULE_ID,
   type QuizMistake,
   type SignatureInput,
+  talkCounts,
   type talkInput,
   today,
   toPublicQuestion,
@@ -294,7 +295,12 @@ export async function assign(
       .values(people.map((p) => ({ tenantId: ctx.tenantId, userId: p.id, topicId: input.topicId, ...plan })))
       .onConflictDoUpdate({
         target: [trainingAssignments.userId, trainingAssignments.topicId],
-        set: { ...plan, dueSetAt: sql`now()` },
+        // Ohne Angabe bleibt ein eigener Abstand bestehen (z. B. 6 Monate unter 18).
+        set: {
+          dueOn: input.dueOn,
+          ...(input.intervalMonths !== null && { intervalMonths: input.intervalMonths }),
+          dueSetAt: sql`now()`,
+        },
       });
     await writeAudit(tx, {
       action: "update",
@@ -337,7 +343,12 @@ export async function talkCandidates(db: AppDatabase, ctx: TenantContext, now = 
       .where(and(eq(trainingTopics.talkRequired, true), isNull(trainingTopics.archivedAt)));
     const topics = new Set(required.map((t) => t.id));
     return (await trainingRows(tx, today(now))).filter(
-      (r) => topics.has(r.topicId) && r.active && r.state !== "done" && r.userId !== ctx.userId,
+      (r) =>
+        // `talk` auch, wenn das Thema inzwischen kein Gespräch mehr verlangt: der Nachweis tut es noch.
+        (topics.has(r.topicId) || r.state === "talk") &&
+        r.active &&
+        r.state !== "done" &&
+        r.userId !== ctx.userId,
     );
   });
 }
@@ -362,6 +373,13 @@ export async function confirmTalk(
     if (waiting.length === 0) {
       return { ok: false, message: "Für diese Personen ist gerade kein Gespräch offen. Bitte neu laden." };
     }
+    const late = waiting.find((r) => !talkCounts(input.heldOn, r.last?.signedAt ?? null, day));
+    if (late) {
+      return {
+        ok: false,
+        message: `Das Gespräch mit ${late.displayName} muss nach der letzten Unterschrift und innerhalb eines Jahres gewesen sein.`,
+      };
+    }
     const [me] = await tx.select({ name: users.displayName }).from(users).where(eq(users.id, ctx.userId));
     const talks = await tx
       .insert(trainingTalks)
@@ -377,6 +395,12 @@ export async function confirmTalk(
       )
       .onConflictDoNothing()
       .returning({ id: trainingTalks.id });
+    if (talks.length === 0) {
+      return {
+        ok: false,
+        message: "Für diesen Tag ist schon ein Gespräch gespeichert. Bitte anderen Tag wählen.",
+      };
+    }
     for (const talk of talks) {
       await writeAudit(tx, { action: "create", entityType: "training_talk", entityId: talk.id });
     }
@@ -403,6 +427,13 @@ export async function withdrawTalk(db: AppDatabase, ctx: TenantContext, talkId: 
     await writeAudit(tx, { action: "delete", entityType: "training_talk", entityId: talkId });
     return done;
   });
+}
+
+/** Anzahl für die Reiter: wartende Gespräche und offene Rückfragen. Ohne das Recht dazu 0. */
+export async function openForInstructor(db: AppDatabase, ctx: TenantContext) {
+  if (!can(ctx, "training.instruct")) return { talks: 0, inquiries: 0 };
+  const talks = (await talkCandidates(db, ctx)).filter((r) => r.state === "talk").length;
+  return { talks, inquiries: (await openInquiries(db, ctx)).length };
 }
 
 /** Offene Rückfragen, die älteste zuerst. */
@@ -445,6 +476,49 @@ export async function answerInquiry(
 }
 
 // --- Nachweise ---
+
+export interface StoredRecord {
+  id: string;
+  displayName: string;
+  title: string;
+  signedAt: Date;
+  paperMissing: boolean;
+  cancelled: boolean;
+}
+
+/** Alle gespeicherten Nachweise, auch ältere, aufgehobene Zuweisungen und archivierte Themen. */
+export async function storedRecords(db: AppDatabase, ctx: TenantContext): Promise<StoredRecord[]> {
+  authorize(ctx, "training.view");
+  const rows = await withModule(db, ctx, MODULE_ID, (tx) =>
+    tx
+      .select({
+        id: trainingRecords.id,
+        displayName: users.displayName,
+        title: trainingVersions.title,
+        signedAt: trainingRecords.signedAt,
+        paperRequired: trainingRecords.paperRequired,
+        paperFiledOn: trainingRecords.paperFiledOn,
+        cancelledAt: trainingRecords.cancelledAt,
+      })
+      .from(trainingRecords)
+      .innerJoin(users, eq(users.id, trainingRecords.userId))
+      .innerJoin(trainingVersions, eq(trainingVersions.id, trainingRecords.versionId))
+      .where(isNotNull(trainingRecords.signedAt))
+      .orderBy(desc(trainingRecords.signedAt)),
+  );
+  return rows.flatMap(({ signedAt, paperRequired, paperFiledOn, cancelledAt, ...r }) =>
+    signedAt
+      ? [
+          {
+            ...r,
+            signedAt,
+            cancelled: cancelledAt !== null,
+            paperMissing: paperRequired && paperFiledOn === null && cancelledAt === null,
+          },
+        ]
+      : [],
+  );
+}
 
 /** Unterschriebene Papierliste ist abgelegt. */
 export async function filePaper(
