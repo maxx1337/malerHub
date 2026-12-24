@@ -50,6 +50,14 @@ export async function unpack(
   return { title, launch, fileCount: entries.length };
 }
 
+let turn: Promise<unknown> = Promise.resolve();
+/** Wie `unpack`, aber je Prozess nur eines zur Zeit: Ein Paket liegt dabei ganz im Arbeitsspeicher. */
+export function unpackInTurn(...args: Parameters<typeof unpack>): ReturnType<typeof unpack> {
+  const run = turn.then(() => unpack(...args));
+  turn = run.catch(() => undefined);
+  return run;
+}
+
 /** Alle Dateien eines Pakets löschen (Job). Gibt die Anzahl zurück. */
 export async function deletePackageFiles(storage: FileStorage, prefix: string): Promise<number> {
   const objects = await storage.list(prefix);

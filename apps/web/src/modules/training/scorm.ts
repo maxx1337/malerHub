@@ -1,4 +1,5 @@
 import { strFromU8, unzipSync } from "fflate";
+import { SCORM_MESSAGE } from "./scorm-bridge";
 
 /**
  * SCORM-1.2-Pakete prüfen, auspacken und abspielbar machen (ADR 0035). Der Inhalt ist fremder Code:
@@ -224,11 +225,6 @@ export function extract<T extends { name: string }>(
     return { entry, data };
   });
 }
-
-/** Kennung der Nachrichten aus dem Rahmen an die Lernseite. */
-export const SCORM_MESSAGE = "malerhub-scorm";
-/** Lernstände, die als bestanden gelten (Pakete ohne Test melden nur „completed“). */
-export const PASSED_STATUSES = ["passed", "completed"];
 
 /**
  * Schnittstelle für das Paket, am Anfang jeder HTML-Seite eingesetzt. SCORM-Pakete suchen `API` in den

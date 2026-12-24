@@ -20,6 +20,8 @@ const isDev = process.env.NODE_ENV !== "production";
 // Build-Prozess festgelegt (Unterprozesse erben sie über process.env).
 process.env.MALERHUB_BUILD_ID ??= `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
+const REPORT_FONTS = ["./assets/fonts/*.ttf"];
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -28,8 +30,13 @@ const nextConfig: NextConfig = {
   // Docker-Image (infra/web/Dockerfile) enthält nur den Server und die verfolgten Dateien.
   // `next start` (E2E) funktioniert weiter, warnt aber; im Image läuft `node server.js`.
   output: "standalone",
-  // Schrift für den PDF-Nachweis (wird zur Laufzeit gelesen).
-  outputFileTracingIncludes: { "/fuehrerschein/nachweis": ["./assets/fonts/*.ttf"] },
+  // Schrift für die PDFs (wird zur Laufzeit gelesen).
+  outputFileTracingIncludes: {
+    "/fuehrerschein/nachweis": REPORT_FONTS,
+    "/unterweisungen/nachweis": REPORT_FONTS,
+    "/unterweisungen/nachweis/*": REPORT_FONTS,
+    "/unterweisungen/liste/*": REPORT_FONTS,
+  },
   // Das Image basiert auf Debian (glibc): musl-Varianten von sharp nicht mitnehmen.
   outputFileTracingExcludes: { "*": ["../../node_modules/.pnpm/@img+sharp-*linuxmusl*/**"] },
   transpilePackages: ["@malerhub/db", "@malerhub/shared"],
@@ -44,6 +51,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      // Lernpakete laufen in einem Rahmen der App (sonst nirgends), siehe `packageCsp`.
+      { source: "/lernpaket/:path*", headers: [{ key: "X-Frame-Options", value: "SAMEORIGIN" }] },
       // Service Worker nie aus dem HTTP-Cache: Updates kommen sofort an.
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
     ];

@@ -82,13 +82,17 @@ export async function getTopic(db: AppDatabase, ctx: TenantContext, topicId: str
     if (!topic) return null;
     const [draft] = await tx.select().from(trainingVersions).where(draftOf(topicId));
     const published = await publishedVersion(tx, topicId);
-    const packageTitle = async (id: string | null | undefined) => {
+    const packageInfo = async (id: string | null) => {
       if (!id) return null;
       const [row] = await tx
-        .select({ title: trainingPackages.title })
+        .select({
+          id: trainingPackages.id,
+          title: trainingPackages.title,
+          launchPath: trainingPackages.launchPath,
+        })
         .from(trainingPackages)
         .where(and(eq(trainingPackages.id, id), eq(trainingPackages.status, "ready")));
-      return row ? row.title || "Lernpaket" : null;
+      return row ? { id: row.id, title: row.title || "Lernpaket", launchPath: row.launchPath ?? "" } : null;
     };
     const [people] = await tx
       .select({ n: count() })
@@ -96,8 +100,8 @@ export async function getTopic(db: AppDatabase, ctx: TenantContext, topicId: str
       .where(eq(trainingAssignments.topicId, topicId));
     return {
       topic,
-      draft: draft ? { ...draft, packageTitle: await packageTitle(draft.packageId) } : null,
-      published: published ? { ...published, packageTitle: await packageTitle(published.packageId) } : null,
+      draft: draft ? { ...draft, package: await packageInfo(draft.packageId) } : null,
+      published: published ? { ...published, package: await packageInfo(published.packageId) } : null,
       people: people?.n ?? 0,
     };
   });
