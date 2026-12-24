@@ -18,7 +18,7 @@ GRANT SELECT, INSERT, UPDATE, DELETE ON "training_topics" TO app_user;
 -- Pakete löscht nur der Job (erst Dateien, dann Zeile).
 GRANT SELECT, INSERT ON "training_packages" TO app_user;
 --> statement-breakpoint
-GRANT UPDATE ("status", "title", "launch_path", "files") ON "training_packages" TO app_user;
+GRANT UPDATE ("status", "title", "launch_path", "file_count") ON "training_packages" TO app_user;
 --> statement-breakpoint
 GRANT SELECT, INSERT, UPDATE, DELETE ON "training_versions" TO app_user;
 --> statement-breakpoint

@@ -5,7 +5,7 @@ import type { ReportKind } from "@malerhub/db";
  * Nur Anzahlen und eigene Aufgaben, keine Auswertung pro Person (AGENTS.md).
  */
 /** Bereich auf „Heute“, in dem die Aufgabe steht. */
-export type TodayArea = "imports" | "reports" | "license" | "announcements";
+export type TodayArea = "imports" | "reports" | "license" | "training" | "announcements";
 
 /** Echter Eintrag als Vorschau. Nie Namen von Personen und keine Meldungstexte. */
 export interface TodayEntry {

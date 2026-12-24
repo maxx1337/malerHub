@@ -42,7 +42,6 @@ export { tenantBranding } from "./tenant-branding";
 export { tenantDomains } from "./tenant-domains";
 export { tenants } from "./tenants";
 export {
-  type TrainingPackageFile,
   type TrainingQuizQuestion,
   trainingAssignments,
   trainingPackages,

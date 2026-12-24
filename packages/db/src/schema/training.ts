@@ -94,14 +94,8 @@ export const trainingTopics = pgTable(
   ],
 ).enableRLS();
 
-/** Eine Datei eines SCORM-Pakets. Die Position in der Liste ist der Name im Speicher. */
-export interface TrainingPackageFile {
-  path: string;
-  size: number;
-}
-
 /**
- * Hochgeladenes SCORM-Paket. Dateien liegen unter `training/<tenantId>/<id>/`. Unbrauchbare Pakete
+ * Hochgeladenes SCORM-Paket. Dateien und Dateiliste liegen unter `training/<tenantId>/<id>/`. Unbrauchbare Pakete
  * bekommen `deleting`; der Job löscht erst die Dateien, dann die Zeile. So bleibt nichts liegen.
  */
 export const trainingPackages = pgTable(
@@ -118,7 +112,7 @@ export const trainingPackages = pgTable(
     /** Größe der Zip-Datei. */
     byteSize: integer("byte_size").notNull(),
     launchPath: text("launch_path"),
-    files: jsonb("files").$type<TrainingPackageFile[]>().notNull().default([]),
+    fileCount: integer("file_count").notNull().default(0),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -126,7 +120,7 @@ export const trainingPackages = pgTable(
     check("training_packages_size_ck", sql`${t.byteSize} between 1 and 157286400`),
     check(
       "training_packages_ready_ck",
-      sql`${t.status} <> 'ready' or (${t.launchPath} is not null and jsonb_array_length(${t.files}) > 0)`,
+      sql`${t.status} <> 'ready' or (${t.launchPath} is not null and ${t.fileCount} > 0)`,
     ),
     pgPolicy("training_packages_select", {
       for: "select",
@@ -474,11 +468,11 @@ export const trainingQuestions = pgTable(
       "training_questions_answer_ck",
       sql`char_length(${t.answer}) <= 2000 and (${t.answer} is null or ${t.resolvedAt} is not null)`,
     ),
-    // Texte sehen nur die Person selbst und wer unterweist oder verwaltet (nicht die Geschäftsführung).
+    // Texte sehen nur die Person selbst und wer unterweist (nicht die Geschäftsführung).
     pgPolicy("training_questions_select", {
       for: "select",
       to: appUser,
-      using: sql`${sameTenant(t.tenantId)} and (${manager} or ${instructor} or ${t.userId} = ${currentUserId})`,
+      using: sql`${sameTenant(t.tenantId)} and (${instructor} or ${t.userId} = ${currentUserId})`,
     }),
     pgPolicy("training_questions_insert", {
       for: "insert",
@@ -488,7 +482,7 @@ export const trainingQuestions = pgTable(
     pgPolicy("training_questions_update", {
       for: "update",
       to: appUser,
-      using: sql`${sameTenant(t.tenantId)} and (${manager} or ${instructor}) and ${t.resolvedAt} is null`,
+      using: sql`${sameTenant(t.tenantId)} and ${instructor} and ${t.resolvedAt} is null`,
       withCheck: sameTenant(t.tenantId),
     }),
     pgPolicy("training_questions_select_job", {

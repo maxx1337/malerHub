@@ -199,7 +199,7 @@ describe("training_* – Baustelle nur Eigenes", () => {
         byteSize: 1,
         status: "ready",
         launchPath: "i.html",
-        files: [{ path: "i.html", size: 1 }],
+        fileCount: 1,
       })
       .returning({ id: trainingPackages.id });
     const [draft] = await as("aOffice", (tx) =>
@@ -435,7 +435,7 @@ describe("job_service", () => {
       { tenantId: A, byteSize: 1 },
       { tenantId: A, byteSize: 1, createdAt: sql`now() - interval '25 hours'` },
       { tenantId: A, byteSize: 1, status: "deleting" },
-      { tenantId: A, byteSize: 1, status: "ready", launchPath: "a", files: [{ path: "a", size: 1 }] },
+      { tenantId: A, byteSize: 1, status: "ready", launchPath: "a", fileCount: 1 },
     ]);
     expect(
       await job((tx) => tx.delete(trainingPackages).returning({ id: trainingPackages.id })),

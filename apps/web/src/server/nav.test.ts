@@ -7,7 +7,7 @@ vi.mock("./modules", () => ({ tenantModules: vi.fn() }));
 import { tenantModules } from "./modules";
 import { type NavGroup, navItems } from "./nav";
 
-const ALL = ["reports", "announcements", "license-check"];
+const ALL = ["reports", "announcements", "license-check", "training"];
 const labels = async (key: SeedUserKey, group: NavGroup) =>
   (await navItems(seedContext(key))).filter((i) => i.group === group).map((i) => i.label);
 
@@ -23,6 +23,7 @@ describe("Navigation", () => {
         "Meldungen",
         "Aushänge",
         "Führerscheinkontrolle",
+        "Unterweisungen",
       ]);
       expect(await labels(key, "help")).toEqual(["Suchen", "Hilfe"]);
       expect(await labels(key, "profile")).toEqual(["Mein Konto", "Dieses Gerät"]);

@@ -26,6 +26,7 @@ const QUEUE_LABELS: Record<string, string> = {
   "winworker-apply": "WinWorker-Übernahme",
   "reports-tick": "Meldungen",
   "announcements-tick": "Aushänge",
+  "training-tick": "Unterweisungen",
   "quiet-hours-release": "Ruhezeiten freigeben",
   "reminders-tick": "Erinnerungen",
 };

@@ -11,6 +11,8 @@ import {
   type TenantContext,
   type TenantTx,
   tenantAppUrl,
+  trainingRecords,
+  trainingTalks,
   users,
   writeAudit,
 } from "@malerhub/db";
@@ -283,6 +285,21 @@ export async function deleteUser(db: AppDatabase, ctx: TenantContext, userId: st
     if (checks.length > 0) {
       return fail(
         "Prüfnachweise der Führerscheinkontrolle müssen noch aufbewahrt werden. Die Person bleibt bis Fristende gesperrt.",
+      );
+    }
+    const [record] = await tx
+      .select({ id: trainingRecords.id })
+      .from(trainingRecords)
+      .where(eq(trainingRecords.userId, userId))
+      .limit(1);
+    const [talk] = await tx
+      .select({ id: trainingTalks.id })
+      .from(trainingTalks)
+      .where(eq(trainingTalks.userId, userId))
+      .limit(1);
+    if (record || talk) {
+      return fail(
+        "Nachweise der Unterweisungen müssen noch aufbewahrt werden. Die Person bleibt bis Fristende gesperrt.",
       );
     }
     const deleted = await tx.delete(users).where(eq(users.id, userId)).returning({ id: users.id });

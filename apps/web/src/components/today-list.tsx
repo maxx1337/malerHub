@@ -2,6 +2,7 @@ import {
   ChevronRight,
   CircleAlert,
   FileText,
+  GraduationCap,
   IdCard,
   Info,
   Megaphone,
@@ -92,9 +93,28 @@ function PreviewArea({ title, icon, task }: { title: string; icon: typeof Info; 
   );
 }
 
+/** Bereich mit getrennten Zeilen (Führerscheinkontrolle, Unterweisungen). */
+function TaskArea({ title, icon, tasks }: { title: string; icon: typeof Info; tasks: TodayTask[] }) {
+  return (
+    <>
+      <div className="flex min-h-14 items-center gap-3 px-2 py-2">
+        <IconTile icon={icon} tone="accent" />
+        <h2 className="min-w-0 text-xl leading-snug font-bold hyphens-auto">{title}</h2>
+      </div>
+      <ul className="mt-2 flex flex-col border-t border-line pt-2" aria-label={title}>
+        {tasks.map((task) => (
+          <li key={task.id}>
+            <TaskRow task={task} />
+          </li>
+        ))}
+      </ul>
+    </>
+  );
+}
+
 /**
  * Bereiche auf „Heute“ (docs/design.md): nur, wo gerade etwas ansteht. Meldungen und Aushänge mit
- * Vorschau echter Einträge, Führerscheinkontrolle mit getrennten Zeilen. Ab 768 px zweispaltig:
+ * Vorschau echter Einträge, Führerscheinkontrolle und Unterweisungen (volle Breite) mit getrennten Zeilen. Ab 768 px zweispaltig:
  * Meldungen breit, darunter die beiden anderen; ab 1024 px Meldungen neben Führerscheinkontrolle.
  */
 export function TodayList({ tasks }: { tasks: TodayTask[] }) {
@@ -109,10 +129,11 @@ export function TodayList({ tasks }: { tasks: TodayTask[] }) {
     );
   }
   const of = (area: TodayArea) => tasks.filter((t) => t.area === area);
-  const [imports, license] = [of("imports"), of("license")];
+  const [imports, license, training] = [of("imports"), of("license"), of("training")];
   const [reports] = of("reports");
   const [news] = of("announcements");
   const hasLicense = license.length > 0;
+  const hasTraining = training.length > 0;
   return (
     <ul aria-label="Heute" className="grid grid-cols-1 gap-4 md:grid-cols-2">
       {imports.map((task) => (
@@ -127,17 +148,12 @@ export function TodayList({ tasks }: { tasks: TodayTask[] }) {
       )}
       {hasLicense && (
         <li className={cn(card, !news && "md:col-span-2", !news && reports && "xl:col-span-1")}>
-          <div className="flex min-h-14 items-center gap-3 px-2 py-2">
-            <IconTile icon={IdCard} tone="accent" />
-            <h2 className="min-w-0 text-xl leading-snug font-bold hyphens-auto">Führerscheinkontrolle</h2>
-          </div>
-          <ul className="mt-2 flex flex-col border-t border-line pt-2" aria-label="Führerscheinkontrolle">
-            {license.map((task) => (
-              <li key={task.id}>
-                <TaskRow task={task} />
-              </li>
-            ))}
-          </ul>
+          <TaskArea title="Führerscheinkontrolle" icon={IdCard} tasks={license} />
+        </li>
+      )}
+      {hasTraining && (
+        <li className={cn(card, "md:col-span-2")}>
+          <TaskArea title="Unterweisungen" icon={GraduationCap} tasks={training} />
         </li>
       )}
       {news && (

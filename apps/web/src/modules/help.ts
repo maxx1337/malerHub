@@ -3,6 +3,7 @@ import type { TenantContext } from "@malerhub/db";
 import { MODULE_ID as ANNOUNCEMENTS_MODULE } from "./announcements/domain";
 import { MODULE_ID as LICENSE_MODULE } from "./license-check/domain";
 import { MODULE_ID as REPORTS_MODULE } from "./reports/domain";
+import { MODULE_ID as TRAINING_MODULE } from "./training/domain";
 
 /**
  * Hilfe (`/hilfe`): kurze Anleitungen in einfacher Sprache, je nach Rolle und eingeschalteten
@@ -90,6 +91,47 @@ const TOPICS: HelpTopic[] = [
       "Den eigenen Führerschein prüft immer eine andere Person.",
       "Den Nachweis als PDF gibt es in der Fahrerliste.",
     ],
+  },
+  {
+    id: "unterweisung",
+    title: "Unterweisung machen",
+    module: TRAINING_MODULE,
+    steps: true,
+    lines: [
+      "Ist eine Unterweisung fällig, steht sie unter „Heute“ und Sie bekommen eine Benachrichtigung.",
+      "„Unterweisungen“ öffnen (am Handy unter „Mehr“), das Thema antippen und den Inhalt durcharbeiten.",
+      "Quiz beantworten. Stimmt etwas nicht, steht dort warum. Sie können es beliebig oft wiederholen, Fehler werden nicht gespeichert.",
+      "Etwas ist unklar? „Rückfrage stellen“ schickt Ihre Frage an die Personen, die unterweisen.",
+      "Bei vielen Themen folgt ein kurzes Gespräch. Danach unterschreiben Sie auf dem Handy.",
+    ],
+    link: { href: "/unterweisungen", label: "Zu meinen Unterweisungen" },
+  },
+  {
+    id: "unterweisung-verwalten",
+    title: "Unterweisungen anlegen und zuweisen",
+    module: TRAINING_MODULE,
+    permission: "training.manage",
+    steps: true,
+    lines: [
+      "Unter „Unterweisungen“ auf „Themen“ und „Neues Thema“ tippen.",
+      "Text und Quizfragen schreiben oder ein Lernpaket (SCORM 1.2, ZIP-Datei) hochladen. Nur Pakete verwenden, die Ihr Betrieb nutzen darf.",
+      "Entwurf veröffentlichen, dann unter „Personen“ zuweisen und das Datum wählen.",
+      "Für Personen unter 18 einen Abstand von höchstens 6 Monaten einstellen.",
+      "In der Übersicht gibt es den Nachweis als PDF und eine Liste zum Unterschreiben auf Papier.",
+    ],
+    link: { href: "/unterweisungen/themen", label: "Zu den Themen" },
+  },
+  {
+    id: "unterweisung-gespraech",
+    title: "Gespräche zur Unterweisung bestätigen",
+    module: TRAINING_MODULE,
+    permission: "training.instruct",
+    lines: [
+      "Besprechen Sie das Thema am Arbeitsplatz, allein oder mit mehreren. Danach unter „Gespräche“ die Personen ankreuzen und bestätigen.",
+      "Rückfragen stehen unter „Rückfragen“. Antworten Sie in der App oder klären Sie es persönlich.",
+      "Das eigene Gespräch bestätigt immer eine andere Person.",
+    ],
+    link: { href: "/unterweisungen/gespraech", label: "Zu den Gesprächen" },
   },
   {
     id: "aushaenge",

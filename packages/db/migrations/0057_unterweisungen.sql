@@ -21,10 +21,10 @@ CREATE TABLE "training_packages" (
 	"title" text DEFAULT '' NOT NULL,
 	"byte_size" integer NOT NULL,
 	"launch_path" text,
-	"files" jsonb DEFAULT '[]'::jsonb NOT NULL,
+	"file_count" integer DEFAULT 0 NOT NULL,
 	"created_at" timestamp with time zone DEFAULT now() NOT NULL,
 	CONSTRAINT "training_packages_size_ck" CHECK ("training_packages"."byte_size" between 1 and 157286400),
-	CONSTRAINT "training_packages_ready_ck" CHECK ("training_packages"."status" <> 'ready' or ("training_packages"."launch_path" is not null and jsonb_array_length("training_packages"."files") > 0))
+	CONSTRAINT "training_packages_ready_ck" CHECK ("training_packages"."status" <> 'ready' or ("training_packages"."launch_path" is not null and "training_packages"."file_count" > 0))
 );
 --> statement-breakpoint
 ALTER TABLE "training_packages" ENABLE ROW LEVEL SECURITY;--> statement-breakpoint
@@ -164,9 +164,9 @@ CREATE POLICY "training_packages_insert" ON "training_packages" AS PERMISSIVE FO
 CREATE POLICY "training_packages_update" ON "training_packages" AS PERMISSIVE FOR UPDATE TO "app_user" USING ("training_packages"."tenant_id" = app_current_tenant_id() and (app_current_role() in ('admin', 'office') or app_has_grant('training.manage')) and "training_packages"."status" <> 'deleting') WITH CHECK ("training_packages"."tenant_id" = app_current_tenant_id());--> statement-breakpoint
 CREATE POLICY "training_packages_select_job" ON "training_packages" AS PERMISSIVE FOR SELECT TO "job_service" USING ("training_packages"."tenant_id" = app_current_tenant_id());--> statement-breakpoint
 CREATE POLICY "training_packages_delete_job" ON "training_packages" AS PERMISSIVE FOR DELETE TO "job_service" USING ("training_packages"."tenant_id" = app_current_tenant_id() and ("training_packages"."status" = 'deleting' or ("training_packages"."status" = 'uploading' and "training_packages"."created_at" < now() - interval '1 day')));--> statement-breakpoint
-CREATE POLICY "training_questions_select" ON "training_questions" AS PERMISSIVE FOR SELECT TO "app_user" USING ("training_questions"."tenant_id" = app_current_tenant_id() and ((app_current_role() in ('admin', 'office') or app_has_grant('training.manage')) or (app_current_role() in ('admin', 'office') or app_has_grant('training.instruct')) or "training_questions"."user_id" = app_current_user_id()));--> statement-breakpoint
+CREATE POLICY "training_questions_select" ON "training_questions" AS PERMISSIVE FOR SELECT TO "app_user" USING ("training_questions"."tenant_id" = app_current_tenant_id() and ((app_current_role() in ('admin', 'office') or app_has_grant('training.instruct')) or "training_questions"."user_id" = app_current_user_id()));--> statement-breakpoint
 CREATE POLICY "training_questions_insert" ON "training_questions" AS PERMISSIVE FOR INSERT TO "app_user" WITH CHECK ("training_questions"."tenant_id" = app_current_tenant_id() and "training_questions"."user_id" = app_current_user_id() and "training_questions"."resolved_at" is null and exists (select 1 from training_assignments a where a.topic_id = "training_questions"."topic_id" and a.user_id = app_current_user_id()));--> statement-breakpoint
-CREATE POLICY "training_questions_update" ON "training_questions" AS PERMISSIVE FOR UPDATE TO "app_user" USING ("training_questions"."tenant_id" = app_current_tenant_id() and ((app_current_role() in ('admin', 'office') or app_has_grant('training.manage')) or (app_current_role() in ('admin', 'office') or app_has_grant('training.instruct'))) and "training_questions"."resolved_at" is null) WITH CHECK ("training_questions"."tenant_id" = app_current_tenant_id());--> statement-breakpoint
+CREATE POLICY "training_questions_update" ON "training_questions" AS PERMISSIVE FOR UPDATE TO "app_user" USING ("training_questions"."tenant_id" = app_current_tenant_id() and (app_current_role() in ('admin', 'office') or app_has_grant('training.instruct')) and "training_questions"."resolved_at" is null) WITH CHECK ("training_questions"."tenant_id" = app_current_tenant_id());--> statement-breakpoint
 CREATE POLICY "training_questions_select_job" ON "training_questions" AS PERMISSIVE FOR SELECT TO "job_service" USING ("training_questions"."tenant_id" = app_current_tenant_id());--> statement-breakpoint
 CREATE POLICY "training_questions_update_job" ON "training_questions" AS PERMISSIVE FOR UPDATE TO "job_service" USING ("training_questions"."tenant_id" = app_current_tenant_id()) WITH CHECK ("training_questions"."tenant_id" = app_current_tenant_id());--> statement-breakpoint
 CREATE POLICY "training_questions_delete_job" ON "training_questions" AS PERMISSIVE FOR DELETE TO "job_service" USING ("training_questions"."tenant_id" = app_current_tenant_id() and "training_questions"."resolved_at" < now() - interval '30 days');--> statement-breakpoint

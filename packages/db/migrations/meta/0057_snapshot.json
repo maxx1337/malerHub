@@ -1,5 +1,5 @@
 {
-  "id": "6760c99e-2a23-4245-b5b5-824c62137b3d",
+  "id": "7c100cdf-d74d-4c27-b976-cba174b6037d",
   "prevId": "be6c02e9-ff10-40af-9e1a-8b78dab4f782",
   "version": "7",
   "dialect": "postgresql",
@@ -6471,12 +6471,12 @@
           "primaryKey": false,
           "notNull": false
         },
-        "files": {
-          "name": "files",
-          "type": "jsonb",
+        "file_count": {
+          "name": "file_count",
+          "type": "integer",
           "primaryKey": false,
           "notNull": true,
-          "default": "'[]'::jsonb"
+          "default": 0
         },
         "created_at": {
           "name": "created_at",
@@ -6575,7 +6575,7 @@
         },
         "training_packages_ready_ck": {
           "name": "training_packages_ready_ck",
-          "value": "\"training_packages\".\"status\" <> 'ready' or (\"training_packages\".\"launch_path\" is not null and jsonb_array_length(\"training_packages\".\"files\") > 0)"
+          "value": "\"training_packages\".\"status\" <> 'ready' or (\"training_packages\".\"launch_path\" is not null and \"training_packages\".\"file_count\" > 0)"
         }
       },
       "isRLSEnabled": true
@@ -6715,7 +6715,7 @@
           "to": [
             "app_user"
           ],
-          "using": "\"training_questions\".\"tenant_id\" = app_current_tenant_id() and ((app_current_role() in ('admin', 'office') or app_has_grant('training.manage')) or (app_current_role() in ('admin', 'office') or app_has_grant('training.instruct')) or \"training_questions\".\"user_id\" = app_current_user_id())"
+          "using": "\"training_questions\".\"tenant_id\" = app_current_tenant_id() and ((app_current_role() in ('admin', 'office') or app_has_grant('training.instruct')) or \"training_questions\".\"user_id\" = app_current_user_id())"
         },
         "training_questions_insert": {
           "name": "training_questions_insert",
@@ -6733,7 +6733,7 @@
           "to": [
             "app_user"
           ],
-          "using": "\"training_questions\".\"tenant_id\" = app_current_tenant_id() and ((app_current_role() in ('admin', 'office') or app_has_grant('training.manage')) or (app_current_role() in ('admin', 'office') or app_has_grant('training.instruct'))) and \"training_questions\".\"resolved_at\" is null",
+          "using": "\"training_questions\".\"tenant_id\" = app_current_tenant_id() and (app_current_role() in ('admin', 'office') or app_has_grant('training.instruct')) and \"training_questions\".\"resolved_at\" is null",
           "withCheck": "\"training_questions\".\"tenant_id\" = app_current_tenant_id()"
         },
         "training_questions_select_job": {
