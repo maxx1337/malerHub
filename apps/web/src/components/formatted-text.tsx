@@ -38,12 +38,18 @@ function officeSyntax(this: Processor) {
 
 const safeUrl = (url: string) => (/^(?:https?:|mailto:|tel:)/i.test(url) ? url : undefined);
 
-function Heading({ children }: ComponentProps<"h3">) {
-  return <h3 className="text-lg leading-snug font-bold">{children}</h3>;
-}
+type HeadingLevel = "h3" | "h4";
 
-const components = (source: string): Components => ({
-  // Die Überschrift des Eintrags ist h2, im Text geht es darunter weiter.
+const heading = (Tag: HeadingLevel) =>
+  function Heading({ children }: ComponentProps<"h3">) {
+    return <Tag className="text-lg leading-snug font-bold">{children}</Tag>;
+  };
+
+// Einmal je Ebene, damit die Komponenten zwischen zwei Renderings dieselben bleiben.
+const HEADINGS = { h3: heading("h3"), h4: heading("h4") };
+
+const components = (source: string, Heading: (typeof HEADINGS)[HeadingLevel]): Components => ({
+  // Im Text geht es unter der Überschrift des Eintrags weiter (`headingLevel`).
   h1: Heading,
   h2: Heading,
   h3: Heading,
@@ -78,14 +84,23 @@ const components = (source: string): Components => ({
 });
 
 /** Text mit einfachen Formatierungen (Markdown): Überschrift, fett, kursiv, Listen, Links. */
-export function FormattedText({ text, className }: { text: string; className?: string }) {
+export function FormattedText({
+  text,
+  className,
+  headingLevel = "h3",
+}: {
+  text: string;
+  className?: string;
+  /** Ebene für Überschriften im Text: eine unter der Überschrift des Eintrags. */
+  headingLevel?: HeadingLevel;
+}) {
   const source = keepNumbers(text);
   return (
     <div className={cn("flex max-w-prose flex-col gap-3 text-lg leading-relaxed break-words", className)}>
       <Markdown
         remarkPlugins={[officeSyntax, remarkBreaks]}
         urlTransform={safeUrl}
-        components={components(source)}
+        components={components(source, HEADINGS[headingLevel])}
       >
         {source}
       </Markdown>
