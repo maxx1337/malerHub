@@ -15,8 +15,16 @@ import { and, asc, count, eq, isNotNull, isNull, max, sql } from "drizzle-orm";
 import type * as z from "zod";
 import type { Result } from "@/lib/result";
 import { withModule } from "@/server/module-guard";
-import { type DraftInput, MAX_PACKAGE_BYTES, MODULE_ID, missingForPublish, type topicInput } from "./domain";
+import {
+  type DraftInput,
+  MAX_INTERVAL,
+  MAX_PACKAGE_BYTES,
+  MODULE_ID,
+  missingForPublish,
+  type topicInput,
+} from "./domain";
 import { publishedVersion } from "./queries";
+import { TOPIC_TEMPLATES, templateForTitle } from "./templates";
 
 /**
  * Themen und Inhalte der Unterweisungen (Büro). Veröffentlichte Inhalte ändern sich nie; geändert wird
@@ -122,6 +130,64 @@ export async function createTopic(
     await tx.insert(trainingVersions).values({ tenantId: ctx.tenantId, topicId: row.id, title: input.title });
     await writeAudit(tx, { action: "create", entityType: "training_topic", entityId: row.id });
     return { ok: true, data: { id: row.id } };
+  });
+}
+
+/** Welche Standardthemen es im Betrieb schon gibt (am Namen erkannt, auch archivierte). */
+async function existingTemplates(tx: TenantTx): Promise<Set<string>> {
+  const topics = await tx.select({ title: trainingTopics.title }).from(trainingTopics);
+  return new Set(topics.flatMap((t) => templateForTitle(t.title)?.id ?? []));
+}
+
+export async function listTemplates(db: AppDatabase, ctx: TenantContext) {
+  authorize(ctx, "training.manage");
+  const existing = await withModule(db, ctx, MODULE_ID, existingTemplates);
+  return TOPIC_TEMPLATES.map((t) => ({
+    id: t.id,
+    title: t.title,
+    hazardous: t.hazardous,
+    questions: t.questions.length,
+    exists: existing.has(t.id),
+  }));
+}
+
+/** Gewählte Standardthemen als Entwürfe anlegen. Was es schon gibt, bleibt unverändert. */
+export async function createFromTemplates(
+  db: AppDatabase,
+  ctx: TenantContext,
+  templateIds: readonly string[],
+): Promise<Result<{ count: number }>> {
+  authorize(ctx, "training.manage");
+  return withModule(db, ctx, MODULE_ID, async (tx) => {
+    // Zweimal gleichzeitig abgeschickt: Der zweite Aufruf wartet und sieht dann die neuen Themen.
+    await tx.execute(
+      sql`select pg_advisory_xact_lock(hashtextextended(${`training-templates:${ctx.tenantId}`}, 0))`,
+    );
+    const existing = await existingTemplates(tx);
+    const chosen = TOPIC_TEMPLATES.filter((t) => templateIds.includes(t.id) && !existing.has(t.id));
+    for (const template of chosen) {
+      const [topic] = await tx
+        .insert(trainingTopics)
+        .values({
+          tenantId: ctx.tenantId,
+          title: template.title,
+          intervalMonths: MAX_INTERVAL,
+          hazardous: template.hazardous,
+          talkRequired: true,
+        })
+        .returning({ id: trainingTopics.id });
+      if (!topic) throw new Error("Thema nicht gespeichert");
+      await tx.insert(trainingVersions).values({
+        tenantId: ctx.tenantId,
+        topicId: topic.id,
+        title: template.title,
+        kind: "quiz",
+        body: template.body,
+        questions: template.questions,
+      });
+      await writeAudit(tx, { action: "create", entityType: "training_topic", entityId: topic.id });
+    }
+    return { ok: true, data: { count: chosen.length } };
   });
 }
 

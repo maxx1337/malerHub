@@ -242,3 +242,38 @@ test("Lernpaket: hochladen, ansehen, abgeschottet lernen, abgeschlossen", async 
   await worker.getByRole("link", { name: "Weiter" }).click();
   await expect(worker.getByText("Bestanden. Jetzt fehlt noch das Gespräch.")).toBeVisible();
 });
+
+test("Standardthemen: Auswahl als Entwurf anlegen, Links zu Lernpaketen", async ({ newContext, baseURL }) => {
+  test.setTimeout(120_000);
+  const office = await newPhone(newContext, baseURL ?? "", "aoffice@example.test");
+  await office.goto("/unterweisungen/themen/standard");
+  await hydrated(office);
+  const all = office.getByRole("checkbox", { name: "Alle auswählen" });
+  await expect(all).toBeChecked();
+  await all.uncheck();
+  await expect(office.getByRole("button", { name: "Themen anlegen" })).toBeDisabled();
+  await office.getByRole("checkbox", { name: /^Lärm/ }).check();
+  // Zweites Fenster mit altem Stand: legt nichts doppelt an und sagt das auch.
+  const stale = await office.context().newPage();
+  await stale.route("**/api/live**", (route) => route.abort());
+  await stale.goto("/unterweisungen/themen/standard");
+  await hydrated(stale);
+  await stale.getByRole("checkbox", { name: "Alle auswählen" }).uncheck();
+  await stale.getByRole("checkbox", { name: /^Lärm/ }).check();
+  await office.getByRole("button", { name: "1 Thema anlegen" }).click();
+  await expect(office.getByText(/1 Thema als Entwurf angelegt/)).toBeVisible();
+  await expect(office.getByRole("checkbox", { name: /^Lärm/ })).toHaveCount(0);
+  await stale.getByRole("button", { name: "1 Thema anlegen" }).click();
+  await expect(stale.getByText("Diese Themen gibt es schon.")).toBeVisible();
+  await stale.close();
+
+  await office.getByRole("link", { name: "Zu den Themen" }).click();
+  await office.getByRole("link", { name: /^Lärm/ }).click();
+  await hydrated(office);
+  await expect(office.getByRole("textbox", { name: "Lerntext" })).toHaveValue(/85 dB\(A\)/);
+  await office.getByRole("radio", { name: /Lernpaket/ }).check();
+  await expect(office.getByRole("link", { name: /^Lärm \(ZIP/ })).toHaveAttribute(
+    "href",
+    /^https:\/\/lernportal\.bgrci\.de\//,
+  );
+});

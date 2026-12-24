@@ -113,8 +113,8 @@ const TOPICS: HelpTopic[] = [
     permission: "training.manage",
     steps: true,
     lines: [
-      "Unter „Unterweisungen“ auf „Themen“ und „Neues Thema“ tippen.",
-      "Text und Quizfragen schreiben oder ein Lernpaket (SCORM 1.2, ZIP-Datei) hochladen. Nur Pakete verwenden, die Ihr Betrieb nutzen darf.",
+      "Unter „Unterweisungen“ auf „Themen“ tippen. „Standardthemen“ legt fertige Texte mit Quiz als Entwurf an, „Neues Thema“ ein eigenes.",
+      "Entwurf prüfen und an Ihren Betrieb anpassen. Statt Text und Quiz geht auch ein Lernpaket (SCORM 1.2, ZIP-Datei). Links zu kostenlosen Paketen stehen unter „Standardthemen“.",
       "Entwurf veröffentlichen, dann unter „Personen“ zuweisen und das Datum wählen.",
       "Für Personen unter 18 einen Abstand von höchstens 6 Monaten einstellen.",
       "In der Übersicht gibt es den Nachweis als PDF und eine Liste zum Unterschreiben auf Papier.",

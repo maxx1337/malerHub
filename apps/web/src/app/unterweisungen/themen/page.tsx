@@ -65,9 +65,14 @@ export default async function TopicsPage({
       wide
       action={
         topics.length > 0 && (
-          <LinkButton href={`${BASE}/neu`} className="w-auto">
-            Neues Thema
-          </LinkButton>
+          <div className="flex flex-wrap gap-2">
+            <LinkButton variant="secondary" href={`${BASE}/standard`} className="w-auto">
+              Standardthemen
+            </LinkButton>
+            <LinkButton href={`${BASE}/neu`} className="w-auto">
+              Neues Thema
+            </LinkButton>
+          </div>
         )
       }
     >
@@ -76,10 +81,17 @@ export default async function TopicsPage({
       {topics.length === 0 ? (
         <EmptyState
           title="Noch kein Thema"
-          action={<LinkButton href={`${BASE}/neu`}>Neues Thema</LinkButton>}
+          action={
+            <div className="flex flex-col gap-2 sm:flex-row">
+              <LinkButton href={`${BASE}/standard`}>Standardthemen übernehmen</LinkButton>
+              <LinkButton variant="secondary" href={`${BASE}/neu`}>
+                Neues Thema
+              </LinkButton>
+            </div>
+          }
         >
-          Ein Thema ist zum Beispiel „Leitern und Tritte“ oder „Umgang mit Lacken“. Sie schreiben Text und
-          Quizfragen selbst oder laden ein fertiges Lernpaket hoch.
+          Am schnellsten geht es mit den Standardthemen: Texte und Quizfragen sind fertig, Sie prüfen und
+          veröffentlichen sie. Eigene Themen und Lernpakete gehen auch.
         </EmptyState>
       ) : (
         <>

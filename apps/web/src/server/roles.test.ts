@@ -236,6 +236,14 @@ const ROLE_CHECKED: Record<
     permission: "training.manage",
     call: (c) => trainingContent.createTopic(t.app, c, topicRules),
   },
+  "trainingContent.listTemplates": {
+    permission: "training.manage",
+    call: (c) => trainingContent.listTemplates(t.app, c),
+  },
+  "trainingContent.createFromTemplates": {
+    permission: "training.manage",
+    call: (c) => trainingContent.createFromTemplates(t.app, c, ["leitern"]),
+  },
   "trainingContent.updateTopic": {
     permission: "training.manage",
     call: (c) => trainingContent.updateTopic(t.app, c, id(), topicRules),

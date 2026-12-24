@@ -1,8 +1,13 @@
 "use client";
+import { ExternalLink } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import { Button, LinkButton, Notice } from "@/components/ui";
+import { actionLink } from "@/lib/card";
+import { cn } from "@/lib/utils";
 import { MAX_PACKAGE_BYTES, PACKAGE_PART_BYTES, PACKAGE_UPLOAD_PATH, packageParts } from "../domain";
+import { FREE_PACKAGES_PROVIDER, type FreePackage } from "../free-packages";
+import { PackageLink } from "./package-links";
 import { OFFLINE_MESSAGE } from "./use-action";
 
 class UploadError extends Error {}
@@ -26,10 +31,12 @@ async function send(url: string, init: RequestInit): Promise<Response> {
 export function PackageUpload({
   topicId,
   current,
+  freePackages,
   onAttached,
 }: {
   topicId: string;
   current: { title: string } | null;
+  freePackages: FreePackage[];
   /** Neuer Stand des Entwurfs, zu dem das Paket jetzt gehört. */
   onAttached: (revision: number) => void;
 }) {
@@ -149,6 +156,26 @@ export function PackageUpload({
         ZIP-Datei im Format SCORM 1.2, höchstens 150 MB. Bitte nur Pakete verwenden, die Ihr Betrieb nutzen
         darf.
       </p>
+      <div className="flex flex-col">
+        <p className="text-base">
+          {freePackages.length > 0
+            ? `Kostenlos bei der ${FREE_PACKAGES_PROVIDER}, dort herunterladen und hier hochladen:`
+            : "Kein Paket zur Hand?"}
+        </p>
+        {freePackages.map((item) => (
+          <PackageLink key={item.url} item={item} />
+        ))}
+        {/* Neues Fenster: Der Entwurf hier hat vielleicht ungespeicherte Änderungen. */}
+        <a
+          href="/unterweisungen/themen/standard#lernpakete"
+          target="_blank"
+          rel="noopener"
+          className={cn(actionLink, "gap-2")}
+        >
+          <span>Alle kostenlosen Lernpakete und Bedingungen</span>
+          <ExternalLink aria-label="öffnet in neuem Fenster" className="size-5 shrink-0" />
+        </a>
+      </div>
     </div>
   );
 }

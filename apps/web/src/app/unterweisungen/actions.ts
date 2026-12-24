@@ -6,6 +6,7 @@ import { redirect } from "next/navigation";
 import * as z from "zod";
 import type { Result } from "@/lib/result";
 import {
+  createFromTemplates,
   createTopic,
   deleteTopic,
   discardDraft,
@@ -24,6 +25,7 @@ import {
   type QuizMistake,
   signatureInput,
   talkInput,
+  templatesInput,
   topicInput,
 } from "@/modules/training/domain";
 import {
@@ -112,6 +114,18 @@ export async function createTopicAction(_: ActionState, form: FormData): Promise
   redirect(`/unterweisungen/themen/${result.data.id}`);
 }
 
+export type CountState = Result<{ count: number }> | null;
+
+export async function createFromTemplatesAction(_: CountState, form: FormData): Promise<CountState> {
+  const ctx = await guard("training.manage");
+  if (!ctx) return NO_PERMISSION;
+  const parsed = templatesInput.safeParse(form.getAll("templates"));
+  if (!parsed.success) return invalid(parsed.error);
+  const result = await createFromTemplates(db(), ctx, parsed.data);
+  if (result.ok) changed(ctx);
+  return result;
+}
+
 export async function updateTopicAction(id: string, _: ActionState, form: FormData): Promise<ActionState> {
   const parsed = topicFrom(form);
   if (!parsed.success) return invalid(parsed.error);
@@ -161,8 +175,6 @@ export async function saveDraftAction(
 }
 
 // --- Zuweisung, Gespräche, Rückfragen, Nachweise ---
-
-export type CountState = Result<{ count: number }> | null;
 
 export async function assignAction(topicId: string, _: CountState, form: FormData): Promise<CountState> {
   const ctx = await guard("training.manage");

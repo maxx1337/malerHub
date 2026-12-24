@@ -13,6 +13,8 @@ import { StartDraftButton, TopicMenu } from "@/modules/training/components/topic
 import { TopicForm } from "@/modules/training/components/topic-form";
 import { getTopic } from "@/modules/training/content";
 import { formatDay, MODULE_ID, today } from "@/modules/training/domain";
+import { freePackages } from "@/modules/training/free-packages";
+import { templateForTitle } from "@/modules/training/templates";
 import { db } from "@/server/db";
 import { requireModule } from "@/server/modules";
 import { requireUser } from "@/server/session";
@@ -86,6 +88,7 @@ export default async function TopicPage({ params }: { params: Promise<{ id: stri
               key={draft.id}
               topicId={id}
               firstVersion={!published}
+              freePackages={freePackages(templateForTitle(topic.title)?.packages ?? [])}
               draft={{
                 revision: draft.revision,
                 kind: draft.kind,

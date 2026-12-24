@@ -184,6 +184,8 @@ const CALLS: { moduleId: string; exports: Record<string, unknown>; skip: string[
       listTopics: () => trainingContent.listTopics(t.app, admin),
       getTopic: () => trainingContent.getTopic(t.app, admin, id),
       createTopic: () => trainingContent.createTopic(t.app, admin, topicRules),
+      listTemplates: () => trainingContent.listTemplates(t.app, admin),
+      createFromTemplates: () => trainingContent.createFromTemplates(t.app, admin, ["leitern"]),
       updateTopic: () => trainingContent.updateTopic(t.app, admin, id, topicRules),
       setTopicArchived: () => trainingContent.setTopicArchived(t.app, admin, id, true),
       deleteTopic: () => trainingContent.deleteTopic(t.app, admin, id),

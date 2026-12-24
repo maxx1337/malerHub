@@ -210,6 +210,11 @@ export const assignInput = z.object({
   ),
 });
 
+export const templatesInput = z
+  .array(z.string().max(50))
+  .min(1, "Bitte mindestens ein Thema wählen.")
+  .max(100);
+
 export const talkInput = z.object({
   topicId: z.uuid(),
   userIds: people,

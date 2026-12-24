@@ -10,6 +10,7 @@ import { Button, Notice } from "@/components/ui";
 import { card } from "@/lib/card";
 import { cn } from "@/lib/utils";
 import { MAX_BODY, MAX_OPTIONS, MAX_QUESTIONS, type QuizQuestion } from "../domain";
+import type { FreePackage } from "../free-packages";
 import { PackageUpload } from "./package-upload";
 import { useAction } from "./use-action";
 
@@ -31,6 +32,7 @@ export function DraftEditor({
   topicId,
   draft,
   firstVersion,
+  freePackages,
 }: {
   topicId: string;
   draft: {
@@ -42,6 +44,8 @@ export function DraftEditor({
   };
   /** Noch nie veröffentlicht: Verwerfen gibt es dann nicht. */
   firstVersion: boolean;
+  /** Kostenlose Lernpakete, die zum Thema passen. */
+  freePackages: FreePackage[];
 }) {
   const router = useRouter();
   const nextKey = useRef(1000);
@@ -107,7 +111,7 @@ export function DraftEditor({
         <div className="grid gap-2 md:grid-cols-2">
           {(
             [
-              ["quiz", "Text und Quiz", "Sie schreiben den Text und die Fragen selbst."],
+              ["quiz", "Text und Quiz", "Lesen und danach Fragen beantworten."],
               ["scorm", "Lernpaket", "Fertiger Kurs mit Bildern oder Video (SCORM 1.2)."],
             ] as const
           ).map(([value, label, hint]) => (
@@ -136,6 +140,7 @@ export function DraftEditor({
         <PackageUpload
           topicId={topicId}
           current={draft.package}
+          freePackages={freePackages}
           // Mehr als ein Schritt: Jemand anderes hat auch geändert. Der alte Stand bleibt, Speichern warnt dann.
           onAttached={(next) => setRevision((mine) => (next === mine + 1 ? next : mine))}
         />

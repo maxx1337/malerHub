@@ -145,6 +145,27 @@ describe("Themen und Entwürfe", () => {
     expect(await pass("aWorker1", { topicId, versionId })).toMatchObject({ ok: false });
   });
 
+  it("Standardthemen: als Entwurf anlegen, Vorhandenes nie doppelt, danach veröffentlichbar", async () => {
+    const office = ctx("aOffice");
+    must(await content.createTopic(t.app, office, { ...rules, title: "leitern und  Tritte" }));
+    const all = (await content.listTemplates(t.app, office)).map((x) => x.id);
+    // Auch bei zwei gleichzeitigen Aufrufen, unbekannte Kennungen zählen nicht.
+    const counts = await Promise.all([
+      content.createFromTemplates(t.app, office, [...all, "gibt-es-nicht"]),
+      content.createFromTemplates(t.app, office, all),
+    ]);
+    expect(counts.map((c) => must(c).count).sort((a, b) => a - b)).toEqual([0, all.length - 1]);
+    expect((await content.listTemplates(t.app, office)).every((x) => x.exists)).toBe(true);
+    const topics = await content.listTopics(t.app, office);
+    expect(topics).toHaveLength(all.length);
+    expect(topics.every((x) => x.publishedAt === null && x.people === 0)).toBe(true);
+    const asbestos = topics.find((x) => x.title.startsWith("Asbest"));
+    expect(asbestos?.hazardous).toBe(true);
+    must(await content.publishDraft(t.app, office, asbestos?.id ?? "", 0));
+    // Der andere Betrieb hat davon nichts.
+    expect((await content.listTemplates(t.app, ctx("bAdmin"))).some((x) => x.exists)).toBe(false);
+  });
+
   it("löschen nur ohne Nachweise, sonst archivieren", async () => {
     const office = ctx("aOffice");
     const x = await publishedTopic({ talkRequired: false });
