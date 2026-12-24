@@ -109,12 +109,26 @@ const CALLS: { moduleId: string; exports: Record<string, unknown>; skip: string[
           expiresOn: null,
         }),
       updateAnnouncement: () =>
-        announcements.updateAnnouncement(t.app, admin, id, {
-          title: "Hinweis",
-          body: "Text",
-          pinned: false,
-          expiresOn: null,
-        }),
+        announcements.updateAnnouncement(
+          t.app,
+          admin,
+          id,
+          { title: "Hinweis", body: "Text", pinned: false, expiresOn: null },
+          { revision: 0, photo: { action: "keep" } },
+        ),
+      createAnnouncementWithPhoto: () =>
+        announcements.createAnnouncementWithPhoto(
+          t.app,
+          admin,
+          { title: "Hinweis", body: "Text", pinned: false, expiresOn: null, photoAlt: "Lageplan" },
+          {
+            idempotencyKey: randomUUID(),
+            photo: { key: `announcements/x/${randomUUID()}`, thumbKey: "announcements/x/t", byteSize: 1 },
+          },
+        ),
+      announcementPhotoKey: () => announcements.announcementPhotoKey(t.app, worker, id, "photo"),
+      isProcessed: () => announcements.isProcessed(t.app, admin, id),
+      isPhotoReferenced: () => announcements.isPhotoReferenced(t.app, admin, "x"),
       deleteAnnouncement: () => announcements.deleteAnnouncement(t.app, admin, id),
     }),
   },

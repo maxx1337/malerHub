@@ -5,7 +5,7 @@ import { AnnouncementForm } from "@/modules/announcements/components/announcemen
 import { berlinDay, MODULE_ID } from "@/modules/announcements/domain";
 import { requireModule } from "@/server/modules";
 import { requireUser } from "@/server/session";
-import { createAnnouncementAction } from "../actions";
+import { createAnnouncementAction, photoUrlAction } from "../actions";
 
 export const metadata: Metadata = { title: "Neuer Aushang" };
 
@@ -20,6 +20,8 @@ export default async function NewAnnouncementPage() {
       </p>
       <AnnouncementForm
         action={createAnnouncementAction}
+        ownerId={ctx.userId}
+        photoUrlAction={photoUrlAction}
         submitLabel="Aushang veröffentlichen"
         today={berlinDay()}
       />

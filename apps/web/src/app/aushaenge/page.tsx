@@ -12,11 +12,15 @@ import { StatusChip } from "@/components/status-chip";
 import { EmptyState, LinkButton } from "@/components/ui";
 import { actionLink, card } from "@/lib/card";
 import { cn } from "@/lib/utils";
-import { MODULE_ID } from "@/modules/announcements/domain";
+import { AnnouncementPhoto } from "@/modules/announcements/components/announcement-photo";
+import { MODULE_ID, photoPath } from "@/modules/announcements/domain";
 import { listAnnouncements } from "@/modules/announcements/service";
 import { db } from "@/server/db";
 import { requireModule } from "@/server/modules";
 import { requireUser } from "@/server/session";
+import { signedUrlKey } from "@/server/storage";
+import { signPath } from "@/server/storage/signed-url";
+import { photoUrlAction } from "./actions";
 
 export const metadata: Metadata = { title: "Aushänge" };
 
@@ -136,6 +140,15 @@ function AnnouncementList({
               </div>
             )}
             <FormattedText text={a.body} headingLevel={Title === "h2" ? "h3" : "h4"} />
+            {a.photo && (
+              <AnnouncementPhoto
+                key={a.photo.id}
+                photo={a.photo}
+                thumbUrl={signPath(signedUrlKey(), photoPath(a.photo.id, "thumb"))}
+                title={a.title}
+                urlAction={photoUrlAction}
+              />
+            )}
             {mayManage && (
               <Link
                 href={`/aushaenge/${a.id}`}

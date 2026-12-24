@@ -9,7 +9,11 @@ const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 const EXEMPT = ["app/betreiber/run-now.tsx", "modules/reports/components/status-button.tsx"];
 
 /** Eigene Prüfung vor dem Absenden, sendet ebenfalls selbst. */
-const OWN_SUBMIT = ["app/team/create-user-form.tsx"];
+const OWN_SUBMIT = [
+  "app/team/create-user-form.tsx",
+  // Mit neuem Bild eigener Upload, sonst `keepInput`.
+  "modules/announcements/components/announcement-form.tsx",
+];
 
 describe("Formulare mit useActionState behalten die Eingaben nach einem Fehler", () => {
   const files = readdirSync(SRC, { recursive: true, encoding: "utf8" })

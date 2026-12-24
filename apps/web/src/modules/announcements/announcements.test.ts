@@ -12,6 +12,7 @@ import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { PushMessage } from "@/lib/push/subscription";
 import type { PushSender } from "@/server/push-delivery";
+import { createMemoryStorage } from "@/server/storage/types";
 import { badgeCounts } from "../badge-counts";
 import { markAnnouncementsSeen, unseenAnnouncementCounts } from "./badge";
 import { berlinDay, isCurrent } from "./domain";
@@ -25,6 +26,7 @@ import {
 } from "./service";
 
 const A = SEED.tenants.a.id;
+const KEEP = { revision: 0, photo: { action: "keep" } } as const;
 let t: TestDatabase;
 const ctx = (key: SeedUserKey) => seedContext(key);
 const input = (title: string, extra: Record<string, unknown> = {}) => ({
@@ -96,7 +98,7 @@ describe("Aushänge (App-Schicht + RLS)", () => {
 
   it("prüft Eingaben: Pflichtfelder, Länge, kein Ablauf in der Vergangenheit", async () => {
     const empty = await createAnnouncement(t.app, ctx("aOffice"), input("  "));
-    expect(empty).toEqual({ ok: false, message: "Bitte eine Überschrift eingeben." });
+    expect(empty).toMatchObject({ ok: false, message: "Bitte eine Überschrift eingeben." });
     const past = await createAnnouncement(t.app, ctx("aOffice"), input("x", { expiresOn: "2020-01-01" }));
     expect(past.ok).toBe(false);
     const long = await createAnnouncement(t.app, ctx("aOffice"), input("x".repeat(121)));
@@ -104,7 +106,9 @@ describe("Aushänge (App-Schicht + RLS)", () => {
     // Browser senden Zeilenumbrüche als \r\n, das Feld zählt sie einfach.
     const body = `${"x".repeat(3990)}${"\r\n".repeat(9)}y`;
     expect((await createAnnouncement(t.app, ctx("aOffice"), input("x", { body }))).ok).toBe(true);
-    expect(await createAnnouncement(t.app, ctx("aOffice"), input("x", { body: "x".repeat(4001) }))).toEqual({
+    expect(
+      await createAnnouncement(t.app, ctx("aOffice"), input("x", { body: "x".repeat(4001) })),
+    ).toMatchObject({
       ok: false,
       message: "Der Text ist zu lang (höchstens 4000 Zeichen).",
     });
@@ -129,13 +133,13 @@ describe("Aushänge (App-Schicht + RLS)", () => {
 
   it("ändern und löschen: nur Admin/Büro, nur im eigenen Betrieb", async () => {
     const id = await post("aOffice", "Alt");
-    expect(await updateAnnouncement(t.app, ctx("aAdmin"), id, input("Neu", { pinned: true }))).toEqual({
+    expect(await updateAnnouncement(t.app, ctx("aAdmin"), id, input("Neu", { pinned: true }), KEEP)).toEqual({
       ok: true,
-      data: undefined,
+      data: { stored: true, removedFiles: [] },
     });
     expect(await getAnnouncement(t.app, ctx("aOffice"), id)).toMatchObject({ title: "Neu", pinned: true });
     await expect(getAnnouncement(t.app, ctx("aWorker1"), id)).rejects.toBeInstanceOf(ForbiddenError);
-    expect((await updateAnnouncement(t.app, ctx("bOffice"), id, input("B"))).ok).toBe(false);
+    expect((await updateAnnouncement(t.app, ctx("bOffice"), id, input("B"), KEEP)).ok).toBe(false);
     expect((await deleteAnnouncement(t.app, ctx("bOffice"), id)).ok).toBe(false);
     expect((await deleteAnnouncement(t.app, ctx("aOffice"), id)).ok).toBe(true);
     expect(await titles("aWorker1")).toEqual([]);
@@ -180,8 +184,8 @@ describe("Job", () => {
     await post("aOffice", "Betriebsurlaub Willi");
     const { sent, push } = pushFake();
     const [first, second] = await Promise.all([
-      runAnnouncementsTick({ jobs: t.jobs, push }),
-      runAnnouncementsTick({ jobs: t.jobs, push }),
+      runAnnouncementsTick({ jobs: t.jobs, storage: createMemoryStorage(), push }),
+      runAnnouncementsTick({ jobs: t.jobs, storage: createMemoryStorage(), push }),
     ]);
     expect((first?.notified ?? 0) + (second?.notified ?? 0)).toBe(1);
     expect(sent.map((s) => [s.endpoint, s.message]).sort()).toEqual([
@@ -189,7 +193,9 @@ describe("Job", () => {
       ["https://push.example.test/aWorker1", NEW_ANNOUNCEMENT_MESSAGE(1)],
     ]);
     expect(JSON.stringify(sent)).not.toMatch(/Betriebsurlaub|Willi/);
-    expect((await runAnnouncementsTick({ jobs: t.jobs, push })).notified).toBe(0);
+    expect(
+      (await runAnnouncementsTick({ jobs: t.jobs, storage: createMemoryStorage(), push })).notified,
+    ).toBe(0);
     expect(sent).toHaveLength(2);
   });
 
@@ -198,7 +204,7 @@ describe("Job", () => {
     await t.owner
       .insert(announcements)
       .values({ tenantId: A, title: "Alt", body: "b", expiresOn: "2020-01-01" });
-    const summary = await runAnnouncementsTick({ jobs: t.jobs, push: null });
+    const summary = await runAnnouncementsTick({ jobs: t.jobs, storage: createMemoryStorage(), push: null });
     expect(summary.deleted).toBe(1);
     const left = await t.owner.select({ title: announcements.title }).from(announcements);
     expect(left).toEqual([{ title: "Gültig" }]);

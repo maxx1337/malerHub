@@ -202,6 +202,18 @@ Android und iPhone je einmal.
 |---|---|---|---|---|
 | | | | | |
 
+### G13 · Bild am Aushang (Büro)
+
+1. „Aushänge“ → „Neuer Aushang“, Überschrift und Text eingeben, „Bild hinzufügen“, mit der Kamera aufnehmen, beschreiben, veröffentlichen.
+2. Zweiter Aushang mit einem Hochformat-Bild aus der Galerie, dabei Flugmodus an. Danach Flugmodus aus.
+3. Auf einem anderen Handy „Aushänge“ öffnen, Bild antippen, vergrößern, schließen.
+
+**Erwartet:** Bilder stehen richtig herum. Der zweite Aushang wartet sichtbar und erscheint genau einmal. Das Bild lässt sich vergrößern und schließen.
+
+| Datum | Gerät | OS / Browser | Ergebnis | Bemerkung |
+|---|---|---|---|---|
+| | | | | |
+
 ---
 
 ## Zusammenfassung

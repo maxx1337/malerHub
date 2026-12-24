@@ -1,6 +1,12 @@
+import { randomUUID } from "node:crypto";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { announcements } from "../src/schema";
+import {
+  announcementFileDeletions,
+  announcementRequests,
+  announcements,
+  userPermissions,
+} from "../src/schema";
 import {
   createTestDatabase,
   expectDbError,
@@ -109,5 +115,93 @@ describe("announcements (RLS)", () => {
     );
     expect(deleted).toEqual([{ title: "A abgelaufen" }]);
     expect(await visible("bWorker1")).toEqual(["B Büro"]);
+  });
+});
+
+describe("Bild am Aushang (RLS, Constraints)", () => {
+  const photo = (tenantId = A) => ({
+    photoId: randomUUID(),
+    photoKey: `announcements/${tenantId}/${randomUUID()}/bild.jpg`,
+    thumbKey: `announcements/${tenantId}/${randomUUID()}/vorschau.jpg`,
+    photoByteSize: 10_485_760,
+    photoAlt: "Lageplan",
+  });
+  const setPhoto = (key: SeedUserKey, id: string, values: Partial<typeof announcements.$inferInsert>) =>
+    t.app.withTenant(seedContext(key), (tx) =>
+      tx
+        .update(announcements)
+        .set(values)
+        .where(eq(announcements.id, id))
+        .returning({ id: announcements.id }),
+    );
+
+  it("Büro ändert Bild und Stand, andere Rollen erst mit Freischaltung, andere Betriebe nie", async () => {
+    const id = (await post("aOffice", { title: "mit Bild", ...photo() }))[0]?.id ?? "";
+    expect(await setPhoto("aOffice", id, { ...photo(), revision: 1 })).toHaveLength(1);
+    for (const key of ["aWorker1", "aManagement", "bOffice"] as const)
+      expect(await setPhoto(key, id, photo())).toEqual([]);
+    await t.owner.insert(userPermissions).values({
+      tenantId: A,
+      userId: SEED.users.aManagement.id,
+      permission: "announcements.manage",
+    });
+    expect(await setPhoto("aManagement", id, photo())).toHaveLength(1);
+    await t.owner.delete(userPermissions);
+    expect(await setPhoto("aManagement", id, photo())).toEqual([]);
+    await expectDbError(setPhoto("aOffice", id, { notifiedAt: new Date() }), DENIED);
+  });
+
+  it("Bild nur vollständig, mit Beschreibung und bis 10 MiB", async () => {
+    const full = photo();
+    for (const broken of [
+      { ...full, photoAlt: null },
+      { ...full, thumbKey: null },
+      { ...full, photoAlt: "   " },
+      { ...full, photoByteSize: 10_485_761 },
+      { photoAlt: "ohne Bild" },
+    ])
+      await expectDbError(post("aOffice", broken), /violates check constraint/);
+  });
+
+  it("verarbeitete Uploads: je Betrieb eindeutig, nur mit Schreibrecht, nie löschbar", async () => {
+    const idempotencyKey = randomUUID();
+    const add = (key: SeedUserKey, tenantId = seedContext(key).tenantId) =>
+      t.app.withTenant(seedContext(key), (tx) =>
+        tx.insert(announcementRequests).values({ tenantId, idempotencyKey }),
+      );
+    const seen = (key: SeedUserKey) =>
+      t.app.withTenant(seedContext(key), (tx) => tx.select().from(announcementRequests));
+    await add("aOffice");
+    await add("bOffice");
+    await expectDbError(add("aAdmin"), /duplicate key/);
+    await expectDbError(add("aWorker1"), DENIED);
+    await expectDbError(add("aOffice", B), DENIED);
+    expect((await seen("aAdmin")).map((r) => r.tenantId)).toEqual([A]);
+    expect(await seen("aWorker1")).toEqual([]);
+    await expectDbError(
+      t.app.withTenant(seedContext("aOffice"), (tx) => tx.delete(announcementRequests)),
+      DENIED,
+    );
+  });
+
+  it("Löschaufträge: App trägt nur eigene Aushang-Dateien ein, Job arbeitet je Betrieb ab", async () => {
+    const add = (key: SeedUserKey, storageKey: string, tenantId = seedContext(key).tenantId) =>
+      t.app.withTenant(seedContext(key), (tx) =>
+        tx.insert(announcementFileDeletions).values({ tenantId, storageKey }),
+      );
+    await add("aOffice", `announcements/${A}/x/bild.jpg`);
+    await add("bOffice", `announcements/${B}/x/bild.jpg`);
+    await expectDbError(add("aOffice", `announcements/${B}/y/bild.jpg`), /violates check constraint/);
+    await expectDbError(add("aOffice", `reports/${A}/y.jpg`), /violates check constraint/);
+    await expectDbError(add("aOffice", `announcements/${B}/y/bild.jpg`, B), DENIED);
+    await expectDbError(add("aWorker1", `announcements/${A}/y/bild.jpg`), DENIED);
+    await expectDbError(
+      t.app.withTenant(seedContext("aOffice"), (tx) => tx.select().from(announcementFileDeletions)),
+      DENIED,
+    );
+    const done = await t.jobs.withTenant(A, (tx) =>
+      tx.delete(announcementFileDeletions).returning({ key: announcementFileDeletions.storageKey }),
+    );
+    expect(done).toEqual([{ key: `announcements/${A}/x/bild.jpg` }]);
   });
 });

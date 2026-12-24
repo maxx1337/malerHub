@@ -145,11 +145,15 @@ async function start(): Promise<PgBoss> {
     );
   });
   await work(QUEUES.announcements, async () => {
-    const summary = await runAnnouncementsTick({ jobs: jobsDb(), push: webPushSender() });
-    if (summary.notified === 0 && summary.deleted === 0) return;
+    const summary = await runAnnouncementsTick({
+      jobs: jobsDb(),
+      storage: fileStorage(),
+      push: webPushSender(),
+    });
+    if (summary.notified === 0 && summary.deleted === 0 && summary.filesDeleted === 0) return;
     // Nur Anzahlen, keine Personen oder Inhalte.
     console.info(
-      `Jobs: Aushänge – ${summary.tenants} Betrieb(e), ${summary.notified} neu, ${summary.pushed} Push, ${summary.deleted} abgelaufen gelöscht`,
+      `Jobs: Aushänge – ${summary.tenants} Betrieb(e), ${summary.notified} neu, ${summary.pushed} Push, ${summary.deleted} abgelaufen gelöscht, ${summary.filesDeleted} Bilddatei(en) gelöscht`,
     );
   });
   await work(QUEUES.quietRelease, async () => {

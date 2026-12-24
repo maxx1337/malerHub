@@ -1,11 +1,5 @@
 import { Dexie, type EntityTable } from "dexie";
-import {
-  IDEMPOTENCY_HEADER,
-  OUTBOX_CHANGED,
-  OUTBOX_OWNER_HEADER,
-  OUTBOX_OWNER_URL,
-  REPORT_UPLOAD_URL,
-} from "./protocol";
+import { IDEMPOTENCY_HEADER, OUTBOX_CHANGED, OUTBOX_OWNER_HEADER, OUTBOX_OWNER_URL } from "./protocol";
 
 /**
  * Outbox für Uploads (Fotos) auf dem Handy. Ein Upload wird zuerst in IndexedDB gespeichert
@@ -246,16 +240,20 @@ export async function bannerPendingCount(owner: string | null | undefined, db = 
 }
 
 /**
- * Wie viele der im Banner gezählten Einträge Meldungen sind (der Rest sind einzelne Fotos). Gleiche
+ * Wie viele der im Banner gezählten Einträge an `url` gehen (Meldungen, Aushänge). Gleiche
  * Regeln für die Person wie `bannerPendingCount`; Einträge werden höchstens einmal gelesen.
  */
-export async function bannerReportCount(owner: string | null | undefined, db = outboxDb()): Promise<number> {
+export async function bannerCountFor(
+  url: string,
+  owner: string | null | undefined,
+  db = outboxDb(),
+): Promise<number> {
   if (owner === null) return 0;
   const ids = await db.entries.where("status").equals("pending").primaryKeys();
   let count = 0;
   for (const id of ids) {
     const entry = metaOf(db).get(id) ?? (await readEntry(db, id));
-    if (entry?.url === REPORT_UPLOAD_URL && (owner === undefined || entry.ownerId === owner)) count++;
+    if (entry?.url === url && (owner === undefined || entry.ownerId === owner)) count++;
   }
   return count;
 }
@@ -275,6 +273,21 @@ export async function fetchOutboxOwner(fetchImpl: typeof fetch = fetch): Promise
   } catch {
     return undefined;
   }
+}
+
+/** Stand eines Eintrags; `sent`: gibt es nicht mehr, also vom Server bestätigt. */
+export async function uploadState(id: string, db = outboxDb()): Promise<"pending" | "failed" | "sent"> {
+  return (await db.entries.get(id))?.status ?? "sent";
+}
+
+/** Einen abgelehnten Eintrag entfernen, weil die Person ihn gerade korrigiert neu sendet. */
+export async function discardUpload(id: string, db = outboxDb()): Promise<void> {
+  await db.entries
+    .where("id")
+    .equals(id)
+    .and((e) => e.status === "failed")
+    .delete();
+  notify();
 }
 
 /** Fehlgeschlagene Uploads verwerfen (Nutzer entscheidet in der Geräte-Ansicht). */
