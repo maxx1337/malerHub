@@ -75,7 +75,7 @@ export function TableSkeleton({
   );
 }
 
-function FormSkeleton() {
+export function FormSkeleton() {
   return (
     <div className="flex flex-col gap-5">
       {[0, 1, 2].map((i) => (
