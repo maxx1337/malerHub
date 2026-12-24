@@ -75,6 +75,10 @@ ENV
 
 step "Stack bauen und starten"
 docker compose config --quiet
+# Der Test nutzt eigene Ports (compose.test.yaml). Die der Produktion hier extra prüfen.
+ports="$(COMPOSE_FILE=compose.yaml docker compose config --format json |
+  jq -r '[.services.caddy.ports[] | "\(.published):\(.target)/\(.protocol)"] | sort | join(" ")')"
+[ "$ports" = "443:443/tcp 443:443/udp 80:80/tcp" ] || die "Caddy veröffentlicht unerwartete Ports: $ports"
 docker compose --profile tools build >/dev/null
 # Schlüsselpaar für die Dumps mit dem gebauten Image (age ist dort installiert).
 docker compose run --rm --no-deps -T --entrypoint age-keygen backup >"$TEST_TMP/age-identity.txt" 2>/dev/null
@@ -114,13 +118,15 @@ import_key="$(scripts/tool.sh import-key --tenant test-a --create "Smoke" | grep
 
 step "Caddy: HTTPS, HSTS, CSP, Health, Umleitung"
 docker compose exec -T caddy cat /data/caddy/pki/authorities/local/root.crt >"$TEST_TMP/caddy-root.crt"
-https() { curl -sS --cacert "$TEST_TMP/caddy-root.crt" "$@"; }
+# Adresse bleibt https://localhost (wie in der App eingestellt), verbunden wird mit den Test-Ports.
+local_curl() { curl --connect-to localhost:443:127.0.0.1:18443 --connect-to localhost:80:127.0.0.1:18080 "$@"; }
+https() { local_curl -sS --cacert "$TEST_TMP/caddy-root.crt" "$@"; }
 headers="$(https -D - -o "$TEST_TMP/health.json" https://localhost/api/health)"
 grep -q '"status":"ok"' "$TEST_TMP/health.json" || die "Health-Check nicht ok: $(cat "$TEST_TMP/health.json")"
 grep -qi '^strict-transport-security: max-age=63072000' <<<"$headers" || die "HSTS fehlt"
 grep -qi '^content-security-policy:' <<<"$headers" || die "CSP fehlt"
 grep -qi '^server:' <<<"$headers" && die "Server-Header sichtbar"
-[ "$(curl -s -o /dev/null -w '%{http_code}' http://localhost/)" = "308" ] || die "HTTP leitet nicht auf HTTPS um"
+[ "$(local_curl -s -o /dev/null -w '%{http_code}' http://localhost/)" = "308" ] || die "HTTP leitet nicht auf HTTPS um"
 
 step "Anmeldeschicht (auth_service per SET ROLE): Einladung einlösen beginnen"
 start="$(https -H 'Content-Type: application/json' -H 'Origin: https://localhost' \
