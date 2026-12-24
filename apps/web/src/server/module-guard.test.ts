@@ -177,6 +177,8 @@ const CALLS: { moduleId: string; exports: Record<string, unknown>; skip: string[
       filePaper: () => training.filePaper(t.app, admin, id),
       cancelRecord: () => training.cancelRecord(t.app, admin, id),
       exportOverview: () => training.exportOverview(t.app, admin),
+      storedRecords: () => training.storedRecords(t.app, admin),
+      openForInstructor: () => training.openForInstructor(t.app, admin),
       exportSignatureList: () => training.exportSignatureList(t.app, admin, id),
       exportRecord: () => training.exportRecord(t.app, worker, id),
       listTopics: () => trainingContent.listTopics(t.app, admin),
