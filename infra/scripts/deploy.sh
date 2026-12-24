@@ -44,7 +44,6 @@ if [ "$is_staging" = "0" ] && [ -f "$staging_log" ] && [ "${ALLOW_WITHOUT_STAGIN
   echo "(Notfall: ALLOW_WITHOUT_STAGING=1)" >&2
   exit 1
 fi
-previous="$(git rev-parse HEAD)"
 git -c advice.detachedHead=false checkout --detach "$commit"
 version="${commit:0:12}"
 echo "==> Version $version"
@@ -59,8 +58,12 @@ docker compose exec -T postgres mh-db-roles
 docker compose --profile tools run --rm --no-deps migrate ||
   { echo "Migration: zweiter Versuch" >&2; sleep 5; docker compose --profile tools run --rm --no-deps migrate; }
 docker compose up -d --wait --remove-orphans
-# Das Caddyfile ist eingebunden: Eine Änderung daran allein startet den Container nicht neu.
-if [ "$is_staging" = "0" ] && ! git diff --quiet "$previous" "$commit" -- caddy; then
+# Das Caddyfile ist als einzelne Datei eingebunden: Nach einem Checkout sieht der laufende Container noch die
+# alte, bis er neu startet. Verglichen wird mit ihm statt mit git, damit auch ein zweiter Versuch nach einem
+# Abbruch die Änderung lädt.
+if [ "$is_staging" = "0" ] &&
+  ! docker compose exec -T caddy cat /etc/caddy/Caddyfile | cmp -s - caddy/Caddyfile; then
+  echo "==> Caddyfile geändert, Caddy startet neu"
   docker compose restart caddy
 fi
 
