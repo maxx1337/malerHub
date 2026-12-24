@@ -29,6 +29,7 @@ export function AnnouncementPhoto({
   // `attempt` als `key`: Eine in derselben Sekunde neu signierte Adresse ist gleich und lüde sonst nicht neu.
   const [thumb, setThumb] = useState<{ url: string | null; attempt: number }>({ url: thumbUrl, attempt: 0 });
   const failedAttempt = useRef(-1);
+  const openButton = useRef<HTMLButtonElement>(null);
   const [open, setOpen] = useState(false);
   const [full, setFull] = useState<string | "loading" | null>("loading");
 
@@ -56,6 +57,7 @@ export function AnnouncementPhoto({
   return (
     <>
       <button
+        ref={openButton}
         type="button"
         aria-label={`Bild vergrößern: ${photo.alt}`}
         aria-haspopup="dialog"
@@ -82,7 +84,7 @@ export function AnnouncementPhoto({
           Bild vergrößern
         </span>
       </button>
-      <DialogSheet open={open} onOpenChange={setOpen} title={title} wide>
+      <DialogSheet open={open} onOpenChange={setOpen} title={title} wide returnFocus={openButton}>
         {full === "loading" ? (
           <p role="status" className="py-12 text-center text-lg text-muted">
             Bild wird geladen …
