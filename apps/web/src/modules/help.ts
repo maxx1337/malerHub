@@ -108,6 +108,7 @@ const TOPICS: HelpTopic[] = [
     lines: [
       "Unter „Aushänge“ auf „Neuer Aushang“ tippen. Wichtiges oben anheften. Mit „gilt bis“ verschwindet der Aushang danach von selbst.",
       "Mit den Knöpfen über dem Text gestalten Sie Überschriften, fette und kursive Wörter und Listen. Internetadressen werden von selbst zu Links. Die Vorschau zeigt, wie es aussieht.",
+      "Ein Bild können Sie aufnehmen oder auswählen, zum Beispiel einen Lageplan. Beschreiben Sie kurz, was zu sehen ist. Bitte keine erkennbaren Personen, Kennzeichen oder Kundendaten zeigen.",
       "Alle bekommen eine Benachrichtigung ohne Inhalt. Es gibt keine Lesebestätigung.",
     ],
   },

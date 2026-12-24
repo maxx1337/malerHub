@@ -11,7 +11,7 @@ import { clearOfflineSnapshot } from "@/modules/reports/offline-store";
 
 /**
  * Abmelden räumt das Handy auf: Push-Abo dieses Geräts, die Daten für Meldungen ohne Netz
- * (ADR 0026) und bewusst alle wartenden Fotos und Meldungen werden gelöscht, auch die anderer
+ * (ADR 0026) und bewusst alle wartenden Fotos, Meldungen und Aushänge werden gelöscht, auch die anderer
  * Anmeldungen (Datensparsamkeit, z. B. vor Weitergabe eines Firmenhandys).
  * Liegt noch etwas, wird vorher gewarnt.
  */
@@ -48,9 +48,11 @@ export function SignOutButton() {
       <div className="flex flex-col gap-3">
         <Notice tone="error">
           Auf diesem Handy {pendingPhotos === 1 ? "ist" : "sind"} noch{" "}
-          {pendingPhotos === 1 ? "1 Foto oder Meldung" : `${pendingPhotos} Fotos oder Meldungen`} nicht
-          hochgeladen, auch von anderen Anmeldungen. Beim Abmelden werden alle gelöscht. Besser erst warten,
-          bis wieder Netz da ist.
+          {pendingPhotos === 1
+            ? "1 Foto, Meldung oder Aushang"
+            : `${pendingPhotos} Fotos, Meldungen oder Aushänge`}{" "}
+          nicht hochgeladen, auch von anderen Anmeldungen. Beim Abmelden werden alle gelöscht. Besser erst
+          warten, bis wieder Netz da ist.
         </Notice>
         <Button variant="secondary" onClick={() => setPendingPhotos(0)}>
           Angemeldet bleiben

@@ -31,7 +31,7 @@ const projects: Project[] = [
   // Anmeldung über eine Test-Sitzung (e2e/helpers.ts), Kamera-Tests (@kamera) nur auf Android.
   {
     name: "iphone",
-    testMatch: /(smoke|meldungen|offline-erfassung|pwa)\.spec\.ts$/,
+    testMatch: /(smoke|meldungen|aushang-bilder|offline-erfassung|pwa)\.spec\.ts$/,
     grepInvert: /@kamera/,
     use: { ...PHONES.iphone },
   },

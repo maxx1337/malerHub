@@ -9,6 +9,11 @@ export const ANNOUNCEMENTS_INBOX = "announcements";
 
 export const MAX_TITLE_LENGTH = 120;
 export const MAX_BODY_LENGTH = 4000;
+export const MAX_ALT_LENGTH = 300;
+
+export type PhotoVariant = "photo" | "thumb";
+export const photoPath = (photoId: string, variant: PhotoVariant) =>
+  `/api/aushaenge/fotos/${photoId}${variant === "thumb" ? "/vorschau" : ""}`;
 
 /** Heutiges Datum in Deutschland (YYYY-MM-DD), wie die Löschregel in der Datenbank. */
 export { berlinDay };
@@ -29,3 +34,20 @@ export const announcementInput = z.object({
   expiresOn: z.iso.date().nullable(),
 });
 export type AnnouncementInput = z.infer<typeof announcementInput>;
+
+export const photoAltInput = z
+  .string()
+  .trim()
+  .min(1, "Bitte beschreiben, was auf dem Bild zu sehen ist.")
+  .max(MAX_ALT_LENGTH, `Die Bildbeschreibung ist zu lang (höchstens ${MAX_ALT_LENGTH} Zeichen).`);
+
+/** Formularfelder (Server Action und Upload) in die Eingabe der Fachlogik übersetzen. */
+export function fieldsToInput(field: (name: string) => string | undefined) {
+  return {
+    title: field("title") ?? "",
+    body: field("body") ?? "",
+    pinned: field("pinned") === "on",
+    expiresOn: field("expiresOn") || null,
+    photoAlt: field("photoAlt") ?? "",
+  };
+}

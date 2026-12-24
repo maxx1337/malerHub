@@ -10,6 +10,7 @@ Status: **umgesetzt**, **bewusst anders** (mit Grund, nicht nachbauen), **offen*
 
 - **Keine Seiten, API-Antworten oder Fotos im Cache des Service Workers.** Einzige Ausnahme `/meldungen/neu`. Weitere Offline-Seiten brauchen ein ADR (ADR 0017, 0026).
 - **Offline wird nur neu erfasst, nicht bearbeitet.** Wer vorhandene Datensätze ohne Netz ändern lassen will, schreibt vorher ein ADR mit Konfliktregeln (wer gewinnt, wenn Büro und Baustelle denselben Datensatz ändern; Zusammenführen pro Feld statt Überschreiben; was die Person sieht).
+- **Neues Bild an einem bestehenden Aushang** geht direkt an den Server, nicht über die Outbox (Bearbeiten nur mit Netz, Abbrechen muss wirken, [ADR 0028](adr/0028-aushaenge.md)). Ein neuer Aushang mit Bild nutzt die Outbox.
 - **Jeder Eintrag aus dem Handy hat eine UUID vom Gerät** (zugleich Idempotency-Key); der Server legt nie doppelt an.
 - **Senden nur bei offener App:** beim Start, bei `online`, beim Zurückkehren in die App und alle 30 s. Kein Background Sync (gibt es auf dem iPhone nicht).
 - **Sync-Zustand sichtbar:** Wer etwas ohne Netz abschickt, sieht, dass es auf dem Handy liegt und noch nicht angekommen ist, und was bei einem Fehler zu tun ist.

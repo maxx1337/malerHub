@@ -9,6 +9,7 @@ import {
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import type { PushMessage } from "@/lib/push/subscription";
 import type { PushSender } from "@/server/push-delivery";
+import { createMemoryStorage } from "@/server/storage/types";
 import { NEW_ANNOUNCEMENT_MESSAGE, runAnnouncementsTick } from "./announcements/jobs";
 import { createAnnouncement } from "./announcements/service";
 import {
@@ -111,7 +112,12 @@ describe("Ruhezeiten in Jobs", () => {
     });
 
     let fake = pushFake();
-    await runAnnouncementsTick({ jobs: t.jobs, push: fake.push, now: () => thu("22:00") });
+    await runAnnouncementsTick({
+      jobs: t.jobs,
+      storage: createMemoryStorage(),
+      push: fake.push,
+      now: () => thu("22:00"),
+    });
     expect(fake.sent).toEqual([
       { endpoint: "https://push.example.test/aAdmin", message: NEW_ANNOUNCEMENT_MESSAGE(1) },
     ]);
