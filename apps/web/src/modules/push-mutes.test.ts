@@ -116,7 +116,7 @@ describe("Benachrichtigungen je Person", () => {
       expiresOn: null,
     });
     fake = pushFake();
-    await runAnnouncementsTick({ jobs: t.jobs, push: fake.push });
+    await runAnnouncementsTick({ jobs: t.jobs, storage: createMemoryStorage(), push: fake.push });
     expect(receivers(fake.sent)).toEqual(["aAdmin", "aWorker2"]);
   });
 });

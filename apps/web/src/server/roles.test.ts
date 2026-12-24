@@ -46,6 +46,10 @@ const SOURCES: Record<string, { path: string; exports: Record<string, unknown> }
 let t: TestDatabase;
 const id = () => randomUUID();
 const announcement = { title: "Hinweis", body: "Text", pinned: false, expiresOn: null };
+const photoUpload = () => ({
+  idempotencyKey: id(),
+  photo: { key: `announcements/x/${id()}`, thumbKey: `announcements/x/${id()}`, byteSize: 1 },
+});
 
 const ROLE_CHECKED: Record<
   string,
@@ -130,7 +134,29 @@ const ROLE_CHECKED: Record<
   },
   "announcements.updateAnnouncement": {
     permission: "announcements.manage",
-    call: (c) => announcements.updateAnnouncement(t.app, c, id(), announcement),
+    call: (c) =>
+      announcements.updateAnnouncement(t.app, c, id(), announcement, {
+        revision: 0,
+        photo: { action: "keep" },
+      }),
+  },
+  "announcements.createAnnouncementWithPhoto": {
+    permission: "announcements.manage",
+    call: (c) =>
+      announcements.createAnnouncementWithPhoto(
+        t.app,
+        c,
+        { ...announcement, photoAlt: "Lageplan" },
+        photoUpload(),
+      ),
+  },
+  "announcements.isProcessed": {
+    permission: "announcements.manage",
+    call: (c) => announcements.isProcessed(t.app, c, id()),
+  },
+  "announcements.isPhotoReferenced": {
+    permission: "announcements.manage",
+    call: (c) => announcements.isPhotoReferenced(t.app, c, "x"),
   },
   "announcements.deleteAnnouncement": {
     permission: "announcements.manage",
@@ -197,7 +223,7 @@ const OWN_DATA = [
   "account.signOutOtherSessions",
   "dataExport.myDataExport",
 ];
-const EVERYONE = ["announcements.listAnnouncements"];
+const EVERYONE = ["announcements.announcementPhotoKey", "announcements.listAnnouncements"];
 const MIXED = ["reports.reportPhotoKey"];
 const HELPERS = [
   // Reine Funktionen ohne Datenbank.

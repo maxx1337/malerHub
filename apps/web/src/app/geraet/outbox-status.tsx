@@ -12,7 +12,8 @@ interface Counts {
   failed: number;
 }
 
-const items = (n: number) => (n === 1 ? "1 Foto oder Meldung" : `${n} Fotos oder Meldungen`);
+const items = (n: number) =>
+  n === 1 ? "1 Foto, Meldung oder Aushang" : `${n} Fotos, Meldungen oder Aushänge`;
 
 /**
  * Wartende und fehlgeschlagene Uploads auf diesem Handy. Eigene und fremde wartende Einträge

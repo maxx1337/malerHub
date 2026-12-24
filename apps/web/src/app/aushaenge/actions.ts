@@ -2,27 +2,31 @@
 import { revalidatePath } from "next/cache";
 import { redirect } from "next/navigation";
 import * as z from "zod";
-import { MODULE_ID } from "@/modules/announcements/domain";
-import { createAnnouncement, deleteAnnouncement, updateAnnouncement } from "@/modules/announcements/service";
+import { fieldsToInput, MODULE_ID, type PhotoVariant, photoPath } from "@/modules/announcements/domain";
+import { deleteFiles } from "@/modules/announcements/files";
+import {
+  announcementPhotoKey,
+  createAnnouncement,
+  deleteAnnouncement,
+  updateAnnouncement,
+} from "@/modules/announcements/service";
 import { db } from "@/server/db";
 import { triggerAnnouncementsRun } from "@/server/jobs";
 import { publishAfterResponse } from "@/server/live";
 import { requireModule } from "@/server/modules";
-import { permittedContext } from "@/server/session";
+import { permittedContext, requireUser } from "@/server/session";
+import { fileStorage, signedUrlKey } from "@/server/storage";
+import { signPath } from "@/server/storage/signed-url";
 
 export type FormState = { ok: false; message: string } | null;
 
 const NO_PERMISSION: FormState = { ok: false, message: "Dafür haben Sie keine Berechtigung." };
 
-function fromForm(form: FormData) {
-  const expires = String(form.get("expiresOn") ?? "");
-  return {
-    title: String(form.get("title") ?? ""),
-    body: String(form.get("body") ?? ""),
-    pinned: form.get("pinned") === "on",
-    expiresOn: expires === "" ? null : expires,
-  };
-}
+const fromForm = (form: FormData) =>
+  fieldsToInput((name) => {
+    const value = form.get(name);
+    return typeof value === "string" ? value : undefined;
+  });
 
 async function editor() {
   const ctx = await permittedContext("announcements.manage");
@@ -44,8 +48,13 @@ export async function createAnnouncementAction(_: FormState, form: FormData): Pr
 export async function updateAnnouncementAction(id: string, _: FormState, form: FormData): Promise<FormState> {
   const ctx = await editor();
   if (!ctx || !z.uuid().safeParse(id).success) return NO_PERMISSION;
-  const result = await updateAnnouncement(db(), ctx, id, fromForm(form));
+  const result = await updateAnnouncement(db(), ctx, id, fromForm(form), {
+    revision: Number(form.get("revision")),
+    // Ein neues Bild kommt über `/api/aushaenge/<id>`.
+    photo: { action: form.get("photo") === "remove" ? "remove" : "keep" },
+  });
   if (!result.ok) return result;
+  await deleteFiles(fileStorage(), result.data.removedFiles);
   publishAfterResponse(ctx.tenantId, "announcements");
   revalidatePath("/aushaenge");
   redirect("/aushaenge");
@@ -56,7 +65,19 @@ export async function deleteAnnouncementAction(id: string): Promise<FormState> {
   if (!ctx || !z.uuid().safeParse(id).success) return NO_PERMISSION;
   const result = await deleteAnnouncement(db(), ctx, id);
   if (!result.ok) return result;
+  await deleteFiles(fileStorage(), result.data.removedFiles);
   publishAfterResponse(ctx.tenantId, "announcements");
   revalidatePath("/aushaenge");
   redirect("/aushaenge");
+}
+
+/** Frisch signierte Adresse eines Bildes (große Ansicht, erneutes Laden). `null`: nicht mehr verfügbar. */
+export async function photoUrlAction(photoId: string, variant: PhotoVariant): Promise<string | null> {
+  const { ctx } = await requireUser();
+  await requireModule(ctx, MODULE_ID);
+  const valid = z.object({ photoId: z.uuid(), variant: z.enum(["photo", "thumb"]) });
+  const input = valid.safeParse({ photoId, variant });
+  if (!input.success) return null;
+  if (!(await announcementPhotoKey(db(), ctx, input.data.photoId, input.data.variant))) return null;
+  return signPath(signedUrlKey(), photoPath(input.data.photoId, input.data.variant));
 }

@@ -2,17 +2,19 @@ import "fake-indexeddb/auto";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import {
   backoffMs,
+  bannerCountFor,
   bannerPendingCount,
-  bannerReportCount,
   clearOutbox,
   createOutboxDb,
   discardFailed,
+  discardUpload,
   enqueueUpload,
   fetchOutboxOwner,
   type OutboxDb,
   outboxCounts,
   ownPendingCount,
   processOutbox,
+  uploadState,
 } from "./outbox";
 import {
   IDEMPOTENCY_HEADER,
@@ -239,12 +241,22 @@ describe("Outbox", () => {
     await enqueue();
     await report(owner);
     await report(other);
-    expect(await bannerReportCount(owner, db)).toBe(1);
-    expect(await bannerReportCount(undefined, db)).toBe(2);
-    expect(await bannerReportCount(null, db)).toBe(0);
+    expect(await bannerCountFor(REPORT_UPLOAD_URL, owner, db)).toBe(1);
+    expect(await bannerCountFor(REPORT_UPLOAD_URL, undefined, db)).toBe(2);
+    expect(await bannerCountFor(REPORT_UPLOAD_URL, null, db)).toBe(0);
     // Nach dem Senden zählt nichts mehr.
     await processOutbox({ db, fetchImpl: respond(201, 201), now, ownerId: owner });
-    expect(await bannerReportCount(owner, db)).toBe(0);
+    expect(await bannerCountFor(REPORT_UPLOAD_URL, owner, db)).toBe(0);
+  });
+
+  it("uploadState und discardUpload: wartend, abgelehnt, bestätigt", async () => {
+    const [rejected, sent, waiting] = [await enqueue(), await enqueue(), await enqueue()];
+    await processOutbox({ db, fetchImpl: respond(400, 201, 500), now, ownerId: owner });
+    const states = () => Promise.all([rejected, sent, waiting].map((id) => uploadState(id, db)));
+    expect((await states()).sort()).toEqual(["failed", "pending", "sent"]);
+    // Verworfen wird nur Abgelehntes, nie ein wartender Eintrag.
+    for (const id of [rejected, sent, waiting]) await discardUpload(id, db);
+    expect((await states()).sort()).toEqual(["pending", "sent", "sent"]);
   });
 
   it("ownPendingCount: nach clearOutbox und Neuanlage stimmt die Zählung", async () => {

@@ -1,14 +1,13 @@
 "use client";
 import type { ReportKind } from "@malerhub/db";
-import { Camera, CircleAlert, Images, Send, Trash2 } from "lucide-react";
+import { CircleAlert, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { CameraCapture } from "@/components/camera-capture";
 import { inputClass } from "@/components/form";
+import { PhotoField } from "@/components/photo-field";
 import { Button, Notice } from "@/components/ui";
 import { enqueueUpload, outboxDb } from "@/lib/outbox/outbox";
 import { OUTBOX_CHANGED, REPORT_UPLOAD_URL } from "@/lib/outbox/protocol";
-import { normalizePhoto, PHOTO_ERROR_TEXT, PhotoError } from "@/lib/photo-normalize";
 import { cn } from "@/lib/utils";
 import { KIND_HINT, KIND_LABEL, MAX_TEXT_LENGTH, REPORT_KINDS } from "../domain";
 import { KindTile } from "./kind-tile";
@@ -57,10 +56,7 @@ export function ReportForm({
   const [siteId, setSiteId] = useState("");
   const [text, setText] = useState("");
   const [photo, setPhoto] = useState<Blob | null>(null);
-  const [camera, setCamera] = useState(false);
   const [preparing, setPreparing] = useState(false);
-  const [photoError, setPhotoError] = useState<string | null>(null);
-  const pickerRef = useRef<HTMLInputElement>(null);
   const [sending, setSending] = useState(false);
   const [message, setMessage] = useState<{ tone: "info" | "success" | "error"; text: string } | null>(null);
   const [errors, setErrors] = useState<{ kind?: string; text?: string }>({});
@@ -71,8 +67,6 @@ export function ReportForm({
   const [failed, setFailed] = useState(0);
   const lastPending = useRef(0);
   const lastFailed = useRef(0);
-
-  const photoUrl = usePreviewUrl(photo);
 
   // Baustellenseite: `?baustelle=<id>` wählt die Baustelle vor, `art` und `text` füllen Art und Text vor
   // (z. B. „Material fehlt“ aus der Materialliste). Clientseitig gelesen, weil die Seite offline ohne
@@ -107,22 +101,6 @@ export function ReportForm({
     return () => window.removeEventListener(OUTBOX_CHANGED, refreshPending);
   }, [refreshPending]);
 
-  async function pick(event: React.ChangeEvent<HTMLInputElement>) {
-    const file = event.target.files?.[0];
-    event.target.value = "";
-    if (!file) return;
-    setPhotoError(null);
-    setPreparing(true);
-    try {
-      setPhoto(await normalizePhoto(file));
-      setCamera(false);
-    } catch (error) {
-      setPhotoError(PHOTO_ERROR_TEXT[error instanceof PhotoError ? error.reason : "failed"]);
-    } finally {
-      setPreparing(false);
-    }
-  }
-
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (locked.current) return;
@@ -148,7 +126,6 @@ export function ReportForm({
       setSiteId("");
       setText("");
       setPhoto(null);
-      setCamera(false);
       setMessage({
         // Noch nicht im Büro: kein Erfolg, erst „angekommen“ ist grün.
         tone: "info",
@@ -248,54 +225,13 @@ export function ReportForm({
         </span>
       </div>
 
-      <section className="flex flex-col gap-3" aria-label="Foto">
-        <h2 className="text-lg font-semibold">Foto (freiwillig)</h2>
-        {photoUrl && (
-          <>
-            {/* biome-ignore lint/performance/noImgElement: lokale Vorschau (Blob-URL), kein optimierbares Bild */}
-            <img
-              src={photoUrl}
-              alt="Foto zur Meldung"
-              className="max-h-96 w-auto max-w-full self-start rounded-xl border border-line"
-            />
-            <Button variant="secondary" onClick={() => setPhoto(null)}>
-              <Trash2 aria-hidden="true" className="size-5" />
-              Foto entfernen
-            </Button>
-          </>
-        )}
-        {!photo && camera && (
-          <CameraCapture
-            confirmLabel="Foto verwenden"
-            onCapture={(p) => {
-              setPhoto(p);
-              setCamera(false);
-            }}
-          />
-        )}
-        {!photo && !camera && (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
-            <Button variant="secondary" onClick={() => setCamera(true)}>
-              <Camera aria-hidden="true" className="size-6 shrink-0" />
-              Foto hinzufügen
-            </Button>
-            <Button variant="secondary" disabled={preparing} onClick={() => pickerRef.current?.click()}>
-              <Images aria-hidden="true" className="size-6 shrink-0" />
-              {preparing ? "Foto wird vorbereitet …" : "Aus Galerie oder Kamera-App wählen"}
-            </Button>
-          </div>
-        )}
-        <input
-          ref={pickerRef}
-          type="file"
-          accept="image/*"
-          className="hidden"
-          onChange={pick}
-          aria-label="Foto auswählen"
-          tabIndex={-1}
-        />
-        {photoError && <Notice tone="error">{photoError}</Notice>}
-      </section>
+      <PhotoField
+        title="Foto (freiwillig)"
+        alt="Foto zur Meldung"
+        photo={photo}
+        onChange={setPhoto}
+        onPreparing={setPreparing}
+      />
 
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
       <Button type="submit" busy={sending} disabled={preparing}>
@@ -310,19 +246,4 @@ export function ReportForm({
       )}
     </form>
   );
-}
-
-/** Blob-URL für die Vorschau, wird beim Wechsel wieder freigegeben. */
-function usePreviewUrl(blob: Blob | null): string | null {
-  const [url, setUrl] = useState<string | null>(null);
-  useEffect(() => {
-    if (!blob) {
-      setUrl(null);
-      return;
-    }
-    const next = URL.createObjectURL(blob);
-    setUrl(next);
-    return () => URL.revokeObjectURL(next);
-  }, [blob]);
-  return url;
 }

@@ -18,5 +18,7 @@ export const OUTBOX_OWNER_HEADER = "X-Outbox-Owner";
 export const OUTBOX_OWNER_URL = "/api/outbox/owner";
 /** Ziel für neue Meldungen (die Anzeige unterscheidet daran Meldungen von einzelnen Fotos). */
 export const REPORT_UPLOAD_URL = "/api/meldungen";
+/** Ziel für neue Aushänge mit Bild; mit `/<id>` für ein neues Bild am Aushang (nicht über die Outbox). */
+export const ANNOUNCEMENT_UPLOAD_URL = "/api/aushaenge";
 /** Browser-Ereignis nach jeder Änderung der Outbox (Anzeige aktualisieren, Senden anstoßen). */
 export const OUTBOX_CHANGED = "malerhub:outbox";
