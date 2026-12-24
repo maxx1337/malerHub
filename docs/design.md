@@ -67,6 +67,8 @@ Umgesetzt (Stand Dezember 2026):
 | Aktionen zu einem Eintrag | `ActionMenu` (`components/action-menu.tsx`) | Bottom-Sheet | Menü | Menü |
 | Rückfrage, Auswahl | `DialogSheet`, `ConfirmDialog` (`components/dialog-sheet.tsx`) | Bottom-Sheet | Dialog | Dialog |
 
+„Neue Meldung“ (`/meldungen`) ist ab 800 px Containerbreite zweispaltig: Formular (höchstens 640 px) und „Meine Meldungen“. Darunter eine Spalte, ebenfalls höchstens 640 px, mit Sprunglink zur Liste.
+
 Die Teamliste ist in allen Stufen dasselbe DOM (eine Liste, nur CSS-Grid wechselt), damit Eingaben und offene Einladungen beim Drehen bleiben und Screenreader nichts doppelt lesen. Ihre Stufen sind Container-Tokens (`@tablet:` 640 px, `@desktop:` 960 px in `globals.css`), die Seite nutzt `wide="full"` (ganzer Platz, Rand 16/24 px, Hauptaktion über `action` neben der Überschrift).
 
 Seiten mit Tabelle, Raster oder Liste mit Detail setzen `wide` am `Page` (Rand am Rechner 24 px bei 1024 px, 40 px ab 1280 px). Bei 1024 px bleiben neben der Sidebar rund 740 px für den Inhalt: Tabellen dort auf wenige, kurze Spalten auslegen; passt es nicht, scrollt nur die Tabelle, nie die Seite. Meldungen klappen in der Liste auf (natives `<details>`, der offene Eintrag steht als `?m=` in der Adresse und übersteht Neuladen und Zurück); Aushänge zeigen ihren Text schon in der Karte und bekommen deshalb ein Raster. Nur `md:` und `xl:` für Seitenstufen, kein `lg:` (Strukturtest `layout-stufen.test.ts`); E2E: `ansichten.spec.ts` prüft Handy, Tablet hoch, Tablet quer und Desktop. Die Meldungen haben zusätzlich eine umschaltbare Tafel (Kanban, nur ab `xl:`, Statuswechsel per Knopf, kein Ziehen wegen WCAG 2.5.7); unter `xl` gilt immer die Liste.
