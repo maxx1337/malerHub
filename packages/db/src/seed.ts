@@ -44,7 +44,7 @@ export async function seed(db: AnyDatabase): Promise<void> {
     .values(
       Object.values(SEED.tenants).map((t) => ({
         ...t,
-        settings: { modules: ["license-check", "reports", "announcements"] },
+        settings: { modules: ["license-check", "reports", "announcements", "training"] },
       })),
     )
     .onConflictDoNothing();

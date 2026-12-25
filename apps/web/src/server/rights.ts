@@ -39,6 +39,18 @@ export const GRANT_LABELS: Record<GrantablePermission, { label: string; hint: st
     label: "Führerscheinkontrolle: Fotos prüfen",
     hint: "Bestätigen oder ablehnen, nie die eigene Kontrolle. Schließt die Übersicht ein.",
   },
+  "training.view": {
+    label: "Unterweisungen: Übersicht",
+    hint: "Stand aller Personen und Nachweise als PDF, ohne Quizergebnisse.",
+  },
+  "training.manage": {
+    label: "Unterweisungen: Themen und Zuweisung",
+    hint: "Inhalte schreiben, Personen zuweisen. Schließt die Übersicht ein.",
+  },
+  "training.instruct": {
+    label: "Unterweisungen: Gespräche und Rückfragen",
+    hint: "Gespräche bestätigen, nie das eigene. Schließt die Übersicht ein.",
+  },
 };
 
 export const GRANT_ROLE_LABELS: Record<GrantableRole, string> = {

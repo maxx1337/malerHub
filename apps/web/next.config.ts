@@ -4,7 +4,6 @@ import type { NextConfig } from "next";
 const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-  { key: "X-Frame-Options", value: "DENY" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
   // Kamera wird später für Führerscheinfotos gebraucht, Standort bewusst aus.
   { key: "Permissions-Policy", value: "camera=(self), geolocation=(), microphone=()" },
@@ -20,6 +19,8 @@ const isDev = process.env.NODE_ENV !== "production";
 // Build-Prozess festgelegt (Unterprozesse erben sie über process.env).
 process.env.MALERHUB_BUILD_ID ??= `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
 
+const REPORT_FONTS = ["./assets/fonts/*.ttf"];
+
 const nextConfig: NextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
@@ -28,8 +29,13 @@ const nextConfig: NextConfig = {
   // Docker-Image (infra/web/Dockerfile) enthält nur den Server und die verfolgten Dateien.
   // `next start` (E2E) funktioniert weiter, warnt aber; im Image läuft `node server.js`.
   output: "standalone",
-  // Schrift für den PDF-Nachweis (wird zur Laufzeit gelesen).
-  outputFileTracingIncludes: { "/fuehrerschein/nachweis": ["./assets/fonts/*.ttf"] },
+  // Schrift für die PDFs (wird zur Laufzeit gelesen).
+  outputFileTracingIncludes: {
+    "/fuehrerschein/nachweis": REPORT_FONTS,
+    "/unterweisungen/nachweis": REPORT_FONTS,
+    "/unterweisungen/nachweis/*": REPORT_FONTS,
+    "/unterweisungen/liste/*": REPORT_FONTS,
+  },
   // Das Image basiert auf Debian (glibc): musl-Varianten von sharp nicht mitnehmen.
   outputFileTracingExcludes: { "*": ["../../node_modules/.pnpm/@img+sharp-*linuxmusl*/**"] },
   transpilePackages: ["@malerhub/db", "@malerhub/shared"],
@@ -44,6 +50,8 @@ const nextConfig: NextConfig = {
   async headers() {
     return [
       { source: "/:path*", headers: securityHeaders },
+      // Lernpakete laufen in einem abgeschotteten Rahmen der App, siehe `packageCsp`.
+      { source: "/((?!lernpaket/).*)", headers: [{ key: "X-Frame-Options", value: "DENY" }] },
       // Service Worker nie aus dem HTTP-Cache: Updates kommen sofort an.
       { source: "/sw.js", headers: [{ key: "Cache-Control", value: "no-cache, no-store, must-revalidate" }] },
     ];

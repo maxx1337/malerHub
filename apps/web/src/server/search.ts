@@ -5,6 +5,8 @@ import { searchAnnouncements } from "@/modules/announcements/search";
 import { MODULE_ID as REPORTS_MODULE } from "@/modules/reports/domain";
 import { searchReports } from "@/modules/reports/search";
 import { HITS_PER_GROUP, type SearchGroup } from "@/modules/search";
+import { MODULE_ID as TRAINING_MODULE } from "@/modules/training/domain";
+import { searchTrainings } from "@/modules/training/search";
 import { searchSites } from "./sites";
 
 /** Ein Bereich aus der Navigation (siehe `navItems`). */
@@ -28,7 +30,7 @@ export function matchAreas(areas: readonly SearchArea[], query: string): SearchG
 }
 
 /**
- * Suche über alles, was diese Person sehen darf: Bereiche, Baustellen, Meldungen, Aushänge.
+ * Suche über alles, was diese Person sehen darf: Bereiche, Baustellen, Meldungen, Aushänge, Unterweisungen.
  * Rechte wie auf den Seiten (App) und RLS (Datenbank). Gibt nur Gruppen mit Treffern zurück.
  * `query` ist bereits bereinigt (`normalizeQuery`).
  */
@@ -64,5 +66,6 @@ export async function searchAll(
   if (modules.includes(ANNOUNCEMENTS_MODULE)) {
     groups.push(searchAnnouncements(db, ctx, query, HITS_PER_GROUP));
   }
+  if (modules.includes(TRAINING_MODULE)) groups.push(searchTrainings(db, ctx, query, HITS_PER_GROUP));
   return (await Promise.all(groups)).filter((g) => g.hits.length > 0);
 }

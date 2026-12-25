@@ -47,7 +47,7 @@
 	import app web-production
 }
 
-# Staging (ADR 0035): eigener Stack mit Demo-Daten, nicht für Suchmaschinen.
+# Staging (ADR 0036): eigener Stack mit Demo-Daten, nicht für Suchmaschinen.
 {$MALERHUB_STAGING_DOMAIN} {
 	header X-Robots-Tag "noindex, nofollow"
 	import app web-staging

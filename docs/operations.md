@@ -90,7 +90,7 @@ Firewall ändern: `/etc/nftables.conf` bearbeiten, `sudo nft -c -f /etc/nftables
 
 ## Staging
 
-Zweiter Stack auf demselben Server, nur mit Demo-Daten ([ADR 0035](adr/0035-staging-auf-einem-server.md)). Braucht den Caddy der Produktion, also erst nach deren erstem Deployment einrichten.
+Zweiter Stack auf demselben Server, nur mit Demo-Daten ([ADR 0036](adr/0036-staging-auf-einem-server.md)). Braucht den Caddy der Produktion, also erst nach deren erstem Deployment einrichten.
 
 1. DNS-Eintrag für z. B. `staging.example.de`, in `/opt/malerhub/infra/.env` `MALERHUB_STAGING_DOMAIN` setzen, dann `cd /opt/malerhub/infra && docker compose up -d caddy`.
 2. Als `malerhub` dasselbe Repo nach `/opt/malerhub-staging` klonen, `infra/scripts/new-env.sh staging`, in `infra/.env` `MALERHUB_DOMAIN` auf dieselbe Adresse setzen.
@@ -165,7 +165,7 @@ Drei Signale, alle ohne Personendaten, ohne Mandantennamen und ohne Fehlertexte:
 - Ping: `GET` auf die URL nach jedem erfolgreichen Lauf (auch wenn nichts zu tun war), Timeout 10 s. Fehler beim Ping oder Alarm lassen den Job nicht scheitern; im Log steht nur Job-Name und Fehlerart, nie die URL (enthält das Token).
 - Fehlschlag: Jeder gescheiterte Versuch steht im Log (`Jobs: <job> fehlgeschlagen (Versuch n von 4, <Fehlerart>)`). pg-boss wiederholt dreimal (Abstand 1 bzw. 5 min); erst wenn der vierte Versuch scheitert, geht per `POST` (Klartext, wie `infra/scripts/alert.sh`) an `ALERT_WEBHOOK_URL`: `MalerHub: Job <job> fehlgeschlagen (<Zeitpunkt UTC>). Details: docker compose logs web`. Versuch und Limit liest die App aus dem Job (pg-boss), nicht aus einer eigenen Konstante.
 - Zeitüberschreitung: Läuft ein Lauf länger als die Ablaufzeit der Queue (pg-boss-Standard 15 min), verbucht pg-boss den Versuch als gescheitert und wiederholt ihn, auch wenn der Lauf danach noch normal endet. Dann gibt es keinen Ping, im Log steht `Jobs: <job> abgebrochen (Versuch n von 4, Zeitüberschreitung)`, und nach dem letzten Versuch kommt der Alarm `MalerHub: Job <job> fehlgeschlagen, Zeitüberschreitung (…)`. Dasselbe kann beim Herunterfahren der App passieren (laufender Job wird abgebrochen).
-- Teilfehler: Jobs, die Betriebe einzeln abarbeiten, lassen einen Fehler in einem Betrieb die anderen nicht aufhalten. `license-check-tick`, `reports-tick`, `reminders-tick`, `announcements-tick` und `quiet-hours-release` scheitern danach trotzdem als Ganzes (Wiederholung, Alarm wie oben). `winworker-apply` endet normal (übernommene Betriebe bleiben übernommen, der nächste Lauf versucht die übrigen erneut): Er pingt, und zusätzlich geht bei jedem solchen Lauf `MalerHub: Job winworker-apply für <n> Betrieb(e) fehlgeschlagen (…)` an `ALERT_WEBHOOK_URL`. Nur die Anzahl, keine Betriebsnamen, IDs oder Fehlertexte; welche Fehlerart es war, steht im Log (`Jobs: WinWorker-Übernahme – …`).
+- Teilfehler: Jobs, die Betriebe einzeln abarbeiten, lassen einen Fehler in einem Betrieb die anderen nicht aufhalten. `license-check-tick`, `reports-tick`, `reminders-tick`, `announcements-tick`, `training-tick` und `quiet-hours-release` scheitern danach trotzdem als Ganzes (Wiederholung, Alarm wie oben). `winworker-apply` endet normal (übernommene Betriebe bleiben übernommen, der nächste Lauf versucht die übrigen erneut): Er pingt, und zusätzlich geht bei jedem solchen Lauf `MalerHub: Job winworker-apply für <n> Betrieb(e) fehlgeschlagen (…)` an `ALERT_WEBHOOK_URL`. Nur die Anzahl, keine Betriebsnamen, IDs oder Fehlertexte; welche Fehlerart es war, steht im Log (`Jobs: WinWorker-Übernahme – …`).
 - `ALERT_WEBHOOK_URL` steht in `infra/.env` und gilt für Backup- und Job-Alarme; Compose reicht sie an `web` weiter. Die App prüft beim Start, ob der Wert eine gültige URL ist (ein ungültiger Wert verhindert den Start, ebenso ein ungültiges `JOB_PING_URLS`). `http://` bleibt für `ALERT_WEBHOOK_URL` erlaubt, weil `alert.sh` es schon immer akzeptiert; über das Internet trotzdem nur `https://` verwenden (die URL kann ein Token enthalten).
 
 ### Einrichtung
@@ -236,11 +236,12 @@ Alle mit `no-new-privileges`. Updates: neuen Tag prüfen (Kuma nur stabile 2.x, 
      | `announcements-tick` | alle 15 min (plus nach jedem Aushang) | 20 min |
      | `quiet-hours-release` | alle 15 min | 20 min |
      | `reminders-tick` | alle 5 min | 10 min |
+     | `training-tick` | alle 30 min (plus nach Zuweisung und Antwort) | 40 min |
      | `cleanup-daily` | täglich 03:15 | 25 h |
 
      Uptime Kuma zeigt je Monitor die Push-URL (`https://<MONITOR_DOMAIN>/api/push/<token>?status=up&msg=OK&ping=`).
 8. **App-Server verbinden** (dort, nicht auf dem Monitoring-Server):
-   - `infra/app.env`: `JOB_PING_URLS=license-check-tick=https://…,winworker-apply=https://…,reports-tick=https://…,announcements-tick=https://…,quiet-hours-release=https://…,reminders-tick=https://…,cleanup-daily=https://…` (die sieben Push-URLs).
+   - `infra/app.env`: `JOB_PING_URLS=license-check-tick=https://…,winworker-apply=https://…,reports-tick=https://…,announcements-tick=https://…,quiet-hours-release=https://…,reminders-tick=https://…,training-tick=https://…,cleanup-daily=https://…` (die acht Push-URLs).
    - `infra/.env`: `ALERT_WEBHOOK_URL=https://<NTFY_DOMAIN>/malerhub-alarm?auth=<wert>` mit `<wert>` aus `printf 'Bearer %s' 'tk_…' | base64 -w0 | tr '+/' '-_' | tr -d '='` (Token des Kontos `melder`). Gilt für Job- und Backup-Alarme.
    - Deployen (`infra/scripts/deploy.sh`). Prüfen: Test-Alarm `curl -fsS -H 'Content-Type: text/plain' --data 'MalerHub: Test' "$ALERT_WEBHOOK_URL"` kommt auf dem Handy an; nach dem nächsten Lauf werden die Push-Monitore grün; `docker compose logs web | grep "Jobs:"` zeigt keine Warnung zu `JOB_PING_URLS`.
    - Auf dem Monitoring-Server denselben Wert als `ALERT_WEBHOOK_URL` in `infra/monitoring/.env` eintragen: Seine Plattenwarnung kommt so ab 80 %, solange ntfy noch läuft. Prüfen: `sudo systemctl start malerhub-alert@test`, danach `check.sh`.

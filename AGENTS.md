@@ -10,7 +10,7 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/datenbank.md](docs/
 ## Nicht verhandelbar
 
 - **DSGVO:** Produktion in Deutschland, Hoster austauschbar (AV-Vertrag nötig). Datensparsamkeit, Löschfristen, Rollen-/Rechtekonzept. **Keine Personendaten in Logs.**
-- **Keine Leistungs-/Verhaltenskontrolle:** keine Auswertungen pro Person, keine Bewegungsprofile. Standort nur wenn zwingend, nur letzter Ort (Lager/Baustelle), kurz aufbewahrt, Zugriffe protokolliert.
+- **Keine Leistungs-/Verhaltenskontrolle:** keine Auswertungen pro Person, keine Bewegungsprofile. Einzige Ausnahme: Nachweis der Pflichtunterweisung, ohne Punkte und Versuche ([ADR 0035](docs/adr/0035-sicherheitsunterweisung.md)). Standort nur wenn zwingend, nur letzter Ort (Lager/Baustelle), kurz aufbewahrt, Zugriffe protokolliert.
 - **WinWorker:** nur **lesend** über separaten Sync-Dienst. Niemals in die WinWorker-DB schreiben.
 - **Riffado/OpenPlaud (AGPL):** nur Architektur-Vorbild, **kein Code übernehmen**.
 - **Keine echten Kundendaten** in Dev, Staging, Tests, CI oder Fremddiensten – nur generierte Seed-Daten.
@@ -24,7 +24,7 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/datenbank.md](docs/
 - Better Auth: Passkey + Einladungslink (QR/WhatsApp), kein Passwort ([ADR 0014](docs/adr/0014-anmeldung.md)); optional Microsoft/Entra pro Betrieb ([ADR 0015](docs/adr/0015-entra-pro-betrieb.md))
 - S3-kompatibler Object Storage (signierte URLs) · pg-boss · Web Push (VAPID) · Service Worker + Dexie (Outbox)
 - PGlite für Dev/Tests (kein Docker) · Vitest · Playwright · Biome
-- Produktion und Staging: Docker Compose auf einem Server ([ADR 0035](docs/adr/0035-staging-auf-einem-server.md)), Caddy · Später: H5P, pgvector
+- Produktion und Staging: Docker Compose auf einem Server ([ADR 0036](docs/adr/0036-staging-auf-einem-server.md)), Caddy · Später: pgvector
 - **Bewusst nicht:** Supabase ([ADR 0002](docs/adr/0002-kein-supabase.md))
 
 ## Architektur
@@ -38,7 +38,7 @@ Kurzfassung. Die genauen Regeln stehen in [docs/architecture.md](docs/architectu
 - **Autorisierung:** `requireUser()`/`requirePermission()`; Services mit fremden Daten rufen selbst `authorize` auf.
 - **Use-Case-Schicht:** unter `app/**` nur Adapter, kein `withTenant`, kein `writeAudit`.
 - **Adressen:** Better Auth nur über `authForHost()`, Links an Personen mit `tenantAppUrl()`.
-- **PWA:** `sw.js` cacht nie Seiten oder Daten (Ausnahme `/meldungen/neu`); bei Änderung `VERSION` erhöhen. CSP mit Nonce. Fotos über `enqueueUpload`, ohne EXIF; Führerschein nur Live-Aufnahme. Push- und Mail-Texte ohne Personendaten.
+- **PWA:** `sw.js` cacht nie Seiten oder Daten (Ausnahme `/meldungen/neu`); bei Änderung `VERSION` erhöhen. CSP mit Nonce. Fotos über `enqueueUpload`, ohne EXIF; Führerschein nur Live-Aufnahme. Lernpakete nur im abgeschotteten Rahmen (`/lernpaket`). Push- und Mail-Texte ohne Personendaten.
 - **Module & Jobs:** Seiten prüfen `requireModule()`; Job-Handler idempotent; Push an andere nur aus Jobs.
 - **Navigation:** `Page` mit `back`; ohne Recht `NoAccess`.
 

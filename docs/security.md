@@ -71,7 +71,7 @@ Regeln:
 
 ## HTTP
 
-- Sicherheits-Header in `apps/web/next.config.ts`, CSP im Proxy (CSP, `nosniff`, `frame-ancestors 'none'`, Referrer-Policy, Permissions-Policy: Kamera ja, Standort nein). E2E prüft die Header.
+- Sicherheits-Header in `apps/web/next.config.ts`, CSP im Proxy (CSP, `nosniff`, `frame-ancestors 'none'`, Referrer-Policy, Permissions-Policy: Kamera ja, Standort nein). E2E prüft die Header. Ausnahme `/lernpaket` (unten).
 - HSTS (2 Jahre, `includeSubDomains`, ohne `preload`) setzt Caddy (`infra/caddy/Caddyfile`); der Smoke-Test prüft HSTS, CSP und HTTP→HTTPS.
 - CSP mit Nonce pro Anfrage (`apps/web/src/proxy.ts`, `lib/csp.ts`): Skripte ohne `'unsafe-inline'`. Alle Seiten werden pro Anfrage gerendert (`connection()` im Root-Layout). `style-src` behält `'unsafe-inline'` (React-`style`-Attribute, `offline.html`). Die gespeicherte Offline-Erfassungsseite behält ihren Nonce samt Header.
 - Rate Limiting auf Auth-Endpunkten: Better Auth (Speicher, in Produktion an; Einladung starten: 10 pro 5 min). Import-API (`/api/import/winworker/v1`): 120/min je IP (IPv6 je /64), 60/min je Schlüssel, Body max. 1 MB (Speicher, pro Instanz). Foto-Uploads (`/api/meldungen`, `/api/fuehrerschein/fotos`, `/api/aushaenge`): 60 je Person in 10 Minuten zusammen (nur Uploads mit Foto, keine Wiederholungen), danach 429 mit `Retry-After`; die Outbox pausiert und wiederholt später (Speicher, pro Instanz).
@@ -97,6 +97,17 @@ Regeln:
 - Upload nur JPEG (Magic Bytes), max. 10 MB, Speicherschlüssel serverseitig erzeugt (keine Dateinamen vom Client).
 - Lokaler Speicher: Dateien 0600, Ordner 0700. S3: Zugangsdaten nur per Env.
 
+## Lernpakete ([ADR 0035](adr/0035-sicherheitsunterweisung.md))
+
+SCORM-Pakete sind fremder Programmcode. Schutz in Schichten:
+
+- **Rahmen:** `iframe sandbox="allow-scripts"` ohne `allow-same-origin`. Das Paket hat keinen eigenen Ursprung, also keine Cookies, keinen Speicher und keinen Zugriff auf die App.
+- **Antwort von `/lernpaket/<schlüssel>/…`:** eigene CSP mit `sandbox allow-scripts` und Quellen nur unter diesem Pfad. Verbindungen nach außen und zur App sind gesperrt, auch beim direkten Aufruf. Deshalb dort kein `X-Frame-Options` und kein `frame-ancestors`: Pakete rahmen sich selbst, und ein Rahmen ohne Ursprung gilt nie als „self“. Fremdes Einbetten zeigt nur den Kurs, ohne Anmeldung und ohne Rückmeldung.
+- **Schlüssel im Pfad:** HMAC über Betrieb und Paket, höchstens vier Stunden gültig. Ausgabe nur auf Seiten nach Anmeldung, Zuweisung bzw. Recht. `Access-Control-Allow-Origin: *` ist nötig (leerer Ursprung) und gibt ohne Schlüssel nichts frei.
+- **Rückmeldung** per `postMessage`: angenommen nur vom eigenen Rahmen, Inhalt geprüft, wirkt nur auf die eigene Zuweisung. Sie ist fälschbar, siehe ADR.
+- **Upload** nur mit `training.manage`: 150 MB, in Teilen zu 4 MB. Geprüft werden Anzahl und entpackte Größe (gegen Zip-Bomben, ohne den Angaben im Archiv zu trauen), Pfade und Dateitypen. Entpackt wird nacheinander, ausgeliefert mit festem Dateityp und `nosniff`.
+- Richtige Antworten des eigenen Quiz verlassen den Server nie. Unterschriften werden als PNG neu erzeugt.
+
 ## Secrets
 
 - Nie im Repo. `.env.example` pflegen. Umgebungsvariablen zentral geprüft (`packages/shared/src/env.ts`); Fehlermeldungen nennen nur Namen, nie Werte.
@@ -108,7 +119,7 @@ Regeln:
 
 ## Betrieb
 
-Postgres nie öffentlich (kein veröffentlichter Port, App-Netz `internal`); Firewall auf dem Server für IPv4 und IPv6 nur 80/443 und SSH mit Schlüssel (`infra/server/setup.sh`, nftables über `/etc/nftables.conf`, vor den Docker-Regeln, damit auch versehentlich veröffentlichte Container-Ports zu bleiben), fail2ban, automatische Sicherheitsupdates, Protokolle mit IP-Adressen (journald, `/var/log`) nur 14 Tage; Staging getrennt mit eigenen Secrets, Netzen und nur Demo-Daten ([ADR 0035](adr/0035-staging-auf-einem-server.md)); Caddy mit automatischem HTTPS/HSTS; `web` und `caddy` ohne Capabilities (Caddy behält `NET_BIND_SERVICE`), `no-new-privileges` für `caddy`, `web` und `postgres`, App-Dateisystem schreibgeschützt. Details: [operations.md](operations.md), Backups: [backup.md](backup.md).
+Postgres nie öffentlich (kein veröffentlichter Port, App-Netz `internal`); Firewall auf dem Server für IPv4 und IPv6 nur 80/443 und SSH mit Schlüssel (`infra/server/setup.sh`, nftables über `/etc/nftables.conf`, vor den Docker-Regeln, damit auch versehentlich veröffentlichte Container-Ports zu bleiben), fail2ban, automatische Sicherheitsupdates, Protokolle mit IP-Adressen (journald, `/var/log`) nur 14 Tage; Staging getrennt mit eigenen Secrets, Netzen und nur Demo-Daten ([ADR 0036](adr/0036-staging-auf-einem-server.md)); Caddy mit automatischem HTTPS/HSTS; `web` und `caddy` ohne Capabilities (Caddy behält `NET_BIND_SERVICE`), `no-new-privileges` für `caddy`, `web` und `postgres`, App-Dateisystem schreibgeschützt. Details: [operations.md](operations.md), Backups: [backup.md](backup.md).
 
 ## Eigene Adressen der Betriebe ([ADR 0022](adr/0022-eigene-domains.md))
 

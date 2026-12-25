@@ -33,6 +33,12 @@ services:
       egress:
         aliases: [s3.test]
 
+  # Eigene Ports: Auf den CI-Rechnern war 443 immer wieder belegt („address already in use“).
+  caddy:
+    ports: !override
+      - "127.0.0.1:18080:80"
+      - "127.0.0.1:18443:443"
+
   postgres:
     <<: *test-ca
     depends_on: [s3]

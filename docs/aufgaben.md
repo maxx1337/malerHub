@@ -14,7 +14,7 @@ Offene Aufgaben (Ursprung: Architektur-Analyse vom 2026-12-15). Grundsatzentsche
 | Instanzen | Vorerst eine App-Instanz (Rate Limits/Caches im Speicher sind ok). |
 | iPhone | Mindestens iOS 26. |
 | Monitoring | Noch keines vorhanden. |
-| Schulung | H5P soll Lernergebnisse pro Person erfassen; ob ein LMS nötig ist, ist offen. |
+| Schulung | SCORM-Pakete oder eigener Text mit Quiz, kein LMS, kein H5P ([ADR 0035](adr/0035-sicherheitsunterweisung.md)). |
 
 ---
 
@@ -27,6 +27,7 @@ Offene Aufgaben (Ursprung: Architektur-Analyse vom 2026-12-15). Grundsatzentsche
 - iPhone (iOS 26, Home-Bildschirm): Push, Kamera-Erlaubnis in der Web-App (wird sie wiederholt abgefragt?), Outbox nach mehreren Tagen ohne Nutzung, Kaltstart offline.
 - Fotos (G12): Galerie, Kamera-App, HEIC, Lesbarkeit des Führerscheins in 4K.
 - Bild am Aushang (G13): Kamera, Galerie, ohne Netz.
+- Lernpaket und Unterschrift (G14).
 **Fertig, wenn:** Ergebnisse mit Datum und Geräteversion dokumentiert, gefundene Fehler als eigene Aufgaben eingetragen.
 
 ### A6 · Monitoring und Alarm für den Pilot 🔒
@@ -67,20 +68,6 @@ Das Büro bekommt heute nur einen Hinweis zu Bedenken, Behinderung und Zusatzlei
 ### C1 · MCP-Zugang umsetzen
 **Status:** offen
 **Umfang:** Nach [ADR 0023](adr/0023-mcp-server.md). Werkzeuge rufen ausschließlich Use-Case-Funktionen auf; Scope → Permission; Audit je Aufruf; Rate Limit pro Person. Vorher Versionen/Spezifikation neu prüfen, `security-review` vor Merge.
-
-### C2 · ADR: Lernnachweise pro Person (Ausnahme Leistungskontrolle) 🔒
-**Status:** offen
-**Warum:** Lernergebnisse pro Person widersprechen der Regel „Keine Leistungs-/Verhaltenskontrolle“ in [AGENTS.md](../AGENTS.md). LMS-Daten sind mitbestimmungspflichtig (§ 87 Abs. 1 Nr. 6 BetrVG).
-**Umfang:** ADR mit enger Ausnahme, z. B. nur Pflichtunterweisungen; gespeichert nur „abgeschlossen am / bestanden ja-nein“ (keine Punkte, Versuche, Bearbeitungsdauer); Zweckbindung (nicht zur Beurteilung); Zugriff, Löschfrist; Hinweis Betriebsvereinbarung. Danach AGENTS.md und [privacy.md](privacy.md) anpassen.
-**Fertig, wenn:** Entscheidung vom Menschen freigegeben, ggf. mit Datenschutzbeauftragtem.
-
-### C3 · H5P ohne LMS (Prototyp)
-**Status:** offen · **Voraussetzung:** C2
-**Umfang:**
-- Inhalte extern erstellen (z. B. Lumi, h5p.org), in MalerHub mit dem Player `h5p-standalone` abspielen – **Lizenz des Players vorher prüfen**.
-- Player auf eigener Origin bzw. in Sandbox-iframe (heutige CSP lässt keine Fremdskripte zu).
-- xAPI-Ereignis „abgeschlossen“ im Browser auswerten, nur den Abschluss speichern (Modul `training`, Skill `neues-modul`).
-**Entscheidungshilfe LMS:** Node-H5P-Server (`@lumieducation/h5p-server`) ist GPL-3.0; Moodle/ILIAS sind eigene Systeme mit eigenem Betrieb – erst bei vielen Kursen/Zertifikaten sinnvoll.
 
 ### C4 · Fehler-Tracking 🔒
 **Status:** offen

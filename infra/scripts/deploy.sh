@@ -4,7 +4,7 @@
 # Ablauf: Restore-Test prüfen → Code holen → Images bauen → Restore-Punkt → Rollen →
 #         Migrationen → Dienste starten → Health-Check über HTTPS.
 # Erstes Deployment (noch kein Restore-Test möglich): ALLOW_WITHOUT_RESTORE_TEST=1
-# Gibt es Staging (ADR 0035), nimmt die Produktion nur Stände an, die dort erfolgreich liefen.
+# Gibt es Staging (ADR 0036), nimmt die Produktion nur Stände an, die dort erfolgreich liefen.
 # Notfall: ALLOW_WITHOUT_STAGING=1
 set -euo pipefail
 

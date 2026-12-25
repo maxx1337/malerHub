@@ -8,6 +8,8 @@ import { licenseToday } from "@/modules/license-check/today";
 import { MODULE_ID as REPORTS_MODULE } from "@/modules/reports/domain";
 import { reportsToday } from "@/modules/reports/today";
 import { counted, sortTasks, type TodayTask } from "@/modules/today";
+import { MODULE_ID as TRAINING_MODULE } from "@/modules/training/domain";
+import { trainingToday } from "@/modules/training/today";
 
 /** Zurückgehaltene WinWorker-Stände warten auf Freigabe (nur Admin). */
 async function importsToday(db: AppDatabase, ctx: TenantContext): Promise<TodayTask[]> {
@@ -39,6 +41,7 @@ export async function todayTasks(
   const parts = await Promise.all([
     importsToday(db, ctx),
     modules.includes(LICENSE_MODULE) ? licenseToday(db, ctx, now) : [],
+    modules.includes(TRAINING_MODULE) ? trainingToday(db, ctx, now) : [],
     modules.includes(REPORTS_MODULE) ? reportsToday(db, ctx) : [],
     modules.includes(ANNOUNCEMENTS_MODULE) ? announcementsToday(db, ctx) : [],
   ]);
