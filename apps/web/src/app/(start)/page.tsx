@@ -45,7 +45,7 @@ export default async function Home() {
         )
       }
     >
-      <LiveRefresh topics={["reports", "license-check"]} />
+      <LiveRefresh topics={["reports", "license-check", "training"]} />
       <InstallBanner />
       {siteList && (
         <OfflineSnapshot ownerId={ctx.userId} firstName={firstNameOf(displayName)} sites={siteList} />

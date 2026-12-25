@@ -43,7 +43,7 @@ Der Seed enthält nur Konten und wenige Baustellen. Für echte Abläufe gibt es 
 (alles erfunden): 15 weitere Mitarbeitende, 10 Kunden, 13 Baustellen (laufend, geplant, abgeschlossen),
 11 Meldungen (offen/erledigt, teils mit Foto und Antwort des Büros), 5 Aushänge, Führerscheinkontrollen in allen
 Zuständen (offen, erinnert, überfällig, abgelehnt, eingereicht mit Fotos, geprüft, läuft bald ab, Klasse fehlt)
-und einen zurückgehaltenen WinWorker-Import. Termine sind relativ zum Ladetag.
+Unterweisungen (offen, überfällig, Gespräch offen, unterschrieben) und einen zurückgehaltenen WinWorker-Import. Termine sind relativ zum Ladetag.
 
 ```bash
 pnpm dev --demo   # beim Start laden (idempotent, auch bei vorhandener DB)

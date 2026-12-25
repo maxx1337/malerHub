@@ -5,6 +5,7 @@ import { runLicenseCheckTick } from "@/modules/license-check/jobs";
 import { runQuietRelease } from "@/modules/quiet-release-job";
 import { runReportsTick } from "@/modules/reports/jobs";
 import { runRemindersTick } from "@/modules/reports/reminders-job";
+import { runTrainingTick } from "@/modules/training/jobs";
 import { runCleanup } from "./cleanup-job";
 import { jobsDb, newJobQueue, type PgBoss } from "./db";
 import { serverEnv } from "./env";
@@ -26,6 +27,7 @@ export const QUEUES = {
   winworkerApply: "winworker-apply",
   reports: "reports-tick",
   announcements: "announcements-tick",
+  training: "training-tick",
   quietRelease: "quiet-hours-release",
   reminders: "reminders-tick",
 } as const;
@@ -77,6 +79,9 @@ async function start(): Promise<PgBoss> {
     retryDelay: 60,
   });
   await boss.schedule(QUEUES.announcements, "*/15 * * * *", null, { tz: TZ });
+  // Unterweisungen: sofort nach Zuweisung oder Antwort, sonst alle 30 min (Fälligkeit, Löschfristen).
+  await boss.createQueue(QUEUES.training, { policy: "stately", retryLimit: RETRY_LIMIT, retryDelay: 60 });
+  await boss.schedule(QUEUES.training, "*/30 * * * *", null, { tz: TZ });
   // Ruhezeiten (ADR 0029): zurückgehaltene Hinweise nach der Ruhezeit als Sammel-Hinweis.
   await boss.createQueue(QUEUES.quietRelease, {
     policy: "singleton",
@@ -156,6 +161,14 @@ async function start(): Promise<PgBoss> {
       `Jobs: Aushänge – ${summary.tenants} Betrieb(e), ${summary.notified} neu, ${summary.pushed} Push, ${summary.deleted} abgelaufen gelöscht, ${summary.filesDeleted} Bilddatei(en) gelöscht`,
     );
   });
+  await work(QUEUES.training, async () => {
+    const summary = await runTrainingTick({ jobs: jobsDb(), storage: fileStorage(), push: webPushSender() });
+    if (summary.notified === 0 && summary.deleted === 0 && summary.packagesDeleted === 0) return;
+    // Nur Anzahlen, keine Personen oder Inhalte.
+    console.info(
+      `Jobs: Unterweisungen – ${summary.tenants} Betrieb(e), ${summary.notified} Hinweis(e), ${summary.pushed} Push, ${summary.deleted} nach Frist gelöscht, ${summary.packagesDeleted} Lernpaket(e) gelöscht`,
+    );
+  });
   await work(QUEUES.quietRelease, async () => {
     const summary = await runQuietRelease({ jobs: jobsDb(), push: webPushSender() });
     if (summary.released === 0) return;
@@ -213,6 +226,11 @@ export function triggerReportsRun(): Promise<void> {
 /** Aushänge-Lauf anstoßen (neuer Aushang: alle benachrichtigen). Ohne Jobs: nichts. */
 export function triggerAnnouncementsRun(): Promise<void> {
   return trigger((boss) => boss.send(QUEUES.announcements, {}));
+}
+
+/** Unterweisungen-Lauf anstoßen (Zuweisung, Antwort, aussortiertes Paket). Ohne Jobs: nichts. */
+export function triggerTrainingRun(): Promise<void> {
+  return trigger((boss) => boss.send(QUEUES.training, {}));
 }
 
 const QUEUE_NAMES: readonly string[] = Object.values(QUEUES);

@@ -42,12 +42,12 @@ export const users = pgTable(
     index("users_tenant_idx").on(t.tenantId),
     // E-Mail eindeutig pro Mandant, ohne Groß-/Kleinschreibung.
     uniqueIndex("users_tenant_email_lower_uq").on(t.tenantId, sql`lower(${t.email})`),
-    // Büro, Geschäftsführung, Admin sehen alle im Betrieb; Worker nur sich selbst. Wer Meldungen oder
-    // die Führerscheinkontrolle freigeschaltet hat (ADR 0031), braucht die Namen dazu.
+    // Büro, Geschäftsführung, Admin sehen alle im Betrieb; Worker nur sich selbst. Wer Meldungen, die
+    // Führerscheinkontrolle oder Unterweisungen freigeschaltet hat (ADR 0031), braucht die Namen dazu.
     pgPolicy("users_select", {
       for: "select",
       to: appUser,
-      using: sql`${t.tenantId} = ${currentTenantId} and (${roleIn("admin", "office", "management")} or ${t.id} = ${currentUserId} or ${granted("reports.view")} or ${granted("license.view")})`,
+      using: sql`${t.tenantId} = ${currentTenantId} and (${roleIn("admin", "office", "management")} or ${t.id} = ${currentUserId} or ${granted("reports.view")} or ${granted("license.view")} or ${granted("training.view")})`,
     }),
     // Büro darf Mitarbeitende anlegen/ändern, aber niemanden zum Admin machen.
     pgPolicy("users_insert", {

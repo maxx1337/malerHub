@@ -39,3 +39,4 @@ Bis zum ersten Produktivbetrieb dürfen überholte ADRs korrigiert oder entfernt
 | 0032 | [Adresse und Ansprechpartner für eingeplante Baustellen](0032-adresse-fuer-eingeplante-baustellen.md) | angenommen |
 | 0033 | [Betreiber-Übersicht: Jobs, Zeitpläne, Sync-Läufe, System](0033-betreiber-uebersicht.md) | angenommen |
 | 0034 | [Erscheinungsbild je Betrieb](0034-erscheinungsbild.md) | angenommen |
+| 0035 | [Sicherheitsunterweisung: Nachweis je Person, SCORM-Pakete im abgeschotteten Rahmen](0035-sicherheitsunterweisung.md) | angenommen |

@@ -16,6 +16,10 @@ import {
   siteItems,
   siteMaterials,
   sites,
+  trainingAssignments,
+  trainingQuestions,
+  trainingRecords,
+  trainingTopics,
   users,
 } from "../src/schema";
 import { createTestDatabase, SEED, seedContext, type TestDatabase } from "../src/testing";
@@ -131,6 +135,18 @@ describe("Demo-Daten", () => {
     expect(drivers.length).toBe(10);
     // Das Büro fährt selbst: eigener Stand oben auf der Seite (Issue #88).
     expect(drivers.some((d) => d.userId === SEED.users.aOffice.id)).toBe(true);
+  });
+
+  it("deckt die Zustände der Sicherheitsunterweisung ab", async () => {
+    const records = await t.owner.select().from(trainingRecords).where(eq(trainingRecords.tenantId, A));
+    expect(records.filter((r) => r.signedAt === null).length).toBe(2);
+    expect(records.filter((r) => r.signedAt !== null).length).toBe(3);
+    expect(records.some((r) => r.paperRequired && r.paperFiledOn === null)).toBe(true);
+    const assigned = await t.owner.select().from(trainingAssignments);
+    expect(assigned.length).toBe(8);
+    expect(assigned.every((a) => a.tenantId === A && a.notifiedFor === a.dueOn)).toBe(true);
+    expect((await t.owner.select().from(trainingTopics)).length).toBe(3);
+    expect((await t.owner.select().from(trainingQuestions)).length).toBe(1);
   });
 
   it("enthält einen zurückgehaltenen Importlauf zum Prüfen", async () => {

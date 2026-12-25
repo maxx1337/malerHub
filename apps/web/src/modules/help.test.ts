@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { helpTopicsFor } from "./help";
 
-const ALL = ["license-check", "reports", "announcements"];
+const ALL = ["license-check", "reports", "announcements", "training"];
 const ids = (role: "admin" | "office" | "management" | "worker", modules: readonly string[] = ALL) =>
   helpTopicsFor({ role }, modules).map((t) => t.id);
 
@@ -13,6 +13,9 @@ describe("helpTopicsFor", () => {
     expect(worker).not.toContain("meldungen-bearbeiten");
     expect(worker).not.toContain("fuehrerschein-pruefen");
     expect(worker).not.toContain("aushang-schreiben");
+    expect(worker).toContain("unterweisung");
+    expect(worker).not.toContain("unterweisung-verwalten");
+    expect(worker).not.toContain("unterweisung-gespraech");
     expect(worker).not.toContain("einladen");
   });
 
@@ -22,6 +25,8 @@ describe("helpTopicsFor", () => {
         "meldungen-bearbeiten",
         "fuehrerschein-pruefen",
         "aushang-schreiben",
+        "unterweisung-verwalten",
+        "unterweisung-gespraech",
         "einladen",
       ]),
     );

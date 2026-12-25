@@ -6,6 +6,8 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import * as announcements from "@/modules/announcements/service";
 import * as licenseCheck from "@/modules/license-check/service";
 import * as reports from "@/modules/reports/service";
+import * as trainingContent from "@/modules/training/content";
+import * as training from "@/modules/training/service";
 import { ModuleDisabledError, withModule } from "./module-guard";
 import { createMemoryStorage } from "./storage/types";
 
@@ -25,6 +27,15 @@ afterAll(async () => {
 async function setModules(modules: string[]) {
   await t.owner.update(tenants).set({ settings: { modules } }).where(eq(tenants.id, B));
 }
+
+const topicRules = {
+  title: "Leitern",
+  intervalMonths: 12,
+  hazardous: false,
+  talkRequired: true,
+  paperRequired: false,
+  videoUrl: null,
+};
 
 type Calls = Record<string, () => Promise<unknown>>;
 
@@ -132,6 +143,70 @@ const CALLS: { moduleId: string; exports: Record<string, unknown>; skip: string[
       deleteAnnouncement: () => announcements.deleteAnnouncement(t.app, admin, id),
     }),
   },
+  {
+    moduleId: "training",
+    exports: { ...training, ...trainingContent },
+    skip: [],
+    calls: () => ({
+      myTrainings: () => training.myTrainings(t.app, worker),
+      myTraining: () => training.myTraining(t.app, worker, id),
+      submitQuiz: () => training.submitQuiz(t.app, worker, { topicId: id, versionId: id, answers: [] }),
+      completePackage: () => training.completePackage(t.app, worker, { topicId: id, versionId: id }),
+      signRecord: () => training.signRecord(t.app, worker, id, { kind: "confirmed" }),
+      askQuestion: () => training.askQuestion(t.app, worker, { topicId: id, body: "?" }),
+      overview: () => training.overview(t.app, admin),
+      assignmentData: () => training.assignmentData(t.app, admin, id),
+      assign: () =>
+        training.assign(t.app, admin, {
+          topicId: id,
+          userIds: [SEED.users.bWorker1.id],
+          dueOn: "2026-12-24",
+          intervalMonths: null,
+        }),
+      unassign: () => training.unassign(t.app, admin, id),
+      talkCandidates: () => training.talkCandidates(t.app, admin),
+      confirmTalk: () =>
+        training.confirmTalk(t.app, admin, {
+          topicId: id,
+          userIds: [SEED.users.bWorker1.id],
+          heldOn: "2026-01-02",
+        }),
+      withdrawTalk: () => training.withdrawTalk(t.app, admin, id),
+      openInquiries: () => training.openInquiries(t.app, admin),
+      answerInquiry: () => training.answerInquiry(t.app, admin, { id, answer: null }),
+      filePaper: () => training.filePaper(t.app, admin, id),
+      cancelRecord: () => training.cancelRecord(t.app, admin, id),
+      exportOverview: () => training.exportOverview(t.app, admin),
+      storedRecords: () => training.storedRecords(t.app, admin),
+      openForInstructor: () => training.openForInstructor(t.app, admin),
+      exportSignatureList: () => training.exportSignatureList(t.app, admin, id),
+      exportRecord: () => training.exportRecord(t.app, worker, id),
+      listTopics: () => trainingContent.listTopics(t.app, admin),
+      getTopic: () => trainingContent.getTopic(t.app, admin, id),
+      createTopic: () => trainingContent.createTopic(t.app, admin, topicRules),
+      listTemplates: () => trainingContent.listTemplates(t.app, admin),
+      createFromTemplates: () => trainingContent.createFromTemplates(t.app, admin, ["leitern"]),
+      updateTopic: () => trainingContent.updateTopic(t.app, admin, id, topicRules),
+      setTopicArchived: () => trainingContent.setTopicArchived(t.app, admin, id, true),
+      deleteTopic: () => trainingContent.deleteTopic(t.app, admin, id),
+      saveDraft: () =>
+        trainingContent.saveDraft(t.app, admin, id, 0, { kind: "quiz", body: "", questions: [] }),
+      startDraft: () => trainingContent.startDraft(t.app, admin, id),
+      discardDraft: () => trainingContent.discardDraft(t.app, admin, id),
+      publishDraft: () => trainingContent.publishDraft(t.app, admin, id, 0),
+      beginPackage: () => trainingContent.beginPackage(t.app, admin, id, 1),
+      pendingPackageSize: () => trainingContent.pendingPackageSize(t.app, admin, id),
+      attachPackage: () =>
+        trainingContent.attachPackage(t.app, admin, {
+          topicId: id,
+          packageId: id,
+          title: "",
+          launch: "a.html",
+          fileCount: 1,
+        }),
+      rejectPackage: () => trainingContent.rejectPackage(t.app, admin, id),
+    }),
+  },
 ];
 
 describe("Modulschalter in den Service-Funktionen (B2)", () => {
@@ -169,12 +244,12 @@ describe("Modulschalter in den Service-Funktionen (B2)", () => {
     const fromA = withModule(t.app, seedContext("aAdmin"), "reports", async () => "ok");
     await expect(fromA).resolves.toBe("ok");
     await expect(withModule(t.app, admin, "reports", async () => "ok")).rejects.toThrow(ModuleDisabledError);
-    await setModules(["reports", "license-check", "announcements"]);
+    await setModules(["reports", "license-check", "announcements", "training"]);
   });
 
   it("Speicher-Aufräumen bleibt ohne Modul möglich", async () => {
     await setModules([]);
     await expect(licenseCheck.purgeDiscardedPhotos(t.app, admin, createMemoryStorage(), [])).resolves.toBe(0);
-    await setModules(["reports", "license-check", "announcements"]);
+    await setModules(["reports", "license-check", "announcements", "training"]);
   });
 });

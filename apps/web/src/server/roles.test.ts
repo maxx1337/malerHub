@@ -9,6 +9,8 @@ import * as announcements from "@/modules/announcements/service";
 import * as licenseCheck from "@/modules/license-check/service";
 import * as reportsOffice from "@/modules/reports/office-view";
 import * as reports from "@/modules/reports/service";
+import * as trainingContent from "@/modules/training/content";
+import * as training from "@/modules/training/service";
 import * as account from "./account";
 import * as auditView from "./audit-view";
 import * as dataExport from "./data-export";
@@ -33,6 +35,8 @@ const SOURCES: Record<string, { path: string; exports: Record<string, unknown> }
   reportsOffice: { path: "../modules/reports/office-view.ts", exports: reportsOffice },
   licenseCheck: { path: "../modules/license-check/service.ts", exports: licenseCheck },
   announcements: { path: "../modules/announcements/service.ts", exports: announcements },
+  training: { path: "../modules/training/service.ts", exports: training },
+  trainingContent: { path: "../modules/training/content.ts", exports: trainingContent },
   sites: { path: "./sites.ts", exports: sites },
   sitePlan: { path: "./site-plan.ts", exports: sitePlan },
   team: { path: "./team.ts", exports: team },
@@ -46,6 +50,14 @@ const SOURCES: Record<string, { path: string; exports: Record<string, unknown> }
 let t: TestDatabase;
 const id = () => randomUUID();
 const announcement = { title: "Hinweis", body: "Text", pinned: false, expiresOn: null };
+const topicRules = {
+  title: "Leitern",
+  intervalMonths: 12,
+  hazardous: false,
+  talkRequired: true,
+  paperRequired: false,
+  videoUrl: null,
+};
 const photoUpload = () => ({
   idempotencyKey: id(),
   photo: { key: `announcements/x/${id()}`, thumbKey: `announcements/x/${id()}`, byteSize: 1 },
@@ -162,6 +174,127 @@ const ROLE_CHECKED: Record<
     permission: "announcements.manage",
     call: (c) => announcements.deleteAnnouncement(t.app, c, id()),
   },
+  "training.overview": { permission: "training.view", call: (c) => training.overview(t.app, c) },
+  "training.assignmentData": {
+    permission: "training.manage",
+    call: (c) => training.assignmentData(t.app, c, id()),
+  },
+  "training.assign": {
+    permission: "training.manage",
+    call: (c) =>
+      training.assign(t.app, c, {
+        topicId: id(),
+        userIds: [id()],
+        dueOn: "2026-12-24",
+        intervalMonths: null,
+      }),
+  },
+  "training.storedRecords": {
+    permission: "training.view",
+    call: (c) => training.storedRecords(t.app, c),
+  },
+  "training.unassign": { permission: "training.manage", call: (c) => training.unassign(t.app, c, id()) },
+  "training.talkCandidates": {
+    permission: "training.instruct",
+    call: (c) => training.talkCandidates(t.app, c),
+  },
+  "training.confirmTalk": {
+    permission: "training.instruct",
+    call: (c) => training.confirmTalk(t.app, c, { topicId: id(), userIds: [id()], heldOn: "2026-01-02" }),
+  },
+  "training.withdrawTalk": {
+    permission: "training.instruct",
+    call: (c) => training.withdrawTalk(t.app, c, id()),
+  },
+  "training.openInquiries": {
+    permission: "training.instruct",
+    call: (c) => training.openInquiries(t.app, c),
+  },
+  "training.answerInquiry": {
+    permission: "training.instruct",
+    call: (c) => training.answerInquiry(t.app, c, { id: id(), answer: null }),
+  },
+  "training.filePaper": { permission: "training.manage", call: (c) => training.filePaper(t.app, c, id()) },
+  "training.cancelRecord": {
+    permission: "training.manage",
+    call: (c) => training.cancelRecord(t.app, c, id()),
+  },
+  "training.exportOverview": { permission: "training.view", call: (c) => training.exportOverview(t.app, c) },
+  "training.exportSignatureList": {
+    permission: "training.view",
+    call: (c) => training.exportSignatureList(t.app, c, id()),
+  },
+  "trainingContent.listTopics": {
+    permission: "training.manage",
+    call: (c) => trainingContent.listTopics(t.app, c),
+  },
+  "trainingContent.getTopic": {
+    permission: "training.manage",
+    call: (c) => trainingContent.getTopic(t.app, c, id()),
+  },
+  "trainingContent.createTopic": {
+    permission: "training.manage",
+    call: (c) => trainingContent.createTopic(t.app, c, topicRules),
+  },
+  "trainingContent.listTemplates": {
+    permission: "training.manage",
+    call: (c) => trainingContent.listTemplates(t.app, c),
+  },
+  "trainingContent.createFromTemplates": {
+    permission: "training.manage",
+    call: (c) => trainingContent.createFromTemplates(t.app, c, ["leitern"]),
+  },
+  "trainingContent.updateTopic": {
+    permission: "training.manage",
+    call: (c) => trainingContent.updateTopic(t.app, c, id(), topicRules),
+  },
+  "trainingContent.setTopicArchived": {
+    permission: "training.manage",
+    call: (c) => trainingContent.setTopicArchived(t.app, c, id(), true),
+  },
+  "trainingContent.deleteTopic": {
+    permission: "training.manage",
+    call: (c) => trainingContent.deleteTopic(t.app, c, id()),
+  },
+  "trainingContent.saveDraft": {
+    permission: "training.manage",
+    call: (c) => trainingContent.saveDraft(t.app, c, id(), 0, { kind: "quiz", body: "", questions: [] }),
+  },
+  "trainingContent.startDraft": {
+    permission: "training.manage",
+    call: (c) => trainingContent.startDraft(t.app, c, id()),
+  },
+  "trainingContent.discardDraft": {
+    permission: "training.manage",
+    call: (c) => trainingContent.discardDraft(t.app, c, id()),
+  },
+  "trainingContent.publishDraft": {
+    permission: "training.manage",
+    call: (c) => trainingContent.publishDraft(t.app, c, id(), 0),
+  },
+  "trainingContent.beginPackage": {
+    permission: "training.manage",
+    call: (c) => trainingContent.beginPackage(t.app, c, id(), 1),
+  },
+  "trainingContent.pendingPackageSize": {
+    permission: "training.manage",
+    call: (c) => trainingContent.pendingPackageSize(t.app, c, id()),
+  },
+  "trainingContent.attachPackage": {
+    permission: "training.manage",
+    call: (c) =>
+      trainingContent.attachPackage(t.app, c, {
+        topicId: id(),
+        packageId: id(),
+        title: "",
+        launch: "a.html",
+        fileCount: 1,
+      }),
+  },
+  "trainingContent.rejectPackage": {
+    permission: "training.manage",
+    call: (c) => trainingContent.rejectPackage(t.app, c, id()),
+  },
   "sites.listSites": { permission: "sites.view", call: (c) => sites.listSites(t.app, c) },
   "sites.searchSites": { permission: "sites.view", call: (c) => sites.searchSites(t.app, c, "Test", 5) },
   "team.listTeam": { permission: "users.view", call: (c) => team.listTeam(t.app, c) },
@@ -216,6 +349,12 @@ const OWN_DATA = [
   "licenseCheck.myCheck",
   "licenseCheck.photoUploadTarget",
   "licenseCheck.recordPhoto",
+  "training.myTrainings",
+  "training.myTraining",
+  "training.submitQuiz",
+  "training.completePackage",
+  "training.signRecord",
+  "training.askQuestion",
   "pushSubscriptions.isPushRegistered",
   "pushSubscriptions.deletePushSubscription",
   "pushSubscriptions.storePushSubscription",
@@ -224,7 +363,7 @@ const OWN_DATA = [
   "dataExport.myDataExport",
 ];
 const EVERYONE = ["announcements.announcementPhotoKey", "announcements.listAnnouncements"];
-const MIXED = ["reports.reportPhotoKey"];
+const MIXED = ["training.openForInstructor", "reports.reportPhotoKey", "training.exportRecord"];
 const HELPERS = [
   // Reine Funktionen ohne Datenbank.
   "reports.storagePrefix",

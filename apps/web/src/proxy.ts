@@ -1,6 +1,7 @@
 import { type NextRequest, NextResponse } from "next/server";
 import { buildCsp, newNonce } from "@/lib/csp";
 import { isOperatorHost } from "@/lib/operator-host";
+import { PACKAGE_PATH } from "@/modules/training/domain";
 
 /**
  * Trennt Betreiber-Oberfläche und App nach Host (ADR 0021):
@@ -17,6 +18,8 @@ function isOperatorPath(pathname: string): boolean {
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
   const onOperatorHost = isOperatorHost(request.headers.get("host"));
+  // Lernpakete bringen ihre eigene, strengere CSP mit (`packageCsp`), hier käme sonst eine zweite dazu.
+  if (!onOperatorHost && pathname.startsWith(`${PACKAGE_PATH}/`)) return NextResponse.next();
   if (isOperatorPath(pathname) === onOperatorHost) {
     // Nonce-CSP: Next liest den Nonce aus dem Anfrage-Header und setzt ihn an eigene Skripte.
     const csp = buildCsp(newNonce(), process.env.NODE_ENV !== "production");

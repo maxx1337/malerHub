@@ -8,6 +8,7 @@ import { Button, Notice } from "@/components/ui";
 import { applyBadge } from "@/lib/badge";
 import { unsubscribeThisDevice } from "@/lib/pwa";
 import { clearOfflineSnapshot } from "@/modules/reports/offline-store";
+import { forgetProgress } from "@/modules/training/components/progress-memory";
 
 /**
  * Abmelden räumt das Handy auf: Push-Abo dieses Geräts, die Daten für Meldungen ohne Netz
@@ -38,6 +39,7 @@ export function SignOutButton() {
     ]);
     // Gemerkte Suchbegriffe (auch Straßen) gehören nicht zur nächsten Anmeldung.
     forgetLists();
+    forgetProgress();
     await authClient.signOut();
     router.replace("/anmelden");
     router.refresh();

@@ -10,6 +10,8 @@ export const keepInput =
   (action: (data: FormData) => void, pending: boolean) => (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     if (pending) return;
-    const data = new FormData(e.currentTarget);
+    // Mit Knopf: Name und Wert des gedrückten Knopfes gehören dazu, wie beim normalen Absenden.
+    const { submitter } = e.nativeEvent as SubmitEvent;
+    const data = new FormData(e.currentTarget, submitter);
     startTransition(() => action(data));
   };

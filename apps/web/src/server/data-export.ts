@@ -13,6 +13,11 @@ import {
   siteAssignments,
   sites,
   type TenantContext,
+  trainingAssignments,
+  trainingQuestions,
+  trainingRecords,
+  trainingTalks,
+  trainingTopics,
   userPermissions,
   writeAudit,
 } from "@malerhub/db";
@@ -151,6 +156,47 @@ export async function myDataExport(db: AppDatabase, ctx: TenantContext, sessionI
           .where(eq(siteAssignments.employeeExternalId, link.employeeExternalId))
           .orderBy(asc(siteAssignments.startDate), asc(siteAssignments.siteExternalId))
       : [];
+    const trainings = await tx
+      .select({ title: trainingTopics.title, dueOn: trainingAssignments.dueOn })
+      .from(trainingAssignments)
+      .innerJoin(trainingTopics, eq(trainingTopics.id, trainingAssignments.topicId))
+      .where(eq(trainingAssignments.userId, ctx.userId))
+      .orderBy(asc(trainingTopics.title));
+    const trainingProofs = await tx
+      .select({
+        title: trainingTopics.title,
+        passedAt: trainingRecords.passedAt,
+        signedAt: trainingRecords.signedAt,
+        signatureKind: trainingRecords.signatureKind,
+        paperFiledOn: trainingRecords.paperFiledOn,
+        cancelledAt: trainingRecords.cancelledAt,
+      })
+      .from(trainingRecords)
+      .innerJoin(trainingTopics, eq(trainingTopics.id, trainingRecords.topicId))
+      .where(eq(trainingRecords.userId, ctx.userId))
+      .orderBy(asc(trainingRecords.passedAt));
+    const talks = await tx
+      .select({
+        title: trainingTopics.title,
+        heldOn: trainingTalks.heldOn,
+        instructorName: trainingTalks.instructorName,
+      })
+      .from(trainingTalks)
+      .innerJoin(trainingTopics, eq(trainingTopics.id, trainingTalks.topicId))
+      .where(eq(trainingTalks.userId, ctx.userId))
+      .orderBy(asc(trainingTalks.heldOn));
+    const inquiries = await tx
+      .select({
+        title: trainingTopics.title,
+        body: trainingQuestions.body,
+        answer: trainingQuestions.answer,
+        createdAt: trainingQuestions.createdAt,
+        resolvedAt: trainingQuestions.resolvedAt,
+      })
+      .from(trainingQuestions)
+      .innerJoin(trainingTopics, eq(trainingTopics.id, trainingQuestions.topicId))
+      .where(eq(trainingQuestions.userId, ctx.userId))
+      .orderBy(asc(trainingQuestions.createdAt));
     await writeAudit(tx, { action: "export", entityType: "user", entityId: ctx.userId });
 
     return {
@@ -202,6 +248,31 @@ export async function myDataExport(db: AppDatabase, ctx: TenantContext, sessionI
             })),
           }
         : null,
+      // Das Unterschriftsbild steht im Nachweis (PDF), den die Person selbst öffnen kann.
+      unterweisungen: {
+        zugewiesen: trainings.map((r) => ({ thema: r.title, termin: r.dueOn })),
+        nachweise: trainingProofs.map((r) => ({
+          thema: r.title,
+          bestanden: day(r.passedAt),
+          unterschrieben: day(r.signedAt),
+          unterschrift:
+            r.signatureKind === "drawn"
+              ? "Bild der Unterschrift"
+              : r.signatureKind === "confirmed"
+                ? "per Knopf bestätigt"
+                : null,
+          papierlisteAbgelegt: r.paperFiledOn,
+          storniert: day(r.cancelledAt),
+        })),
+        gespraeche: talks.map((r) => ({ thema: r.title, am: r.heldOn, unterwiesenVon: r.instructorName })),
+        rueckfragen: inquiries.map((r) => ({
+          thema: r.title,
+          frage: r.body,
+          antwort: r.answer,
+          gestellt: day(r.createdAt),
+          geklaert: day(r.resolvedAt),
+        })),
+      },
       winworker: link
         ? {
             mitarbeiterSchluessel: link.employeeExternalId,

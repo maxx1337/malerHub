@@ -13,7 +13,7 @@ import { MODULE_ID as REPORTS_MODULE } from "./reports/domain";
 
 /**
  * Abschaltbare Benachrichtigungen je Person (Tabelle `push_mutes`, Zeile = aus). Hinweise zur
- * Führerscheinkontrolle sind Pflicht und nicht abschaltbar. Der Zähler am App-Symbol zählt weiter.
+ * Führerscheinkontrolle und zu Unterweisungen sind Pflicht und nicht abschaltbar. Der Zähler am App-Symbol zählt weiter.
  */
 export interface PushTopicOption {
   topic: PushTopic;

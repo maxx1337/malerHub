@@ -2,6 +2,7 @@ import type { Permission } from "@malerhub/auth";
 import { announcementsModule } from "./announcements/module";
 import { licenseCheckModule } from "./license-check/module";
 import { reportsModule } from "./reports/module";
+import { trainingModule } from "./training/module";
 
 /**
  * Modul-Registry. Module sind getrennte Feature-Ordner und pro Betrieb aktivierbar über
@@ -31,7 +32,12 @@ export function moduleEntry(m: ModuleDefinition, mayUse: (p: Permission) => bool
 }
 
 /** Reihenfolge = Reihenfolge in der Navigation. */
-export const MODULES: readonly ModuleDefinition[] = [reportsModule, announcementsModule, licenseCheckModule];
+export const MODULES: readonly ModuleDefinition[] = [
+  reportsModule,
+  announcementsModule,
+  licenseCheckModule,
+  trainingModule,
+];
 
 export function enabledModuleIds(settings: unknown): string[] {
   const modules = (settings as { modules?: unknown } | null)?.modules;

@@ -52,6 +52,7 @@ test("App-Rahmen: unter 1024 px nur Bottom-Navigation mit Mehr, darüber Seitenl
   await openMore(page);
   await expect(sheet.getByRole("link")).toHaveText([
     "Führerscheinkontrolle",
+    "Unterweisungen",
     "Team",
     "WinWorker-Importe",
     "Protokoll",
@@ -121,6 +122,7 @@ test("Baustelle: Navigation zeigt nur berechtigte Bereiche", async ({ page, cont
   const sheet = await openMore(page);
   await expect(sheet.getByRole("link")).toHaveText([
     "Führerscheinkontrolle",
+    "Unterweisungen",
     "Suchen",
     "Hilfe",
     "Mein Konto",
