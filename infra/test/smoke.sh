@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Infra-Smoke-Test: baut die Produktions-Images, startet den Stack mit einer S3-Attrappe und prüft
 #   Rollen/RLS, Betreiber-Skripte, Anmeldung, Import-API, Caddy (HTTPS, HSTS), WAL-Archiv + Backup,
-#   pg_dump, den Restore-Test (PITR) und eine Notfall-Wiederherstellung auf einen Restore-Punkt.
+#   pg_dump, den Restore-Test (PITR), eine Notfall-Wiederherstellung auf einen Restore-Punkt und
+#   Staging neben der Produktion (Trennung, Demo-Daten, ADR 0036).
 # Nutzt dieselben Skripte wie der Server (infra/scripts/*.sh) über COMPOSE_*-Variablen.
 # Lokal und in CI (.github/workflows/infra.yml). Braucht Docker mit Compose, openssl und jq.
 #   infra/test/smoke.sh            # räumt am Ende auf
@@ -20,8 +21,14 @@ export COMPOSE_ENV_FILES="$TEST_TMP/env"
 
 step() { printf '\n==> %s\n' "$*"; }
 die() { echo "SMOKE-TEST FEHLGESCHLAGEN: $*" >&2; exit 1; }
+# Staging als zweites Projekt auf demselben Host, wie auf dem Server.
+staging() {
+  COMPOSE_PROJECT_NAME=malerhub-smoke-staging COMPOSE_ENV_FILES="$TEST_TMP/env-staging" \
+    COMPOSE_FILE="compose.yaml:compose.staging.yaml${SMOKE_COMPOSE_EXTRA:+:$SMOKE_COMPOSE_EXTRA}" docker compose "$@"
+}
 cleanup() {
   if [ "${KEEP:-0}" != "1" ]; then
+    [ ! -f "$TEST_TMP/env-staging" ] || staging --profile demo down -v --remove-orphans >/dev/null 2>&1 || true
     docker compose down -v --remove-orphans >/dev/null 2>&1 || true
     docker run --rm -v "$TEST_TMP:/t" alpine:3 rm -rf /t/s3 /t/reports >/dev/null 2>&1 || true
     rm -rf "$TEST_TMP"
@@ -49,6 +56,8 @@ cat >"$TEST_TMP/env" <<ENV
 MALERHUB_DOMAIN=localhost
 ACME_EMAIL=test@example.invalid
 MALERHUB_IMAGE_TAG=smoke
+MALERHUB_STAGING_DOMAIN=staging.localhost
+MALERHUB_STAGING_NETWORK=malerhub-smoke-staging-edge
 BETTER_AUTH_SECRET=$(openssl rand -hex 32)
 NODE_IMAGE=${NODE_IMAGE:-node:22-bookworm-slim}
 MALERHUB_DB=malerhub
@@ -56,14 +65,14 @@ POSTGRES_PASSWORD=$(rnd)
 APP_OWNER_PASSWORD=$owner_pw
 APP_LOGIN_PASSWORD=$login_pw
 BACKUP_S3_ENDPOINT=s3.test
-BACKUP_S3_REGION=fsn1
+BACKUP_S3_REGION=region-1
 BACKUP_S3_BUCKET=backups
 BACKUP_S3_ACCESS_KEY=smoketest
 BACKUP_S3_SECRET_KEY=$s3_secret
 BACKUP_S3_URI_STYLE=path
 BACKUP_CIPHER_PASS=$(rnd)
 DUMP_S3_ENDPOINT=s3.test
-DUMP_S3_REGION=fsn1
+DUMP_S3_REGION=region-1
 DUMP_S3_BUCKET=dumps
 DUMP_S3_ACCESS_KEY=smoketest
 DUMP_S3_SECRET_KEY=$s3_secret
@@ -119,7 +128,10 @@ import_key="$(scripts/tool.sh import-key --tenant test-a --create "Smoke" | grep
 step "Caddy: HTTPS, HSTS, CSP, Health, Umleitung"
 docker compose exec -T caddy cat /data/caddy/pki/authorities/local/root.crt >"$TEST_TMP/caddy-root.crt"
 # Adresse bleibt https://localhost (wie in der App eingestellt), verbunden wird mit den Test-Ports.
-local_curl() { curl --connect-to localhost:443:127.0.0.1:18443 --connect-to localhost:80:127.0.0.1:18080 "$@"; }
+local_curl() {
+  curl --connect-to localhost:443:127.0.0.1:18443 --connect-to localhost:80:127.0.0.1:18080 \
+    --connect-to staging.localhost:443:127.0.0.1:18443 "$@"
+}
 https() { local_curl -sS --cacert "$TEST_TMP/caddy-root.crt" "$@"; }
 headers="$(https -D - -o "$TEST_TMP/health.json" https://localhost/api/health)"
 grep -q '"status":"ok"' "$TEST_TMP/health.json" || die "Health-Check nicht ok: $(cat "$TEST_TMP/health.json")"
@@ -177,5 +189,33 @@ docker compose up -d --wait postgres
 [ "$(owner_sql 'select count(*) from tenants')" = "3" ] || die "PITR auf Restore-Punkt: falscher Stand"
 docker compose exec -T postgres mh-backup check # Archivierung läuft auf dem neuen Timeline-Zweig weiter
 docker compose up -d --wait
+
+step "Staging neben der Produktion (compose.staging.yaml, new-env.sh-Vorlage)"
+sed -e "s/^\(BETTER_AUTH_SECRET\|[A-Z_]*_PASSWORD\)=$/\1=$(openssl rand -hex 32)/" \
+  -e 's/^MALERHUB_DOMAIN=.*/MALERHUB_DOMAIN=staging.localhost/' -e 's/^MALERHUB_IMAGE_TAG=.*/MALERHUB_IMAGE_TAG=smoke-staging/' \
+  staging.env.example >"$TEST_TMP/env-staging"
+printf 'MALERHUB_STAGING_NETWORK=malerhub-smoke-staging-edge\nNODE_IMAGE=%s\n' "${NODE_IMAGE:-node:22-bookworm-slim}" >>"$TEST_TMP/env-staging"
+[ "$(staging --profile tools config --services | sort | paste -sd' ')" = "migrate postgres web" ] ||
+  die "Staging enthält unerwartete Dienste: $(staging --profile tools config --services | paste -sd' ')"
+staging --profile tools --profile demo build >/dev/null
+staging up -d --wait --wait-timeout 180 || { staging logs --tail 50; die "Staging startet nicht"; }
+staging exec -T postgres mh-db-roles
+staging run --rm --no-deps migrate
+staging run --rm --no-deps demo
+# Caddy prüft seine Ziele alle 30 s und bemerkt Staging erst dann (deploy.sh wartet ebenso).
+for _ in $(seq 1 30); do https -f -o /dev/null https://staging.localhost/api/health 2>/dev/null && break; sleep 2; done
+headers="$(https -D - -o "$TEST_TMP/health.json" https://staging.localhost/api/health)"
+grep -q '"status":"ok"' "$TEST_TMP/health.json" || die "Staging über Caddy nicht erreichbar: $(cat "$TEST_TMP/health.json")"
+grep -qi '^x-robots-tag: noindex' <<<"$headers" || die "Staging ohne noindex"
+https -D - -o /dev/null https://localhost/api/health | grep -i '^x-robots-tag' && die "Produktion mit noindex"
+tenants() { "$@" exec -T postgres psql -U postgres -d malerhub -qAtc "select count(*) from tenants where slug = 'muster-maler'"; }
+[ "$(tenants staging)" = "1" ] || die "Demo-Daten fehlen auf Staging"
+[ "$(tenants docker compose)" = "0" ] || die "Demo-Daten in der Produktion"
+# Trennung: Staging findet die App der Produktion nicht und meint mit "postgres" nur die eigene Datenbank.
+resolves() { staging exec -T web node -e "require('dns').lookup('$1', (e) => process.exit(e ? 1 : 0))"; }
+resolves postgres || die "Namensauflösung in Staging geht nicht, Trennungstest wäre wertlos"
+resolves web-production && die "Staging erreicht die App der Produktion"
+[ "$(docker network inspect malerhub-smoke-staging-edge --format '{{range .Containers}}{{.Name}} {{end}}' | tr ' ' '\n' | sort | xargs)" = \
+  "malerhub-smoke-caddy-1 malerhub-smoke-staging-web-1" ] || die "Im Staging-Netz hängen andere Container als Caddy und Staging-App"
 
 printf '\nSMOKE-TEST ERFOLGREICH\n'

@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 # Images der Next.js-App. Build-Kontext ist das Repo-Root:
 #   docker build -f infra/web/Dockerfile .
-# Ziele: "runtime" (App) und "migrate" (Einmal-Job: Migrationen und Betreiber-Skripte mit Owner-Rolle).
+# Ziele: "runtime" (App), "migrate" (Einmal-Job: Migrationen und Betreiber-Skripte mit Owner-Rolle)
+# und "demo" (nur Staging: Demo-Daten laden).
 
 ARG NODE_IMAGE=node:22-bookworm-slim
 
@@ -38,6 +39,14 @@ RUN pnpm exec esbuild \
       --outdir=/tools/scripts --entry-names='[name]' --out-extension:.js=.mjs \
       '--external:@electric-sql/*' '--external:drizzle-orm/pglite*' \
  && cp -r packages/db/migrations /tools/migrations
+
+# Nur Staging (infra/compose.staging.yaml): erfundene Demo-Daten laden. Bewusst nicht in "migrate",
+# damit das Produktions-Image keine Demo-Daten kennt.
+FROM install AS demo
+RUN install -d -o node -g node -m 700 /var/lib/malerhub/fotos
+WORKDIR /repo/packages/db
+USER node
+CMD ["/repo/node_modules/.bin/tsx", "scripts/demo.ts"]
 
 # Einmal-Job. Die Migrationen liegen neben scripts/ (admin.ts sucht sie unter ../migrations).
 FROM ${NODE_IMAGE} AS migrate

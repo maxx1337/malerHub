@@ -4,7 +4,7 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 
 ## Grundsätze
 
-- **Hosting in Deutschland** (Hetzner). Keine Fremddienste mit Personendaten ohne AV-Vertrag und EU-Verarbeitung.
+- **Hosting in Deutschland** (Hoster austauschbar). Keine Fremddienste mit Personendaten ohne AV-Vertrag und EU-Verarbeitung.
 - **Datensparsamkeit:** nur speichern, was für den Zweck nötig ist. Neue personenbezogene Felder nur nach Rückfrage.
 - **Löschfristen** pro Datenart festlegen und technisch umsetzen (Job). Beispiel Führerscheinkontrolle: Fotos nach Bestätigung sofort löschen; nur Prüfdatum, Prüfer, Klassen, Ablaufdatum, Ergebnis bleiben.
 - **Rollen- und Rechtekonzept** von Anfang an (RLS + App-Autorisierung). Admins können einzelnen Rollen oder Personen zusätzliche Rechte freischalten (z. B. Führerscheine prüfen), nie Protokoll oder Personenverwaltung ([ADR 0031](adr/0031-konfigurierbare-rechte.md)). Freischaltungen speichern nur Recht, Person/Rolle, wer und wann; jede Änderung steht im Protokoll (nur IDs). „Meine Daten herunterladen“ enthält die eigenen Zuständigkeiten.
@@ -158,4 +158,4 @@ Nach [ADR 0035](adr/0035-sicherheitsunterweisung.md). Zweck: Unterweisungspflich
 - **Mein Konto** (`/konto`, jede Person): zeigt Name, E-Mail, Rolle, Betrieb, eigene Anmeldungen und Passkeys (Auskunft im Alltag, Art. 15 DSGVO; vollständige Auskunft weiter über den Betrieb). Anmeldungen ohne Zeiten, IP oder Gerät: die App darf Zeitstempel von Sitzungen nicht lesen (keine Login-Auswertung). „Auf allen anderen Geräten abmelden“ löscht nur eigene Sitzungen und wird ohne Inhalte protokolliert. „Meine Daten herunterladen“ (`/konto/daten`) gibt alle eigenen Daten als JSON aus (Art. 15 Abs. 3, Art. 20): Konto, Anzahl Anmeldungen und Push-Geräte, Passkeys, eigene Führerscheinkontrollen (ohne Fotos, nur Anzahl), eigene Meldungen samt Antwort, eigene Erinnerungen (Zeitpunkt, Art und Baustelle der Meldung, nie fremder Text), eigene Unterweisungen (Zuweisungen, Gespräche, Nachweise, Rückfragen; das Bild der Unterschrift steht im PDF-Nachweis unter „Unterweisungen“) und die Zeitpunkte „zuletzt angesehen“. Nie Daten anderer Personen außer dem Namen der prüfenden oder unterweisenden Person; Download wird protokolliert (`export`/`user`, ohne Inhalte), Dateiname ohne Namen.
 - **Protokoll** (`/verwaltung/protokoll`): nur Admin, zeigt wer wann welchen Bereich angesehen/geändert hat, ohne Inhalte und ohne Auswertung oder Filter pro Person. Das Ansehen selbst wird protokolliert.
 - Löschkonzept je Modul. Backups halten gelöschte Daten noch bis ca. 35 Tage; Lösch-Jobs müssen nach einem Restore erneut laufen ([backup.md](backup.md)).
-- Verzeichnis von Verarbeitungstätigkeiten, AV-Verträge (Hetzner, SMTP-Anbieter mit EU-Verarbeitung) – organisatorisch, außerhalb des Repos.
+- Verzeichnis von Verarbeitungstätigkeiten, AV-Verträge (Hoster, Anbieter des Object Storage, SMTP-Anbieter mit EU-Verarbeitung) – organisatorisch, außerhalb des Repos.

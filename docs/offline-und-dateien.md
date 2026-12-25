@@ -46,7 +46,7 @@ Status: **umgesetzt**, **bewusst anders** (mit Grund, nicht nachbauen), **offen*
 
 | Empfehlung | Status | Stand / Grund |
 |---|---|---|
-| Datei im Object Storage, Metadaten in Postgres | umgesetzt | `fileStorage()` (`local` in Dev, `s3` bei Hetzner); in der DB Schlüssel und Größe (z. B. `reports.photo_key`, `photo_byte_size`), Anzeige nur über signierte URL. Typ ist immer JPEG. |
+| Datei im Object Storage, Metadaten in Postgres | umgesetzt | `fileStorage()` (`local` in Dev, `s3` in Produktion möglich); in der DB Schlüssel und Größe (z. B. `reports.photo_key`, `photo_byte_size`), Anzeige nur über signierte URL. Typ ist immer JPEG. |
 | Direkt-Upload per Presigned URL | bewusst anders | Upload läuft über den App-Server (`readPhotoUpload`): Größe wird beim Lesen begrenzt (10 MB, sonst 413), nur echtes JPEG (sonst 415), Anmeldung, Person und Idempotenz in einem Schritt, kein CORS am Bucket, keine halb hochgeladenen Objekte ohne Datensatz. Fotos sind nach dem Verkleinern meist unter 1 MB. **Neu bewerten**, wenn größere Dateien (Videos, große PDFs) kommen oder Uploads den Server messbar bremsen (siehe Auslöser in aufgaben.md). Dann `createPresignedPost` mit `content-length-range`, CORS nur für die App-Domains und Bestätigung per Server. |
 | Größen- und Typgrenzen | umgesetzt | siehe oben; höchstens 60 Foto-Uploads je Person in 10 Minuten. |
 | Bucket-CORS | entfällt | nur bei Direkt-Upload nötig; signierte GET-URLs für `<img>` brauchen kein CORS. |

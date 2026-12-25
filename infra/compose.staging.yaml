@@ -1,0 +1,66 @@
+# Staging auf demselben Server wie die Produktion (ADR 0036), nur mit Demo-Daten.
+# Eigener Klon (/opt/malerhub-staging) mit eigener infra/.env (Vorlage: staging.env.example). Dort stehen
+# COMPOSE_PROJECT_NAME und COMPOSE_FILE, deshalb gelten alle Skripte unverändert. Befehle immer im Ordner
+# infra/ ausführen; mit "-f infra/compose.yaml" fehlt diese Datei.
+# Eigene Container, Volumes, Netze, Secrets. Knappe Grenzen, damit Staging die Produktion nicht ausbremst.
+
+services:
+  # HTTPS übernimmt der Caddy der Produktion.
+  caddy:
+    profiles: !override [nicht-in-staging]
+
+  web:
+    environment:
+      DATABASE_POOL_MAX: 5
+    networks: !override
+      staging-edge:
+        aliases: [web-staging]
+      db: {}
+    mem_limit: 1g
+    cpus: 1
+    # Bei Speichermangel beendet der Kernel zuerst Staging.
+    oom_score_adj: 500
+
+  postgres:
+    # Keine Backups: Die Demo-Daten lassen sich jederzeit neu laden.
+    command: !override
+      - postgres
+      - -c
+      - shared_buffers=128MB
+      - -c
+      - log_error_verbosity=terse
+      - -c
+      - log_min_duration_statement=-1
+    networks: !override [db]
+    mem_limit: 768m
+    cpus: 1
+    oom_score_adj: 500
+
+  backup:
+    profiles: !override [nicht-in-staging]
+  restore-test:
+    profiles: !override [nicht-in-staging]
+
+  # Demo-Daten laden: docker compose --profile demo run --rm --build demo
+  demo:
+    profiles: [demo]
+    build:
+      context: ..
+      dockerfile: infra/web/Dockerfile
+      target: demo
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:22-bookworm-slim}
+    image: malerhub-demo:${MALERHUB_IMAGE_TAG:-staging}
+    environment:
+      MIGRATION_DATABASE_URL: postgres://app_owner:${APP_OWNER_PASSWORD:?}@postgres:5432/${MALERHUB_DB:-malerhub}
+      STORAGE_LOCAL_DIR: /var/lib/malerhub/fotos
+    volumes:
+      - fotos:/var/lib/malerhub/fotos
+    networks: [db]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+networks:
+  staging-edge:
+    external: true

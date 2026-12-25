@@ -1,4 +1,5 @@
 # Produktion: docker compose (im Ordner infra/, Variablen aus infra/.env).
+# Staging auf demselben Server: compose.staging.yaml ergänzt diese Datei (ADR 0036).
 # Anleitung: docs/operations.md · Backups: docs/backup.md
 name: malerhub
 
@@ -54,6 +55,8 @@ services:
     environment:
       MALERHUB_DOMAIN: ${MALERHUB_DOMAIN:?}
       MALERHUB_OPERATOR_DOMAIN: ${MALERHUB_OPERATOR_DOMAIN:-}
+      # Ohne Staging eine nie erreichbare Adresse ohne Zertifikat (leer wäre im Caddyfile ungültig).
+      MALERHUB_STAGING_DOMAIN: ${MALERHUB_STAGING_DOMAIN:-http://staging.invalid}
       ACME_EMAIL: ${ACME_EMAIL:?}
     volumes:
       - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
@@ -61,7 +64,7 @@ services:
       - caddy_config:/config
     cap_drop: [ALL]
     cap_add: [NET_BIND_SERVICE]
-    networks: [edge]
+    networks: [edge, staging-edge]
     depends_on:
       web:
         condition: service_healthy
@@ -96,7 +99,11 @@ services:
     volumes:
       - fotos:/var/lib/malerhub/fotos
     cap_drop: [ALL]
-    networks: [edge, db]
+    networks:
+      edge:
+        # Eindeutiger Name für Caddy: "web" gibt es auch im Staging-Netz, Docker würde beide mischen.
+        aliases: [web-production]
+      db: {}
     depends_on:
       postgres:
         condition: service_healthy
@@ -205,7 +212,13 @@ services:
     networks: [egress]
 
 networks:
-  edge: {}
+  edge:
+    # Sonst kämen alle IPv6-Aufrufe mit der Adresse der Docker-Bridge an und teilten sich ein Rate Limit.
+    enable_ipv6: true
+  # Nur Caddy (Produktion) und die Staging-App hängen hier. Staging erreicht damit weder App noch
+  # Datenbank der Produktion.
+  staging-edge:
+    name: ${MALERHUB_STAGING_NETWORK:-malerhub-staging-edge}
   db:
     internal: true
   egress: {}

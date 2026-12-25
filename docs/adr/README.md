@@ -12,7 +12,7 @@ Bis zum ersten Produktivbetrieb dürfen überholte ADRs korrigiert oder entfernt
 | 0005 | [RLS zusätzlich zur App-Autorisierung](0005-rls-zusaetzlich.md) | angenommen |
 | 0006 | [Drizzle ORM mit versionierten Migrationen](0006-drizzle.md) | angenommen |
 | 0007 | [Biome für Lint und Format](0007-biome.md) | angenommen |
-| 0008 | [Self-Hosting bei Hetzner (Docker Compose, Caddy)](0008-hetzner-selfhosting.md) | angenommen |
+| 0008 | [Self-Hosting in Deutschland (Docker Compose, Caddy)](0008-selfhosting.md) | angenommen |
 | 0009 | [Kein Code aus Riffado/OpenPlaud](0009-kein-agpl-code.md) | angenommen |
 | 0010 | [WinWorker nur lesend über Sync-Dienst](0010-winworker-readonly.md) | angenommen |
 | 0011 | [Rollen als feste Referenztabelle](0011-rollen.md) | angenommen |
@@ -40,3 +40,4 @@ Bis zum ersten Produktivbetrieb dürfen überholte ADRs korrigiert oder entfernt
 | 0033 | [Betreiber-Übersicht: Jobs, Zeitpläne, Sync-Läufe, System](0033-betreiber-uebersicht.md) | angenommen |
 | 0034 | [Erscheinungsbild je Betrieb](0034-erscheinungsbild.md) | angenommen |
 | 0035 | [Sicherheitsunterweisung: Nachweis je Person, SCORM-Pakete im abgeschotteten Rahmen](0035-sicherheitsunterweisung.md) | angenommen |
+| 0036 | [Staging und Produktion auf einem Server](0036-staging-auf-einem-server.md) | angenommen |
