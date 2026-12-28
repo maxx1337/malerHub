@@ -1,12 +1,11 @@
 #!/usr/bin/env bash
-# Test für Freigabe, Restore-Test und Health-Check in infra/scripts/deploy.sh: echtes Skript und echtes git, Docker und curl als
-# Attrappen. Braucht jq und flock, kein Docker.
+# Test für Voraussetzungen, Restore-Test und Health-Check in infra/scripts/deploy.sh: echtes Skript und echtes
+# git, Docker und curl als Attrappen. Braucht jq und flock, kein Docker.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 failed=0
-liste="$T/staging-commits"
 export T TMPDIR="$T" GIT_CONFIG_GLOBAL=/dev/null
 
 mkdir -p "$T/bin" "$T/repo/infra/scripts"
@@ -48,9 +47,9 @@ SH
 printf '#!/bin/sh\n' >"$T/bin/sleep"
 chmod +x "$T/bin/"*
 
-config() { # config <RELEASE_GATE_FILE> <RELEASE_LOG_FILE> [backups]
-  jq -n --arg gate "$1" --arg log "$2" --arg backups "${3:-off}" --arg reports "$T/berichte" '{name: "test-instanz",
-    "x-malerhub": {backups: $backups, release_gate_file: $gate, release_log_file: $log},
+config() { # config <backups: on|off>
+  jq -n --arg backups "$1" --arg reports "$T/berichte" '{name: "test-instanz",
+    "x-malerhub": {backups: $backups},
     services: {web: {environment: {APP_URL: "https://app.test"}},
       "restore-test": {volumes: [{target: "/reports", source: $reports}]}}}' >"$T/config.json"
 }
@@ -60,39 +59,24 @@ erwartet() { # erwartet <ok|fehler> <Name>
   deploy || ist=fehler
   if [ "$ist" = "$1" ]; then echo "ok      $2"; else echo "FEHLER  $2: $ist statt $1"; cat "$T/out"; failed=1; fi
 }
-eintrag() { # eintrag <ja|nein>
-  local ist=nein
-  if grep -qxF "$commit" "$liste" 2>/dev/null; then ist=ja; fi
-  [ "$ist" = "$1" ] || { echo "FEHLER  Freigabe eingetragen: $ist statt $1"; failed=1; }
-}
 gesund="{\"status\":\"ok\",\"db\":\"ok\",\"version\":\"$commit\",\"instance\":\"test-instanz\"}"
 
-echo "--- Freigabe (RELEASE_GATE_FILE)"
-echo "200 $gesund" >"$T/antwort"
-config "$liste" ""
-rm -f "$liste"; erwartet fehler "Nachweis fehlt"
-: >"$liste"; erwartet fehler "Nachweis leer"
-rm -f "$liste"; mkdir "$liste"; erwartet fehler "Nachweis unlesbar"; rmdir "$liste"
-echo "${commit}0" >"$liste"; erwartet fehler "nur anderer Commit im Nachweis"
-echo "$commit" >"$liste"; erwartet ok "Commit im Nachweis"
-[ "$(cat "$T/gebaut")" = "$commit" ] || { echo "FEHLER  Commit nicht an den Build gegeben"; failed=1; }
-rm -f "$liste"
-ALLOW_WITHOUT_STAGING=1 erwartet ok "Notfall ohne Nachweis"
-config "" ""; erwartet ok "ohne Freigabeliste"
-
 echo "--- Voraussetzungen"
+echo "200 $gesund" >"$T/antwort"
+config off; erwartet ok "ohne Backups"
+[ "$(cat "$T/gebaut")" = "$commit" ] || { echo "FEHLER  Commit nicht an den Build gegeben"; failed=1; }
 touch "$T/konfiguration-falsch"; erwartet fehler "Konfiguration ungültig"; rm "$T/konfiguration-falsch"
 touch "$T/kein-netz"; erwartet fehler "nicht beim Proxy eingetragen"; rm "$T/kein-netz"
 mkdir "$T/berichte"
-config "" "" on; erwartet fehler "kein Restore-Test"
+config on; erwartet fehler "kein Restore-Test"
 ALLOW_WITHOUT_RESTORE_TEST=1 erwartet ok "erstes Deployment ohne Restore-Test"
 echo '{"result":"FEHLGESCHLAGEN"}' >"$T/berichte/latest.json"; erwartet fehler "Restore-Test gescheitert"
 echo '{"result":"ERFOLGREICH"}' >"$T/berichte/latest.json"; erwartet ok "Restore-Test aktuell"
 touch -d "40 days ago" "$T/berichte/latest.json"; erwartet fehler "Restore-Test veraltet"
 
-echo "--- Eintrag nur bei nachgewiesenem Stand (RELEASE_LOG_FILE)"
-config "" "$liste"
-fall() { rm -f "$liste"; echo "$3" >"$T/antwort"; erwartet "$1" "$2"; eintrag "$([ "$1" = ok ] && echo ja || echo nein)"; }
+echo "--- Health-Check"
+config off
+fall() { echo "$3" >"$T/antwort"; erwartet "$1" "$2"; }
 fall ok "richtiger Stand der richtigen Instanz" "200 $gesund"
 fall fehler "Weiterleitung" "308 $gesund"
 fall fehler "andere Version" "200 ${gesund/$commit/alt}"

@@ -4,8 +4,6 @@
 # Ablauf: Konfiguration und Restore-Test prüfen → Code holen → Images bauen → Restore-Punkt → Rollen →
 #         Migrationen → Dienste starten → Health-Check über HTTPS.
 # Erstes Deployment (noch kein Restore-Test möglich): ALLOW_WITHOUT_RESTORE_TEST=1
-# Mit RELEASE_GATE_FILE nur Stände, die eine andere Instanz dort eingetragen hat (RELEASE_LOG_FILE, ADR 0036).
-# Notfall: ALLOW_WITHOUT_STAGING=1
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -38,13 +36,6 @@ fi
 
 git fetch --prune origin
 commit="$(git rev-parse --verify "$ref^{commit}")"
-# Fehlt die Liste oder ist sie unlesbar, bricht es ab.
-gate="$(setting release_gate_file)"
-if [ -n "$gate" ] && [ "${ALLOW_WITHOUT_STAGING:-0}" != "1" ] && ! grep -qxF "$commit" "$gate"; then
-  echo "Stand ${commit:0:12} lief noch nicht auf Staging. Erst dort: infra/scripts/deploy.sh ${commit:0:12}" >&2
-  echo "(Notfall: ALLOW_WITHOUT_STAGING=1)" >&2
-  exit 1
-fi
 git -c advice.detachedHead=false checkout --detach "$commit"
 version="${commit:0:12}"
 echo "==> Version $version"
@@ -63,7 +54,7 @@ docker compose --profile tools run --rm --no-deps migrate ||
 docker compose up -d --wait --remove-orphans
 
 # Gesund heißt: 200 ohne Weiterleitung, Status ok, genau dieser Commit und diese Instanz. Zeigt die Adresse
-# versehentlich auf eine andere Instanz, ist das Deployment gescheitert und gibt nichts frei.
+# versehentlich auf eine andere Instanz, ist das Deployment gescheitert.
 answer="$(mktemp -d)"
 trap 'rm -rf "$answer"' EXIT
 healthy() {
@@ -74,8 +65,6 @@ healthy() {
 for _ in $(seq 1 30); do
   if healthy; then
     echo "==> Deployment $version erfolgreich, $url/api/health ist ok."
-    log="$(setting release_log_file)"
-    [ -z "$log" ] || echo "$commit" >>"$log"
     # Die vorherigen Images dieser Instanz sind jetzt unbenannt und werden entfernt (Platte läuft nicht voll).
     docker image prune -f >/dev/null
     docker builder prune -f --filter until=168h >/dev/null

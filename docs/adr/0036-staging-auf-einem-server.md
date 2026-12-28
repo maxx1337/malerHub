@@ -10,9 +10,13 @@
 - **Produktion bleibt streng:** `MALERHUB_ENVIRONMENT=production` verlangt Backups samt Zugangsdaten und lehnt Demo-Daten ab. `check-config.sh` prüft das vor jedem Deployment und in der CI. Dazu kommt wie bisher ein erfolgreicher Restore-Test der letzten 31 Tage.
 - **Sonst nur Demo-Daten**, nie eine Kopie der Produktion, deshalb dort ohne Backups.
 - **Grenzen** für Speicher und CPU je Instanz. Bei Speichermangel beendet der Kernel zuerst Staging. `deploy.sh` lässt nur ein Deployment gleichzeitig zu.
-- **Reihenfolge (Übergang):** Staging trägt erfolgreiche Commits in eine Datei ein (`RELEASE_LOG_FILE`), die Produktion nimmt nur diese an (`RELEASE_GATE_FILE`). Beides ist optional und geht nur auf einem gemeinsamen Server.
+- **Produktion nur von Hand und nur aus `main`.** Ein Merge allein löst kein Deployment aus. Staging dient der Abnahme, ist aber keine Voraussetzung. `deploy.sh` kennt das Branching-Modell nicht.
 
-**Geplant (eigener PR):** Die CI baut die Images einmal, legt sie in einer privaten Registry ab und liefert sie per Digest zuerst auf Staging, nach manueller Freigabe unverändert in die Produktion. GitHub Environments trennen Ziele und Zugangsdaten. Zugang zum Server: je Instanz ein SSH-Schlüssel, der nur das Deployment starten darf. Danach entfallen die beiden `RELEASE_*`-Variablen.
+**Geplant (eigener PR), Deployment über GitHub Actions:**
+- Der Produktionsjob läuft nur bei `workflow_dispatch` auf `refs/heads/main` und liefert genau die Commit-SHA dieses Laufs aus. Ein frei wählbarer Git-Ref wird nicht angeboten.
+- Das GitHub Environment `production` ist auf den Branch `main` beschränkt und hält Ziel und Zugangsdaten getrennt von Staging.
+- Die CI baut die Images und liefert sie per Digest aus einer privaten Registry. Zugang zum Server: je Instanz ein SSH-Schlüssel, der nur das Deployment starten darf.
+- Nach dem ersten Go-live werden Änderungen auf `development` gebündelt und per Release-PR nach `main` übernommen.
 
 **Folgen:**
 - Eine Instanz zieht auf einen eigenen Server um, ohne dass sich Skripte ändern: dort Proxy und Klon einrichten.

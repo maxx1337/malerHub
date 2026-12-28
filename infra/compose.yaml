@@ -8,8 +8,6 @@ name: ${COMPOSE_PROJECT_NAME:?}
 x-malerhub:
   environment: ${MALERHUB_ENVIRONMENT:?}
   backups: "${BACKUPS:-on}"
-  release_gate_file: ${RELEASE_GATE_FILE:-}
-  release_log_file: ${RELEASE_LOG_FILE:-}
 
 x-hardening: &hardening
   restart: unless-stopped

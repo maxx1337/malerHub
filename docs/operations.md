@@ -110,13 +110,13 @@ Alle Instanzen nutzen dieselbe `compose.yaml` und dieselben Skripte, nur `infra/
 4. `infra/scripts/deploy.sh` (in `/opt/malerhub-staging`).
 5. Demo-Daten: `cd infra && docker compose --profile demo run --rm --build demo`, danach Einladung mit `scripts/tool.sh invite --tenant muster-maler --email aoffice@example.test`.
 
-Eine dritte Instanz geht genauso: eigener Ordner `/opt/malerhub-<name>`, in der `.env` eigener `COMPOSE_PROJECT_NAME`, eigene Adresse und `RELEASE_LOG_FILE` leer (sonst gäbe sie Stände für die Produktion frei).
+Eine dritte Instanz geht genauso: eigener Ordner `/opt/malerhub-<name>`, in der `.env` eigener `COMPOSE_PROJECT_NAME` und eigene Adresse.
 
-**Ablauf eines Releases:** `deploy.sh <commit>` auf Staging, dort durchklicken, dann `deploy.sh <commit>` in der Produktion. Damit die Produktion nur Stände annimmt, die auf Staging liefen, dort `RELEASE_GATE_FILE=/var/lib/malerhub/staging-commits` setzen (gleicher Server vorausgesetzt; Notfall: `ALLOW_WITHOUT_STAGING=1`). Eingetragen wird ein Commit nur, wenn die Adresse von Staging ihn selbst als `version` und den richtigen Namen als `instance` in `/api/health` nennt.
+**Abnahme:** `deploy.sh <commit>` auf Staging und dort durchklicken. Das ist unabhängig von der Produktion und keine technische Voraussetzung für sie.
 
 - Nie Produktionsdaten oder -Secrets übernehmen, keine echten Push- oder SMTP-Zugänge eintragen.
 - Zurücksetzen: `docker compose --profile demo down -v` in `/opt/malerhub-staging/infra`, dann Schritt 4 und 5.
-- Entfernen: `docker compose --profile demo down -v`, dann `proxy.sh remove malerhub-staging`. Andere Instanzen bleiben erreichbar. Vorher in der Produktion `RELEASE_GATE_FILE` auskommentieren.
+- Entfernen: `docker compose --profile demo down -v`, dann `proxy.sh remove malerhub-staging`. Andere Instanzen bleiben erreichbar.
 
 ## Eigene Adresse für einen Betrieb einrichten
 
@@ -145,7 +145,9 @@ infra/scripts/deploy.sh            # origin/main
 infra/scripts/deploy.sh <commit>   # bestimmter Stand
 ```
 
-Das Skript ist für alle Instanzen gleich. Es bricht ab, wenn die Konfiguration unvollständig ist (`infra/scripts/check-config.sh`, in der Produktion sind Backups Pflicht), die Instanz nicht beim Proxy eingetragen ist, bei eingeschalteten Backups der letzte Restore-Test älter als 31 Tage oder fehlgeschlagen ist oder mit `RELEASE_GATE_FILE` der Stand noch nicht auf [Staging](#weitere-instanzen-staging-demo) lief. Danach: Code holen → Images bauen (je Instanz eigene, alte werden danach entfernt) → Restore-Punkt `deploy-<commit>` → Rollen (`mh-db-roles`) → Migrationen → Dienste neu starten (`--wait`) → Health-Check über HTTPS. Vorher Skill `release-check`.
+Das Skript ist für alle Instanzen gleich. Es bricht ab, wenn die Konfiguration unvollständig ist (`infra/scripts/check-config.sh`, in der Produktion sind Backups Pflicht), die Instanz nicht beim Proxy eingetragen ist oder bei eingeschalteten Backups der letzte Restore-Test älter als 31 Tage oder fehlgeschlagen ist. Danach: Code holen → Images bauen (je Instanz eigene, alte werden danach entfernt) → Restore-Punkt `deploy-<commit>` → Rollen (`mh-db-roles`) → Migrationen → Dienste neu starten (`--wait`) → Health-Check über HTTPS. Vorher Skill `release-check`.
+
+**Produktion** nur von Hand und nur aus `main`: in `/opt/malerhub` `infra/scripts/deploy.sh` ohne Angabe eines Stands. Ein Merge allein löst kein Deployment aus. Das Skript selbst kennt keine Branches, die Regel setzt später der GitHub-Workflow durch ([ADR 0036](adr/0036-staging-auf-einem-server.md), „Geplant“).
 
 **Rollback:** `infra/scripts/deploy.sh <vorheriger-commit>`. Migrationen laufen nur vorwärts; hat eine Migration Daten beschädigt: Point-in-Time-Recovery auf den Restore-Punkt `deploy-<commit>` ([backup.md](backup.md)).
 
@@ -291,5 +293,5 @@ Lokal aus dem Repo (`.env` erspart die `MIGRATION_DATABASE_URL=…`-Präfixe); a
 ## Offen / später
 
 - Migrations-Job: brach lokal 2-mal in den ersten ~15 Smoke-Läufen mit einem Verbindungsfehler von postgres.js ab, danach in 37 Läufen nicht mehr (Ursache nicht belegt). `deploy.sh` versucht es einmal neu (Migrationen sind transaktional); der Smoke-Test nicht und protokolliert Verbindungen (`log_connections`), damit ein erneuter Fall in CI auswertbar ist.
-- Images in CI bauen und per Digest erst auf Staging, dann in die Produktion ausliefern statt auf dem Server zu bauen ([ADR 0036](adr/0036-staging-auf-einem-server.md), „Geplant“).
+- Images in der CI bauen und per Digest ausliefern statt auf dem Server zu bauen ([ADR 0036](adr/0036-staging-auf-einem-server.md), „Geplant“).
 - HSTS `preload` erst, wenn alle Subdomains dauerhaft HTTPS haben (schwer rückgängig zu machen).

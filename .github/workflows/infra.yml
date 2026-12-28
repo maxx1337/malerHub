@@ -34,7 +34,7 @@ jobs:
       - run: shellcheck -x infra/scripts/*.sh infra/proxy/*.sh infra/server/*.sh infra/test/*.sh infra/postgres/bin/* infra/postgres/initdb/*.sh infra/monitoring/*.sh
 
   scripts:
-    name: Skripte (Konfiguration, Freigabe, Aufbewahrung)
+    name: Skripte (Konfiguration, Deployment, Aufbewahrung)
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
