@@ -13,7 +13,7 @@ export function parseTheme(value: string | undefined): Theme {
 }
 
 /** Hintergrund (Token --bg) für die Statusleiste, je nach Darstellung. */
-const BG = { light: "#f5f7f9", dark: "#10151a" } as const;
+export const BG = { light: "#faf8f4", dark: "#171514" } as const;
 
 export function themeColor(theme: Theme): { media?: string; color: string }[] {
   if (theme !== "system") return [{ color: BG[theme] }];

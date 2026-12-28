@@ -80,6 +80,16 @@ describe("Felder für /api/betrieb", () => {
   const values = initialValues(null, "Betrieb");
   const file = new Blob(["x"], { type: "image/png" });
 
+  it("sendet die Akzentfarbe geprüft, leer für den Standard", () => {
+    const send = (accentColor: string) =>
+      brandingFormData({ values: { ...values, accentColor }, icon: null, logo: null, reset: false }).get(
+        "accentColor",
+      );
+    expect([send("0033CC"), send(" #0033cc "), send("")]).toEqual(["#0033cc", "#0033cc", ""]);
+    expect(requiredErrors({ ...values, accentColor: "blau" }, false)).toHaveProperty("accentColor");
+    expect(requiredErrors({ ...values, accentColor: "" }, false)).toEqual({});
+  });
+
   it("sendet Datei, Ausschnitt und Entfernen", () => {
     const form = brandingFormData({
       values,

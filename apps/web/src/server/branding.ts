@@ -10,6 +10,7 @@ import {
   LOGO_FILE,
   SHORT_NAME_MAX,
 } from "@/lib/brand";
+import { DEFAULT_ACCENT } from "@/lib/brand-accent";
 import { type Crop, iconSource, renderIcons, renderLogo } from "./branding-images";
 import type { Letterhead } from "./report-pdf";
 import type { FileStorage } from "./storage/types";
@@ -33,6 +34,12 @@ export const brandingInput = z.object({
     .string()
     .regex(/^#[0-9a-fA-F]{6}$/)
     .transform((value) => value.toLowerCase()),
+  /** Leer oder gleich dem Standard: `null`, damit der Betrieb dem Standard weiter folgt. */
+  accentColor: z
+    .string()
+    .regex(/^(#[0-9a-fA-F]{6})?$/)
+    .transform((value) => value.toLowerCase())
+    .transform((value) => (value === "" || value === DEFAULT_ACCENT ? null : value)),
   address: optionalText(200),
   phone: optionalText(40),
   email: z.union([z.literal(""), z.email().max(120)]).transform((value) => value || null),
@@ -73,7 +80,7 @@ export async function loadLetterhead(
 }
 
 /**
- * Speichert Namen, Farbe, Kontaktdaten und Bilder. `reset` setzt Namen, Farbe, Symbol und Logo auf den
+ * Speichert Namen, Farben, Kontaktdaten und Bilder. `reset` setzt Namen, Farben, Symbol und Logo auf den
  * Standard zurück; die Kontaktdaten aus `input` werden trotzdem gespeichert. Neue Dateien bekommen eine
  * neue Version, die alten werden erst nach dem Speichern gelöscht.
  */
@@ -138,6 +145,7 @@ export async function saveBranding(
       displayName: reset ? null : input.displayName,
       shortName: reset ? null : input.shortName,
       iconBackground: background,
+      accentColor: reset ? null : input.accentColor,
       iconVersion,
       logoVersion,
       logoWidth,

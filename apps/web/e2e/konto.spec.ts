@@ -30,7 +30,7 @@ test("Mein Konto: Darstellung wählen, eigene Daten sehen, andere Geräte abmeld
   await page.reload();
   await expect(html).toHaveAttribute("data-theme", "dark");
   // Statusleiste fest dunkel statt je nach System.
-  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#10151a");
+  await expect(page.locator('meta[name="theme-color"]')).toHaveAttribute("content", "#171514");
   await expect(page.getByRole("radio", { name: "Dunkel" })).toBeChecked();
   await Promise.all([saved(), page.getByText("Wie das Gerät", { exact: true }).click()]);
   await expect(html).not.toHaveAttribute("data-theme", /.+/);

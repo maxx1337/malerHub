@@ -8,6 +8,7 @@ const columns = {
   displayName: tenantBranding.displayName,
   shortName: tenantBranding.shortName,
   iconBackground: tenantBranding.iconBackground,
+  accentColor: tenantBranding.accentColor,
   iconVersion: tenantBranding.iconVersion,
   logoVersion: tenantBranding.logoVersion,
   logoWidth: tenantBranding.logoWidth,

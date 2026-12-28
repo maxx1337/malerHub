@@ -1,4 +1,4 @@
-import { ForbiddenError } from "@malerhub/auth";
+import { ForbiddenError, findPublicBranding } from "@malerhub/auth";
 import { auditLog } from "@malerhub/db";
 import { createTestDatabase, seedContext, type TestDatabase } from "@malerhub/db/testing";
 import { eq } from "drizzle-orm";
@@ -19,6 +19,7 @@ const input = brandingInput.parse({
   displayName: " Farbkiebitz Malerbetrieb ",
   shortName: "Farbkiebitz",
   iconBackground: "#FFFFFF",
+  accentColor: "#0033CC",
   address: "",
   phone: "030 23125 418",
   email: "",
@@ -68,6 +69,7 @@ describe("Erscheinungsbild", () => {
     expect(first).toMatchObject({
       displayName: "Farbkiebitz Malerbetrieb",
       phone: "030 23125 418",
+      accentColor: "#0033cc",
       email: null,
       logoWidth: 800,
       logoHeight: 200,
@@ -87,12 +89,51 @@ describe("Erscheinungsbild", () => {
   it("zurücksetzen entfernt Namen und Bilder, Kontaktdaten bleiben", async () => {
     await saveBranding(t.app, storage, admin, input, {}, { reset: true });
     const { branding } = await loadBranding(t.app, admin);
-    expect(branding).toMatchObject({ displayName: null, iconVersion: null, phone: "030 23125 418" });
+    expect(branding).toMatchObject({
+      displayName: null,
+      accentColor: null,
+      iconVersion: null,
+      phone: "030 23125 418",
+    });
     expect(storage.files.size).toBe(0);
     expect(toBrand(branding)).toMatchObject({ name: "MalerHub", icons: null, custom: false });
   });
 
+  it("Farbe allein zurücksetzen lässt Namen stehen; Standardfarbe wird nicht gespeichert", async () => {
+    await saveBranding(t.app, storage, admin, input);
+    const accent = (value: string) => brandingInput.shape.accentColor.parse(value);
+    for (const value of ["", "#A13E25"]) {
+      await saveBranding(t.app, storage, admin, { ...input, accentColor: accent(value) });
+      expect((await loadBranding(t.app, admin)).branding).toMatchObject({
+        accentColor: null,
+        displayName: "Farbkiebitz Malerbetrieb",
+      });
+      await saveBranding(t.app, storage, admin, input);
+    }
+    for (const bad of ["rot", "#fff", "#a13e25;}", "url(x)"]) expect(() => accent(bad)).toThrow();
+    await saveBranding(t.app, storage, admin, input, {}, { reset: true });
+  });
+
+  it("jeder Betrieb hat seine eigene Farbe, öffentlich nur die eigene", async () => {
+    const other = seedContext("bAdmin");
+    await saveBranding(t.app, storage, admin, input);
+    expect(await findPublicBranding(t.auth, { tenantId: other.tenantId })).toBeNull();
+    await saveBranding(t.app, storage, other, { ...input, accentColor: "#00a651" });
+    const color = async (tenantId: string) => (await findPublicBranding(t.auth, { tenantId }))?.accentColor;
+    expect([await color(admin.tenantId), await color(other.tenantId)]).toEqual(["#0033cc", "#00a651"]);
+    await saveBranding(t.app, storage, other, { ...input, phone: null }, {}, { reset: true });
+    await saveBranding(t.app, storage, admin, input, {}, { reset: true });
+  });
+
   it("nur Admin; ein ungültiges Logo lässt keine Dateien zurück; Änderungen stehen im Protokoll", async () => {
+    const auditCount = async () =>
+      (
+        await t.app.withTenant(admin, (tx) =>
+          tx.select().from(auditLog).where(eq(auditLog.entityType, "tenant_branding")),
+        )
+      ).length;
+    const before = await auditCount();
+    await saveBranding(t.app, storage, admin, input, {}, { reset: true });
     await expect(saveBranding(t.app, storage, seedContext("aOffice"), input)).rejects.toThrow(ForbiddenError);
     await expect(
       saveBranding(t.app, storage, admin, input, {
@@ -101,10 +142,7 @@ describe("Erscheinungsbild", () => {
       }),
     ).rejects.toThrow(BrandingImageError);
     expect(storage.files.size).toBe(0);
-    const rows = await t.app.withTenant(admin, (tx) =>
-      tx.select().from(auditLog).where(eq(auditLog.entityType, "tenant_branding")),
-    );
-    expect(rows).toHaveLength(3);
+    expect(await auditCount()).toBe(before + 1);
   });
 });
 

@@ -16,9 +16,11 @@ import {
   initialValues,
   requiredErrors,
   type SavedBranding,
+  savedAccent,
 } from "@/lib/branding-form";
 import { card } from "@/lib/card";
 import { cn } from "@/lib/utils";
+import { AccentField } from "./accent-field";
 import { ColorField } from "./color-field";
 import type { PickedIcon, PickedImage } from "./icon-image";
 import { type DialogKind, ImageDialog } from "./image-dialog";
@@ -109,7 +111,7 @@ export function BrandingForm({
     setErrors((e) => ({ ...e, [key]: undefined }));
     setResult(null);
     // Wer nach dem Zurücksetzen Name oder Farbe ändert, will sie behalten.
-    if (key === "displayName" || key === "shortName" || key === "iconBackground") setReset(false);
+    if (["displayName", "shortName", "iconBackground", "accentColor"].includes(key)) setReset(false);
   };
   const changeImage = () => {
     setReset(false);
@@ -150,6 +152,8 @@ export function BrandingForm({
             ...v,
             displayName: v.displayName.trim(),
             shortName: v.shortName.trim(),
+            // Der Server speichert die Standardfarbe als „keine eigene“.
+            accentColor: savedAccent(v.accentColor),
             address: v.address.trim(),
             phone: v.phone.trim(),
           }));
@@ -303,6 +307,14 @@ export function BrandingForm({
         </div>
       </Section>
 
+      <Section title="Akzentfarbe" aside="Optional">
+        <AccentField
+          value={values.accentColor}
+          error={errors.accentColor}
+          onChange={(v) => set("accentColor", v)}
+        />
+      </Section>
+
       <Section title="Kontaktdaten" aside="Optional">
         <TextField
           label="Anschrift"
@@ -380,7 +392,7 @@ export function BrandingForm({
         open={dialog.open && dialog.kind === "reset"}
         onOpenChange={(next) => !next && close()}
         title="Auf Standard zurücksetzen?"
-        description="Name, Kurzname, Symbol, Logo und Hintergrundfarbe werden auf den MalerHub-Standard zurückgesetzt."
+        description="Name, Kurzname, Symbol, Logo, Hintergrundfarbe und Akzentfarbe werden auf den MalerHub-Standard zurückgesetzt."
       >
         <Notice>Ihre Kontaktdaten bleiben erhalten. Die Änderung gilt erst nach dem Speichern.</Notice>
         <Button

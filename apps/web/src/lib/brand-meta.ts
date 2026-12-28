@@ -1,5 +1,6 @@
 import type { Metadata, MetadataRoute } from "next";
 import type { Brand } from "./brand";
+import { BG } from "./theme";
 
 /** Kopfdaten und Manifest aus dem Erscheinungsbild. Ohne eigene Werte wie der MalerHub-Standard. */
 
@@ -60,8 +61,8 @@ export function brandManifest(brand: Brand): MetadataRoute.Manifest {
     display: "standalone",
     launch_handler: { client_mode: ["navigate-existing", "auto"] },
     categories: ["business", "productivity"],
-    background_color: "#f5f7f9",
-    theme_color: "#f5f7f9",
+    background_color: BG.light,
+    theme_color: BG.light,
     icons,
   };
 }
