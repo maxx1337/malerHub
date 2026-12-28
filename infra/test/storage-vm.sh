@@ -86,7 +86,7 @@ reboot_app() {
   rebooted() { local now; now="$(app cat /proc/sys/kernel/random/boot_id)" && [ -n "$now" ] && [ "$now" != "$before" ]; }
   warte 180 rebooted || fail "App-Server nach dem Neustart nicht per SSH erreichbar"
 }
-running() { app "test \"\$(docker inspect -f '{{.State.Running}}' probe)\" = true && docker exec probe /busybox grep -q $marker /data/marker"; }
+running() { [ "$(app "docker exec probe /busybox cat /data/marker")" = "$marker" ]; }
 locked() { app "test ! -e /dev/mapper/storage && ! systemctl is-active -q docker && ! systemctl is-active -q containerd"; }
 
 step "VMs starten"
@@ -126,11 +126,14 @@ if grep -q "$passphrase" "$work"/*.txt; then fail "Notfall-Passwort steht in der
 if app "journalctl -o cat; cat /var/log/*.log" 2>/dev/null | grep -qF "$passphrase"; then fail "Notfall-Passwort steht im Protokoll"; fi
 app "/root/infra/server/setup-malerhub.sh" >/dev/null || fail "setup-malerhub.sh"
 app "sudo -iu malerhub test -w /home/malerhub -a -e /home/malerhub/.profile" || fail "Home von malerhub unvollständig"
-# Ein Container mit Volume und Neustart-Regel wie in Produktion, ohne Image aus dem Internet.
+# Der Marker kommt über stdin: Befehlszeilen von sudo stehen in /var/log, also außerhalb des Speichers.
+echo "$marker" | app "cat >/run/marker"
+# Ein Container mit Volume und Neustart-Regel wie in Produktion, ohne Image aus dem Internet. Er gibt den Marker
+# bei jedem Start aus, damit er auch im Container-Log steht.
 app "apt-get install -y -q busybox-static >/dev/null && tar -c -C /bin busybox | docker import - probe >/dev/null &&
-  docker run -d --name probe --restart unless-stopped -v probe:/data probe /busybox sh -c 'trap exit TERM; while :; do /busybox sleep 1; done' >/dev/null &&
-  docker exec probe /busybox sh -c 'echo $marker >/data/marker' && docker exec probe /busybox echo $marker &&
-  for d in /opt/malerhub /etc/malerhub /var/lib/malerhub /home/malerhub; do echo $marker >\$d/marker; done" >/dev/null || fail "Testdaten"
+  docker run -d --name probe --restart unless-stopped -v probe:/data probe /busybox sh -c '/busybox cat /data/marker; trap exit TERM; while :; do /busybox sleep 1; done' >/dev/null &&
+  docker exec -i probe /busybox sh -c '/busybox cat >/data/marker' </run/marker &&
+  for d in /opt/malerhub /etc/malerhub /var/lib/malerhub /home/malerhub; do cp /run/marker \$d/marker; done" >/dev/null || fail "Testdaten"
 checked() { # Einschränkung der Test-VM: Backup-Timer und Alarm gehören zum Deployment, nicht zu diesem Test.
   app "/root/infra/server/check.sh" >"$work/check.txt" 2>&1 || true
   if grep '^FEHLER' "$work/check.txt" | grep -vE 'Alarm bei voller Platte'; then fail "check.sh: $1"; fi
@@ -199,9 +202,9 @@ ok "Wechsel des Tang-Schlüssels"
 
 step "Kopie der Platte enthält keinen Klartext"
 # Gegenprobe außerhalb des Speichers, damit die Suche nachweislich etwas findet.
-app "echo GEGENPROBE-$marker >/var/tmp/marker; sync; systemctl poweroff" || true
+echo "GEGENPROBE-$marker" | app "cat >/var/tmp/marker; sync; systemctl poweroff" || true
 wait "${pids[2]}" 2>/dev/null || true
-[ "$(LC_ALL=C grep -aoE "(GEGENPROBE-)?$marker" "$work/app.qcow2" | sort -u)" = "GEGENPROBE-$marker" ] ||
-  fail "Klartext auf der Platte gefunden (oder Gegenprobe fehlt)"
+found="$(LC_ALL=C grep -aoE "[[:print:]]{0,100}$marker" "$work/app.qcow2" | sort -u || true)"
+[ "$found" = "GEGENPROBE-$marker" ] || { echo "Gefunden: ${found:-nichts, auch die Gegenprobe nicht}"; fail "Klartext auf der Platte"; }
 ok "keine App-Daten im Abbild"
 step "Alles bestanden"

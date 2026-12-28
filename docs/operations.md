@@ -125,7 +125,7 @@ Firewall ändern: `/etc/nftables.conf` bearbeiten, `sudo nft -c -f /etc/nftables
 
 ## Verschlüsselter Speicher
 
-Daten und Secrets liegen in einer mit LUKS verschlüsselten Datei. Beim Start holt der Dienst `storage-unlock` die Freigabe vom Tang-Dienst auf dem Monitoring-Server, danach starten Docker und App ([ADR 0037](adr/0037-speicher-verschluesseln.md)). Unverschlüsselt sind nur System, `/var/log` und die Homes der Administratoren: **dort keine Secrets oder Kundendaten ablegen**, auch nicht vorübergehend.
+Daten und Secrets liegen in einer mit LUKS verschlüsselten Datei. Beim Start holt der Dienst `storage-unlock` die Freigabe vom Tang-Dienst auf dem Monitoring-Server, danach starten Docker und App ([ADR 0037](adr/0037-speicher-verschluesseln.md)). Unverschlüsselt sind nur System, `/var/log` und die Homes der Administratoren: **dort keine Secrets oder Kundendaten ablegen**, auch nicht vorübergehend. Auch keine Secrets in eine Befehlszeile mit `sudo` schreiben, `sudo` protokolliert sie in `/var/log`.
 
 **Die App kommt nach einem Neustart nicht wieder.** Per SSH anmelden (das geht auch bei gesperrtem Speicher) und `sudo server-setup/check.sh` oder `journalctl -u storage-unlock -b` ansehen.
 
