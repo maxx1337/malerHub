@@ -2,7 +2,9 @@ import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
 import { LiveRefresh } from "@/components/live-refresh";
 import { NoAccess, Page } from "@/components/page";
-import { card } from "@/lib/card";
+import { StatusChip } from "@/components/status-chip";
+import { EmptyState } from "@/components/ui";
+import { card, cardList } from "@/lib/card";
 import { cn } from "@/lib/utils";
 import {
   DriverForm,
@@ -30,16 +32,34 @@ export default async function DriversPage() {
       <LiveRefresh topics={["license-check"]} />
       <section className="flex flex-col gap-3">
         <h2 className="text-2xl font-bold">Wer darf fahren?</h2>
-        {drivers.length === 0 && <p className="text-lg">Noch niemand eingetragen.</p>}
-        <ul className="flex flex-col gap-3" aria-label="Fahrer">
-          {drivers.map((d) => (
-            <li key={d.userId} className={cn(card, "flex flex-col gap-2 p-4")}>
-              <span className="text-lg font-semibold">{nameOf.get(d.userId) ?? "Gesperrte Person"}</span>
-              <span className="text-base text-muted">Klassen: {d.requiredClasses.join(", ")}</span>
-              <RemoveDriverButton userId={d.userId} name={nameOf.get(d.userId) ?? ""} />
-            </li>
-          ))}
-        </ul>
+        {drivers.length === 0 ? (
+          <EmptyState title="Noch niemand eingetragen">
+            Tragen Sie unten ein, wer Firmenwagen fährt.
+          </EmptyState>
+        ) : (
+          <ul className={cardList} aria-label="Fahrer">
+            {drivers.map((d) => {
+              const name = nameOf.get(d.userId) ?? "Gesperrte Person";
+              return (
+                <li
+                  key={d.userId}
+                  className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between"
+                >
+                  <div className="flex min-w-0 flex-col gap-1">
+                    <span className="flex flex-wrap items-center gap-x-3 gap-y-1">
+                      <span className="text-lg font-semibold">{name}</span>
+                      {nameOf.has(d.userId) && <StatusChip tone="ok">Aktiv</StatusChip>}
+                    </span>
+                    <span className="text-base text-muted">
+                      Nötige Klassen: {d.requiredClasses.join(", ")}
+                    </span>
+                  </div>
+                  <RemoveDriverButton userId={d.userId} name={name} />
+                </li>
+              );
+            })}
+          </ul>
+        )}
       </section>
       <section className="flex flex-col gap-3">
         <h2 className="text-2xl font-bold">Fahrer eintragen oder Klassen ändern</h2>

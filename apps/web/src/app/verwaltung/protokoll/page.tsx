@@ -3,17 +3,21 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { DataTable, SortTh, Td } from "@/components/data-table";
 import { NoAccess, Page } from "@/components/page";
-import { Notice } from "@/components/ui";
+import { StatusChip, type StatusTone } from "@/components/status-chip";
+import { Button, Notice } from "@/components/ui";
 import { card, cardList } from "@/lib/card";
 import { readSort, sortLink } from "@/lib/table-sort";
 import { cn } from "@/lib/utils";
 import {
   AUDIT_ACTIONS as ACTIONS,
+  AUDIT_PERIODS,
   AUDIT_SORTS,
+  type AuditAction,
   type AuditSort,
   AUDIT_ENTITIES as ENTITIES,
   isAuditAction,
   isAuditEntity,
+  isAuditPeriod,
   listAuditLog,
   AUDIT_PERSON_ENTITIES as PERSON_ENTITIES,
 } from "@/server/audit-view";
@@ -36,6 +40,14 @@ const dayLabel = new Intl.DateTimeFormat("de-DE", {
   timeZone: "Europe/Berlin",
 });
 
+const ACTION_TONE: Record<AuditAction, StatusTone> = {
+  view: "neutral",
+  create: "ok",
+  update: "info",
+  delete: "danger",
+  export: "neutral",
+};
+
 /** Nach Tagen gruppieren, aber nur bei Sortierung nach Zeit (sonst eine Liste in der gewählten Reihenfolge). */
 function byDay<T extends { id: string; occurredAt: Date }>(rows: T[], byTime: boolean) {
   const groups: { key: string; day: string | null; rows: T[] }[] = [];
@@ -51,7 +63,14 @@ function byDay<T extends { id: string; occurredAt: Date }>(rows: T[], byTime: bo
 export default async function AuditPage({
   searchParams,
 }: {
-  searchParams: Promise<{ seite?: string; aktion?: string; bereich?: string; sort?: string; ab?: string }>;
+  searchParams: Promise<{
+    seite?: string;
+    aktion?: string;
+    bereich?: string;
+    zeitraum?: string;
+    sort?: string;
+    ab?: string;
+  }>;
 }) {
   const { ctx } = await requireUser();
   if (!can(ctx, "audit.view")) return <NoAccess title="Protokoll" />;
@@ -59,6 +78,7 @@ export default async function AuditPage({
   const page = Math.max(1, Math.min(1000, Number.parseInt(params.seite ?? "1", 10) || 1));
   const action = isAuditAction(params.aktion) ? params.aktion : undefined;
   const entity = isAuditEntity(params.bereich) ? params.bereich : undefined;
+  const period = isAuditPeriod(params.zeitraum) ? params.zeitraum : undefined;
   // Ohne Wunsch neueste zuerst; die Spalte „Zeitpunkt“ zeigt das an.
   const sorting = readSort(params, AUDIT_SORTS, { sort: "zeit", descending: true });
   const sortParams = params.sort ? { sort: sorting.sort, ab: sorting.descending ? "1" : undefined } : {};
@@ -66,6 +86,7 @@ export default async function AuditPage({
     const q = new URLSearchParams();
     if (action) q.set("aktion", action);
     if (entity) q.set("bereich", entity);
+    if (period) q.set("zeitraum", period);
     for (const [k, v] of Object.entries(sortParams)) if (v) q.set(k, v);
     q.set("seite", String(n));
     return `/verwaltung/protokoll?${q}`;
@@ -74,13 +95,19 @@ export default async function AuditPage({
   const col = (label: string, column: AuditSort) => (
     <SortTh
       label={label}
-      {...sortLink("/verwaltung/protokoll", { aktion: action, bereich: entity }, sorting, column)}
+      {...sortLink(
+        "/verwaltung/protokoll",
+        { aktion: action, bereich: entity, zeitraum: period },
+        sorting,
+        column,
+      )}
     />
   );
   const { rows, hasMore } = await listAuditLog(db(), ctx, {
     page,
     action,
     entity,
+    period,
     ...(params.sort ? sorting : {}),
   });
 
@@ -124,13 +151,25 @@ export default async function AuditPage({
               ))}
             </select>
           </label>
-          <button
-            type="submit"
-            className="min-h-12 rounded-xl bg-accent px-5 text-base font-semibold text-on-accent hover:bg-accent-hover"
-          >
+          <label className="flex flex-col gap-1 text-base font-semibold">
+            Zeitraum
+            <select
+              name="zeitraum"
+              defaultValue={period ?? ""}
+              className="min-h-12 rounded-xl border border-line-strong bg-surface px-3 text-base font-normal"
+            >
+              <option value="">Alle</option>
+              {Object.entries(AUDIT_PERIODS).map(([key, label]) => (
+                <option key={key} value={key}>
+                  {label}
+                </option>
+              ))}
+            </select>
+          </label>
+          <Button type="submit" size="compact" className="md:w-auto">
             Filtern
-          </button>
-          {(action || entity) && (
+          </Button>
+          {(action || entity || period) && (
             <Link
               href="/verwaltung/protokoll"
               className="flex min-h-12 items-center justify-center text-base text-accent underline"
@@ -190,7 +229,9 @@ export default async function AuditPage({
                   {ENTITIES[r.entityType] ?? r.entityType}
                   {PERSON_ENTITIES.includes(r.entityType) && ` (${r.subjectName ?? "gelöschte Person"})`}
                 </Td>
-                <Td className="whitespace-nowrap">{ACTIONS[r.action]}</Td>
+                <Td className="whitespace-nowrap">
+                  <StatusChip tone={ACTION_TONE[r.action]}>{ACTIONS[r.action]}</StatusChip>
+                </Td>
               </tr>
             ))}
           </tbody>

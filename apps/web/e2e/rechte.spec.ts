@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { signInWithSession } from "./helpers";
+import { hydrated, signInWithSession } from "./helpers";
 
 /**
  * Konfigurierbare Rechte (ADR 0031): Admin schaltet einer Person „Meldungen erledigen“ frei, danach
@@ -14,16 +14,20 @@ test("Rechte: Zuständigkeit für eine Person freischalten und zurücknehmen", a
   const person = "Wanda Werkerin";
   const zustaendigkeit = async (on: boolean) => {
     await signInWithSession(context, page, "aadmin@example.test", baseURL ?? "");
-    await page.goto("/verwaltung/rechte");
+    await page.goto("/verwaltung/rechte?ansicht=personen");
     await expect(page.getByRole("heading", { name: "Rechte", level: 1 })).toBeVisible();
-    const item = page
-      .getByRole("list", { name: "Personen" })
-      .getByRole("listitem")
-      .filter({ hasText: person });
-    await item.locator("summary").click();
+    await page.getByRole("list", { name: "Personen" }).getByRole("link", { name: person }).click();
+    const item = page.getByRole("region", { name: "Gewählte Person" });
+    await expect(item.getByRole("heading", { name: person })).toBeVisible();
+    await hydrated(page);
     const box = item.getByRole("checkbox", { name: "Meldungen erledigen", exact: true });
     if (on) await box.check();
     else await box.uncheck();
+    // Auswirkung vor dem Speichern, auch das eingeschlossene Recht (entfällt ohne Änderung).
+    if (on) {
+      await expect(item).toContainText("Neu ausgewählt");
+      await expect(item).toContainText("Neu: Alle Meldungen sehen, Meldungen erledigen");
+    }
     // Eingeschlossenes Recht wird mit angehakt und gesperrt.
     await expect(item.getByRole("checkbox", { name: "Alle Meldungen sehen", exact: true })).toBeChecked({
       checked: on,

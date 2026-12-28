@@ -369,6 +369,7 @@ const HELPERS = [
   "reports.storagePrefix",
   "auditView.isAuditAction",
   "auditView.isAuditEntity",
+  "auditView.isAuditPeriod",
   "sites.isSiteSort",
   // SQL-Baustein für Policies und Abfragen, kein Datenzugriff.
   "sitePlan.assignedToSiteSql",

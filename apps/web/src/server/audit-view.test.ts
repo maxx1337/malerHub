@@ -1,8 +1,8 @@
 import { auditLog } from "@malerhub/db";
 import { createTestDatabase, SEED, seedContext, type TestDatabase } from "@malerhub/db/testing";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { listAuditLog } from "./audit-view";
+import { isAuditPeriod, listAuditLog } from "./audit-view";
 
 let t: TestDatabase;
 const A = SEED.tenants.a.id;
@@ -70,6 +70,22 @@ describe("Protokoll", () => {
       "report",
       "license_driver",
     ]);
+  });
+
+  it("Zeitraum: nur Einträge der letzten Tage, unbekannte Werte gelten nicht", async () => {
+    const hoursAgo = (h: number) => new Date(Date.now() - h * 60 * 60 * 1000);
+    const add = (entityType: string, occurredAt: Date) =>
+      t.owner.insert(auditLog).values({ tenantId: A, action: "view", entityType, occurredAt });
+    await add("customer", hoursAgo(2));
+    await add("tenant", hoursAgo(5 * 24));
+    // Die festen Einträge vom 1.12.2026 zählen je nach Kalendertag zu den letzten 30 Tagen.
+    const added = async (period: "1" | "7" | "30") =>
+      (await entries({ period })).filter((e) => e === "customer" || e === "tenant");
+    expect(await added("1")).toEqual(["customer"]);
+    expect(await added("7")).toEqual(["customer", "tenant"]);
+    expect(await added("30")).toEqual(["customer", "tenant"]);
+    await t.owner.delete(auditLog).where(inArray(auditLog.entityType, ["customer", "tenant"]));
+    expect([isAuditPeriod("7"), isAuditPeriod("8"), isAuditPeriod("toString")]).toEqual([true, false, false]);
   });
 
   it("filtert und protokolliert das Ansehen ohne Inhalte", async () => {

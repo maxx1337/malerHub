@@ -1,5 +1,5 @@
 import { expect, type Page, test } from "./fixtures";
-import { ownerSql, signInWithSession } from "./helpers";
+import { hydrated, ownerSql, signInWithSession } from "./helpers";
 
 /**
  * Team: gleiche Regeln und Aktionen in allen Layouts (docs/design.md). Die Personen entstehen direkt in der
@@ -248,4 +248,35 @@ test("Team: Person hinzufügen mit Fehlern am Feld, Eingaben bleiben", async ({ 
   await expect(row(page, NEU)).toContainText("Büro");
   await expect(name).toHaveValue("");
   await expect(role).toHaveValue("worker");
+});
+
+test("Team: suchen, nach Rolle filtern, Person öffnen und zur selben Liste zurück", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await signInWithSession(context, page, "aadmin@example.test", baseURL ?? "");
+  await page.goto("/team");
+  await page.getByRole("searchbox", { name: "Person suchen" }).fill("mitzugang");
+  await page.getByRole("button", { name: "Suchen", exact: true }).click();
+  await expect(list(page).getByRole("listitem")).toHaveCount(1);
+  await page.getByRole("link", { name: /^Baustelle \(1\)/ }).click();
+  await expect(page).toHaveURL(/q=mitzugang&rolle=worker/);
+  await hydrated(page);
+  await row(page, MIT).getByRole("link", { name: MIT }).click();
+  await expect(page.getByRole("heading", { name: MIT, level: 1 })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Weiteres Gerät einladen" })).toBeVisible();
+  await page.getByRole("link", { name: "Team", exact: true }).click();
+  await expect(page).toHaveURL(/q=mitzugang&rolle=worker/);
+
+  // Vom Team zu den Rechten derselben Person (nur Admin).
+  await row(page, MIT).getByRole("link", { name: MIT }).click();
+  await page.getByRole("link", { name: "Rechte ansehen" }).click();
+  await expect(page.getByRole("region", { name: "Gewählte Person" })).toContainText(MIT);
+
+  // Niemand gefunden: Weg zurück zu allen.
+  await page.goto("/team?q=gibtesnicht");
+  await expect(page.getByText("Niemand gefunden")).toBeVisible();
+  await page.getByRole("link", { name: "Alle anzeigen" }).click();
+  await expect(row(page, MIT)).toBeVisible();
 });

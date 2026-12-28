@@ -69,12 +69,18 @@ export default async function ImportsPage() {
                   <p className="text-base text-muted">Noch kein Stand übernommen.</p>
                 )}
                 {held && (
-                  <div>
+                  <div className="flex flex-col gap-3">
                     <Notice tone="warning">
                       Zurückgehalten: neuer Stand mit nur {held.rowCount} Einträgen vom{" "}
                       {formatTime(held.completedAt)} Uhr.
                     </Notice>
-                    <HeldRunActions runId={held.id} label={ENTITY_LABELS[entity]} />
+                    {current && <Comparison before={current.rowCount} after={held.rowCount} />}
+                    <HeldRunActions
+                      runId={held.id}
+                      label={ENTITY_LABELS[entity]}
+                      before={current?.rowCount ?? null}
+                      after={held.rowCount}
+                    />
                   </div>
                 )}
               </li>
@@ -83,5 +89,40 @@ export default async function ImportsPage() {
         </ul>
       </ContainerQuery>
     </Page>
+  );
+}
+
+const number = new Intl.NumberFormat("de-DE");
+const percent = new Intl.NumberFormat("de-DE", { style: "percent", maximumFractionDigits: 1 });
+
+/** Bisheriger und neuer Stand, damit die Größe des Unterschieds sofort auffällt. */
+function Comparison({ before, after }: { before: number; after: number }) {
+  const largest = Math.max(before, after, 1);
+  const difference = after - before;
+  return (
+    <div className="flex flex-col gap-3">
+      <dl className="flex flex-col gap-2 text-base">
+        {[
+          { label: "Bisheriger Stand", value: before, bar: "bg-muted" },
+          { label: "Neuer Stand", value: after, bar: "bg-warning" },
+        ].map(({ label, value, bar }) => (
+          <div key={label} className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1">
+            <dt className="text-muted">{label}</dt>
+            <dd className="font-semibold tabular-nums">{number.format(value)}</dd>
+            <dd aria-hidden="true" className="col-span-2 h-3 overflow-hidden rounded-full bg-surface-2">
+              <div
+                className={cn("h-full rounded-full", bar)}
+                style={{ width: `${(value / largest) * 100}%` }}
+              />
+            </dd>
+          </div>
+        ))}
+      </dl>
+      <p className="text-lg font-semibold">
+        {number.format(Math.abs(difference))} {Math.abs(difference) === 1 ? "Eintrag" : "Einträge"}{" "}
+        {difference < 0 ? "weniger" : "mehr"} als bisher
+        {before > 0 && ` (${percent.format(difference / before)})`}
+      </p>
+    </div>
   );
 }

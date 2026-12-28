@@ -6,6 +6,7 @@ import {
   saveDriverAction,
   saveSettingsAction,
 } from "@/app/fuehrerschein/actions";
+import { ConfirmDialog } from "@/components/dialog-sheet";
 import { checkboxClass, inputClass } from "@/components/form";
 import { keepInput } from "@/components/keep-input";
 import { Button, Notice } from "@/components/ui";
@@ -67,33 +68,31 @@ export function RemoveDriverButton({ userId, name }: { userId: string; name: str
   const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
-  if (!confirming) {
-    return (
-      <Button variant="secondary" onClick={() => setConfirming(true)}>
-        Darf nicht mehr fahren
-      </Button>
-    );
-  }
   return (
     <div className="flex flex-col gap-2">
-      <p className="text-base">
-        {name} austragen? Offene Kontrolle und Fotos werden gelöscht, frühere Prüfnachweise bleiben.
-      </p>
       <Button
-        variant="danger"
+        variant="secondary"
+        size="compact"
         busy={pending}
-        onClick={() =>
+        className="sm:w-auto"
+        onClick={() => setConfirming(true)}
+      >
+        Darf nicht mehr fahren<span className="sr-only">: {name}</span>
+      </Button>
+      <ConfirmDialog
+        open={confirming}
+        onOpenChange={setConfirming}
+        title={`${name} austragen?`}
+        description="Offene Kontrolle und Fotos werden gelöscht, frühere Prüfnachweise bleiben."
+        confirmLabel="Ja, austragen"
+        danger
+        onConfirm={() =>
           startTransition(async () => {
             const result = await removeDriverAction(userId);
-            if (result && !result.ok) setMessage(result.message);
+            setMessage(result && !result.ok ? result.message : null);
           })
         }
-      >
-        Ja, austragen
-      </Button>
-      <Button variant="secondary" onClick={() => setConfirming(false)}>
-        Abbrechen
-      </Button>
+      />
       {message && <Notice tone="error">{message}</Notice>}
     </div>
   );

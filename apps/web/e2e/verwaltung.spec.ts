@@ -27,6 +27,7 @@ test("Admin: Person sperren und löschen, zurückgehaltenen Import verwerfen, Pr
   const item = page.getByRole("listitem").filter({ hasText: "Kunden" });
   await expect(item).toContainText("Aktueller Stand: 12 Einträge");
   await expect(item).toContainText("nur 2 Einträgen");
+  await expect(item).toContainText("10 Einträge weniger als bisher (-83,3 %)");
   // Was auf eine Entscheidung wartet, steht oben.
   await expect(page.getByRole("main").getByRole("listitem").first()).toContainText("Zurückgehalten");
   await item.getByRole("button", { name: "Verwerfen, bisherigen Stand behalten" }).click();
