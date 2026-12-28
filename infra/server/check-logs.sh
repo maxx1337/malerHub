@@ -9,20 +9,22 @@ failed=0
 bad() { echo "$1" >&2; failed=1; }
 
 # --- /var/log: täglich, auch wenn leer, höchstens 13 alte Dateien plus die laufende ---
-# Ausgabe von "logrotate -d": "rotating pattern: <Dateien, je Zeile eine>  after 1 days (13 rotations)", danach
-# "empty log files are rotated, ...". Hier je Muster zu einer Zeile verbunden.
+# "logrotate -d" nennt je Muster die Dateien und danach "after 1 days", "(13 rotations)" und "empty log files are
+# rotated", je nach Version in anderer Reihenfolge und auf mehrere Zeilen verteilt. Hier je Muster eine Zeile.
 patterns="$(LC_ALL=C logrotate -d "$root/etc/logrotate.conf" 2>&1 | awk '
   /^rotating pattern:/ { text = ""; open = 1 }
-  open { text = text " " $0 }
-  open && /^empty log files/ { print text " "; open = 0 }')" || bad "logrotate lässt sich nicht auswerten"
+  open && /^considering log/ { print text " "; open = 0 }
+  open { text = text " " $0 }')" || bad "logrotate lässt sich nicht auswerten"
 for name in auth.log syslog fail2ban.log wtmp btmp; do
   file="$root/var/log/$name"
   [ -e "$file" ] || continue
   rule="$(grep -F -- " $file " <<<"$patterns" || true)"
   if [ -z "$rule" ]; then
     bad "$name: wird nicht rotiert"
-  elif ! [[ "$rule" =~ \ after\ 1\ days\ \(([0-9]+)\ rotations\) ]]; then
+  elif [[ "$rule" != *" after 1 days "* ]]; then
     bad "$name: wird nicht täglich rotiert"
+  elif ! [[ "$rule" =~ \(([0-9]+)\ rotations\) ]]; then
+    bad "$name: Anzahl alter Dateien unbekannt"
   elif [ "${BASH_REMATCH[1]}" -ge "$max_days" ]; then
     bad "$name: ${BASH_REMATCH[1]} alte Dateien statt höchstens $((max_days - 1))"
   elif [[ "$rule" != *"empty log files are rotated"* || "$rule" == *"only log files"* ]]; then
