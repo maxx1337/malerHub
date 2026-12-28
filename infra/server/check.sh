@@ -110,6 +110,9 @@ for dir in /opt/malerhub*; do
     check "Rechte 600: $file" test "$(stat -c %a "$file")" = "600"
   done
 done
+if [ -e /etc/malerhub/github-token ]; then
+  check "Rechte 640: /etc/malerhub/github-token" test "$(stat -c '%a %U %G' /etc/malerhub/github-token)" = "640 root malerhub"
+fi
 if [ -e /opt/malerhub/infra/.env ]; then
   for timer in backup-full backup-diff dump restore-test; do
     check "Timer malerhub-$timer aktiv" systemctl is-active "malerhub-$timer.timer"

@@ -145,6 +145,16 @@ if grep -q "$passphrase" "$work"/*.txt; then fail "Notfall-Passwort steht in der
 if app "journalctl -o cat; cat /var/log/*.log" 2>/dev/null | grep -qF "$passphrase"; then fail "Notfall-Passwort steht im Protokoll"; fi
 app "/root/infra/server/setup-malerhub.sh" >/dev/null || fail "setup-malerhub.sh"
 app "sudo -iu malerhub test -w /home/malerhub -a -e /home/malerhub/.profile" || fail "Home von malerhub unvollständig"
+# Deployment als Dienst: läuft als malerhub, zeigt das Protokoll, meldet Fehler, der Neustart wartet darauf.
+app "cp /root/infra/systemd/malerhub-release@.service /etc/systemd/system/ && systemctl daemon-reload && install -d /opt/malerhub/infra/scripts"
+printf '#!/bin/sh\nid -un\nsleep 2\n[ ! -e /run/release-rot ] || { echo rot >&2; exit 1; }\necho fertig\n' |
+  app "cat >/opt/malerhub/infra/scripts/release.sh; chmod +x /opt/malerhub/infra/scripts/release.sh"
+[ "$(app malerhub-release | paste -sd' ')" = "malerhub fertig" ] || fail "malerhub-release"
+if app "touch /run/release-rot; malerhub-release" >"$work/release.txt" 2>&1; then fail "gescheitertes Deployment gilt als Erfolg"; fi
+grep -qx rot "$work/release.txt" || fail "Fehler des Deployments wird nicht angezeigt"
+if app "malerhub-release ../etc" >/dev/null 2>&1; then fail "ungültige Instanz wird angenommen"; fi
+app "journalctl -o cat | grep -qx rot" && fail "Ausgabe des Deployments steht im unverschlüsselten Journal"
+app "systemctl show -p After --value storage-reboot | grep -qw malerhub-release@malerhub.service" || fail "Neustart wartet nicht auf das Deployment"
 # Der Marker kommt über stdin: Befehlszeilen von sudo stehen in /var/log, also außerhalb des Speichers.
 echo "$marker" | app "cat >/run/marker"
 # Ein Container mit Volume und Neustart-Regel wie in Produktion, ohne Image aus dem Internet. Er gibt den Marker

@@ -1,0 +1,17 @@
+# Deployment des aktuellen Stands von main (Instanz: Ordner in /opt). Start: sudo malerhub-release [ordner]
+# Installation: docs/operations.md. Bewusst ohne Timer: Produktion nur von Hand (ADR 0038).
+[Unit]
+Description=MalerHub Deployment %i
+Requires=docker.service
+After=docker.service network-online.target
+Wants=network-online.target
+RequiresMountsFor=/opt/%i /var/lib/malerhub
+
+[Service]
+Type=oneshot
+User=malerhub
+ExecStart=/opt/%i/infra/scripts/release.sh
+TimeoutStartSec=2h
+# Nicht ins Journal: Fehler einer Migration können Werte aus der Datenbank nennen, /var/log ist unverschlüsselt.
+StandardOutput=truncate:/var/lib/malerhub/deployments/%i.log
+StandardError=inherit

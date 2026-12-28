@@ -5,6 +5,7 @@
 set -euo pipefail
 umask 022
 
+here="$(cd "$(dirname "$0")" && pwd)"
 die() { echo "ABBRUCH: $*" >&2; exit 1; }
 [ "$(id -u)" = "0" ] || die "als root ausführen (sudo)."
 if [ -e /var/lib/luks/storage.img ] && ! mountpoint -q /opt; then die "der verschlüsselte Speicher ist gesperrt. Erst: sudo storage-unlock --passphrase"; fi
@@ -21,7 +22,9 @@ fi
 usermod -aG docker malerhub
 install -d -o malerhub -g malerhub -m 0750 /opt/malerhub /opt/malerhub-staging /opt/malerhub-proxy
 install -d -o malerhub -g malerhub -m 0755 /var/lib/malerhub
+install -d -o malerhub -g malerhub -m 0750 /var/lib/malerhub/deployments
 install -d -m 0755 /etc/malerhub
+install -m 0755 "$here/malerhub-release.sh" /usr/local/sbin/malerhub-release
 
 # Volle Platte und fehlende Freigabe des Speichers über denselben Weg melden wie gescheiterte Backups
 # (infra/systemd/malerhub-alert@.service).
@@ -33,5 +36,9 @@ for service in disk-check storage-reboot; do
 OnFailure=malerhub-alert@%n.service
 CONF
 done
+# Der Neustart um 22:00 wartet auf ein laufendes Deployment.
+cat >>/etc/systemd/system/storage-reboot.service.d/override.conf <<'CONF'
+After=malerhub-release@malerhub.service malerhub-release@malerhub-staging.service
+CONF
 systemctl daemon-reload
 echo "Benutzer malerhub und Ordner sind angelegt."

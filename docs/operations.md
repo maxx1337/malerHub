@@ -75,7 +75,7 @@ Wiederholbare Skripte für Ubuntu LTS oder Debian, in dieser Reihenfolge:
    ```
    `setup-malerhub.sh` legt den Benutzer `malerhub` ohne SSH und Passwort an (Gruppe `docker`, also faktisch root-Rechte) und die Ordner in `/opt`, `/etc` und `/var/lib`. Zum Schluss einmal `sudo reboot`: Der Server muss ohne Eingriff wiederkommen.
 4. **Prüfen:** `sudo server-setup/check.sh` meldet jede Einstellung mit `ok` oder `FEHLER` (keine Secrets, keine IP-Adressen; die Ausgabe darf weitergegeben werden). Nach dem Deployment erneut ausführen.
-5. **Repo klonen** als `malerhub` (`sudo -iu malerhub`): `ssh-keygen -t ed25519`, öffentlichen Schlüssel als Deploy-Key (nur lesend) im Repo eintragen, dann nach `/opt/malerhub` klonen.
+5. **Repo klonen** als `malerhub` (`sudo -iu malerhub`): `ssh-keygen -t ed25519`, öffentlichen Schlüssel als Deploy-Key (nur lesend) im Repo eintragen, dann nach `/opt/malerhub` klonen. Ist das Repo privat, danach das [Token für die CI-Prüfung](#github-einrichten) hinterlegen.
 6. **Object Storage:** zwei Buckets anlegen (privat): `…-pgbackrest` und `…-dumps` an einem **anderen** Standort, beide in Deutschland und möglichst bei einem anderen Anbieter als der Server (bei `…-dumps` beim Anlegen Object Lock aktivieren). Je Bucket eigene Zugangsschlüssel. Details: [backup.md](backup.md).
 7. **Secrets:** `infra/scripts/new-env.sh production` legt `infra/.env` an (Rechte 600) und erzeugt alle Passwörter; Domains und Bucket-Zugangsdaten von Hand eintragen.
    `age-keygen -o /etc/malerhub/dump-age-identity.txt`, dann `chown root:999 … && chmod 640 …` (999 = `postgres` im Container); öffentlichen Schlüssel (`age1…`) als `DUMP_AGE_RECIPIENT` eintragen.
@@ -90,10 +90,10 @@ Wiederholbare Skripte für Ubuntu LTS oder Debian, in dieser Reihenfolge:
    infra/proxy/proxy.sh add malerhub-production app.example.de --custom-domains
    ```
    Der erste Name ist `COMPOSE_PROJECT_NAME` aus der `infra/.env` der Instanz, danach folgen alle ihre Adressen. `--custom-domains` erlaubt eigene Adressen der Betriebe (höchstens eine Instanz je Server). Erneutes `add` ersetzt den Eintrag, also immer alle Adressen und Schalter angeben.
-10. **Erstes Deployment** (in `/opt/malerhub`): `ALLOW_WITHOUT_RESTORE_TEST=1 infra/scripts/deploy.sh`
+10. **Erstes Deployment** (als `malerhub` in `/opt/malerhub`): `ALLOW_WITHOUT_RESTORE_TEST=1 infra/scripts/release.sh`
 11. **Erster Betrieb und Admin:** Mandant per SQL als `app_owner` anlegen, dann `infra/scripts/tool.sh invite --tenant <slug> --new-admin "Name"`; den ausgegebenen Link der Person geben. Weitere Betreiber-Skripte: `tool.sh import-key` (Schlüssel für den Sync-Dienst; Einrichtung im Büro: [winworker-sync.md](winworker-sync.md)), `tool.sh module` (Modul ein-/ausschalten), `ENTRA_CLIENT_SECRET=… tool.sh entra` (Microsoft-Anmeldung; Secret nur in der Shell, nie in einer Datei).
 12. **Backups starten:** `docker compose -f infra/compose.yaml exec postgres mh-backup init`, dann `infra/scripts/backup-job.sh full`, `… dump`, `… restore-test`.
-13. **Timer** für Backups und Alarm: `sudo cp infra/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now malerhub-backup-full.timer malerhub-backup-diff.timer malerhub-dump.timer malerhub-restore-test.timer`
+13. **Timer** für Backups und Alarm, dazu der Dienst für weitere Deployments: `sudo cp infra/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now malerhub-backup-full.timer malerhub-backup-diff.timer malerhub-dump.timer malerhub-restore-test.timer`
 14. **Betreiber-Oberfläche (optional, [ADR 0021](adr/0021-betreiber-oberflaeche.md)):** DNS-Eintrag für eine eigene Subdomain (z. B. `betreiber.example.de`) auf den Server, `MALERHUB_OPERATOR_DOMAIN` in `infra/.env` setzen, beim Proxy als weitere Adresse eintragen (`proxy.sh add malerhub-production app.example.de betreiber.example.de --custom-domains`), deployen. Konto anlegen: `infra/scripts/tool.sh operator --new "Name"`, Link auf dem eigenen Gerät öffnen und Passkey einrichten. Danach gehen Betrieb anlegen, Module, Import-Schlüssel, Entra und erster Admin auch im Browser. Sperren: `tool.sh operator --disable <id>`. Optional den Host in Caddy zusätzlich auf feste IP-Adressen beschränken.
 
 15. **Eigene Adresse eines Betriebs (optional, [ADR 0022](adr/0022-eigene-domains.md)):** Schritt für Schritt unter „Eigene Adresse für einen Betrieb einrichten“.
@@ -119,6 +119,7 @@ Grunddienste nutzen die Standardorte ihres Pakets, damit sich jeder Administrato
 | MalerHub: Code, Konfiguration | `/opt/malerhub` (Produktion), `/opt/malerhub-staging` (jeweils `infra/.env`) | im Ordner `infra/`: `docker compose ps` |
 | MalerHub: Proxy, Adressen aller Instanzen | `/opt/malerhub-proxy` (`infra/proxy/.env`, `infra/proxy/sites/`) | `infra/proxy/proxy.sh list`, im Ordner `infra/proxy/`: `docker compose logs` |
 | MalerHub: Schlüssel, Berichte | `/etc/malerhub`, `/var/lib/malerhub` | |
+| MalerHub: Deployment | `/usr/local/sbin/malerhub-release`, `/etc/systemd/system/malerhub-release@.service`, `/etc/malerhub/github-token` | letzte Ausgabe je Instanz: `/var/lib/malerhub/deployments/` |
 | MalerHub: Backup-Timer | `/etc/systemd/system/malerhub-*` | `systemctl list-timers 'malerhub-*'` |
 
 Firewall ändern: `/etc/nftables.conf` bearbeiten, `sudo nft -c -f /etc/nftables.conf` prüft, `sudo systemctl reload nftables` übernimmt. Kein `flush ruleset` einbauen und nicht von Hand ausführen: Das löscht auch die Regeln von Docker, danach ist die App bis zu `systemctl restart docker` nicht erreichbar. Dauerhafte Änderungen gehören zusätzlich in `infra/server/setup.sh`, sonst überschreibt sie der nächste Lauf.
@@ -186,16 +187,50 @@ Hinweise:
 
 ## Deployment
 
+**Produktion** (vorher Skill `release-check`), auf dem Server mit dem eigenen Benutzer:
+
 ```bash
-infra/scripts/deploy.sh            # origin/main
-infra/scripts/deploy.sh <commit>   # bestimmter Stand
+sudo malerhub-release
 ```
 
-Das Skript ist für alle Instanzen gleich. Es bricht ab, wenn die Konfiguration unvollständig ist (`infra/scripts/check-config.sh`, in der Produktion sind Backups Pflicht), die Instanz nicht beim Proxy eingetragen ist oder bei eingeschalteten Backups der letzte Restore-Test älter als 31 Tage oder fehlgeschlagen ist. Danach: Code holen → Images bauen (je Instanz eigene, alte werden danach entfernt) → Restore-Punkt `deploy-<commit>` → Rollen (`mh-db-roles`) → Migrationen → Dienste neu starten (`--wait`) → Health-Check über HTTPS. Vorher Skill `release-check`.
+Ausgeliefert wird immer der aktuelle Stand von `main`, und nur, wenn die Workflows „CI“ und „Infra“ für genau diesen Commit grün sind ([ADR 0038](adr/0038-deployment-vom-server-aus.md)). Ein Merge allein löst nichts aus. Bricht die SSH-Verbindung ab, läuft das Deployment weiter; derselbe Befehl zeigt es wieder an. Die letzte Ausgabe liegt in `/var/lib/malerhub/deployments/malerhub.log`. Sie kann bei Fehlern Werte aus der Datenbank enthalten, also nicht ungelesen weitergeben.
 
-**Produktion** nur von Hand und nur aus `main`: in `/opt/malerhub` `infra/scripts/deploy.sh` ohne Angabe eines Stands. Ein Merge allein löst kein Deployment aus. Das Skript selbst kennt keine Branches, die Regel setzt später der GitHub-Workflow durch ([ADR 0036](adr/0036-staging-auf-einem-server.md), „Geplant“).
+**Andere Instanz mit dem Stand von `main`:** `sudo malerhub-release malerhub-staging`.
 
-**Rollback:** `infra/scripts/deploy.sh <vorheriger-commit>`. Migrationen laufen nur vorwärts; hat eine Migration Daten beschädigt: Point-in-Time-Recovery auf den Restore-Punkt `deploy-<commit>` ([backup.md](backup.md)).
+**Bestimmter Stand** (Staging, Notfall), als `malerhub` im Ordner der Instanz, ohne Prüfung von Branch und CI:
+
+```bash
+infra/scripts/deploy.sh <commit>
+```
+
+`deploy.sh` ist für alle Instanzen gleich, auch `malerhub-release` ruft es auf. Es bricht ab, wenn die Konfiguration unvollständig ist (`infra/scripts/check-config.sh`, in der Produktion sind Backups Pflicht), die Instanz nicht beim Proxy eingetragen ist oder bei eingeschalteten Backups der letzte Restore-Test älter als 31 Tage oder fehlgeschlagen ist. Danach: Code holen → Images bauen (je Instanz eigene, alte werden danach entfernt) → Restore-Punkt `deploy-<commit>` → Rollen (`mh-db-roles`) → Migrationen → Dienste neu starten (`--wait`) → Health-Check über HTTPS. Es läuft immer nur ein Deployment gleichzeitig, der Neustart um 22:00 wartet auf den Dienst.
+
+**Rollback:**
+- Normal: Änderung per Revert-PR auf `main` zurücknehmen, CI abwarten, `sudo malerhub-release`.
+- Notfall, oder GitHub ist nicht erreichbar: `infra/scripts/deploy.sh <vorheriger-commit>`. Alte Images werden nicht aufbewahrt, der Stand wird neu gebaut; dafür müssen die Paketquellen erreichbar sein. Danach `main` in Ordnung bringen, sonst liefert das nächste Deployment den Fehler wieder aus.
+- Migrationen laufen nur vorwärts. Hat eine Migration Daten beschädigt: Point-in-Time-Recovery auf den Restore-Punkt `deploy-<commit>` ([backup.md](backup.md)).
+
+### GitHub einrichten
+
+**Token für die CI-Prüfung** (Pflicht, sobald das Repo privat ist):
+1. GitHub, eigenes Profilbild → Settings → Developer settings → Personal access tokens → Fine-grained tokens → Generate new token.
+2. Ablauf höchstens ein Jahr (Erinnerung im Kalender), Repository access: „Only select repositories“, nur dieses Repo. Permissions → Repository permissions → **Actions: Read-only**, sonst nichts.
+3. Auf dem Server hinterlegen. Der zweite Befehl wartet auf das Token: einfügen, Enter, dann Strg+D. So steht es weder im Verlauf noch im Systemprotokoll.
+   ```bash
+   sudo install -m 640 -o root -g malerhub /dev/null /etc/malerhub/github-token
+   ```
+   ```bash
+   sudo tee /etc/malerhub/github-token >/dev/null
+   ```
+
+Ist es abgelaufen, bricht `malerhub-release` ab, die laufende App ist nicht betroffen.
+
+**Branch-Schutz für `main`** (öffentliche Repos kostenlos, private nur mit bezahltem Tarif): Repo → Settings → Rules → Rulesets → New branch ruleset.
+1. Name „main“, Enforcement status „Active“, Target branches: „Include default branch“, Bypass list leer.
+2. Einschalten: „Restrict deletions“, „Block force pushes“, „Require a pull request before merging“ (Required approvals: 0, die eigenen PRs kann niemand selbst freigeben) und „Require status checks to pass“.
+3. Als Status-Checks eintragen: „Lint, Typecheck, Unit/Integration (PGlite)“, „Migrationen + RLS gegen echtes Postgres“, „E2E (Playwright, Android-Viewport, PGlite)“. Die Checks aus „Infra“ nicht: Sie laufen in PRs nur bei passenden Dateien und blockierten sonst alle anderen. `malerhub-release` prüft sie auf `main`.
+
+**Repo privat stellen:** vorher Tarif und Budget klären. CI-Minuten kosten dann, in den Abrechnungseinstellungen ein Budget mit „Stop usage when budget limit is reached“ setzen. Ist es aufgebraucht, läuft keine CI und damit kein `malerhub-release`; der Notfallweg geht weiter. Bereits vorhandene Klone per `https://` auf dem Server brauchen einen Deploy-Key: `git remote set-url origin git@github.com:<besitzer>/<repo>.git`.
 
 ## Updates
 
@@ -241,7 +276,7 @@ Uptime Kuma und ntfy laufen auf einem eigenen Monitoring-Server: siehe [„Monit
 
 | Alarm | Erste Schritte |
 |---|---|
-| `/api/health` down | `docker compose -f infra/compose.yaml ps`; `logs web` und `logs postgres`. `503` = Datenbank nicht erreichbar (Postgres läuft? Platte voll?). Keine Antwort = Proxy (`docker compose ps` in `/opt/malerhub-proxy/infra/proxy`), Server oder DNS. Nach einem Deployment: Rollback mit `deploy.sh <vorheriger-commit>`. |
+| `/api/health` down | `docker compose -f infra/compose.yaml ps`; `logs web` und `logs postgres`. `503` = Datenbank nicht erreichbar (Postgres läuft? Platte voll?). Keine Antwort = Proxy (`docker compose ps` in `/opt/malerhub-proxy/infra/proxy`), Server oder DNS. Nach einem Deployment: [Rollback](#deployment). |
 | Push-Monitor eines Jobs ausgeblieben | Läuft die App (`/api/health`)? `docker compose logs web \| grep "Jobs:"`: steht dort „Start fehlgeschlagen“, laufen gar keine Jobs (Datenbank-Rollen `job_service`/`job_queue`, `JOBS_ENABLED`). Fehlen nur Pings: Netz vom App-Server zum Monitor-Server (Log `Ping für … fehlgeschlagen`). Alle Jobs gleichzeitig = meist App oder Monitor-Server, ein einzelner = dieser Job. |
 | `Job <job> fehlgeschlagen, Zeitüberschreitung` | Lauf dauert länger als die Ablaufzeit: Datenbank langsam oder gesperrt (`pg_stat_activity`), Object Storage oder SMTP hängt, ungewöhnlich große Datenmenge (z. B. erster WinWorker-Stand). Ursache beheben; dauert ein Lauf regulär länger, `expireInSeconds` der Queue erhöhen (Code-Änderung). |
 | `Job winworker-apply für <n> Betrieb(e) fehlgeschlagen` | `docker compose logs web \| grep "WinWorker-Übernahme"` zeigt die Fehlerarten. Welche Betriebe betroffen sind, steht bewusst weder im Alarm noch im Log; ob der neueste Stand übernommen wurde, zeigt die Seite „WinWorker-Importe“ im jeweiligen Betrieb. Kommt alle 15 min erneut, bis die Ursache behoben ist. |
@@ -335,7 +370,8 @@ Lokal aus dem Repo (`.env` erspart die `MIGRATION_DATABASE_URL=…`-Präfixe); a
 | Microsoft-Anmeldung für Betrieb einrichten | `ENTRA_CLIENT_SECRET=… MIGRATION_DATABASE_URL=… pnpm auth:entra --tenant <slug> --directory-id <uuid> --client-id <id>` (`--disable` schaltet ab) |
 | Betreiber-Konto (Betreiber-Oberfläche) | `MIGRATION_DATABASE_URL=… OPERATOR_URL=… pnpm auth:operator --new "Name"` (`--invite <id>`, `--disable <id>`, `--list`) |
 | Infra-Smoke-Test (Docker: Stack, Backup, Restore) | `infra/test/smoke.sh` |
-| Deployment (auf dem Server) | `infra/scripts/deploy.sh`, siehe „Deployment“ |
+| Deployment von `main` (auf dem Server) | `sudo malerhub-release [ordner]`, siehe „Deployment“ |
+| Deployment eines bestimmten Stands (Staging, Notfall) | `infra/scripts/deploy.sh <commit>` |
 | Adressen einer Instanz (auf dem Server) | `infra/proxy/proxy.sh up\|add\|remove\|list`, siehe „Server einrichten“ |
 
 ## Lokal testen
@@ -347,5 +383,6 @@ Lokal aus dem Repo (`.env` erspart die `MIGRATION_DATABASE_URL=…`-Präfixe); a
 ## Offen / später
 
 - Migrations-Job: brach lokal 2-mal in den ersten ~15 Smoke-Läufen mit einem Verbindungsfehler von postgres.js ab, danach in 37 Läufen nicht mehr (Ursache nicht belegt). `deploy.sh` versucht es einmal neu (Migrationen sind transaktional); der Smoke-Test nicht und protokolliert Verbindungen (`log_connections`), damit ein erneuter Fall in CI auswertbar ist.
-- Images in der CI bauen und per Digest ausliefern statt auf dem Server zu bauen ([ADR 0036](adr/0036-staging-auf-einem-server.md), „Geplant“).
+- Deployment per Knopf in der Betreiber-Oberfläche ([ADR 0038](adr/0038-deployment-vom-server-aus.md)).
+- Images in der CI bauen und aus einer Registry holen, falls der Bau auf dem Server stört.
 - HSTS `preload` erst, wenn alle Subdomains dauerhaft HTTPS haben (schwer rückgängig zu machen).
