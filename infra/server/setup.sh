@@ -146,7 +146,9 @@ cat >/etc/systemd/journald.conf.d/retention.conf <<CONF
 $note
 [Journal]
 Storage=persistent
-MaxRetentionSec=14day
+# Gelöscht werden nur abgeschlossene Dateien: täglich eine neue (Standard wäre monatlich), dann 13 Tage.
+MaxRetentionSec=13day
+MaxFileSec=1day
 SystemMaxUse=1G
 CONF
 systemctl restart systemd-journald

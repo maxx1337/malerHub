@@ -28,14 +28,7 @@ for unit in nftables docker fail2ban unattended-upgrades disk-check.timer; do
 done
 check "fail2ban überwacht SSH" fail2ban-client status sshd
 [ -n "$(swapon --show --noheadings)" ] || echo "Hinweis keine Auslagerungsdatei, Builds brauchen dann mehr RAM"
-# shellcheck disable=SC2329 # Aufruf über check
-logs_14_days() {
-  local file
-  for file in rsyslog fail2ban wtmp btmp; do
-    [ ! -e "/etc/logrotate.d/$file" ] || grep -qx "[[:space:]]*rotate 13" "/etc/logrotate.d/$file" || return 1
-  done
-}
-check "Protokolle mit IP-Adressen: 14 Tage" logs_14_days
+check "Protokolle mit IP-Adressen: höchstens 14 Tage" "$(dirname "$0")/check-logs.sh"
 check "Zeitzone Europe/Berlin" test "$(timedatectl show -p Timezone --value)" = "Europe/Berlin"
 
 # Alles außer 80/443/SSH hält die Firewall zu; hier fällt auf, was trotzdem auf allen Adressen lauscht.
