@@ -56,6 +56,7 @@ Regeln, die Agenten sonst vergessen, prüft ein Test im Code statt nur ein Satz 
 | Deutsche Bezeichnung je Protokoll-Bereich | `apps/web/src/server/audit-entities.test.ts` |
 | Seitenstufen nur `md:`/`xl:` | `apps/web/src/layout-stufen.test.ts` |
 | Lokale Skripte lesen die `.env` | `scripts/local-env.test.ts` |
+| GitHub-Actions nur mit fester Commit-SHA, Workflows nur mit Leserechten | `scripts/workflow-actions.test.ts` |
 | E2E: Fixtures, Test-IP, Kamera-Grenze | `apps/web/src/e2e-structure.test.ts` |
 
 ## Anmeldung testen
