@@ -5,8 +5,8 @@ import { RememberedBackLink } from "@/components/list-memory";
 import { LinkButton, Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { currentBrand } from "@/server/brand";
-import { navItems } from "@/server/nav";
 import { getCurrentUser } from "@/server/session";
+import { shellItems } from "@/server/shell";
 import { AppShell } from "./app-shell";
 
 /**
@@ -20,7 +20,7 @@ async function Shell({ children }: { children: React.ReactNode }) {
   const cookieStore = await cookies();
   const user = await getCurrentUser();
   if (!user) return <>{children}</>;
-  const items = await navItems(user.ctx);
+  const items = await shellItems(user.ctx);
   const collapsed = cookieStore.get("sidebar")?.value === "collapsed";
   return (
     <AppShell

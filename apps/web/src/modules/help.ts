@@ -191,13 +191,13 @@ const TOPICS: HelpTopic[] = [
   },
   {
     id: "betrieb",
-    title: "Name und Logo des Betriebs ändern",
+    title: "Name, Logo und Farbe des Betriebs ändern",
     permission: "branding.manage",
     lines: [
-      "Unter „Betrieb“ (am Handy unter „Mehr“) stellen Sie Anzeigename, Symbol, Logo und Kontaktdaten ein.",
+      "Unter „Erscheinungsbild“ (am Handy unter „Mehr“) stellen Sie Anzeigename, Symbol, Logo, Akzentfarbe und Kontaktdaten ein.",
       "Schon installierte Apps übernehmen Name und Symbol nicht immer sofort. Auf dem iPhone die App vom Home-Bildschirm entfernen und neu hinzufügen.",
     ],
-    link: { href: "/verwaltung/betrieb", label: "Zu „Betrieb“" },
+    link: { href: "/verwaltung/betrieb", label: "Zum Erscheinungsbild" },
   },
   {
     id: "daten",

@@ -21,13 +21,13 @@ test("App-Rahmen: unter 1024 px nur Bottom-Navigation mit Mehr, darüber Seitenl
     await expect(page.getByRole("banner")).toHaveCount(0);
     await expect(page.getByRole("button", { name: "Menü öffnen" })).toHaveCount(0);
     await expect(bottom.getByRole("listitem")).toHaveText([
-      "Start",
+      "Heute",
       "Baustellen",
       "Meldungen",
       "Aushänge",
       "Mehr",
     ]);
-    await expect(bottom.getByRole("link", { name: "Start" })).toHaveAttribute("aria-current", "page");
+    await expect(bottom.getByRole("link", { name: "Heute" })).toHaveAttribute("aria-current", "page");
     // Beschriftungen nicht abgeschnitten, nichts scrollt seitlich.
     const cut = await bottom.evaluate((nav) =>
       [...nav.querySelectorAll("a, button")]
@@ -57,7 +57,7 @@ test("App-Rahmen: unter 1024 px nur Bottom-Navigation mit Mehr, darüber Seitenl
     "WinWorker-Importe",
     "Protokoll",
     "Rechte",
-    "Betrieb",
+    "Erscheinungsbild",
     "Suchen",
     "Hilfe",
     "Mein Konto",
@@ -88,7 +88,7 @@ test("App-Rahmen: unter 1024 px nur Bottom-Navigation mit Mehr, darüber Seitenl
   await sidebar.getByRole("link", { name: "Baustellen" }).click();
   await expect(page).toHaveURL(/\/baustellen$/);
   await expect(sidebar.getByRole("link", { name: "Baustellen" })).toHaveAttribute("aria-current", "page");
-  await expect(sidebar.getByRole("link", { name: "Start" })).not.toHaveAttribute("aria-current", "page");
+  await expect(sidebar.getByRole("link", { name: "Heute" })).not.toHaveAttribute("aria-current", "page");
   expect((await sidebar.boundingBox())?.width ?? 0).toBeGreaterThan(200);
   expect((await page.locator("main").boundingBox())?.width ?? 0).toBeGreaterThan(600);
 

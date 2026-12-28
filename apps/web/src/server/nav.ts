@@ -18,7 +18,7 @@ export interface NavItem {
 }
 
 /**
- * Bereiche, die diese Person sehen darf, in der Reihenfolge der Navigation (ohne „Start“, den gibt es
+ * Bereiche, die diese Person sehen darf, in der Reihenfolge der Navigation (ohne „Heute“, den gibt es
  * immer). Nicht berechtigte oder im Betrieb abgeschaltete Bereiche fehlen.
  */
 export async function navItems(ctx: TenantContext): Promise<NavItem[]> {
@@ -45,7 +45,7 @@ export async function navItems(ctx: TenantContext): Promise<NavItem[]> {
   if (can(ctx, "permissions.manage"))
     items.push({ href: "/verwaltung/rechte", label: "Rechte", group: "admin" });
   if (can(ctx, "branding.manage"))
-    items.push({ href: "/verwaltung/betrieb", label: "Betrieb", group: "admin" });
+    items.push({ href: "/verwaltung/betrieb", label: "Erscheinungsbild", group: "admin" });
   items.push({ href: "/suche", label: "Suchen", group: "help" });
   items.push({ href: "/hilfe", label: "Hilfe", group: "help" });
   items.push({ href: "/konto", label: "Mein Konto", group: "profile" });
