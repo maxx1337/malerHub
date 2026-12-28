@@ -197,7 +197,7 @@ sed -e "s/^\(BETTER_AUTH_SECRET\|[A-Z_]*_PASSWORD\)=$/\1=$(openssl rand -hex 32)
 printf 'MALERHUB_STAGING_NETWORK=malerhub-smoke-staging-edge\nNODE_IMAGE=%s\n' "${NODE_IMAGE:-node:22-bookworm-slim}" >>"$TEST_TMP/env-staging"
 [ "$(staging --profile tools config --services | sort | paste -sd' ')" = "migrate postgres web" ] ||
   die "Staging enthält unerwartete Dienste: $(staging --profile tools config --services | paste -sd' ')"
-staging --profile tools --profile demo build >/dev/null
+MALERHUB_COMMIT=smoke-commit staging --profile tools --profile demo build >/dev/null
 staging up -d --wait --wait-timeout 180 || { staging logs --tail 50; die "Staging startet nicht"; }
 staging exec -T postgres mh-db-roles
 staging run --rm --no-deps migrate
@@ -206,6 +206,7 @@ staging run --rm --no-deps demo
 for _ in $(seq 1 30); do https -f -o /dev/null https://staging.localhost/api/health 2>/dev/null && break; sleep 2; done
 headers="$(https -D - -o "$TEST_TMP/health.json" https://staging.localhost/api/health)"
 grep -q '"status":"ok"' "$TEST_TMP/health.json" || die "Staging über Caddy nicht erreichbar: $(cat "$TEST_TMP/health.json")"
+[ "$(jq -r .version "$TEST_TMP/health.json")" = "smoke-commit" ] || die "Commit fehlt im Health-Check (deploy.sh braucht ihn)"
 grep -qi '^x-robots-tag: noindex' <<<"$headers" || die "Staging ohne noindex"
 https -D - -o /dev/null https://localhost/api/health | grep -i '^x-robots-tag' && die "Produktion mit noindex"
 tenants() { "$@" exec -T postgres psql -U postgres -d malerhub -qAtc "select count(*) from tenants where slug = 'muster-maler'"; }

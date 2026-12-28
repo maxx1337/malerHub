@@ -33,6 +33,14 @@ jobs:
       - uses: actions/checkout@v4
       - run: shellcheck -x infra/scripts/*.sh infra/server/*.sh infra/test/*.sh infra/postgres/bin/* infra/postgres/initdb/*.sh infra/monitoring/*.sh
 
+  scripts:
+    name: Skripte (Staging-Freigabe, Aufbewahrung)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: infra/test/deploy.sh
+      - run: sudo infra/test/check-logs.sh
+
   monitoring:
     name: Monitoring-Server (Compose, Caddyfile)
     runs-on: ubuntu-latest

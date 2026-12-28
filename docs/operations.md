@@ -44,10 +44,13 @@ Zwei wiederholbare Skripte für Ubuntu LTS oder Debian: `infra/server/setup.sh` 
 3. **Härten:** Skripte auf den Server kopieren und ausführen. `SSH_ALLOW_FROM` nur mit festen Adressen setzen, sonst weglassen.
    ```bash
    scp -r infra/server <benutzer>@<server>:server-setup
-   ssh -t <benutzer>@<server> 'sudo ADMIN_USER=$USER SSH_ALLOW_FROM="" server-setup/setup.sh && sudo server-setup/setup-malerhub.sh'
+   ssh <benutzer>@<server>
+   # ab hier auf dem Server, in dieser Sitzung:
+   sudo ADMIN_USER="$USER" SSH_ALLOW_FROM="" server-setup/setup.sh
+   sudo server-setup/setup-malerhub.sh
    ```
    `setup.sh` richtet ein: SSH nur mit Schlüssel und ohne root, Firewall für IPv4 und IPv6 (nur 80, 443, SSH), fail2ban, automatische Sicherheitsupdates (ab 21:00, Neustart um 22:00 nur bei Bedarf), Docker aus dem offiziellen Repo, 4 GB Auslagerungsdatei, Zeitzone, Protokolle mit IP-Adressen 14 Tage, Warnung ab 80 % Plattenbelegung. `setup-malerhub.sh` legt den Benutzer `malerhub` ohne SSH und Passwort an (Gruppe `docker`, also faktisch root-Rechte) und die Ordner in `/opt`, `/etc` und `/var/lib`. Ohne hinterlegten Schlüssel bricht `setup.sh` ab, bevor es etwas ändert.
-   **Danach die Sitzung offen lassen und in einem zweiten Fenster die Anmeldung testen.** Ausgesperrt? Notfall-Konsole des Hosters, dann die beiden Rücknahme-Befehle aus der Ausgabe des Skripts.
+   **Diese Sitzung offen lassen und in einem zweiten Fenster die Anmeldung testen.** Erst wenn sie klappt, die erste schließen. Klappt sie nicht: in der offenen Sitzung die beiden Rücknahme-Befehle aus der Ausgabe von `setup.sh` ausführen. Ist auch die weg, hilft die Notfall-Konsole des Hosters.
    Bietet der Hoster eine eigene Firewall, dort dieselben Ports freigeben (zweite Schicht). `ufw` bleibt aus: Docker veröffentlicht Ports daran vorbei.
 4. **Prüfen:** `sudo server-setup/check.sh` meldet jede Einstellung mit `ok` oder `FEHLER` (keine Secrets, keine IP-Adressen; die Ausgabe darf weitergegeben werden). Nach dem Deployment erneut ausführen.
 5. **Repo klonen** als `malerhub` (`sudo -iu malerhub`): `ssh-keygen -t ed25519`, öffentlichen Schlüssel als Deploy-Key (nur lesend) im Repo eintragen, dann nach `/opt/malerhub` klonen.
@@ -97,7 +100,7 @@ Zweiter Stack auf demselben Server, nur mit Demo-Daten ([ADR 0036](adr/0036-stag
 3. `infra/scripts/deploy.sh` (in `/opt/malerhub-staging`).
 4. Demo-Daten: `cd infra && docker compose --profile demo run --rm --build demo`, danach Einladung mit `scripts/tool.sh invite --tenant muster-maler --email aoffice@example.test`.
 
-**Ablauf eines Releases:** `deploy.sh <commit>` auf Staging, dort durchklicken, dann `deploy.sh <commit>` in der Produktion. Die Produktion lehnt Commits ab, die nicht erfolgreich auf Staging liefen (Liste `/var/lib/malerhub/staging-commits`; Notfall: `ALLOW_WITHOUT_STAGING=1`).
+**Ablauf eines Releases:** `deploy.sh <commit>` auf Staging, dort durchklicken, dann `deploy.sh <commit>` in der Produktion. Sobald `MALERHUB_STAGING_DOMAIN` gesetzt ist, lehnt die Produktion Commits ab, die nicht erfolgreich auf Staging liefen (Liste `/var/lib/malerhub/staging-commits`, auch wenn sie fehlt; Notfall: `ALLOW_WITHOUT_STAGING=1`). Eingetragen wird ein Commit nur, wenn die Staging-Adresse ihn selbst als `version` in `/api/health` nennt.
 
 - Compose-Befehle immer im Ordner `infra/` des jeweiligen Klons ausführen, ohne `-f`: Nur dann liest Compose `COMPOSE_FILE` und `COMPOSE_PROJECT_NAME` aus der `.env`.
 - Nie Produktionsdaten oder -Secrets übernehmen, keine echten Push- oder SMTP-Zugänge eintragen.
@@ -157,7 +160,7 @@ Drei Signale, alle ohne Personendaten, ohne Mandantennamen und ohne Fehlertexte:
 | Job lebt | jeder pg-boss-Job ruft nach Erfolg seine Push-URL auf (`JOB_PING_URLS`) | Ping bleibt länger als das Intervall aus |
 | Job gescheitert | App schickt nach dem letzten Versuch (auch bei Zeitüberschreitung) oder bei Teilfehlern eine Meldung an `ALERT_WEBHOOK_URL` | sofort |
 
-`/api/health` prüft App und Datenbank (`SELECT 1` über die App-Rolle) und antwortet `200 {"status":"ok","db":"ok"}` bzw. `503` ohne Details. Caddy und `deploy.sh` nutzen denselben Endpunkt. Eine Prüfung über eine eigene Betriebs-Domain ist nicht nötig, es ist dieselbe App.
+`/api/health` prüft App und Datenbank (`SELECT 1` über die App-Rolle) und antwortet `200 {"status":"ok","db":"ok","version":"<commit>"}` bzw. `503` ohne Details. Caddy und `deploy.sh` nutzen denselben Endpunkt. Eine Prüfung über eine eigene Betriebs-Domain ist nicht nötig, es ist dieselbe App.
 
 **Warum eine URL je Job:** Uptime Kuma vergibt für jeden Push-Monitor ein eigenes zufälliges Token, eine Basis-URL mit angehängtem Jobnamen passt dazu nicht (und ein erratbarer Name statt Token ließe Fremde „alles in Ordnung“ melden). Healthchecks funktioniert genauso (eine Ping-URL je Check). Deshalb `JOB_PING_URLS` mit `queue-name=URL`-Paaren in `infra/app.env`; nicht genannte Jobs pingen nicht, unbekannte Namen meldet die App beim Start als Warnung. Ohne Wert passiert nichts.
 

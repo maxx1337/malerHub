@@ -17,6 +17,8 @@ const baseSchema = z.object({
   DATABASE_URL: z.url(),
   /** Pool-Größe. PGlite erlaubt nur 1 Verbindung – das setzen `pnpm dev` und E2E selbst. */
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+  /** Commit des gebauten Images, setzt `deploy.sh` beim Bauen. `/api/health` nennt ihn, leer = unbekannt. */
+  APP_VERSION: z.string().optional(),
   /** Öffentliche Adresse der App (Basis für Einladungslinks, Passkey-Domain, Cookies). */
   APP_URL: z.url().optional(),
   /**

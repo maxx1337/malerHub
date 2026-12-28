@@ -76,6 +76,7 @@ services:
       dockerfile: infra/web/Dockerfile
       target: runtime
       args:
+        MALERHUB_COMMIT: ${MALERHUB_COMMIT:-}
         NODE_IMAGE: ${NODE_IMAGE:-node:22-bookworm-slim}
     image: malerhub-web:${MALERHUB_IMAGE_TAG:-latest}
     environment:

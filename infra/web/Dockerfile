@@ -67,6 +67,9 @@ COPY --from=build --chown=root:root /repo/apps/web/.next/static .next/static
 COPY --from=build --chown=root:root /repo/apps/web/public public
 # Fotospeicher (Volume, Container sonst read_only): nur für node les- und schreibbar.
 RUN install -d -o node -g node -m 700 /var/lib/malerhub/fotos
+# Commit des Stands (deploy.sh), sichtbar in /api/health. Weit unten, damit der Build-Cache davor gültig bleibt.
+ARG MALERHUB_COMMIT=
+ENV APP_VERSION=${MALERHUB_COMMIT}
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \

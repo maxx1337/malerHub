@@ -9,7 +9,7 @@
 - **Ein Caddy** (Produktion) bedient beide Adressen. Staging hängt nur über das Netz `malerhub-staging-edge` daran und erreicht weder App noch Datenbank der Produktion.
 - **Nur Demo-Daten**, nie eine Kopie der Produktion. Deshalb keine Backups, keine Betreiber-Oberfläche, keine eigenen Betriebs-Domains.
 - **Grenzen:** Speicher und CPU begrenzt, bei Speichermangel beendet der Kernel zuerst Staging. `deploy.sh` lässt nur ein Deployment gleichzeitig zu.
-- **Reihenfolge erzwungen:** Sobald Staging existiert, nimmt `deploy.sh` in der Produktion nur Commits an, die dort erfolgreich liefen (`ALLOW_WITHOUT_STAGING=1` für den Notfall).
+- **Reihenfolge erzwungen:** Sobald `MALERHUB_STAGING_DOMAIN` gesetzt ist, nimmt `deploy.sh` in der Produktion nur Commits an, die dort erfolgreich liefen (`ALLOW_WITHOUT_STAGING=1` für den Notfall).
 
 **Folgen:**
 - Fällt der Server aus oder wird er übernommen, trifft das beide Umgebungen. Container trennen schwächer als eigene Server.

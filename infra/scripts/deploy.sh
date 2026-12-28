@@ -38,8 +38,11 @@ fi
 
 git fetch --prune origin
 commit="$(git rev-parse --verify "$ref^{commit}")"
-if [ "$is_staging" = "0" ] && [ -f "$staging_log" ] && [ "${ALLOW_WITHOUT_STAGING:-0}" != "1" ] &&
-  ! grep -qxF "$commit" "$staging_log"; then
+# Ob es Staging gibt, sagt die Konfiguration, nicht der Nachweis: Fehlt er oder ist er unlesbar, bricht es ab.
+# http://staging.invalid ist der Platzhalter aus compose.yaml für "kein Staging".
+staging_domain="$(jq -r '.services.caddy.environment.MALERHUB_STAGING_DOMAIN // ""' <<<"$cfg")"
+if [ "$is_staging" = "0" ] && [ -n "$staging_domain" ] && [ "$staging_domain" != "http://staging.invalid" ] &&
+  [ "${ALLOW_WITHOUT_STAGING:-0}" != "1" ] && ! grep -qxF "$commit" "$staging_log"; then
   echo "Stand ${commit:0:12} lief noch nicht auf Staging. Erst dort: infra/scripts/deploy.sh ${commit:0:12}" >&2
   echo "(Notfall: ALLOW_WITHOUT_STAGING=1)" >&2
   exit 1
@@ -48,6 +51,8 @@ git -c advice.detachedHead=false checkout --detach "$commit"
 version="${commit:0:12}"
 echo "==> Version $version"
 
+# Landet im Image, /api/health nennt ihn als "version".
+export MALERHUB_COMMIT="$commit"
 docker compose --profile tools build --pull
 docker compose up -d --wait postgres
 
@@ -67,8 +72,17 @@ if [ "$is_staging" = "0" ] &&
   docker compose restart caddy
 fi
 
+# Gesund heißt: 200 ohne Weiterleitung, Status ok und genau dieser Commit. Auf Staging zusätzlich "noindex", das
+# Caddy nur dort setzt: Sonst könnte eine falsche Adresse mit der Antwort der Produktion Stände freigeben.
+answer="$(mktemp -d)"
+trap 'rm -rf "$answer"' EXIT
+healthy() {
+  [ "$(curl -sS -m 5 -D "$answer/head" -o "$answer/body" -w '%{http_code}' "$url/api/health")" = "200" ] || return 1
+  jq -e --arg commit "$commit" '.status == "ok" and .version == $commit' "$answer/body" >/dev/null 2>&1 || return 1
+  [ "$is_staging" = "0" ] || grep -qi '^x-robots-tag:.*noindex' "$answer/head"
+}
 for _ in $(seq 1 30); do
-  if curl -fsS -m 5 "$url/api/health" >/dev/null; then
+  if healthy; then
     echo "==> Deployment $version erfolgreich, $url/api/health ist ok."
     [ "$is_staging" = "0" ] || echo "$commit" >>"$staging_log"
     # Vorherige :latest-Images (bzw. :staging) sind jetzt unbenannt und werden entfernt (Platte läuft nicht voll).
@@ -78,5 +92,5 @@ for _ in $(seq 1 30); do
   fi
   sleep 2
 done
-echo "Health-Check über $url fehlgeschlagen. Logs: docker compose logs --tail 100 web caddy" >&2
+echo "Health-Check über $url fehlgeschlagen (erwartet: 200, Status ok, Version $version). Zeigt die Adresse hierher? Logs: docker compose logs --tail 100 web caddy" >&2
 exit 1
