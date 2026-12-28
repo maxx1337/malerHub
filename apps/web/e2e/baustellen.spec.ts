@@ -61,7 +61,7 @@ test("Baustellenseite: Reiter Meldungen und Fotos, Navigation nur mit sichtbarer
     "href",
     /google\.com\/maps\/dir\/\?api=1&destination=/,
   );
-  await expect(page.getByRole("link", { name: "Meldung zu dieser Baustelle" })).toBeVisible();
+  await expect(page.getByRole("link", { name: "Meldung erfassen" })).toBeVisible();
   await page.getByRole("link", { name: /^Fotos \(/ }).click();
   await expect(page).toHaveURL(/ansicht=fotos/);
   await office.close();
@@ -142,4 +142,22 @@ test("Baustellenliste: Suche, Filter, Sortierung und Scrollposition bleiben, kei
   );
   await row.click({ position: { x: 20, y: 20 } });
   await expect(page).toHaveURL(/\/baustellen\/[0-9a-f-]{36}$/);
+});
+
+test("Kernablauf: Heute, Baustelle, Meldung mit vorbelegter Baustelle", async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await signInWithSession(context, page, "aworker1@example.test", baseURL ?? "");
+  await page
+    .getByRole("navigation", { name: "Hauptnavigation" })
+    .getByRole("link", { name: "Baustellen" })
+    .click();
+  await page.getByRole("link", { name: "Treppenhaus streichen" }).first().click();
+  await expect(page.getByRole("heading", { name: /Treppenhaus streichen/, level: 1 })).toBeVisible();
+  await expect(page.getByText("Aktiv", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Meldung erfassen" }).click();
+  await expect(page).toHaveURL(/\/meldungen\/neu\?baustelle=/);
+  await expect(page.getByLabel("Baustelle").locator("option:checked")).toContainText("Treppenhaus streichen");
 });

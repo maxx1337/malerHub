@@ -14,7 +14,7 @@ export const metadata: Metadata = { title: "Neue Meldung" };
 
 export default function NewReportPage() {
   return (
-    <Page title="Neue Meldung" shell={false}>
+    <Page title="Neue Meldung" back={{ href: "/", label: "Heute" }} shell={false}>
       <OfflineReportForm />
     </Page>
   );

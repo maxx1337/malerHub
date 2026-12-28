@@ -194,3 +194,22 @@ export async function expectSignedIn(page: Page, name: string) {
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
 }
+
+/**
+ * Meldung in der Büro-Liste öffnen und das Detail liefern: am Handy eigener Bildschirm, ab 800 px neben
+ * der Liste. Vor der Hydrierung ist die Zeile ein gewöhnlicher Link, der Klick geht nicht verloren.
+ */
+export async function openReport(page: Page, text: string) {
+  await page
+    .getByRole("list", { name: /Meldungen$/ })
+    .getByRole("link")
+    .filter({ hasText: text })
+    .click();
+  const detail = reportDetail(page, text);
+  await expect(detail).toBeVisible();
+  return detail;
+}
+
+/** Geöffnetes Detail mit diesem Meldungstext. */
+export const reportDetail = (page: Page, text: string) =>
+  page.getByRole("region", { name: "Gewählte Meldung" }).getByRole("article").filter({ hasText: text });

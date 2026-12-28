@@ -1,5 +1,5 @@
 import { expect, test } from "./fixtures";
-import { signInWithSession } from "./helpers";
+import { openReport, reportDetail, signInWithSession } from "./helpers";
 
 /**
  * Einheitliche Ansichten (docs/design.md, Layout-Stufen): dieselben Seiten in den Stufen Handy,
@@ -14,11 +14,7 @@ const VIEWPORTS = {
   desktop: { width: 1280, height: 800 },
 } as const;
 
-test("Ansichten: Aufklappbare Liste, Tabelle und Raster je nach Stufe", async ({
-  page,
-  context,
-  baseURL,
-}) => {
+test("Ansichten: Liste mit Detail, Tabelle und Raster je nach Stufe", async ({ page, context, baseURL }) => {
   test.setTimeout(180_000);
   const run = Date.now().toString(36);
   await signInWithSession(context, page, "aadmin@example.test", baseURL ?? "");
@@ -53,21 +49,22 @@ test("Ansichten: Aufklappbare Liste, Tabelle und Raster je nach Stufe", async ({
       expect(rechts.x >= links.x + links.width, stufe).toBe(mitSpalten);
     }).toPass();
 
-    // Meldungen (Büro): auf jeder Breite dieselbe aufklappbare Liste, der offene Eintrag steht in der Adresse.
+    // Meldungen (Büro): ab 800 px Platz Liste neben Detail, darunter ein eigener Bildschirm. Adresse trägt die Auswahl.
     await page.goto("/meldungen/alle");
-    const eintrag = (text: string) =>
-      page
-        .getByRole("list", { name: "Offene Meldungen" })
-        .getByRole("listitem")
-        .filter({ hasText: `${text} (${run})` });
-    await eintrag("Spachtel fehlt").locator("summary").click();
+    const liste = page.getByRole("list", { name: "Offene Meldungen" });
+    await expect(liste).toBeVisible();
+    await expect(page.getByText("Wählen Sie links eine Meldung")).toBeVisible({ visible: mitSpalten });
+    await openReport(page, `Spachtel fehlt (${run})`);
     await expect(page).toHaveURL(/[?&]m=/);
-    const inhalt = (text: string) => eintrag(text).getByText("Gemeldet von:");
-    await expect(inhalt("Spachtel fehlt")).toBeVisible();
-    await expect(inhalt("Fensterbank beschädigt")).toBeHidden();
     await page.reload();
-    await expect(inhalt("Spachtel fehlt")).toBeVisible();
-    await expect(inhalt("Fensterbank beschädigt")).toBeHidden();
+    await expect(reportDetail(page, `Spachtel fehlt (${run})`)).toBeVisible();
+    await expect(liste).toBeVisible({ visible: mitSpalten });
+    const zurueck = page.getByRole("link", { name: "Alle Meldungen" });
+    await expect(zurueck).toBeVisible({ visible: !mitSpalten });
+    if (!mitSpalten) {
+      await zurueck.click();
+      await expect(liste).toBeVisible();
+    }
 
     // Baustellen: Tabelle erst ab 960 px Platz im Inhalt (bei 1024 px neben der Seitenleiste Liste).
     await page.goto("/baustellen");

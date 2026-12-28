@@ -1,5 +1,5 @@
 import { can } from "@malerhub/auth";
-import { BellRing, Megaphone, Pin } from "lucide-react";
+import { BellRing, Megaphone, Pin, Plus, Users } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { FormattedText } from "@/components/formatted-text";
@@ -36,14 +36,21 @@ export default async function AnnouncementsPage() {
   const pinned = list.filter((a) => a.pinned);
   const others = list.filter((a) => !a.pinned);
   return (
-    <Page title="Aushänge" back={{ href: "/", label: "Start" }} wide>
+    <Page
+      title="Aushänge"
+      back={{ href: "/", label: "Start" }}
+      wide
+      action={
+        mayManage && (
+          <LinkButton href="/aushaenge/neu" className="md:w-auto">
+            <Plus aria-hidden="true" className="size-6 shrink-0" />
+            Neuer Aushang
+          </LinkButton>
+        )
+      }
+    >
       <LiveRefresh topics={["announcements"]} />
       <InboxSeen inbox="announcements" path="/aushaenge" />
-      {mayManage && (
-        <LinkButton href="/aushaenge/neu" className="md:w-auto md:self-start">
-          Neuer Aushang
-        </LinkButton>
-      )}
       {list.length === 0 ? (
         <EmptyState title="Keine Aushänge">
           {mayManage
@@ -121,7 +128,11 @@ function AnnouncementList({
                 </Title>
                 <p className="flex flex-wrap gap-x-3 text-base text-muted">
                   <span>{day.format(a.createdAt)}</span>
-                  {a.expiresOn && <span>gilt bis {isoDay(a.expiresOn)}</span>}
+                  <span>{a.expiresOn ? `gilt bis ${isoDay(a.expiresOn)}` : "gilt unbefristet"}</span>
+                  <span className="inline-flex items-center gap-1">
+                    <Users aria-hidden="true" className="size-4" />
+                    Alle im Betrieb
+                  </span>
                 </p>
               </div>
             </div>

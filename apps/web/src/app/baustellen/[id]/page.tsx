@@ -1,12 +1,11 @@
 import { can } from "@malerhub/auth";
-import { Archive, Camera, MapPin, Phone } from "lucide-react";
+import { CalendarDays, Camera, HardHat, type LucideIcon, MapPin, Phone, Plus, UserRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { notFound } from "next/navigation";
 import { FilterTabs } from "@/components/filter-tabs";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
-import { StatusChip } from "@/components/status-chip";
 import { EmptyState, LinkButton, Notice } from "@/components/ui";
 import { card, cardList } from "@/lib/card";
 import { cn } from "@/lib/utils";
@@ -31,6 +30,7 @@ import { siteContactsFor, siteItemsFor, siteMaterialsFor } from "@/server/site-p
 import { getSite } from "@/server/sites";
 import { signedUrlKey } from "@/server/storage";
 import { signPath } from "@/server/storage/signed-url";
+import { SiteStatus } from "../site-list";
 
 export const metadata: Metadata = { title: "Baustelle" };
 
@@ -100,28 +100,40 @@ export default async function SitePage({
       title={`${site.number} ${site.name}`}
       back={{ href: "/baustellen", label: "Baustellen", remember: true }}
       wide
+      action={
+        reportsOn && (
+          <LinkButton href={reportsHref} className="md:w-auto">
+            <Plus aria-hidden="true" className="size-6 shrink-0" />
+            Meldung erfassen
+          </LinkButton>
+        )
+      }
     >
       {reportsOn && <LiveRefresh topics={["reports"]} />}
       {siteList && (
         <OfflineSnapshot ownerId={ctx.userId} firstName={firstNameOf(displayName)} sites={siteList} />
       )}
       <section aria-label="Angaben zur Baustelle" className={cn(card, "flex flex-col gap-3 p-4 md:p-6")}>
-        {!site.active && (
-          <StatusChip tone="neutral" icon={Archive}>
-            Abgeschlossen
-          </StatusChip>
-        )}
-        {address ? (
-          <p className="flex items-start gap-2 text-lg">
-            <MapPin aria-hidden="true" className="mt-1 size-5 shrink-0 text-muted" />
-            <span>{address}</span>
-          </p>
-        ) : null}
-        {site.customerName && <p className="text-base text-muted">Kunde: {site.customerName}</p>}
-        {period && <p className="text-base text-muted">Zeitraum: {period}</p>}
+        <dl className="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <Fact icon={MapPin} label="Anschrift">
+            {address || (site.addressHidden ? "Beim Büro erfragen" : "Adresse fehlt")}
+          </Fact>
+          <Fact icon={CalendarDays} label="Zeitraum">
+            {period ?? "Kein Zeitraum"}
+          </Fact>
+          <Fact icon={HardHat} label="Status">
+            <SiteStatus active={site.active} />
+          </Fact>
+          {site.customerName && (
+            <Fact icon={UserRound} label="Kunde">
+              {site.customerName}
+            </Fact>
+          )}
+        </dl>
         {navigation ? (
           <LinkButton
             href={navigation}
+            variant="secondary"
             target="_blank"
             rel="noopener noreferrer"
             className="sm:w-auto sm:self-start"
@@ -170,11 +182,6 @@ export default async function SitePage({
         </section>
       )}
 
-      {reportsOn && (
-        <LinkButton href={reportsHref} variant="secondary" className="xl:w-auto xl:self-start">
-          Meldung zu dieser Baustelle
-        </LinkButton>
-      )}
       {views.length > 1 && (
         <FilterTabs
           label="Ansicht"
@@ -240,7 +247,7 @@ export default async function SitePage({
           {view === "meldungen" &&
             (reportList.length === 0 ? (
               <EmptyState title="Noch keine Meldungen zu dieser Baustelle">
-                Mangel, Behinderung oder fehlendes Material? Über den Knopf oben melden.
+                Mangel, Behinderung oder fehlendes Material? Oben auf „Meldung erfassen“ tippen.
               </EmptyState>
             ) : (
               <ul className="grid grid-cols-1 items-start gap-3 xl:grid-cols-2" aria-label="Meldungen">
@@ -296,5 +303,26 @@ export default async function SitePage({
         </>
       )}
     </Page>
+  );
+}
+
+/** Eckdatum der Baustelle: Icon, Bezeichnung, Wert. */
+function Fact({
+  icon: Icon,
+  label,
+  children,
+}: {
+  icon: LucideIcon;
+  label: string;
+  children: React.ReactNode;
+}) {
+  return (
+    <div className="flex min-w-0 items-start gap-3">
+      <Icon aria-hidden="true" className="mt-0.5 size-5 shrink-0 text-accent" />
+      <div className="flex min-w-0 flex-col gap-1">
+        <dt className="text-base text-muted">{label}</dt>
+        <dd className="text-lg font-semibold wrap-anywhere">{children}</dd>
+      </div>
+    </div>
   );
 }

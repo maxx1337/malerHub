@@ -146,12 +146,12 @@ export function ReportForm({
     <form onSubmit={submit} noValidate className="flex flex-col gap-6" aria-label="Neue Meldung">
       <fieldset className="flex min-w-0 flex-col" aria-describedby={errors.kind ? "art-fehler" : undefined}>
         <legend className="mb-3 text-xl font-bold">Was möchten Sie melden?</legend>
-        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className="grid grid-cols-1 gap-2 md:grid-cols-2 md:gap-3">
           {REPORT_KINDS.map((k, i) => (
             <label
               key={k}
               className={cn(
-                "flex min-h-18 cursor-pointer items-start gap-3 rounded-xl border p-3 has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent",
+                "flex min-h-14 cursor-pointer items-center gap-3 rounded-xl border px-3 py-1.5 md:min-h-18 md:items-start md:p-3 has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent",
                 kind === k
                   ? "border-accent bg-accent-subtle ring-1 ring-accent"
                   : "border-line-strong bg-surface hover:bg-surface-2",
@@ -160,7 +160,10 @@ export function ReportForm({
               <KindTile kind={k} />
               <span className="flex min-w-0 flex-1 flex-col">
                 <span className="text-lg leading-snug font-bold">{KIND_LABEL[k]}</span>
-                <span className="text-base leading-snug text-muted">{KIND_HINT[k]}</span>
+                {/* Am Handy nur zur gewählten Art, damit alle Arten auf einen Blick passen. */}
+                <span className={cn("text-base leading-snug text-muted", kind !== k && "max-md:sr-only")}>
+                  {KIND_HINT[k]}
+                </span>
               </span>
               <input
                 ref={i === 0 ? kindRef : undefined}

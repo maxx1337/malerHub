@@ -1,4 +1,4 @@
-import { Archive, ChevronRight, CircleCheck } from "lucide-react";
+import { Archive, ChevronRight } from "lucide-react";
 import Link from "next/link";
 import { DataTable, RowTh, SortTh, Td } from "@/components/data-table";
 import { StatusChip } from "@/components/status-chip";
@@ -11,16 +11,14 @@ import type { SiteListItem, SiteSort } from "@/server/sites";
 
 const addressOf = (site: SiteListItem) =>
   [site.street, [site.postalCode, site.city].filter(Boolean).join(" ")].filter(Boolean).join(", ") ||
-  "Keine Anschrift";
+  "Adresse fehlt";
 
 const periodOf = (site: SiteListItem) => formatDateRange(site.startDate, site.endDate) ?? "Kein Zeitraum";
 
 /** Fachlicher Status kommt nur aus WinWorker (`active`), nie aus den Terminen. */
-function SiteStatus({ active }: { active: boolean }) {
+export function SiteStatus({ active }: { active: boolean }) {
   return active ? (
-    <StatusChip tone="ok" icon={CircleCheck}>
-      Aktiv
-    </StatusChip>
+    <StatusChip tone="ok">Aktiv</StatusChip>
   ) : (
     <StatusChip tone="neutral" icon={Archive}>
       Abgeschlossen
