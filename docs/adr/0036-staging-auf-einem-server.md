@@ -12,11 +12,7 @@
 - **Grenzen** für Speicher und CPU je Instanz. Bei Speichermangel beendet der Kernel zuerst Staging. `deploy.sh` lässt nur ein Deployment gleichzeitig zu.
 - **Produktion nur von Hand und nur aus `main`.** Ein Merge allein löst kein Deployment aus. Staging dient der Abnahme, ist aber keine Voraussetzung. `deploy.sh` kennt das Branching-Modell nicht.
 
-**Geplant (eigener PR), Deployment über GitHub Actions:**
-- Der Produktionsjob läuft nur bei `workflow_dispatch` auf `refs/heads/main` und liefert genau die Commit-SHA dieses Laufs aus. Ein frei wählbarer Git-Ref wird nicht angeboten.
-- Das GitHub Environment `production` ist auf den Branch `main` beschränkt und hält Ziel und Zugangsdaten getrennt von Staging.
-- Die CI baut die Images und liefert sie per Digest aus einer privaten Registry. Zugang zum Server: je Instanz ein SSH-Schlüssel, der nur das Deployment starten darf.
-- Nach dem ersten Go-live werden Änderungen auf `development` gebündelt und per Release-PR nach `main` übernommen.
+**Deployment:** Der hier zuerst geplante Weg über GitHub Actions ist verworfen. Produktion wird vom Server aus ausgeliefert, nur aus `main` und nur mit grüner CI ([ADR 0038](0038-deployment-vom-server-aus.md)). Nach dem ersten Go-live werden Änderungen auf `development` gebündelt und per Release-PR nach `main` übernommen.
 
 **Folgen:**
 - Eine Instanz zieht auf einen eigenen Server um, ohne dass sich Skripte ändern: dort Proxy und Klon einrichten.
