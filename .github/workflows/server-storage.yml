@@ -1,0 +1,35 @@
+name: Server-Speicher
+
+# Härtung, Tang und verschlüsselter Speicher in zwei virtuellen Maschinen (infra/test/storage-vm.sh).
+# Eigener Workflow statt „Infra“: App-Änderungen betreffen ihn nicht.
+on:
+  pull_request:
+    paths:
+      - "infra/server/**"
+      - "infra/test/storage-vm.sh"
+      - ".github/workflows/server-storage.yml"
+  schedule:
+    # Wöchentlich: neue Pakete von Ubuntu und Docker.
+    - cron: "47 3 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-storage-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vm:
+    name: Verschlüsselter Speicher (VMs)
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - name: QEMU installieren, KVM freigeben
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils
+          sudo chmod 666 /dev/kvm
+      - run: infra/test/storage-vm.sh

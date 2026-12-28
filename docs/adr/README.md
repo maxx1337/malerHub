@@ -41,3 +41,4 @@ Bis zum ersten Produktivbetrieb dürfen überholte ADRs korrigiert oder entfernt
 | 0034 | [Erscheinungsbild je Betrieb](0034-erscheinungsbild.md) | angenommen |
 | 0035 | [Sicherheitsunterweisung: Nachweis je Person, SCORM-Pakete im abgeschotteten Rahmen](0035-sicherheitsunterweisung.md) | angenommen |
 | 0036 | [Unabhängige Instanzen: Staging und Produktion auf einem Server](0036-staging-auf-einem-server.md) | angenommen |
+| 0037 | [Speicher des App-Servers mit LUKS verschlüsseln, Freigabe über Tang](0037-speicher-verschluesseln.md) | angenommen |

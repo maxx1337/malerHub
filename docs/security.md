@@ -120,6 +120,8 @@ SCORM-Pakete sind fremder Programmcode. Schutz in Schichten:
 
 ## Betrieb
 
+Daten und Secrets des App-Servers liegen in einem mit LUKS verschlüsselten Speicher, den beim Start nur der Monitoring-Server (anderer Hoster) freigibt ([ADR 0037](adr/0037-speicher-verschluesseln.md)). Das schützt kopierte Snapshots, Backups des Hosters und ausgemusterte Datenträger, **nicht** gegen einen Einbruch in den laufenden Server.
+
 Postgres nie öffentlich (kein veröffentlichter Port, App-Netz `internal`); Firewall auf dem Server für IPv4 und IPv6 nur 80/443 und SSH mit Schlüssel (`infra/server/setup.sh`, nftables über `/etc/nftables.conf`, vor den Docker-Regeln, damit auch versehentlich veröffentlichte Container-Ports zu bleiben), fail2ban, automatische Sicherheitsupdates, Protokolle mit IP-Adressen (journald, `/var/log`) nur 14 Tage; jede Instanz (z. B. Staging) mit eigenen Secrets, Netzen und eigener Datenbank, außerhalb der Produktion nur Demo-Daten ([ADR 0036](adr/0036-staging-auf-einem-server.md)); Caddy mit automatischem HTTPS/HSTS; `web` und `caddy` ohne Capabilities (Caddy behält `NET_BIND_SERVICE`), `no-new-privileges` für `caddy`, `web` und `postgres`, App-Dateisystem schreibgeschützt. Details: [operations.md](operations.md), Backups: [backup.md](backup.md).
 
 ## Eigene Adressen der Betriebe ([ADR 0022](adr/0022-eigene-domains.md))

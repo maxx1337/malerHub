@@ -12,6 +12,7 @@
 - **Backup** per Skript (`backup.sh`): Dienste kurz stoppen, SQLite-Volumes als `tar.gz` lokal, 14 Tage. Kein zusätzlicher Speicherdienst; die Daten lassen sich notfalls neu einrichten.
 
 **Folgen:**
+- Auf demselben Server läuft Tang für die Freigabe des verschlüsselten Speichers ([ADR 0037](0037-speicher-verschluesseln.md)). Deshalb gehört er zu einem anderen Hoster als der App-Server.
 - Ein Server mehr zu pflegen (Updates, Image-Digests per PR). Kosten: kleinster Cloud-Typ.
 - Fällt der Monitoring-Server aus, bleibt jeder Alarm aus: wöchentlicher Blick auf die Oberfläche und Statusmails des Hosters.
 - Sofortige iPhone-Benachrichtigungen über ntfy brauchen die Weiterleitung über ntfy.sh (nur Topic-Hash und Nachrichten-ID); nur nach Rückfrage, sonst Mail.
