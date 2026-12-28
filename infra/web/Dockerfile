@@ -1,7 +1,8 @@
 # syntax=docker/dockerfile:1
 # Images der Next.js-App. Build-Kontext ist das Repo-Root:
 #   docker build -f infra/web/Dockerfile .
-# Ziele: "runtime" (App) und "migrate" (Einmal-Job: Migrationen und Betreiber-Skripte mit Owner-Rolle).
+# Ziele: "runtime" (App), "migrate" (Einmal-Job: Migrationen und Betreiber-Skripte mit Owner-Rolle)
+# und "demo" (Demo-Daten laden, nie in der Produktion).
 
 ARG NODE_IMAGE=node:22-bookworm-slim
 
@@ -39,6 +40,14 @@ RUN pnpm exec esbuild \
       '--external:@electric-sql/*' '--external:drizzle-orm/pglite*' \
  && cp -r packages/db/migrations /tools/migrations
 
+# Nur für Instanzen mit Demo-Daten (Profil "demo" in infra/compose.yaml). Bewusst nicht in "migrate",
+# damit das Produktions-Image keine Demo-Daten kennt.
+FROM install AS demo
+RUN install -d -o node -g node -m 700 /var/lib/malerhub/fotos
+WORKDIR /repo/packages/db
+USER node
+CMD ["/repo/node_modules/.bin/tsx", "scripts/demo.ts"]
+
 # Einmal-Job. Die Migrationen liegen neben scripts/ (admin.ts sucht sie unter ../migrations).
 FROM ${NODE_IMAGE} AS migrate
 ENV NODE_ENV=production
@@ -58,6 +67,9 @@ COPY --from=build --chown=root:root /repo/apps/web/.next/static .next/static
 COPY --from=build --chown=root:root /repo/apps/web/public public
 # Fotospeicher (Volume, Container sonst read_only): nur für node les- und schreibbar.
 RUN install -d -o node -g node -m 700 /var/lib/malerhub/fotos
+# Commit des Stands (deploy.sh), sichtbar in /api/health. Weit unten, damit der Build-Cache davor gültig bleibt.
+ARG MALERHUB_COMMIT=
+ENV APP_VERSION=${MALERHUB_COMMIT}
 USER node
 EXPOSE 3000
 HEALTHCHECK --interval=30s --timeout=5s --start-period=30s --retries=3 \

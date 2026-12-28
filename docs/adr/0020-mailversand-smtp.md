@@ -2,7 +2,7 @@
 
 **Status:** angenommen (2026-12-14). Ergänzt [0019](0019-hintergrund-jobs.md).
 
-**Kontext:** Mails (Eskalationen der Führerscheinkontrolle, später Fristen) liefen bisher nur ins Log. Entscheidung des Auftraggebers: ein Standard-SMTP-Server des Betreibers per Konfiguration; später soll ein Betrieb optional einen eigenen SMTP-Server hinterlegen können. Bei Hetzner Cloud sind ausgehend die Ports 25 und 465 standardmäßig gesperrt, 587 ist offen.
+**Kontext:** Mails (Eskalationen der Führerscheinkontrolle, später Fristen) liefen bisher nur ins Log. Entscheidung des Auftraggebers: ein Standard-SMTP-Server des Betreibers per Konfiguration; später soll ein Betrieb optional einen eigenen SMTP-Server hinterlegen können. Bei vielen Hostern sind ausgehend die Ports 25 und 465 standardmäßig gesperrt, 587 ist offen.
 
 **Entscheidung:**
 - **SMTP über `nodemailer`** hinter dem bestehenden Adapter `apps/web/src/server/mail.ts`. `MAIL_TRANSPORT=smtp` mit `SMTP_HOST`, `SMTP_PORT` (Standard 587), `SMTP_USER`/`SMTP_PASSWORD` (nur zusammen) und `MAIL_FROM`. Zugangsdaten nur in der Umgebung (`infra/app.env`), nie im Repo. Ohne Konfiguration bleibt `log`.

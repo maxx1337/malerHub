@@ -2,7 +2,7 @@ import { AwsClient } from "aws4fetch";
 import { assertValidKey, type FileStorage, type StoredObject } from "./types";
 
 export interface S3Config {
-  /** z. B. `https://fsn1.your-objectstorage.com` (Hetzner, Rechenzentrum in Deutschland). */
+  /** z. B. `https://s3.region.example.com` (Rechenzentrum in Deutschland). */
   endpoint: string;
   region: string;
   bucket: string;

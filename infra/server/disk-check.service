@@ -1,0 +1,6 @@
+[Unit]
+Description=Plattenplatz prüfen (gescheitert = ab 80 % belegt)
+
+[Service]
+Type=oneshot
+ExecStart=/usr/local/sbin/disk-check

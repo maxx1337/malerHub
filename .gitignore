@@ -22,3 +22,6 @@ WWSQLBackup_*.dat
 
 # Laufordner des Skills codex-imagegen
 output/
+
+# Von infra/proxy/proxy.sh erzeugt (Adressen und Netze je Server)
+infra/proxy/sites/

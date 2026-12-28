@@ -77,7 +77,9 @@ services:
     networks: [edge]
 
 networks:
-  edge: {}
+  edge:
+    # Sonst kämen alle IPv6-Aufrufe mit der Adresse der Docker-Bridge an und teilten sich das Limit von ntfy.
+    enable_ipv6: true
 
 volumes:
   caddy_data: {}

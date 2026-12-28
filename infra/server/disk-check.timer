@@ -1,0 +1,9 @@
+[Unit]
+Description=Plattenplatz alle sechs Stunden prüfen
+
+[Timer]
+OnCalendar=*-*-* 00/6:20:00
+Persistent=true
+
+[Install]
+WantedBy=timers.target

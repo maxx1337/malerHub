@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Point-in-Time-Recovery in das Produktions-Datenverzeichnis (Notfall, siehe docs/backup.md).
 # Postgres muss gestoppt sein:
-#   docker compose stop web caddy postgres
+#   docker compose stop web postgres
 #   docker compose run --rm --no-deps postgres mh-restore latest
 #   docker compose run --rm --no-deps postgres mh-restore time "2026-12-24 10:00:00+01"
 #   docker compose run --rm --no-deps postgres mh-restore name deploy-<commit> <backup-label>

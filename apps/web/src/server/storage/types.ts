@@ -1,6 +1,6 @@
 /**
  * Dateispeicher (Fotos). Implementierungen: lokal (Dateisystem, Standard und für Dev/Tests),
- * S3-kompatibel (z. B. Hetzner Object Storage) und im Speicher (Tests).
+ * S3-kompatibel und im Speicher (Tests).
  * Schlüssel sind von der App erzeugte Pfade wie `license-check/<tenantId>/<checkId>/<uuid>.jpg`.
  * Der Browser bekommt nie direkten Zugriff: Auslieferung nur über signierte App-URLs (`signed-url.ts`).
  */

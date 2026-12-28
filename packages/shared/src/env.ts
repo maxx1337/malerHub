@@ -17,6 +17,10 @@ const baseSchema = z.object({
   DATABASE_URL: z.url(),
   /** Pool-Größe. PGlite erlaubt nur 1 Verbindung – das setzen `pnpm dev` und E2E selbst. */
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
+  /** Commit des gebauten Images, setzt `deploy.sh` beim Bauen. `/api/health` nennt ihn, leer = unbekannt. */
+  APP_VERSION: z.string().optional(),
+  /** Name der Instanz (Compose-Projekt). `/api/health` nennt ihn, leer = unbekannt. */
+  APP_INSTANCE: z.string().optional(),
   /** Öffentliche Adresse der App (Basis für Einladungslinks, Passkey-Domain, Cookies). */
   APP_URL: z.url().optional(),
   /**
@@ -53,7 +57,7 @@ const baseSchema = z.object({
     .optional(),
   /**
    * Fotos: `local` = Dateisystem (Standard; in Produktion nur mit dauerhaftem Volume),
-   * `s3` = S3-kompatibel (z. B. Hetzner Object Storage, privater Bucket).
+   * `s3` = S3-kompatibel (privater Bucket).
    */
   STORAGE_DRIVER: z.enum(["local", "s3"]).default("local"),
   /** Ordner für `local` (relativ zum Arbeitsverzeichnis der App). */
@@ -69,7 +73,7 @@ const baseSchema = z.object({
    */
   MAIL_TRANSPORT: z.enum(["log", "smtp"]).default("log"),
   SMTP_HOST: z.string().min(1).optional(),
-  /** 587 = STARTTLS (Standard; bei Hetzner Cloud sind 25 und 465 ausgehend gesperrt), 465 = TLS. */
+  /** 587 = STARTTLS (Standard; viele Hoster sperren 25 und 465 ausgehend), 465 = TLS. */
   SMTP_PORT: z.coerce.number().int().min(1).max(65535).default(587),
   SMTP_USER: z.string().min(1).optional(),
   /** Niemals loggen. */
