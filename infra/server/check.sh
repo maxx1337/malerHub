@@ -38,8 +38,8 @@ open="$(ss -Hltn | awk '{ print $4 }' | grep -vE '^(127\.|\[::1\])' | sed 's/.*:
 if [ -z "$open" ]; then ok "keine weiteren offenen Ports"; else bad "weitere lauschende TCP-Ports: $open"; fi
 
 # --- MalerHub (nur, wenn eingerichtet) ---
-for dir in /opt/malerhub /opt/malerhub-staging; do
-  for file in "$dir/infra/.env" "$dir/infra/app.env"; do
+for dir in /opt/malerhub*; do
+  for file in "$dir/infra/.env" "$dir/infra/app.env" "$dir/infra/proxy/.env"; do
     [ -e "$file" ] || continue
     check "Rechte 600: $file" test "$(stat -c %a "$file")" = "600"
   done

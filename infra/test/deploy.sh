@@ -1,16 +1,20 @@
 #!/usr/bin/env bash
-# Test für die Staging-Freigabe in infra/scripts/deploy.sh: echtes Skript und echtes git, Docker und curl als
+# Test für Freigabe, Restore-Test und Health-Check in infra/scripts/deploy.sh: echtes Skript und echtes git, Docker und curl als
 # Attrappen. Braucht jq und flock, kein Docker.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 T="$(mktemp -d)"
 trap 'rm -rf "$T"' EXIT
 failed=0
-export T TMPDIR="$T" GIT_CONFIG_GLOBAL=/dev/null STAGING_LOG="$T/staging-commits"
+liste="$T/staging-commits"
+export T TMPDIR="$T" GIT_CONFIG_GLOBAL=/dev/null
 
-mkdir -p "$T/bin" "$T/repo/infra/scripts" "$T/repo/infra/caddy"
+mkdir -p "$T/bin" "$T/repo/infra/scripts"
 cp scripts/deploy.sh "$T/repo/infra/scripts/"
-echo ":80" >"$T/repo/infra/caddy/Caddyfile"
+# Eigener Test: infra/test/check-config.sh. Hier nur, dass deploy.sh auf das Ergebnis hört.
+# shellcheck disable=SC2016 # $T erst im Skript auflösen
+printf '#!/bin/sh\ncat >/dev/null\n[ ! -e "$T/konfiguration-falsch" ]\n' >"$T/repo/infra/scripts/check-config.sh"
+chmod +x "$T/repo/infra/scripts/check-config.sh"
 echo "infra/.env" >"$T/repo/.gitignore"
 g() { git -C "$T/repo" -c user.name=test -c user.email=test@example.test "$@"; }
 g init -q -b main
@@ -25,35 +29,32 @@ cat >"$T/bin/docker" <<'SH'
 #!/bin/sh
 case "$*" in
   *"config --format json"*) cat "$T/config.json" ;;
-  *"exec -T caddy cat"*) cat caddy/Caddyfile ;;
+  "network inspect"*) [ ! -e "$T/kein-netz" ] ;;
   *" build "*) echo "${MALERHUB_COMMIT:-}" >"$T/gebaut" ;;
 esac
 SH
-# Antwort des Health-Checks: $T/antwort = "<Status> <Kopfzeile oder -> <JSON>". Wie curl -f: Fehler erst ab 400.
+# Antwort des Health-Checks: $T/antwort = "<Status> <JSON>". Wie curl -f: Fehler erst ab 400.
 cat >"$T/bin/curl" <<'SH'
 #!/bin/bash
-read -r status header body <"$T/antwort"
+read -r status body <"$T/antwort"
 while [ $# -gt 0 ]; do
-  case "$1" in -o) out="$2"; shift ;; -D) head="$2"; shift ;; -w) format="$2"; shift ;; esac
+  case "$1" in -o) out="$2"; shift ;; -w) format="$2"; shift ;; esac
   shift
 done
 [ "$status" -lt 400 ] || exit 22
-[ -z "${head:-}" ] || { printf 'HTTP/2 %s\r\n' "$status"; [ "$header" = "-" ] || printf '%s\r\n' "${header/=/: }"; } >"$head"
 if [ -n "${out:-}" ]; then echo "$body" >"$out"; else echo "$body"; fi
 [ -z "${format:-}" ] || printf '%s' "$status"
 SH
 printf '#!/bin/sh\n' >"$T/bin/sleep"
 chmod +x "$T/bin/"*
 
-config() { # config <staging|produktion> [MALERHUB_STAGING_DOMAIN]
-  if [ "$1" = "staging" ]; then
-    echo '{"services":{"web":{"environment":{"APP_URL":"https://staging.test"}}}}'
-  else
-    jq -n --arg d "${2-}" '{services: {web: {environment: {APP_URL: "https://app.test"}}, "restore-test": {},
-      caddy: {environment: {MALERHUB_STAGING_DOMAIN: $d}}}}'
-  fi >"$T/config.json"
+config() { # config <RELEASE_GATE_FILE> <RELEASE_LOG_FILE> [backups]
+  jq -n --arg gate "$1" --arg log "$2" --arg backups "${3:-off}" --arg reports "$T/berichte" '{name: "test-instanz",
+    "x-malerhub": {backups: $backups, release_gate_file: $gate, release_log_file: $log},
+    services: {web: {environment: {APP_URL: "https://app.test"}},
+      "restore-test": {volumes: [{target: "/reports", source: $reports}]}}}' >"$T/config.json"
 }
-deploy() { ALLOW_WITHOUT_RESTORE_TEST=1 PATH="$T/bin:$PATH" "$T/repo/infra/scripts/deploy.sh" "$commit" >"$T/out" 2>&1; }
+deploy() { PATH="$T/bin:$PATH" "$T/repo/infra/scripts/deploy.sh" "$commit" >"$T/out" 2>&1; }
 erwartet() { # erwartet <ok|fehler> <Name>
   local ist=ok
   deploy || ist=fehler
@@ -61,35 +62,44 @@ erwartet() { # erwartet <ok|fehler> <Name>
 }
 eintrag() { # eintrag <ja|nein>
   local ist=nein
-  if grep -qxF "$commit" "$STAGING_LOG" 2>/dev/null; then ist=ja; fi
+  if grep -qxF "$commit" "$liste" 2>/dev/null; then ist=ja; fi
   [ "$ist" = "$1" ] || { echo "FEHLER  Freigabe eingetragen: $ist statt $1"; failed=1; }
 }
-gesund="{\"status\":\"ok\",\"db\":\"ok\",\"version\":\"$commit\"}"
+gesund="{\"status\":\"ok\",\"db\":\"ok\",\"version\":\"$commit\",\"instance\":\"test-instanz\"}"
 
-echo "--- Produktion: Freigabe durch Staging"
-echo "200 - $gesund" >"$T/antwort"
-config produktion staging.test
-rm -f "$STAGING_LOG"; erwartet fehler "Nachweis fehlt"
-: >"$STAGING_LOG"; erwartet fehler "Nachweis leer"
-rm -f "$STAGING_LOG"; mkdir "$STAGING_LOG"; erwartet fehler "Nachweis unlesbar"; rmdir "$STAGING_LOG"
-echo "${commit}0" >"$STAGING_LOG"; erwartet fehler "nur anderer Commit im Nachweis"
-echo "$commit" >"$STAGING_LOG"; erwartet ok "Commit im Nachweis"
+echo "--- Freigabe (RELEASE_GATE_FILE)"
+echo "200 $gesund" >"$T/antwort"
+config "$liste" ""
+rm -f "$liste"; erwartet fehler "Nachweis fehlt"
+: >"$liste"; erwartet fehler "Nachweis leer"
+rm -f "$liste"; mkdir "$liste"; erwartet fehler "Nachweis unlesbar"; rmdir "$liste"
+echo "${commit}0" >"$liste"; erwartet fehler "nur anderer Commit im Nachweis"
+echo "$commit" >"$liste"; erwartet ok "Commit im Nachweis"
 [ "$(cat "$T/gebaut")" = "$commit" ] || { echo "FEHLER  Commit nicht an den Build gegeben"; failed=1; }
-rm -f "$STAGING_LOG"
+rm -f "$liste"
 ALLOW_WITHOUT_STAGING=1 erwartet ok "Notfall ohne Nachweis"
-config produktion http://staging.invalid; erwartet ok "kein Staging (Platzhalter)"
-config produktion ""; erwartet ok "kein Staging (leer)"
-echo '200 - {"status":"ok","db":"ok","version":"alt"}' >"$T/antwort"; erwartet fehler "Produktion antwortet mit altem Stand"
+config "" ""; erwartet ok "ohne Freigabeliste"
 
-echo "--- Staging: Freigabe nur bei nachgewiesenem Stand"
-config staging
-fall() { rm -f "$STAGING_LOG"; echo "$3" >"$T/antwort"; erwartet "$1" "$2"; eintrag "$([ "$1" = ok ] && echo ja || echo nein)"; }
-fall ok "richtiger Stand über die Staging-Adresse" "200 X-Robots-Tag=noindex $gesund"
-fall fehler "Weiterleitung" "308 X-Robots-Tag=noindex $gesund"
-fall fehler "andere Version" '200 X-Robots-Tag=noindex {"status":"ok","db":"ok","version":"alt"}'
-fall fehler "ohne Version" '200 X-Robots-Tag=noindex {"status":"ok","db":"ok"}'
-fall fehler "Produktion mit demselben Commit" "200 - $gesund"
-fall fehler "Datenbank fehlt" '503 X-Robots-Tag=noindex {"status":"error"}'
-fall fehler "Status nicht ok" "200 X-Robots-Tag=noindex {\"status\":\"error\",\"version\":\"$commit\"}"
-fall fehler "kein JSON" "200 X-Robots-Tag=noindex <html>"
+echo "--- Voraussetzungen"
+touch "$T/konfiguration-falsch"; erwartet fehler "Konfiguration ungültig"; rm "$T/konfiguration-falsch"
+touch "$T/kein-netz"; erwartet fehler "nicht beim Proxy eingetragen"; rm "$T/kein-netz"
+mkdir "$T/berichte"
+config "" "" on; erwartet fehler "kein Restore-Test"
+ALLOW_WITHOUT_RESTORE_TEST=1 erwartet ok "erstes Deployment ohne Restore-Test"
+echo '{"result":"FEHLGESCHLAGEN"}' >"$T/berichte/latest.json"; erwartet fehler "Restore-Test gescheitert"
+echo '{"result":"ERFOLGREICH"}' >"$T/berichte/latest.json"; erwartet ok "Restore-Test aktuell"
+touch -d "40 days ago" "$T/berichte/latest.json"; erwartet fehler "Restore-Test veraltet"
+
+echo "--- Eintrag nur bei nachgewiesenem Stand (RELEASE_LOG_FILE)"
+config "" "$liste"
+fall() { rm -f "$liste"; echo "$3" >"$T/antwort"; erwartet "$1" "$2"; eintrag "$([ "$1" = ok ] && echo ja || echo nein)"; }
+fall ok "richtiger Stand der richtigen Instanz" "200 $gesund"
+fall fehler "Weiterleitung" "308 $gesund"
+fall fehler "andere Version" "200 ${gesund/$commit/alt}"
+fall fehler "ohne Version" '200 {"status":"ok","db":"ok","instance":"test-instanz"}'
+fall fehler "andere Instanz mit demselben Commit" "200 ${gesund/test-instanz/andere}"
+fall fehler "ohne Instanz" "200 {\"status\":\"ok\",\"version\":\"$commit\"}"
+fall fehler "Datenbank fehlt" '503 {"status":"error"}'
+fall fehler "Status nicht ok" "200 ${gesund/\"status\":\"ok\"/\"status\":\"error\"}"
+fall fehler "kein JSON" "200 <html>"
 exit "$failed"

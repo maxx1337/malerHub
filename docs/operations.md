@@ -1,16 +1,17 @@
 # Betrieb (Produktion)
 
-Ein Server in Deutschland (Hoster austauschbar), Docker Compose, Caddy, dazu optional [Staging](#staging) auf demselben Server. Alles liegt in `infra/`.
+Ein Server in Deutschland (Hoster austauschbar), Docker Compose, Caddy, dazu optional [weitere Instanzen](#weitere-instanzen-staging-demo) wie Staging. Alles liegt in `infra/`.
 Backups und Wiederherstellung: [backup.md](backup.md). Entscheidungen: [ADR 0008](adr/0008-selfhosting.md), [ADR 0018](adr/0018-backups-pgbackrest.md).
 
 ```
-Internet ─443/80─> caddy ──edge──> web (Next.js) ──db (intern)──> postgres ──egress──> Object Storage (WAL, Backups)
-                                                                   backup/restore-test (Einmal-Jobs) ──> Object Storage
+              Proxy-Stack            eine Instanz (Produktion, Staging, …)
+Internet ─443/80─> caddy ──<projekt>-proxy──> web (Next.js) ──db (intern)──> postgres ──egress──> Object Storage (WAL, Backups)
+                                                                              backup/restore-test (Einmal-Jobs) ──> Object Storage
 ```
 
 | Dienst | Image | Zweck |
 |---|---|---|
-| `caddy` | `caddy:2` | HTTPS (Let's Encrypt), HSTS, HTTP→HTTPS, keine Zugriffslogs |
+| `caddy` (eigener Stack, `infra/proxy`) | `caddy:2` | für alle Instanzen des Servers: HTTPS (Let's Encrypt), HSTS, HTTP→HTTPS, keine Zugriffslogs |
 | `web` | `infra/web/Dockerfile` | App (Next.js `standalone`, ohne Entwicklungs-Pakete), läuft als `node`, Dateisystem schreibgeschützt |
 | `postgres` | `infra/postgres/Dockerfile` | Postgres 17 + pgBackRest, keine veröffentlichten Ports |
 | `migrate` | `infra/web/Dockerfile` (Ziel `migrate`) | Einmal-Job: Migrationen und Betreiber-Skripte als `app_owner` (mit esbuild gebündelt, nur Node.js) |
@@ -60,14 +61,21 @@ Zwei wiederholbare Skripte für Ubuntu LTS oder Debian: `infra/server/setup.sh` 
    Optionale App-Funktionen (Microsoft-Anmeldung, Web Push): `cp infra/app.env.example infra/app.env && chmod 600 infra/app.env`, nur benötigte Zeilen setzen (`DATA_ENCRYPTION_KEY`, `VAPID_*`).
    Fotos (Führerscheinkontrolle nur bis zur Prüfung, Meldungen bis 90 Tage nach dem Erledigen) liegen im Volume `fotos` (nicht im Backup). Alternativ S3-kompatibler Object Storage: `STORAGE_DRIVER=s3` und `S3_*` in `app.env` (eigener privater Bucket ohne Versionierung und Object Lock, siehe [backup.md](backup.md)). Hintergrund-Jobs laufen in der App (`JOBS_ENABLED`, Standard an); E-Mails: ohne Konfiguration nur Log; für echten Versand `MAIL_TRANSPORT=smtp`, `SMTP_*` und `MAIL_FROM` in `app.env` (Port 587 mit STARTTLS: viele Hoster sperren ausgehend 25 und 465). Prüfen: `docker compose logs web | grep -i "E-Mail"` nach dem nächsten Job-Lauf. Job-Pings (`JOB_PING_URLS`) und Alarm (`ALERT_WEBHOOK_URL`): siehe „Überwachung und Alarm“.
    **Offline ablegen** (Passwort-Manager, getrennt vom Server): `BACKUP_CIPHER_PASS`, die age-Identität, Bucket-Zugangsdaten, `DATA_ENCRYPTION_KEY`. Ohne die ersten drei ist kein Restore möglich; ohne `DATA_ENCRYPTION_KEY` müssen Entra-Secrets neu eingetragen werden.
-8. **DNS:** A/AAAA-Record der Domain auf den Server, bevor Caddy startet (Zertifikat). Die Domain muss vor der ersten Einladung endgültig sein: Passkeys gelten nur für die Adresse, unter der sie angelegt wurden. Keine Standardadresse des Hosters verwenden.
-9. **Erstes Deployment:** `ALLOW_WITHOUT_RESTORE_TEST=1 infra/scripts/deploy.sh`
-10. **Erster Betrieb und Admin:** Mandant per SQL als `app_owner` anlegen, dann `infra/scripts/tool.sh invite --tenant <slug> --new-admin "Name"`; den ausgegebenen Link der Person geben. Weitere Betreiber-Skripte: `tool.sh import-key` (Schlüssel für den Sync-Dienst; Einrichtung im Büro: [winworker-sync.md](winworker-sync.md)), `tool.sh module` (Modul ein-/ausschalten), `ENTRA_CLIENT_SECRET=… tool.sh entra` (Microsoft-Anmeldung; Secret nur in der Shell, nie in einer Datei).
-11. **Backups starten:** `docker compose -f infra/compose.yaml exec postgres mh-backup init`, dann `infra/scripts/backup-job.sh full`, `… dump`, `… restore-test`.
-12. **Timer** für Backups und Alarm: `sudo cp infra/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now malerhub-backup-full.timer malerhub-backup-diff.timer malerhub-dump.timer malerhub-restore-test.timer`
-13. **Betreiber-Oberfläche (optional, [ADR 0021](adr/0021-betreiber-oberflaeche.md)):** DNS-Eintrag für eine eigene Subdomain (z. B. `betreiber.example.de`) auf den Server, `MALERHUB_OPERATOR_DOMAIN` in `infra/.env` setzen, deployen. Konto anlegen: `infra/scripts/tool.sh operator --new "Name"`, Link auf dem eigenen Gerät öffnen und Passkey einrichten. Danach gehen Betrieb anlegen, Module, Import-Schlüssel, Entra und erster Admin auch im Browser. Sperren: `tool.sh operator --disable <id>`. Optional den Host in Caddy zusätzlich auf feste IP-Adressen beschränken.
+8. **DNS:** A/AAAA-Record der Domain auf den Server, bevor der Proxy sie bekommt (Zertifikat). Die Domain muss vor der ersten Einladung endgültig sein: Passkeys gelten nur für die Adresse, unter der sie angelegt wurden. Keine Standardadresse des Hosters verwenden.
+9. **Proxy** (als `malerhub`, eigener Klon, einmal je Server): Repo nach `/opt/malerhub-proxy` klonen, `cp infra/proxy/.env.example infra/proxy/.env`, `ACME_EMAIL` eintragen, dann
+   ```bash
+   cd /opt/malerhub-proxy
+   infra/proxy/proxy.sh up
+   infra/proxy/proxy.sh add malerhub-production app.example.de --custom-domains
+   ```
+   Der erste Name ist `COMPOSE_PROJECT_NAME` aus der `infra/.env` der Instanz, danach folgen alle ihre Adressen. `--custom-domains` erlaubt eigene Adressen der Betriebe (höchstens eine Instanz je Server). Erneutes `add` ersetzt den Eintrag, also immer alle Adressen und Schalter angeben.
+10. **Erstes Deployment** (in `/opt/malerhub`): `ALLOW_WITHOUT_RESTORE_TEST=1 infra/scripts/deploy.sh`
+11. **Erster Betrieb und Admin:** Mandant per SQL als `app_owner` anlegen, dann `infra/scripts/tool.sh invite --tenant <slug> --new-admin "Name"`; den ausgegebenen Link der Person geben. Weitere Betreiber-Skripte: `tool.sh import-key` (Schlüssel für den Sync-Dienst; Einrichtung im Büro: [winworker-sync.md](winworker-sync.md)), `tool.sh module` (Modul ein-/ausschalten), `ENTRA_CLIENT_SECRET=… tool.sh entra` (Microsoft-Anmeldung; Secret nur in der Shell, nie in einer Datei).
+12. **Backups starten:** `docker compose -f infra/compose.yaml exec postgres mh-backup init`, dann `infra/scripts/backup-job.sh full`, `… dump`, `… restore-test`.
+13. **Timer** für Backups und Alarm: `sudo cp infra/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now malerhub-backup-full.timer malerhub-backup-diff.timer malerhub-dump.timer malerhub-restore-test.timer`
+14. **Betreiber-Oberfläche (optional, [ADR 0021](adr/0021-betreiber-oberflaeche.md)):** DNS-Eintrag für eine eigene Subdomain (z. B. `betreiber.example.de`) auf den Server, `MALERHUB_OPERATOR_DOMAIN` in `infra/.env` setzen, beim Proxy als weitere Adresse eintragen (`proxy.sh add malerhub-production app.example.de betreiber.example.de --custom-domains`), deployen. Konto anlegen: `infra/scripts/tool.sh operator --new "Name"`, Link auf dem eigenen Gerät öffnen und Passkey einrichten. Danach gehen Betrieb anlegen, Module, Import-Schlüssel, Entra und erster Admin auch im Browser. Sperren: `tool.sh operator --disable <id>`. Optional den Host in Caddy zusätzlich auf feste IP-Adressen beschränken.
 
-14. **Eigene Adresse eines Betriebs (optional, [ADR 0022](adr/0022-eigene-domains.md)):** Schritt für Schritt unter „Eigene Adresse für einen Betrieb einrichten“.
+15. **Eigene Adresse eines Betriebs (optional, [ADR 0022](adr/0022-eigene-domains.md)):** Schritt für Schritt unter „Eigene Adresse für einen Betrieb einrichten“.
 
 ### Was liegt wo?
 
@@ -85,26 +93,30 @@ Grunddienste nutzen die Standardorte ihres Pakets, damit sich jeder Administrato
 | Docker | `/etc/docker/daemon.json` | `docker info`, `docker ps` |
 | Plattenwarnung | `/usr/local/sbin/disk-check`, `/etc/systemd/system/disk-check.*` | `systemctl status disk-check` |
 | Angepasste Paket-Units | `/etc/systemd/system/<unit>.d/override.conf` | `systemctl cat nftables apt-daily-upgrade.timer` |
-| MalerHub: Code, Konfiguration | `/opt/malerhub`, `/opt/malerhub-staging` (jeweils `infra/.env`) | im Ordner `infra/`: `docker compose ps` |
+| MalerHub: Code, Konfiguration | `/opt/malerhub` (Produktion), `/opt/malerhub-staging` (jeweils `infra/.env`) | im Ordner `infra/`: `docker compose ps` |
+| MalerHub: Proxy, Adressen aller Instanzen | `/opt/malerhub-proxy` (`infra/proxy/.env`, `infra/proxy/sites/`) | `infra/proxy/proxy.sh list`, im Ordner `infra/proxy/`: `docker compose logs` |
 | MalerHub: Schlüssel, Berichte | `/etc/malerhub`, `/var/lib/malerhub` | |
 | MalerHub: Backup-Timer | `/etc/systemd/system/malerhub-*` | `systemctl list-timers 'malerhub-*'` |
 
 Firewall ändern: `/etc/nftables.conf` bearbeiten, `sudo nft -c -f /etc/nftables.conf` prüft, `sudo systemctl reload nftables` übernimmt. Kein `flush ruleset` einbauen und nicht von Hand ausführen: Das löscht auch die Regeln von Docker, danach ist die App bis zu `systemctl restart docker` nicht erreichbar. Dauerhafte Änderungen gehören zusätzlich in `infra/server/setup.sh`, sonst überschreibt sie der nächste Lauf.
 
-## Staging
+## Weitere Instanzen (Staging, Demo)
 
-Zweiter Stack auf demselben Server, nur mit Demo-Daten ([ADR 0036](adr/0036-staging-auf-einem-server.md)). Braucht den Caddy der Produktion, also erst nach deren erstem Deployment einrichten.
+Alle Instanzen nutzen dieselbe `compose.yaml` und dieselben Skripte, nur `infra/.env` unterscheidet sich ([ADR 0036](adr/0036-staging-auf-einem-server.md)). Sie hängen nicht voneinander ab: Staging lässt sich vor der Produktion, daneben oder auf einem eigenen Server einrichten.
 
-1. DNS-Eintrag für z. B. `staging.example.de`, in `/opt/malerhub/infra/.env` `MALERHUB_STAGING_DOMAIN` setzen, dann `cd /opt/malerhub/infra && docker compose up -d caddy`.
-2. Als `malerhub` dasselbe Repo nach `/opt/malerhub-staging` klonen, `infra/scripts/new-env.sh staging`, in `infra/.env` `MALERHUB_DOMAIN` auf dieselbe Adresse setzen.
-3. `infra/scripts/deploy.sh` (in `/opt/malerhub-staging`).
-4. Demo-Daten: `cd infra && docker compose --profile demo run --rm --build demo`, danach Einladung mit `scripts/tool.sh invite --tenant muster-maler --email aoffice@example.test`.
+1. DNS-Eintrag für z. B. `staging.example.de`. Läuft auf dem Server noch kein Proxy: Schritte 1 bis 5 und 9 aus „Server einrichten“.
+2. Als `malerhub` dasselbe Repo nach `/opt/malerhub-staging` klonen, `infra/scripts/new-env.sh staging`, in `infra/.env` `MALERHUB_DOMAIN` setzen.
+3. Beim Proxy eintragen: `/opt/malerhub-proxy/infra/proxy/proxy.sh add malerhub-staging staging.example.de --noindex`.
+4. `infra/scripts/deploy.sh` (in `/opt/malerhub-staging`).
+5. Demo-Daten: `cd infra && docker compose --profile demo run --rm --build demo`, danach Einladung mit `scripts/tool.sh invite --tenant muster-maler --email aoffice@example.test`.
 
-**Ablauf eines Releases:** `deploy.sh <commit>` auf Staging, dort durchklicken, dann `deploy.sh <commit>` in der Produktion. Sobald `MALERHUB_STAGING_DOMAIN` gesetzt ist, lehnt die Produktion Commits ab, die nicht erfolgreich auf Staging liefen (Liste `/var/lib/malerhub/staging-commits`, auch wenn sie fehlt; Notfall: `ALLOW_WITHOUT_STAGING=1`). Eingetragen wird ein Commit nur, wenn die Staging-Adresse ihn selbst als `version` in `/api/health` nennt.
+Eine dritte Instanz geht genauso: eigener Ordner `/opt/malerhub-<name>`, in der `.env` eigener `COMPOSE_PROJECT_NAME`, eigene Adresse und `RELEASE_LOG_FILE` leer (sonst gäbe sie Stände für die Produktion frei).
 
-- Compose-Befehle immer im Ordner `infra/` des jeweiligen Klons ausführen, ohne `-f`: Nur dann liest Compose `COMPOSE_FILE` und `COMPOSE_PROJECT_NAME` aus der `.env`.
+**Ablauf eines Releases:** `deploy.sh <commit>` auf Staging, dort durchklicken, dann `deploy.sh <commit>` in der Produktion. Damit die Produktion nur Stände annimmt, die auf Staging liefen, dort `RELEASE_GATE_FILE=/var/lib/malerhub/staging-commits` setzen (gleicher Server vorausgesetzt; Notfall: `ALLOW_WITHOUT_STAGING=1`). Eingetragen wird ein Commit nur, wenn die Adresse von Staging ihn selbst als `version` und den richtigen Namen als `instance` in `/api/health` nennt.
+
 - Nie Produktionsdaten oder -Secrets übernehmen, keine echten Push- oder SMTP-Zugänge eintragen.
-- Zurücksetzen: `docker compose --profile demo down -v` in `/opt/malerhub-staging/infra`, dann Schritt 3 und 4.
+- Zurücksetzen: `docker compose --profile demo down -v` in `/opt/malerhub-staging/infra`, dann Schritt 4 und 5.
+- Entfernen: `docker compose --profile demo down -v`, dann `proxy.sh remove malerhub-staging`. Andere Instanzen bleiben erreichbar. Vorher in der Produktion `RELEASE_GATE_FILE` auskommentieren.
 
 ## Eigene Adresse für einen Betrieb einrichten
 
@@ -115,7 +127,7 @@ Betriebe können die App unter einer eigenen Adresse nutzen (z. B. `app.betrieb.
 | 1 | Betreiber | Betreiber-Oberfläche, Betrieb öffnen, Abschnitt „Eigene Adresse“: Adresse eintragen (ohne `https://`). Die Seite zeigt zwei DNS-Einträge. |
 | 2 | Betrieb (DNS-Anbieter) | `CNAME <adresse> → <App-Host>` (der angezeigte Host) und `TXT _malerhub-verify.<adresse> = <angezeigter Wert>` anlegen. |
 | 3 | Betreiber | „DNS prüfen und bestätigen“. Erst danach gilt die Adresse; schlägt die Prüfung fehl, ist der Eintrag noch nicht sichtbar (Wartezeit bis zur TTL abwarten, Schreibweise des TXT-Namens prüfen). |
-| 4 | automatisch | Das Zertifikat holt Caddy beim ersten Aufruf der Adresse (on-demand TLS, nur für bestätigte Adressen). Der erste Aufruf kann einige Sekunden dauern. Bei Fehlern: `docker compose -f infra/compose.yaml logs caddy`. |
+| 4 | automatisch | Das Zertifikat holt Caddy beim ersten Aufruf der Adresse (on-demand TLS, nur für bestätigte Adressen). Der erste Aufruf kann einige Sekunden dauern. Bei Fehlern: `docker compose logs caddy` in `/opt/malerhub-proxy/infra/proxy`. |
 | 5 | Betreiber | **Alle Personen des Betriebs brauchen neue Einladungslinks:** Passkeys gelten nur für die Adresse, unter der sie angelegt wurden. Der Admin des Betriebs setzt unter Team im Drei-Punkte-Menü „Zugang zurücksetzen (Handy verloren)“ und verschickt die Links; den ersten Admin lädt der Betreiber neu ein (`tool.sh invite --tenant <slug> --new-admin "Name"` oder in der Betreiber-Oberfläche). |
 | 6 | Betrieb mit Microsoft-Anmeldung | In der Entra-App-Registrierung die Umleitungs-URI (Web) `https://<adresse>/api/auth/entra/callback` ergänzen; die Betreiber-Oberfläche zeigt sie im Abschnitt „Microsoft-Anmeldung“. |
 
@@ -133,13 +145,15 @@ infra/scripts/deploy.sh            # origin/main
 infra/scripts/deploy.sh <commit>   # bestimmter Stand
 ```
 
-Das Skript bricht ab, wenn der letzte Restore-Test älter als 31 Tage oder fehlgeschlagen ist oder der Stand noch nicht auf [Staging](#staging) lief. Danach: Code holen → Images bauen (`:latest`, alte werden danach entfernt) → Restore-Punkt `deploy-<commit>` → Rollen (`mh-db-roles`) → Migrationen → Dienste neu starten (`--wait`) → Health-Check über HTTPS. Vorher Skill `release-check`.
+Das Skript ist für alle Instanzen gleich. Es bricht ab, wenn die Konfiguration unvollständig ist (`infra/scripts/check-config.sh`, in der Produktion sind Backups Pflicht), die Instanz nicht beim Proxy eingetragen ist, bei eingeschalteten Backups der letzte Restore-Test älter als 31 Tage oder fehlgeschlagen ist oder mit `RELEASE_GATE_FILE` der Stand noch nicht auf [Staging](#weitere-instanzen-staging-demo) lief. Danach: Code holen → Images bauen (je Instanz eigene, alte werden danach entfernt) → Restore-Punkt `deploy-<commit>` → Rollen (`mh-db-roles`) → Migrationen → Dienste neu starten (`--wait`) → Health-Check über HTTPS. Vorher Skill `release-check`.
 
 **Rollback:** `infra/scripts/deploy.sh <vorheriger-commit>`. Migrationen laufen nur vorwärts; hat eine Migration Daten beschädigt: Point-in-Time-Recovery auf den Restore-Punkt `deploy-<commit>` ([backup.md](backup.md)).
 
 ## Updates
 
-- **Basis-Images** (Postgres-Minor, Caddy, Node): `deploy.sh` baut mit `--pull`. Renovate/CI-Job „Infra“ prüft wöchentlich.
+- **Basis-Images** (Postgres-Minor, Node): `deploy.sh` baut mit `--pull`.
+- **Proxy:** monatlich in `/opt/malerhub-proxy`: `git pull`, `(cd infra/proxy && docker compose pull)`, `infra/proxy/proxy.sh up`. Ein neues Caddy-Image startet ihn neu (wenige Sekunden, alle Instanzen), eine geänderte Konfiguration lädt er ohne Unterbrechung.
+- **CI:** Renovate/CI-Job „Infra“ prüft wöchentlich.
 - **Postgres-Major-Upgrade:** nicht automatisch. Über `pg_dump`/Restore oder `pg_upgrade` in einem eigenen, geplanten Schritt; danach neues Full-Backup und `mh-backup init` (neue Stanza-Version).
 - **Server:** Sicherheitsupdates des Betriebssystems laufen automatisch ab 21:00. Verlangt ein Update einen Neustart (meist der Kernel), startet der Server um 22:00 neu: nach Feierabend, mit der Nacht als Puffer und vor den Backups (01:30 bis 05:00). Alle Dienste starten von selbst wieder; dass etwas hängt, meldet nur das Monitoring. Docker kommt aus einem eigenen Repo und wird bewusst nicht automatisch aktualisiert: monatlich `sudo apt update && sudo apt upgrade`, danach `check.sh`.
 
@@ -160,7 +174,7 @@ Drei Signale, alle ohne Personendaten, ohne Mandantennamen und ohne Fehlertexte:
 | Job lebt | jeder pg-boss-Job ruft nach Erfolg seine Push-URL auf (`JOB_PING_URLS`) | Ping bleibt länger als das Intervall aus |
 | Job gescheitert | App schickt nach dem letzten Versuch (auch bei Zeitüberschreitung) oder bei Teilfehlern eine Meldung an `ALERT_WEBHOOK_URL` | sofort |
 
-`/api/health` prüft App und Datenbank (`SELECT 1` über die App-Rolle) und antwortet `200 {"status":"ok","db":"ok","version":"<commit>"}` bzw. `503` ohne Details. Caddy und `deploy.sh` nutzen denselben Endpunkt. Eine Prüfung über eine eigene Betriebs-Domain ist nicht nötig, es ist dieselbe App.
+`/api/health` prüft App und Datenbank (`SELECT 1` über die App-Rolle) und antwortet `200 {"status":"ok","db":"ok","version":"<commit>","instance":"<projekt>"}` bzw. `503` ohne Details. Caddy und `deploy.sh` nutzen denselben Endpunkt. Eine Prüfung über eine eigene Betriebs-Domain ist nicht nötig, es ist dieselbe App.
 
 **Warum eine URL je Job:** Uptime Kuma vergibt für jeden Push-Monitor ein eigenes zufälliges Token, eine Basis-URL mit angehängtem Jobnamen passt dazu nicht (und ein erratbarer Name statt Token ließe Fremde „alles in Ordnung“ melden). Healthchecks funktioniert genauso (eine Ping-URL je Check). Deshalb `JOB_PING_URLS` mit `queue-name=URL`-Paaren in `infra/app.env`; nicht genannte Jobs pingen nicht, unbekannte Namen meldet die App beim Start als Warnung. Ohne Wert passiert nichts.
 
@@ -179,7 +193,7 @@ Uptime Kuma und ntfy laufen auf einem eigenen Monitoring-Server: siehe [„Monit
 
 | Alarm | Erste Schritte |
 |---|---|
-| `/api/health` down | `docker compose -f infra/compose.yaml ps`; `logs web` und `logs postgres`. `503` = Datenbank nicht erreichbar (Postgres läuft? Platte voll?). Keine Antwort = Caddy/Server/DNS. Nach einem Deployment: Rollback mit `deploy.sh <vorheriger-commit>`. |
+| `/api/health` down | `docker compose -f infra/compose.yaml ps`; `logs web` und `logs postgres`. `503` = Datenbank nicht erreichbar (Postgres läuft? Platte voll?). Keine Antwort = Proxy (`docker compose ps` in `/opt/malerhub-proxy/infra/proxy`), Server oder DNS. Nach einem Deployment: Rollback mit `deploy.sh <vorheriger-commit>`. |
 | Push-Monitor eines Jobs ausgeblieben | Läuft die App (`/api/health`)? `docker compose logs web \| grep "Jobs:"`: steht dort „Start fehlgeschlagen“, laufen gar keine Jobs (Datenbank-Rollen `job_service`/`job_queue`, `JOBS_ENABLED`). Fehlen nur Pings: Netz vom App-Server zum Monitor-Server (Log `Ping für … fehlgeschlagen`). Alle Jobs gleichzeitig = meist App oder Monitor-Server, ein einzelner = dieser Job. |
 | `Job <job> fehlgeschlagen, Zeitüberschreitung` | Lauf dauert länger als die Ablaufzeit: Datenbank langsam oder gesperrt (`pg_stat_activity`), Object Storage oder SMTP hängt, ungewöhnlich große Datenmenge (z. B. erster WinWorker-Stand). Ursache beheben; dauert ein Lauf regulär länger, `expireInSeconds` der Queue erhöhen (Code-Änderung). |
 | `Job winworker-apply für <n> Betrieb(e) fehlgeschlagen` | `docker compose logs web \| grep "WinWorker-Übernahme"` zeigt die Fehlerarten. Welche Betriebe betroffen sind, steht bewusst weder im Alarm noch im Log; ob der neueste Stand übernommen wurde, zeigt die Seite „WinWorker-Importe“ im jeweiligen Betrieb. Kommt alle 15 min erneut, bis die Ursache behoben ist. |
@@ -268,13 +282,14 @@ Lokal aus dem Repo (`.env` erspart die `MIGRATION_DATABASE_URL=…`-Präfixe); a
 | Betreiber-Konto (Betreiber-Oberfläche) | `MIGRATION_DATABASE_URL=… OPERATOR_URL=… pnpm auth:operator --new "Name"` (`--invite <id>`, `--disable <id>`, `--list`) |
 | Infra-Smoke-Test (Docker: Stack, Backup, Restore) | `infra/test/smoke.sh` |
 | Deployment (auf dem Server) | `infra/scripts/deploy.sh`, siehe „Deployment“ |
+| Adressen einer Instanz (auf dem Server) | `infra/proxy/proxy.sh up\|add\|remove\|list`, siehe „Server einrichten“ |
 
 ## Lokal testen
 
-`infra/test/smoke.sh` baut alle Images und startet den Stack mit einer S3-Attrappe (versitygw, eigene TLS-CA). Geprüft werden Rollen/RLS, Betreiber-Skripte, Einladung, Import-API, HTTPS/HSTS/CSP, WAL-Archiv, Full-Backup, `pg_dump`, Restore-Test mit PITR und dass der Restore-Test einen fehlenden Dump als Fehler meldet. Läuft in CI (Workflow „Infra“); dort liegen die Build-Schichten im GitHub-Actions-Cache (`infra/test/compose.ci.yaml`).
+`infra/test/smoke.sh` baut alle Images und startet den Stack mit einer S3-Attrappe (versitygw, eigene TLS-CA). Geprüft werden Rollen/RLS, Betreiber-Skripte, Einladung, Import-API, HTTPS/HSTS/CSP, WAL-Archiv, Full-Backup, `pg_dump`, Restore-Test mit PITR dass der Restore-Test einen fehlenden Dump als Fehler meldet und dass Instanzen unabhängig sind: Staging allein starten, Produktion ergänzen, Staging entfernen, Demo ergänzen, dabei bleibt die Produktion durchgehend erreichbar. Läuft in CI (Workflow „Infra“); dort liegen die Build-Schichten im GitHub-Actions-Cache (`infra/test/compose.ci.yaml`).
 
 ## Offen / später
 
 - Migrations-Job: brach lokal 2-mal in den ersten ~15 Smoke-Läufen mit einem Verbindungsfehler von postgres.js ab, danach in 37 Läufen nicht mehr (Ursache nicht belegt). `deploy.sh` versucht es einmal neu (Migrationen sind transaktional); der Smoke-Test nicht und protokolliert Verbindungen (`log_connections`), damit ein erneuter Fall in CI auswertbar ist.
-- Images in CI bauen und signiert in eine Registry schieben statt auf dem Server zu bauen.
+- Images in CI bauen und per Digest erst auf Staging, dann in die Produktion ausliefern statt auf dem Server zu bauen ([ADR 0036](adr/0036-staging-auf-einem-server.md), „Geplant“).
 - HSTS `preload` erst, wenn alle Subdomains dauerhaft HTTPS haben (schwer rückgängig zu machen).

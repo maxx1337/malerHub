@@ -9,7 +9,7 @@ import { loadDemo } from "../src/demo";
 import { seed } from "../src/seed";
 import { localPhotoWriter } from "./demo-storage";
 
-if (process.env.NODE_ENV === "production") {
+if (process.env.NODE_ENV === "production" || process.env.MALERHUB_ENVIRONMENT === "production") {
   console.error("Demo-Daten sind in Produktion verboten.");
   process.exit(1);
 }

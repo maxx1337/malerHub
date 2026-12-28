@@ -24,7 +24,7 @@ Details: [docs/architecture.md](docs/architecture.md), [docs/datenbank.md](docs/
 - Better Auth: Passkey + Einladungslink (QR/WhatsApp), kein Passwort ([ADR 0014](docs/adr/0014-anmeldung.md)); optional Microsoft/Entra pro Betrieb ([ADR 0015](docs/adr/0015-entra-pro-betrieb.md))
 - S3-kompatibler Object Storage (signierte URLs) · pg-boss · Web Push (VAPID) · Service Worker + Dexie (Outbox)
 - PGlite für Dev/Tests (kein Docker) · Vitest · Playwright · Biome
-- Produktion und Staging: Docker Compose auf einem Server ([ADR 0036](docs/adr/0036-staging-auf-einem-server.md)), Caddy · Später: pgvector
+- Produktion und Staging: unabhängige Instanzen mit Docker Compose, davor ein Caddy je Server ([ADR 0036](docs/adr/0036-staging-auf-einem-server.md)) · Später: pgvector
 - **Bewusst nicht:** Supabase ([ADR 0002](docs/adr/0002-kein-supabase.md))
 
 ## Architektur
@@ -69,7 +69,7 @@ Aufgaben sagen, was gebraucht wird, nicht wie gut. Für jedes Element, das du ba
 
 Betreiber-Befehle (Einladung, Import-Schlüssel, Module, Entra, Betreiber-Konto, VAPID, Smoke-Test, Deployment): [docs/operations.md](docs/operations.md#betreiber-befehle).
 
-Lokale Konfiguration: nur die `.env` im Hauptordner (Kopie von `.env.example`). `pnpm dev` und die Skripte in `packages/auth`/`packages/db` lesen sie (Werte aus der Shell haben Vorrang), dann entfallen die `MIGRATION_DATABASE_URL=…`-Präfixe oben. Keine `apps/web/.env.local` (`pnpm dev` warnt). Produktion: `infra/.env`, `infra/app.env` (Staging: eigener Klon mit `infra/.env`); Sync-Dienst: `packages/sync-winworker/.env`.
+Lokale Konfiguration: nur die `.env` im Hauptordner (Kopie von `.env.example`). `pnpm dev` und die Skripte in `packages/auth`/`packages/db` lesen sie (Werte aus der Shell haben Vorrang), dann entfallen die `MIGRATION_DATABASE_URL=…`-Präfixe oben. Keine `apps/web/.env.local` (`pnpm dev` warnt). Produktion: `infra/.env`, `infra/app.env` (weitere Instanzen: eigener Klon mit `infra/.env`; Proxy: `infra/proxy/.env`); Sync-Dienst: `packages/sync-winworker/.env`.
 Lokale DB zurücksetzen: `.pgdata/` löschen, `pnpm dev` migriert und seedet neu.
 Lokal anmelden: bei laufendem `pnpm dev` z. B. `pnpm auth:invite --tenant muster-maler --email aoffice@example.test`, Link im Browser öffnen (Passkey per Chrome-DevTools → WebAuthn simulierbar).
 

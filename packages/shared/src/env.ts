@@ -19,6 +19,8 @@ const baseSchema = z.object({
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
   /** Commit des gebauten Images, setzt `deploy.sh` beim Bauen. `/api/health` nennt ihn, leer = unbekannt. */
   APP_VERSION: z.string().optional(),
+  /** Name der Instanz (Compose-Projekt). `/api/health` nennt ihn, leer = unbekannt. */
+  APP_INSTANCE: z.string().optional(),
   /** Öffentliche Adresse der App (Basis für Einladungslinks, Passkey-Domain, Cookies). */
   APP_URL: z.url().optional(),
   /**

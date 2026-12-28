@@ -1,4 +1,5 @@
-# Reverse Proxy mit automatischem HTTPS (Let's Encrypt/ZeroSSL) für MalerHub.
+# Reverse Proxy mit automatischem HTTPS (Let's Encrypt/ZeroSSL) für alle Instanzen auf diesem Server.
+# Die Adressen je Instanz legt infra/proxy/proxy.sh unter /sites an, nicht von Hand hier eintragen.
 # Weitere Sicherheits-Header (CSP usw.) setzt die App selbst (apps/web/src/proxy.ts).
 {
 	email {$ACME_EMAIL}
@@ -7,14 +8,11 @@
 	# Kein Proxy vor Caddy: X-Forwarded-For wird mit der echten Client-IP überschrieben
 	# (die App nutzt sie für Rate Limiting).
 
-	# Eigene Adressen der Betriebe (ADR 0022): Zertifikat erst beim ersten Aufruf und nur,
-	# wenn die App die Domain als bestätigt meldet (sonst könnte jeder Name ein Zertifikat auslösen).
-	on_demand_tls {
-		ask http://web-production:3000/api/tls/ask
-	}
+	# Eigene Adressen der Betriebe (ADR 0022), nur mit "proxy.sh add … --custom-domains".
+	import /sites/*.global
 }
 
-# Argument: Name der App im Docker-Netz (web-production oder web-staging).
+# Argument: Name der App im Netz der Instanz (<projekt>-web).
 (app) {
 	encode zstd gzip
 
@@ -36,27 +34,10 @@
 
 	reverse_proxy {args[0]}:3000 {
 		health_uri /api/health
-		health_interval 30s
+		health_interval 10s
 		# Live-Aktualisierung (Server-Sent Events, /api/live): Ereignisse sofort durchreichen.
 		flush_interval -1
 	}
 }
 
-# Zweite Adresse optional: Betreiber-Oberfläche (ADR 0021). Die App trennt beide nach Host (proxy.ts).
-{$MALERHUB_DOMAIN} {$MALERHUB_OPERATOR_DOMAIN} {
-	import app web-production
-}
-
-# Staging (ADR 0036): eigener Stack mit Demo-Daten, nicht für Suchmaschinen.
-{$MALERHUB_STAGING_DOMAIN} {
-	header X-Robots-Tag "noindex, nofollow"
-	import app web-staging
-}
-
-# Alle übrigen Namen: nur bestätigte eigene Adressen (siehe on_demand_tls oben).
-https:// {
-	tls {
-		on_demand
-	}
-	import app web-production
-}
+import /sites/*.caddy

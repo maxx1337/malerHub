@@ -12,7 +12,7 @@ getent group docker >/dev/null || die "Docker fehlt, erst setup.sh ausführen."
 # Ohne Passwort und ohne SSH: Wechsel nur mit "sudo -iu malerhub". Achtung: Gruppe docker = root-Rechte.
 id malerhub >/dev/null 2>&1 || useradd --create-home --shell /bin/bash malerhub
 usermod -aG docker malerhub
-install -d -o malerhub -g malerhub -m 0750 /opt/malerhub /opt/malerhub-staging
+install -d -o malerhub -g malerhub -m 0750 /opt/malerhub /opt/malerhub-staging /opt/malerhub-proxy
 install -d -o malerhub -g malerhub -m 0755 /var/lib/malerhub
 install -d -m 0755 /etc/malerhub
 

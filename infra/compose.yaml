@@ -1,7 +1,15 @@
-# Produktion: docker compose (im Ordner infra/, Variablen aus infra/.env).
-# Staging auf demselben Server: compose.staging.yaml ergänzt diese Datei (ADR 0036).
+# Eine Instanz von MalerHub (Produktion, Staging, Demo …): docker compose im Ordner infra/, Variablen aus
+# infra/.env. Alle Instanzen nutzen diese Datei, Unterschiede stehen nur in der .env (ADR 0036).
+# Davor läuft der Proxy-Stack (infra/proxy), er legt das Netz <projekt>-proxy an.
 # Anleitung: docs/operations.md · Backups: docs/backup.md
-name: malerhub
+name: ${COMPOSE_PROJECT_NAME:?}
+
+# Für check-config.sh und deploy.sh (infra/scripts), aufgelöst wie alles andere.
+x-malerhub:
+  environment: ${MALERHUB_ENVIRONMENT:?}
+  backups: "${BACKUPS:-on}"
+  release_gate_file: ${RELEASE_GATE_FILE:-}
+  release_log_file: ${RELEASE_LOG_FILE:-}
 
 x-hardening: &hardening
   restart: unless-stopped
@@ -10,18 +18,19 @@ x-hardening: &hardening
     driver: json-file
     options: { max-size: "10m", max-file: "5" }
 
+# Leer erlaubt für Instanzen ohne Backups. Bei BACKUPS=on verlangt check-config.sh jeden Wert.
 x-pgbackrest-env: &pgbackrest-env
   PGBACKREST_STANZA: malerhub
   PGBACKREST_REPO1_TYPE: s3
   PGBACKREST_REPO1_PATH: /pgbackrest
-  PGBACKREST_REPO1_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:?}
-  PGBACKREST_REPO1_S3_REGION: ${BACKUP_S3_REGION:?}
-  PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_S3_BUCKET:?}
-  PGBACKREST_REPO1_S3_KEY: ${BACKUP_S3_ACCESS_KEY:?}
-  PGBACKREST_REPO1_S3_KEY_SECRET: ${BACKUP_S3_SECRET_KEY:?}
+  PGBACKREST_REPO1_S3_ENDPOINT: ${BACKUP_S3_ENDPOINT:-}
+  PGBACKREST_REPO1_S3_REGION: ${BACKUP_S3_REGION:-}
+  PGBACKREST_REPO1_S3_BUCKET: ${BACKUP_S3_BUCKET:-}
+  PGBACKREST_REPO1_S3_KEY: ${BACKUP_S3_ACCESS_KEY:-}
+  PGBACKREST_REPO1_S3_KEY_SECRET: ${BACKUP_S3_SECRET_KEY:-}
   PGBACKREST_REPO1_S3_URI_STYLE: ${BACKUP_S3_URI_STYLE:-host}
   PGBACKREST_REPO1_CIPHER_TYPE: aes-256-cbc
-  PGBACKREST_REPO1_CIPHER_PASS: ${BACKUP_CIPHER_PASS:?}
+  PGBACKREST_REPO1_CIPHER_PASS: ${BACKUP_CIPHER_PASS:-}
   # Aufbewahrung: Full-Backups (+ WAL) so lange, dass PITR über BACKUP_RETENTION_DAYS reicht.
   PGBACKREST_REPO1_RETENTION_FULL_TYPE: time
   PGBACKREST_REPO1_RETENTION_FULL: ${BACKUP_RETENTION_DAYS:-28}
@@ -34,41 +43,17 @@ x-pgbackrest-env: &pgbackrest-env
   PGBACKREST_LOG_LEVEL_FILE: "off"
 
 x-dump-env: &dump-env
-  DUMP_REMOTE: dumps:${DUMP_S3_BUCKET:?}
+  DUMP_REMOTE: dumps:${DUMP_S3_BUCKET:-}
   RCLONE_CONFIG_DUMPS_TYPE: s3
   RCLONE_CONFIG_DUMPS_PROVIDER: Other
-  RCLONE_CONFIG_DUMPS_ENDPOINT: https://${DUMP_S3_ENDPOINT:?}
-  RCLONE_CONFIG_DUMPS_REGION: ${DUMP_S3_REGION:?}
-  RCLONE_CONFIG_DUMPS_ACCESS_KEY_ID: ${DUMP_S3_ACCESS_KEY:?}
-  RCLONE_CONFIG_DUMPS_SECRET_ACCESS_KEY: ${DUMP_S3_SECRET_KEY:?}
+  RCLONE_CONFIG_DUMPS_ENDPOINT: https://${DUMP_S3_ENDPOINT:-}
+  RCLONE_CONFIG_DUMPS_REGION: ${DUMP_S3_REGION:-}
+  RCLONE_CONFIG_DUMPS_ACCESS_KEY_ID: ${DUMP_S3_ACCESS_KEY:-}
+  RCLONE_CONFIG_DUMPS_SECRET_ACCESS_KEY: ${DUMP_S3_SECRET_KEY:-}
   RCLONE_CONFIG_DUMPS_FORCE_PATH_STYLE: ${DUMP_S3_FORCE_PATH_STYLE:-false}
   RCLONE_LOG_LEVEL: ERROR
 
 services:
-  caddy:
-    <<: *hardening
-    image: caddy:2
-    ports:
-      - "80:80"
-      - "443:443"
-      - "443:443/udp"
-    environment:
-      MALERHUB_DOMAIN: ${MALERHUB_DOMAIN:?}
-      MALERHUB_OPERATOR_DOMAIN: ${MALERHUB_OPERATOR_DOMAIN:-}
-      # Ohne Staging eine nie erreichbare Adresse ohne Zertifikat (leer wäre im Caddyfile ungültig).
-      MALERHUB_STAGING_DOMAIN: ${MALERHUB_STAGING_DOMAIN:-http://staging.invalid}
-      ACME_EMAIL: ${ACME_EMAIL:?}
-    volumes:
-      - ./caddy/Caddyfile:/etc/caddy/Caddyfile:ro
-      - caddy_data:/data
-      - caddy_config:/config
-    cap_drop: [ALL]
-    cap_add: [NET_BIND_SERVICE]
-    networks: [edge, staging-edge]
-    depends_on:
-      web:
-        condition: service_healthy
-
   web:
     <<: *hardening
     build:
@@ -78,9 +63,11 @@ services:
       args:
         MALERHUB_COMMIT: ${MALERHUB_COMMIT:-}
         NODE_IMAGE: ${NODE_IMAGE:-node:22-bookworm-slim}
-    image: malerhub-web:${MALERHUB_IMAGE_TAG:-latest}
+    image: malerhub-web:${COMPOSE_PROJECT_NAME}
     environment:
       NODE_ENV: production
+      # Nennt /api/health: So merkt deploy.sh, wenn unter der Adresse eine andere Instanz antwortet.
+      APP_INSTANCE: ${COMPOSE_PROJECT_NAME}
       APP_URL: https://${MALERHUB_DOMAIN:?}
       # Betreiber-Oberfläche (ADR 0021), leer = aus.
       OPERATOR_URL: ${MALERHUB_OPERATOR_DOMAIN:+https://${MALERHUB_OPERATOR_DOMAIN}}
@@ -101,10 +88,15 @@ services:
       - fotos:/var/lib/malerhub/fotos
     cap_drop: [ALL]
     networks:
-      edge:
-        # Eindeutiger Name für Caddy: "web" gibt es auch im Staging-Netz, Docker würde beide mischen.
-        aliases: [web-production]
+      proxy:
+        # Eindeutiger Name für Caddy: "web" gibt es in jeder Instanz.
+        aliases: ["${COMPOSE_PROJECT_NAME}-web"]
       db: {}
+      # Ausgehend: Push, Mail, Object Storage, Entra.
+      egress: {}
+    mem_limit: ${WEB_MEM_LIMIT:-0}
+    cpus: ${WEB_CPUS:-0}
+    oom_score_adj: ${OOM_SCORE_ADJ:-0}
     depends_on:
       postgres:
         condition: service_healthy
@@ -112,12 +104,12 @@ services:
   postgres:
     <<: *hardening
     build: ./postgres
-    image: malerhub-postgres:${MALERHUB_IMAGE_TAG:-latest}
+    image: malerhub-postgres:${COMPOSE_PROJECT_NAME}
     # Kein "ports:" – Postgres ist von außen nie erreichbar.
     command:
       - postgres
       - -c
-      - archive_mode=on
+      - archive_mode=${BACKUPS:-on}
       - -c
       - archive_command=pgbackrest archive-push %p
       - -c
@@ -151,6 +143,10 @@ services:
       retries: 10
     # db: intern (App ↔ DB); egress: nur ausgehend für die WAL-Archivierung nach S3.
     networks: [db, egress]
+    mem_limit: ${PG_MEM_LIMIT:-0}
+    cpus: ${PG_CPUS:-0}
+    # Bei Speichermangel beendet der Kernel zuerst Prozesse mit hohem Wert.
+    oom_score_adj: ${OOM_SCORE_ADJ:-0}
 
   # --- Einmal-Jobs (profile "tools"): docker compose run --rm <dienst> --------------------
   migrate:
@@ -161,7 +157,7 @@ services:
       target: migrate
       args:
         NODE_IMAGE: ${NODE_IMAGE:-node:22-bookworm-slim}
-    image: malerhub-migrate:${MALERHUB_IMAGE_TAG:-latest}
+    image: malerhub-migrate:${COMPOSE_PROJECT_NAME}
     environment:
       MIGRATION_DATABASE_URL: postgres://app_owner:${APP_OWNER_PASSWORD:?}@postgres:5432/${MALERHUB_DB:-malerhub}
       # Für Betreiber-Skripte (infra/scripts/tool.sh)
@@ -177,7 +173,7 @@ services:
 
   backup:
     profiles: [tools]
-    image: malerhub-postgres:${MALERHUB_IMAGE_TAG:-latest}
+    image: malerhub-postgres:${COMPOSE_PROJECT_NAME}
     entrypoint: []
     command: ["mh-pg-dump"]
     user: postgres
@@ -187,7 +183,7 @@ services:
       PGDATABASE: ${MALERHUB_DB:-malerhub}
       PGUSER: app_owner
       PGPASSWORD: ${APP_OWNER_PASSWORD:?}
-      DUMP_AGE_RECIPIENT: ${DUMP_AGE_RECIPIENT:?}
+      DUMP_AGE_RECIPIENT: ${DUMP_AGE_RECIPIENT:-}
       DUMP_RETENTION_DAYS: ${DUMP_RETENTION_DAYS:-30}
     networks: [db, egress]
     depends_on:
@@ -196,7 +192,7 @@ services:
 
   restore-test:
     profiles: [tools]
-    image: malerhub-postgres:${MALERHUB_IMAGE_TAG:-latest}
+    image: malerhub-postgres:${COMPOSE_PROJECT_NAME}
     entrypoint: []
     command: ["mh-restore-test"]
     environment:
@@ -206,27 +202,44 @@ services:
       DUMP_AGE_IDENTITY_FILE: /run/secrets/dump_age_identity
     volumes:
       - /restore
-      - ${RESTORE_REPORT_DIR:?}:/reports
-      - ${DUMP_AGE_IDENTITY_FILE:?}:/run/secrets/dump_age_identity:ro
+      - ${RESTORE_REPORT_DIR:-/var/empty}:/reports
+      - ${DUMP_AGE_IDENTITY_FILE:-/dev/null}:/run/secrets/dump_age_identity:ro
     shm_size: 256mb
     # Kein Zugriff auf das Produktions-Netz der Datenbank – nur ausgehend zum Object Storage.
     networks: [egress]
 
+  # Erfundene Demo-Daten laden: docker compose --profile demo run --rm --build demo
+  # Bei MALERHUB_ENVIRONMENT=production bricht das Skript ab.
+  demo:
+    profiles: [demo]
+    build:
+      context: ..
+      dockerfile: infra/web/Dockerfile
+      target: demo
+      args:
+        NODE_IMAGE: ${NODE_IMAGE:-node:22-bookworm-slim}
+    image: malerhub-demo:${COMPOSE_PROJECT_NAME}
+    environment:
+      MALERHUB_ENVIRONMENT: ${MALERHUB_ENVIRONMENT:?}
+      MIGRATION_DATABASE_URL: postgres://app_owner:${APP_OWNER_PASSWORD:?}@postgres:5432/${MALERHUB_DB:-malerhub}
+      STORAGE_LOCAL_DIR: /var/lib/malerhub/fotos
+    volumes:
+      - fotos:/var/lib/malerhub/fotos
+    networks: [db]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
 networks:
-  edge:
-    # Sonst kämen alle IPv6-Aufrufe mit der Adresse der Docker-Bridge an und teilten sich ein Rate Limit.
-    enable_ipv6: true
-  # Nur Caddy (Produktion) und die Staging-App hängen hier. Staging erreicht damit weder App noch
-  # Datenbank der Produktion.
-  staging-edge:
-    name: ${MALERHUB_STAGING_NETWORK:-malerhub-staging-edge}
+  # Je Instanz ein eigenes Netz mit dem Proxy: Instanzen erreichen einander nicht.
+  proxy:
+    name: ${COMPOSE_PROJECT_NAME}-proxy
+    external: true
   db:
     internal: true
   egress: {}
 
 volumes:
-  caddy_data: {}
-  caddy_config: {}
   pgdata: {}
   pgbackrest_spool: {}
   fotos: {}

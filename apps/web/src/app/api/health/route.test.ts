@@ -3,7 +3,7 @@ import { GET } from "./route";
 
 const { ping, env } = vi.hoisted(() => ({
   ping: vi.fn(),
-  env: { APP_VERSION: undefined as string | undefined },
+  env: { APP_VERSION: undefined as string | undefined, APP_INSTANCE: undefined as string | undefined },
 }));
 vi.mock("@/server/db", () => ({ db: () => ({ ping }) }));
 vi.mock("@/server/env", () => ({ serverEnv: () => env }));
@@ -11,16 +11,23 @@ vi.mock("@/server/env", () => ({ serverEnv: () => env }));
 afterEach(() => {
   ping.mockReset();
   env.APP_VERSION = undefined;
+  env.APP_INSTANCE = undefined;
   vi.restoreAllMocks();
 });
 
 describe("GET /api/health", () => {
-  it("nennt den Commit des Images, damit deploy.sh den Stand prüfen kann", async () => {
+  it("nennt Commit und Instanz, damit deploy.sh beides prüfen kann", async () => {
     env.APP_VERSION = "abc123";
-    expect(await (await GET()).json()).toEqual({ status: "ok", db: "ok", version: "abc123" });
+    env.APP_INSTANCE = "malerhub-staging";
+    expect(await (await GET()).json()).toEqual({
+      status: "ok",
+      db: "ok",
+      version: "abc123",
+      instance: "malerhub-staging",
+    });
   });
 
-  it("lässt die Version weg, wenn sie unbekannt ist", async () => {
+  it("lässt beides weg, wenn es unbekannt ist", async () => {
     env.APP_VERSION = "";
     expect(await (await GET()).json()).toEqual({ status: "ok", db: "ok" });
   });

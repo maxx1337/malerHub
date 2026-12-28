@@ -2,7 +2,7 @@
 # Images der Next.js-App. Build-Kontext ist das Repo-Root:
 #   docker build -f infra/web/Dockerfile .
 # Ziele: "runtime" (App), "migrate" (Einmal-Job: Migrationen und Betreiber-Skripte mit Owner-Rolle)
-# und "demo" (nur Staging: Demo-Daten laden).
+# und "demo" (Demo-Daten laden, nie in der Produktion).
 
 ARG NODE_IMAGE=node:22-bookworm-slim
 
@@ -40,7 +40,7 @@ RUN pnpm exec esbuild \
       '--external:@electric-sql/*' '--external:drizzle-orm/pglite*' \
  && cp -r packages/db/migrations /tools/migrations
 
-# Nur Staging (infra/compose.staging.yaml): erfundene Demo-Daten laden. Bewusst nicht in "migrate",
+# Nur für Instanzen mit Demo-Daten (Profil "demo" in infra/compose.yaml). Bewusst nicht in "migrate",
 # damit das Produktions-Image keine Demo-Daten kennt.
 FROM install AS demo
 RUN install -d -o node -g node -m 700 /var/lib/malerhub/fotos

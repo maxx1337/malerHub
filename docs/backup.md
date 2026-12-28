@@ -46,7 +46,7 @@
 
 ## Wiederherstellung im Notfall
 
-Vorher: Ursache verstehen, Schreibzugriffe stoppen (`docker compose stop web caddy`), Entscheidung dokumentieren.
+Vorher: Ursache verstehen, Schreibzugriffe stoppen (`docker compose stop web`), Entscheidung dokumentieren.
 
 ### A) Point-in-Time-Recovery (Standard)
 
@@ -54,7 +54,7 @@ Getestet im Smoke-Test (Schritt „Notfall-PITR“).
 
 ```bash
 cd /opt/malerhub/infra
-docker compose stop web caddy
+docker compose stop web
 # Vorher ggf. Server-Snapshot beim Hoster als Rückfallebene anlegen.
 docker compose exec postgres mh-backup info   # nur für "name": Label des letzten Backups VOR dem Restore-Punkt
 docker compose stop postgres
