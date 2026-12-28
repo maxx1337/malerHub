@@ -12,9 +12,12 @@ export function RevealRow() {
     const list = row?.closest<HTMLElement>("[data-list-scroll]");
     if (!row || !list) return;
     const [r, l] = [row.getBoundingClientRect(), list.getBoundingClientRect()];
-    if (r.top < l.top || r.bottom > Math.min(l.bottom, window.innerHeight)) {
-      list.scrollTop += r.top - l.top - l.height / 3;
-    }
+    // Die Liste kann unten aus dem Fenster ragen: nur ihr sichtbarer Teil zählt.
+    const bottom = Math.min(l.bottom, window.innerHeight);
+    const room = list.scrollHeight - list.clientHeight - list.scrollTop;
+    // Reicht das Scrollen der Liste nicht, lieber den Anfang stehen lassen statt halbe Zeilen zu zeigen.
+    if (r.top >= l.top && (r.bottom <= bottom || r.bottom - room > bottom)) return;
+    list.scrollTop += r.top - l.top - (bottom - l.top) / 3;
   }, []);
   return <span ref={marker} hidden />;
 }
