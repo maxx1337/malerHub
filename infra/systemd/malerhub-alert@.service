@@ -1,5 +1,7 @@
 [Unit]
 Description=MalerHub Fehlermeldung für %i
+# Liegt im verschlüsselten Speicher, falls eingerichtet (infra/server/setup-storage.sh).
+RequiresMountsFor=/opt/malerhub
 
 [Service]
 Type=oneshot

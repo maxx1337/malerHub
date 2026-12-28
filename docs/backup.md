@@ -9,14 +9,14 @@
 | WAL-Archiv (PITR) | pgBackRest `archive-push` | Bucket 1 | laufend, spätestens alle 5 min (`archive_timeout`) | wie Full-Backups |
 | Basis-Backups | pgBackRest `backup` | Bucket 1 | Full So 01:30, Diff Mo–Sa 01:30 | `BACKUP_RETENTION_DAYS` (28 Tage PITR-Fenster; das Full-Backup davor bleibt, also bis ~35 Tage) |
 | Logischer Dump | `pg_dump` + age | Bucket 2 (anderer Standort) | täglich 02:30 | `DUMP_RETENTION_DAYS` (30 Tage) |
-| Server-Snapshot | Backup-Funktion des Hosters | beim Hoster | je nach Tarif (täglich oder wöchentlich) | je nach Tarif |
+| Server-Snapshot (nur falls im Tarif fest enthalten) | Backup-Funktion des Hosters | beim Hoster | je nach Tarif (täglich oder wöchentlich) | je nach Tarif |
 | Restore-Test | `mh-restore-test` | Bericht lokal + Bucket 2 `reports/` | monatlich am 1., 04:00 | Berichte unbegrenzt (keine Personendaten) |
 
 **Ziele:** Datenverlust (RPO) ≤ 5 min; Wiederherstellung (RTO) < 2 h bei der aktuellen Datenmenge.
 
 **Verschlüsselung:** pgBackRest verschlüsselt client-seitig (AES-256, `BACKUP_CIPHER_PASS`). Dumps werden mit [age](https://age-encryption.org) an einen öffentlichen Schlüssel verschlüsselt. Ohne diese Schlüssel sind die Backups wertlos – sie liegen zusätzlich offline (siehe [operations.md](operations.md)).
 
-**Server-Snapshots** sind nicht crash-konsistent für Postgres garantiert und nur für die Server-Konfiguration gedacht. Sie ersetzen die beiden Buckets nicht (gleiches Konto, zu selten, kein Restore-Test). Die Datenbank wird immer aus pgBackRest oder dem Dump wiederhergestellt. Auch Snapshots enthalten Personendaten: Ihre Aufbewahrung darf die Löschfrist unten nicht überschreiten.
+**Server-Snapshots** sind nicht crash-konsistent für Postgres garantiert und nur für die Server-Konfiguration gedacht. Sie ersetzen die beiden Buckets nicht (gleiches Konto, zu selten, kein Restore-Test). Die Datenbank wird immer aus pgBackRest oder dem Dump wiederhergestellt. Daten und Secrets sind darin mit LUKS verschlüsselt ([ADR 0037](adr/0037-speicher-verschluesseln.md)); ein zurückgespielter Server braucht dieselbe IP-Adresse oder das Notfall-Passwort. Personendaten bleiben es trotzdem: Ihre Aufbewahrung darf die Löschfrist unten nicht überschreiten.
 
 ## Buckets (S3-kompatibler Object Storage)
 
@@ -82,4 +82,4 @@ docker compose exec postgres mh-backup init && docker compose exec postgres mh-b
 
 ### C) Server komplett verloren
 
-Neuen Server nach [operations.md](operations.md) einrichten (gleiche `.env` aus dem Passwort-Manager), Stack ohne `web` starten, dann A) mit `mh-restore latest` (bis zum Ende des Archivs), anschließend `deploy.sh`.
+Neuen Server nach [operations.md](operations.md) einrichten, auf dem Monitoring-Server zuerst die neue Adresse freigeben (`setup-tang.sh`), Speicher wieder verschlüsseln (gleiche `.env` aus dem Passwort-Manager), Stack ohne `web` starten, dann A) mit `mh-restore latest` (bis zum Ende des Archivs), anschließend `deploy.sh`.
