@@ -144,7 +144,7 @@ Nach [ADR 0035](adr/0035-sicherheitsunterweisung.md). Zweck: Unterweisungspflich
 - Keine personenbezogenen Daten in Logs (keine Namen, E-Mails, Telefonnummern, Fotos, Tokens). IDs sind erlaubt.
 - Fehlermeldungen an Clients ohne interne Details.
 
-- Produktion: Caddy ohne Zugriffslogs, Postgres-Log ohne `DETAIL` (keine Werte aus Constraint-Fehlern), Container-Logs rotiert (50 MB je Dienst).
+- Produktion: Caddy ohne Zugriffslogs, Postgres-Log ohne `DETAIL` (keine Werte aus Constraint-Fehlern), Container-Logs rotiert (50 MB je Dienst) und im verschlüsselten Speicher ([ADR 0037](adr/0037-speicher-verschluesseln.md)). Unverschlüsselt sind nur die Protokolle des Betriebssystems (`/var/log`: IP-Adressen aus SSH-Zugriffen, höchstens 14 Tage).
 
 ## Entwicklung und Tests
 

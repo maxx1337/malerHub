@@ -33,9 +33,18 @@ Der Smoke-Test prüft: `app_login` hat ohne `SET ROLE` keine Rechte, als `app_us
 
 ## Server einrichten (einmalig)
 
-Zwei wiederholbare Skripte für Ubuntu LTS oder Debian: `infra/server/setup.sh` härtet jeden Server, auch ohne MalerHub. `infra/server/setup-malerhub.sh` legt danach an, was MalerHub braucht.
+Wiederholbare Skripte für Ubuntu LTS oder Debian, in dieser Reihenfolge:
 
-1. **Server:** Standort Deutschland, AV-Vertrag mit dem Hoster, aktuelles Ubuntu LTS. Mindestens 4 vCPU / 8 GB RAM, weil die Images auf dem Server gebaut werden. Snapshots des Hosters einschalten, falls im Tarif enthalten (Kosten vorher freigeben lassen). Hoster-Konto mit 2FA schützen: Wer das Konto hat, hat den Server.
+| Skript | Server | Zweck |
+|---|---|---|
+| `setup.sh` | beide | härtet jeden Server, auch ohne MalerHub |
+| `setup-tang.sh` | Monitoring | gibt dem App-Server beim Start den Schlüssel für seinen Speicher frei |
+| `setup-storage.sh` | App | verschlüsselter Speicher ([ADR 0037](adr/0037-speicher-verschluesseln.md)) |
+| `setup-malerhub.sh` | beide | Benutzer und Ordner von MalerHub |
+
+**Zuerst den Monitoring-Server** ([Schritte 1 bis 3](#monitoring-server-einrichten)), denn ohne ihn lässt sich der Speicher des App-Servers nicht einrichten. Seine übrigen Schritte brauchen die laufende App und kommen am Schluss.
+
+1. **Server:** Standort Deutschland, AV-Vertrag mit dem Hoster, aktuelles Ubuntu LTS. Mindestens 4 vCPU / 8 GB RAM, weil die Images auf dem Server gebaut werden. Snapshots und Zusatz-Backups des Hosters nicht dazubuchen, die eigenen Backups reichen ([backup.md](backup.md)). Ist ein Backup fest enthalten, darf es laufen: Daten und Secrets sind darin verschlüsselt. Hoster-Konto mit 2FA schützen: Wer das Konto hat, hat den Server.
 2. **SSH-Schlüssel hinterlegen** (vom eigenen Rechner) und Startpasswort ändern:
    ```bash
    ssh-keygen -t ed25519                    # falls noch keiner da ist, mit Passphrase
@@ -48,11 +57,23 @@ Zwei wiederholbare Skripte für Ubuntu LTS oder Debian: `infra/server/setup.sh` 
    ssh <benutzer>@<server>
    # ab hier auf dem Server, in dieser Sitzung:
    sudo ADMIN_USER="$USER" SSH_ALLOW_FROM="" server-setup/setup.sh
-   sudo server-setup/setup-malerhub.sh
    ```
-   `setup.sh` richtet ein: SSH nur mit Schlüssel und ohne root, Firewall für IPv4 und IPv6 (nur 80, 443, SSH), fail2ban, automatische Sicherheitsupdates (ab 21:00, Neustart um 22:00 nur bei Bedarf), Docker aus dem offiziellen Repo, 4 GB Auslagerungsdatei, Zeitzone, Protokolle mit IP-Adressen 14 Tage, Warnung ab 80 % Plattenbelegung. `setup-malerhub.sh` legt den Benutzer `malerhub` ohne SSH und Passwort an (Gruppe `docker`, also faktisch root-Rechte) und die Ordner in `/opt`, `/etc` und `/var/lib`. Ohne hinterlegten Schlüssel bricht `setup.sh` ab, bevor es etwas ändert.
+   `setup.sh` richtet ein: SSH nur mit Schlüssel und ohne root, Firewall für IPv4 und IPv6 (nur 80, 443, SSH), fail2ban, automatische Sicherheitsupdates (ab 21:00, Neustart um 22:00 nur bei Bedarf), Docker aus dem offiziellen Repo, 4 GB Auslagerungsdatei, Zeitzone, Protokolle mit IP-Adressen 14 Tage, Warnung ab 80 % Plattenbelegung. Ohne hinterlegten Schlüssel bricht `setup.sh` ab, bevor es etwas ändert.
    **Diese Sitzung offen lassen und in einem zweiten Fenster die Anmeldung testen.** Erst wenn sie klappt, die erste schließen. Klappt sie nicht: in der offenen Sitzung die beiden Rücknahme-Befehle aus der Ausgabe von `setup.sh` ausführen. Ist auch die weg, hilft die Notfall-Konsole des Hosters.
    Bietet der Hoster eine eigene Firewall, dort dieselben Ports freigeben (zweite Schicht). `ufw` bleibt aus: Docker veröffentlicht Ports daran vorbei.
+   Verlangt `setup.sh` am Ende einen Neustart, jetzt ausführen (`sudo reboot`).
+
+   **Speicher verschlüsseln**, bevor Daten oder Secrets auf den Server kommen. Die beiden Werte gibt `setup-tang.sh` auf dem Monitoring-Server aus. Vorher im Passwort-Manager ein Notfall-Passwort erzeugen (mindestens 20 Zeichen, ohne Umlaute):
+   ```bash
+   sudo TANG_URL=http://<monitoring-server>:7500 TANG_THUMBPRINT=<wert> server-setup/setup-storage.sh
+   sudo server-setup/setup-malerhub.sh
+   ```
+   Danach die Sicherung des LUKS-Headers vom eigenen Rechner aus holen, offline ablegen und auf dem Server löschen:
+   ```bash
+   scp <benutzer>@<server>:luks-header-backup.img .
+   ssh <benutzer>@<server> rm luks-header-backup.img
+   ```
+   `setup-malerhub.sh` legt den Benutzer `malerhub` ohne SSH und Passwort an (Gruppe `docker`, also faktisch root-Rechte) und die Ordner in `/opt`, `/etc` und `/var/lib`. Zum Schluss einmal `sudo reboot`: Der Server muss ohne Eingriff wiederkommen.
 4. **Prüfen:** `sudo server-setup/check.sh` meldet jede Einstellung mit `ok` oder `FEHLER` (keine Secrets, keine IP-Adressen; die Ausgabe darf weitergegeben werden). Nach dem Deployment erneut ausführen.
 5. **Repo klonen** als `malerhub` (`sudo -iu malerhub`): `ssh-keygen -t ed25519`, öffentlichen Schlüssel als Deploy-Key (nur lesend) im Repo eintragen, dann nach `/opt/malerhub` klonen.
 6. **Object Storage:** zwei Buckets anlegen (privat): `…-pgbackrest` und `…-dumps` an einem **anderen** Standort, beide in Deutschland und möglichst bei einem anderen Anbieter als der Server (bei `…-dumps` beim Anlegen Object Lock aktivieren). Je Bucket eigene Zugangsschlüssel. Details: [backup.md](backup.md).
@@ -60,7 +81,7 @@ Zwei wiederholbare Skripte für Ubuntu LTS oder Debian: `infra/server/setup.sh` 
    `age-keygen -o /etc/malerhub/dump-age-identity.txt`, dann `chown root:999 … && chmod 640 …` (999 = `postgres` im Container); öffentlichen Schlüssel (`age1…`) als `DUMP_AGE_RECIPIENT` eintragen.
    Optionale App-Funktionen (Microsoft-Anmeldung, Web Push): `cp infra/app.env.example infra/app.env && chmod 600 infra/app.env`, nur benötigte Zeilen setzen (`DATA_ENCRYPTION_KEY`, `VAPID_*`).
    Fotos (Führerscheinkontrolle nur bis zur Prüfung, Meldungen bis 90 Tage nach dem Erledigen) liegen im Volume `fotos` (nicht im Backup). Alternativ S3-kompatibler Object Storage: `STORAGE_DRIVER=s3` und `S3_*` in `app.env` (eigener privater Bucket ohne Versionierung und Object Lock, siehe [backup.md](backup.md)). Hintergrund-Jobs laufen in der App (`JOBS_ENABLED`, Standard an); E-Mails: ohne Konfiguration nur Log; für echten Versand `MAIL_TRANSPORT=smtp`, `SMTP_*` und `MAIL_FROM` in `app.env` (Port 587 mit STARTTLS: viele Hoster sperren ausgehend 25 und 465). Prüfen: `docker compose logs web | grep -i "E-Mail"` nach dem nächsten Job-Lauf. Job-Pings (`JOB_PING_URLS`) und Alarm (`ALERT_WEBHOOK_URL`): siehe „Überwachung und Alarm“.
-   **Offline ablegen** (Passwort-Manager, getrennt vom Server): `BACKUP_CIPHER_PASS`, die age-Identität, Bucket-Zugangsdaten, `DATA_ENCRYPTION_KEY`. Ohne die ersten drei ist kein Restore möglich; ohne `DATA_ENCRYPTION_KEY` müssen Entra-Secrets neu eingetragen werden.
+   **Offline ablegen** (Passwort-Manager, getrennt vom Server): `BACKUP_CIPHER_PASS`, die age-Identität, Bucket-Zugangsdaten, `DATA_ENCRYPTION_KEY`, dazu Notfall-Passwort und Header-Sicherung des Speichers (Schritt 3). Ohne die ersten drei ist kein Restore möglich; ohne `DATA_ENCRYPTION_KEY` müssen Entra-Secrets neu eingetragen werden.
 8. **DNS:** A/AAAA-Record der Domain auf den Server, bevor der Proxy sie bekommt (Zertifikat). Die Domain muss vor der ersten Einladung endgültig sein: Passkeys gelten nur für die Adresse, unter der sie angelegt wurden. Keine Standardadresse des Hosters verwenden.
 9. **Proxy** (als `malerhub`, eigener Klon, einmal je Server): Repo nach `/opt/malerhub-proxy` klonen, `cp infra/proxy/.env.example infra/proxy/.env`, `ACME_EMAIL` eintragen, dann
    ```bash
@@ -91,6 +112,8 @@ Grunddienste nutzen die Standardorte ihres Pakets, damit sich jeder Administrato
 | Systemprotokoll | `/etc/systemd/journald.conf.d/retention.conf` | `journalctl` |
 | Aufbewahrung in `/var/log` | `/etc/logrotate.d/{rsyslog,fail2ban,wtmp,btmp}` (Dateien der Pakete, angepasst) | `sudo logrotate -d /etc/logrotate.conf` |
 | Docker | `/etc/docker/daemon.json` | `docker info`, `docker ps` |
+| Verschlüsselter Speicher (App-Server) | `/var/lib/luks/storage.img`, `/etc/luks-storage.conf`, `/etc/fstab`, `/usr/local/sbin/storage-unlock`, `/etc/systemd/system/storage-*` | `journalctl -u storage-unlock`, `sudo cryptsetup status storage`, `findmnt` |
+| Freigabe des Speichers (Monitoring-Server) | `/var/lib/tang`, `/etc/nftables.d/tang.nft`, `/etc/systemd/system/tangd.socket.d/override.conf` | `systemctl status tangd.socket`, `sudo tang-show-keys 7500` |
 | Plattenwarnung | `/usr/local/sbin/disk-check`, `/etc/systemd/system/disk-check.*` | `systemctl status disk-check` |
 | Angepasste Paket-Units | `/etc/systemd/system/<unit>.d/override.conf` | `systemctl cat nftables apt-daily-upgrade.timer` |
 | MalerHub: Code, Konfiguration | `/opt/malerhub` (Produktion), `/opt/malerhub-staging` (jeweils `infra/.env`) | im Ordner `infra/`: `docker compose ps` |
@@ -99,6 +122,29 @@ Grunddienste nutzen die Standardorte ihres Pakets, damit sich jeder Administrato
 | MalerHub: Backup-Timer | `/etc/systemd/system/malerhub-*` | `systemctl list-timers 'malerhub-*'` |
 
 Firewall ändern: `/etc/nftables.conf` bearbeiten, `sudo nft -c -f /etc/nftables.conf` prüft, `sudo systemctl reload nftables` übernimmt. Kein `flush ruleset` einbauen und nicht von Hand ausführen: Das löscht auch die Regeln von Docker, danach ist die App bis zu `systemctl restart docker` nicht erreichbar. Dauerhafte Änderungen gehören zusätzlich in `infra/server/setup.sh`, sonst überschreibt sie der nächste Lauf.
+
+## Verschlüsselter Speicher
+
+Daten und Secrets liegen in einer mit LUKS verschlüsselten Datei. Beim Start holt der Dienst `storage-unlock` die Freigabe vom Tang-Dienst auf dem Monitoring-Server, danach starten Docker und App ([ADR 0037](adr/0037-speicher-verschluesseln.md)). Unverschlüsselt sind nur System, `/var/log` und die Homes der Administratoren: **dort keine Secrets oder Kundendaten ablegen**, auch nicht vorübergehend.
+
+**Die App kommt nach einem Neustart nicht wieder.** Per SSH anmelden (das geht auch bei gesperrtem Speicher) und `sudo server-setup/check.sh` oder `journalctl -u storage-unlock -b` ansehen.
+
+1. Läuft der Monitoring-Server? Dort `systemctl status tangd.socket`. Sobald er antwortet, startet die App innerhalb von 30 Sekunden von selbst.
+2. Dauert das zu lange, von Hand entsperren (Notfall-Passwort): `sudo storage-unlock --passphrase`. Docker und App starten danach von selbst.
+3. Solange der Speicher gesperrt ist, keine Pakete einspielen und keine Setup-Skripte ausführen: `docker`-Befehle warten dann auf den Speicher.
+
+| Fall | Vorgehen |
+|---|---|
+| Alarm `storage-reboot-check` | Um 21:57 gab es keine Freigabe. Ein geplanter Neustart wurde abgesagt und kommt am nächsten Abend wieder. Monitoring-Server prüfen, dann `sudo storage-unlock --check`. Bleibt das liegen, fehlen Sicherheitsupdates. |
+| Monitoring-Server ersetzt oder umgezogen | Dort `setup-tang.sh`, auf dem App-Server `setup-storage.sh` mit den neuen Werten. Fragt nach dem Notfall-Passwort und legt eine neue Header-Sicherung an, die alte vernichten. |
+| Adresse des App-Servers geändert | auf dem Monitoring-Server `setup-tang.sh` mit der neuen `APP_SERVER_ADDR` |
+| Tang-Schlüssel erneuern (jährlich oder bei Verdacht) | auf dem Monitoring-Server `sudo /usr/libexec/tangd-rotate-keys -d /var/lib/tang` und `setup-tang.sh`, auf dem App-Server `setup-storage.sh` mit dem neuen Fingerabdruck. Klappt danach `storage-unlock --check`, auf dem Monitoring-Server die alten Schlüssel löschen: `sudo find /var/lib/tang -name '.*.jwk' -delete`. Erst damit sind alte Kopien wertlos. |
+| Notfall-Passwort ändern | `sudo cryptsetup luksChangeKey /var/lib/luks/storage.img`, danach neue Header-Sicherung: `sudo cryptsetup luksHeaderBackup /var/lib/luks/storage.img --header-backup-file <datei>`. Die alte vernichten, in ihr gilt das alte Passwort weiter. |
+| LUKS-Header beschädigt | Sicherung auf den Server kopieren, `sudo cryptsetup luksHeaderRestore /var/lib/luks/storage.img --header-backup-file <datei>` |
+| Hoster-Konto oder Server in fremder Hand | auf dem Monitoring-Server sofort `sudo systemctl disable --now tangd.socket`. Kopien lassen sich dann nicht mehr entsperren, ein laufender Server bleibt offen. |
+| Notfall-Passwort und Tang verloren | Daten sind nicht lesbar: neuer Server, Wiederherstellung aus dem Backup ([backup.md](backup.md), C) |
+
+Nur auf dem echten Server prüfbar, nach dem Einrichten einmal durchspielen: Neustart ohne Eingriff, Neustart mit gestopptem Tang samt Entsperren von Hand, Zugang über die Notfall-Konsole des Hosters und die Wiederherstellung eines Hoster-Backups.
 
 ## Weitere Instanzen (Staging, Demo)
 
@@ -157,7 +203,7 @@ Das Skript ist für alle Instanzen gleich. Es bricht ab, wenn die Konfiguration 
 - **Proxy:** monatlich in `/opt/malerhub-proxy`: `git pull`, `(cd infra/proxy && docker compose pull)`, `infra/proxy/proxy.sh up`. Ein neues Caddy-Image startet ihn neu (wenige Sekunden, alle Instanzen), eine geänderte Konfiguration lädt er ohne Unterbrechung.
 - **CI:** Renovate/CI-Job „Infra“ prüft wöchentlich.
 - **Postgres-Major-Upgrade:** nicht automatisch. Über `pg_dump`/Restore oder `pg_upgrade` in einem eigenen, geplanten Schritt; danach neues Full-Backup und `mh-backup init` (neue Stanza-Version).
-- **Server:** Sicherheitsupdates des Betriebssystems laufen automatisch ab 21:00. Verlangt ein Update einen Neustart (meist der Kernel), startet der Server um 22:00 neu: nach Feierabend, mit der Nacht als Puffer und vor den Backups (01:30 bis 05:00). Alle Dienste starten von selbst wieder; dass etwas hängt, meldet nur das Monitoring. Docker kommt aus einem eigenen Repo und wird bewusst nicht automatisch aktualisiert: monatlich `sudo apt update && sudo apt upgrade`, danach `check.sh`.
+- **Server:** Sicherheitsupdates des Betriebssystems laufen automatisch ab 21:00. Verlangt ein Update einen Neustart (meist der Kernel), startet der Server um 22:00 neu, sofern der Tang-Server kurz vorher antwortet ([Verschlüsselter Speicher](#verschlüsselter-speicher)): nach Feierabend, mit der Nacht als Puffer und vor den Backups (01:30 bis 05:00). Alle Dienste starten von selbst wieder; dass etwas hängt, meldet nur das Monitoring. Docker kommt aus einem eigenen Repo und wird bewusst nicht automatisch aktualisiert: monatlich `sudo apt update && sudo apt upgrade`, danach `check.sh`.
 
 ## Logs und Überwachung
 
@@ -200,6 +246,7 @@ Uptime Kuma und ntfy laufen auf einem eigenen Monitoring-Server: siehe [„Monit
 | `Job <job> fehlgeschlagen, Zeitüberschreitung` | Lauf dauert länger als die Ablaufzeit: Datenbank langsam oder gesperrt (`pg_stat_activity`), Object Storage oder SMTP hängt, ungewöhnlich große Datenmenge (z. B. erster WinWorker-Stand). Ursache beheben; dauert ein Lauf regulär länger, `expireInSeconds` der Queue erhöhen (Code-Änderung). |
 | `Job winworker-apply für <n> Betrieb(e) fehlgeschlagen` | `docker compose logs web \| grep "WinWorker-Übernahme"` zeigt die Fehlerarten. Welche Betriebe betroffen sind, steht bewusst weder im Alarm noch im Log; ob der neueste Stand übernommen wurde, zeigt die Seite „WinWorker-Importe“ im jeweiligen Betrieb. Kommt alle 15 min erneut, bis die Ursache behoben ist. |
 | `Job <job> fehlgeschlagen` | `docker compose logs web \| grep "<job>"` zeigt die Fehlerart je Versuch. Jobs sind idempotent: Ist die Ursache behoben (z. B. Datenbank wieder da), holt der nächste geplante Lauf alles nach. Häufige Ursachen: Datenbank/Platte, Object Storage (`S3_*`), SMTP. Bleibt es, Inhalt nur mit Betreiber-Rechten in `pgboss.job` (Spalte `output`) ansehen, nichts davon in Tickets kopieren. |
+| Job `storage-reboot-check` fehlgeschlagen, oder `/api/health` down seit 22:00 | Freigabe des Speichers fehlt: [Verschlüsselter Speicher](#verschlüsselter-speicher). |
 | Backup-Alarm | siehe [backup.md](backup.md). |
 
 Der Ping von `winworker-apply` zeigt nur, dass der Job läuft, nicht dass der Sync-Dienst im Büro Daten schickt. Ob neue Stände ankommen, zeigt die Seite „WinWorker-Importe“.
@@ -223,8 +270,13 @@ App-Server ─443─> caddy ──> uptime-kuma   (Oberfläche, Push-URLs der Jo
 
 Alle mit `no-new-privileges`. Updates: neuen Tag prüfen (Kuma nur stabile 2.x, keine Beta), Digest mit `docker buildx imagetools inspect <image>:<tag>` in `compose.yaml` eintragen, per PR. CI (Workflow „Infra“) prüft Compose-Datei, Caddyfile und `backup.sh`.
 
-1. **Server bestellen** (Kosten, Freigabe liegt vor): kleinster Cloud-Server in Deutschland (amd64 oder Arm, die Images gibt es für beide), Ubuntu LTS. Möglichst anderer Standort oder Hoster als der App-Server. Snapshots nicht nötig (eigenes Backup, Schritt 9).
-2. **Härten:** wie beim App-Server (Schritte 2 bis 4 in „Server einrichten“) mit beiden Skripten.
+1. **Server bestellen** (Kosten, Freigabe liegt vor): kleinster Cloud-Server in Deutschland (amd64 oder Arm, die Images gibt es für beide), Ubuntu LTS. **Anderer Hoster als der App-Server:** Hier liegt die Freigabe für dessen verschlüsselten Speicher. Keine Snapshots (eigenes Backup, Schritt 9).
+2. **Härten:** wie beim App-Server (Schritte 2 bis 4 in „Server einrichten“), aber mit `setup-tang.sh` statt `setup-storage.sh`:
+   ```bash
+   sudo APP_SERVER_ADDR=<IPv4 des App-Servers> server-setup/setup-tang.sh
+   sudo server-setup/setup-malerhub.sh
+   ```
+   Die ausgegebenen Werte `TANG_URL` und `TANG_THUMBPRINT` braucht der App-Server. Bietet der Hoster eine eigene Firewall, dort Port 7500 nur für den App-Server freigeben.
 3. **Repo** als `malerhub` nach `/opt/malerhub` klonen (Deploy-Key, nur lesend); genutzt werden nur `infra/monitoring/` und der Alarm bei voller Platte: `sudo cp /opt/malerhub/infra/systemd/malerhub-alert@.service /etc/systemd/system/ && sudo systemctl daemon-reload`.
 4. **DNS:** A/AAAA-Records für zwei Subdomains auf den Monitoring-Server, z. B. `status.example.test` (Uptime Kuma) und `ntfy.example.test` (ntfy).
 5. **Konfiguration und Start** (als `malerhub`):
@@ -264,7 +316,7 @@ Alle mit `no-new-privileges`. Updates: neuen Tag prüfen (Kuma nur stabile 2.x, 
    - `infra/.env`: `ALERT_WEBHOOK_URL=https://<NTFY_DOMAIN>/malerhub-alarm?auth=<wert>` mit `<wert>` aus `printf 'Bearer %s' 'tk_…' | base64 -w0 | tr '+/' '-_' | tr -d '='` (Token des Kontos `melder`). Gilt für Job- und Backup-Alarme.
    - Deployen (`infra/scripts/deploy.sh`). Prüfen: Test-Alarm `curl -fsS -H 'Content-Type: text/plain' --data 'MalerHub: Test' "$ALERT_WEBHOOK_URL"` kommt auf dem Handy an; nach dem nächsten Lauf werden die Push-Monitore grün; `docker compose logs web | grep "Jobs:"` zeigt keine Warnung zu `JOB_PING_URLS`.
    - Auf dem Monitoring-Server denselben Wert als `ALERT_WEBHOOK_URL` in `infra/monitoring/.env` eintragen: Seine Plattenwarnung kommt so ab 80 %, solange ntfy noch läuft. Prüfen: `sudo systemctl start malerhub-alert@test`, danach `check.sh`.
-9. **Backup:** `infra/monitoring/backup.sh` stoppt Uptime Kuma und ntfy kurz, sichert beide SQLite-Volumes als `tar.gz` nach `/var/backups/malerhub-monitoring` (nur root lesbar, 14 Tage) und startet sie wieder. Täglich per root-Crontab, außerhalb der Job-Zeiten: `40 4 * * * /opt/malerhub/infra/monitoring/backup.sh >/dev/null`. Gelegentlich das neueste Archiv per `scp` auf einen Admin-Rechner holen (enthält Tokens, verschlüsselt ablegen). Wiederherstellen: `docker compose down && docker volume rm malerhub-monitoring_kuma_data malerhub-monitoring_ntfy_data`, dann `docker compose run --rm -T --no-deps --entrypoint tar uptime-kuma -xzf - -C /app/data < kuma-….tar.gz` und `docker compose run --rm -T --no-deps --entrypoint tar ntfy -xzf - -C /var/lib/ntfy < ntfy-….tar.gz`, danach `docker compose up -d`. Geht beides verloren: Server neu aufsetzen, Monitore neu anlegen und die neuen URLs auf dem App-Server eintragen (Schritt 7 und 8).
+9. **Backup:** `infra/monitoring/backup.sh` stoppt Uptime Kuma und ntfy kurz, sichert beide SQLite-Volumes als `tar.gz` nach `/var/backups/malerhub-monitoring` (nur root lesbar, 14 Tage) und startet sie wieder. Täglich per root-Crontab, außerhalb der Job-Zeiten: `40 4 * * * /opt/malerhub/infra/monitoring/backup.sh >/dev/null`. Gelegentlich das neueste Archiv per `scp` auf einen Admin-Rechner holen (enthält Tokens, verschlüsselt ablegen). Wiederherstellen: `docker compose down && docker volume rm malerhub-monitoring_kuma_data malerhub-monitoring_ntfy_data`, dann `docker compose run --rm -T --no-deps --entrypoint tar uptime-kuma -xzf - -C /app/data < kuma-….tar.gz` und `docker compose run --rm -T --no-deps --entrypoint tar ntfy -xzf - -C /var/lib/ntfy < ntfy-….tar.gz`, danach `docker compose up -d`. Die Tang-Schlüssel (`/var/lib/tang`) werden bewusst nicht gesichert, sie lassen sich ersetzen ([Verschlüsselter Speicher](#verschlüsselter-speicher)). Geht beides verloren: Server neu aufsetzen, Monitore neu anlegen und die neuen URLs auf dem App-Server eintragen (Schritt 7 und 8).
 
 **Datenschutz:** Monitore und Alarme enthalten keine Personendaten: Monitor-Namen nur Job- oder Dienstnamen, keine Betriebsnamen, keine Status-Seite öffentlich. Die App schickt nur Job-Name, Zeitpunkt und Anzahlen (siehe oben). Caddy schreibt keine Zugriffslogs. Tokens (Push-URLs, ntfy) gehören nicht in Tickets oder Chats; bei Verdacht im Monitor bzw. mit `ntfy token remove` neu erzeugen und `app.env`/`.env` anpassen.
 
@@ -289,6 +341,8 @@ Lokal aus dem Repo (`.env` erspart die `MIGRATION_DATABASE_URL=…`-Präfixe); a
 ## Lokal testen
 
 `infra/test/smoke.sh` baut alle Images und startet den Stack mit einer S3-Attrappe (versitygw, eigene TLS-CA). Geprüft werden Rollen/RLS, Betreiber-Skripte, Einladung, Import-API, HTTPS/HSTS/CSP, WAL-Archiv, Full-Backup, `pg_dump`, Restore-Test mit PITR dass der Restore-Test einen fehlenden Dump als Fehler meldet und dass Instanzen unabhängig sind: Staging allein starten, Produktion ergänzen, Staging entfernen, Demo ergänzen, dabei bleibt die Produktion durchgehend erreichbar. Läuft in CI (Workflow „Infra“); dort liegen die Build-Schichten im GitHub-Actions-Cache (`infra/test/compose.ci.yaml`).
+
+`infra/test/storage-vm.sh` prüft Härtung, Tang und verschlüsselten Speicher in zwei virtuellen Maschinen (Workflow „Server-Speicher“): Erstlauf, zweiter Lauf, Neustart mit und ohne Tang, Absage des Neustarts, Notfall-Passwort, Header-Sicherung, Schlüsselwechsel und dass im Abbild der Platte kein Klartext steht.
 
 ## Offen / später
 
