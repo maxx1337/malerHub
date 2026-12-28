@@ -112,7 +112,7 @@ Grunddienste nutzen die Standardorte ihres Pakets, damit sich jeder Administrato
 | Systemprotokoll | `/etc/systemd/journald.conf.d/retention.conf` | `journalctl` |
 | Aufbewahrung in `/var/log` | `/etc/logrotate.d/{rsyslog,fail2ban,wtmp,btmp}` (Dateien der Pakete, angepasst) | `sudo logrotate -d /etc/logrotate.conf` |
 | Docker | `/etc/docker/daemon.json` | `docker info`, `docker ps` |
-| Verschlüsselter Speicher (App-Server) | `/var/lib/luks/storage.img`, `/etc/luks-storage.conf`, `/etc/fstab`, `/usr/local/sbin/storage-unlock`, `/etc/systemd/system/storage-*` | `journalctl -u storage-unlock`, `sudo cryptsetup status storage`, `findmnt` |
+| Verschlüsselter Speicher (App-Server) | `/var/lib/luks/storage.img`, `/etc/luks-storage.conf`, `/etc/fstab`, `/usr/local/sbin/storage-unlock`, `/etc/systemd/system/storage-*`, `/etc/apt/apt.conf.d/53unattended-upgrades-storage` | `journalctl -u storage-unlock`, `sudo cryptsetup status storage`, `findmnt` |
 | Freigabe des Speichers (Monitoring-Server) | `/var/lib/tang`, `/etc/nftables.d/tang.nft`, `/etc/systemd/system/tangd.socket.d/override.conf` | `systemctl status tangd.socket`, `sudo tang-show-keys 7500` |
 | Plattenwarnung | `/usr/local/sbin/disk-check`, `/etc/systemd/system/disk-check.*` | `systemctl status disk-check` |
 | Angepasste Paket-Units | `/etc/systemd/system/<unit>.d/override.conf` | `systemctl cat nftables apt-daily-upgrade.timer` |
@@ -135,7 +135,7 @@ Daten und Secrets liegen in einer mit LUKS verschlüsselten Datei. Beim Start ho
 
 | Fall | Vorgehen |
 |---|---|
-| Alarm `storage-reboot-check` | Um 21:57 gab es keine Freigabe. Ein geplanter Neustart wurde abgesagt und kommt am nächsten Abend wieder. Monitoring-Server prüfen, dann `sudo storage-unlock --check`. Bleibt das liegen, fehlen Sicherheitsupdates. |
+| Alarm `storage-reboot` | Um 22:00 gab es keine Freigabe (oder die Updates liefen noch nach 23:00). Ein nötiger Neustart ist ausgefallen und wird am nächsten Abend wieder versucht. Monitoring-Server prüfen, dann `sudo storage-unlock --check`. Bleibt das liegen, fehlen Sicherheitsupdates. |
 | Monitoring-Server ersetzt oder umgezogen | Dort `setup-tang.sh`, auf dem App-Server `setup-storage.sh` mit den neuen Werten. Fragt nach dem Notfall-Passwort und legt eine neue Header-Sicherung an, die alte vernichten. |
 | Adresse des App-Servers geändert | auf dem Monitoring-Server `setup-tang.sh` mit der neuen `APP_SERVER_ADDR` |
 | Tang-Schlüssel erneuern (jährlich oder bei Verdacht) | auf dem Monitoring-Server `sudo /usr/libexec/tangd-rotate-keys -d /var/lib/tang` und `setup-tang.sh`, auf dem App-Server `setup-storage.sh` mit dem neuen Fingerabdruck. Klappt danach `storage-unlock --check`, auf dem Monitoring-Server die alten Schlüssel löschen: `sudo find /var/lib/tang -name '.*.jwk' -delete`. Erst damit sind alte Kopien wertlos. |
@@ -203,7 +203,7 @@ Das Skript ist für alle Instanzen gleich. Es bricht ab, wenn die Konfiguration 
 - **Proxy:** monatlich in `/opt/malerhub-proxy`: `git pull`, `(cd infra/proxy && docker compose pull)`, `infra/proxy/proxy.sh up`. Ein neues Caddy-Image startet ihn neu (wenige Sekunden, alle Instanzen), eine geänderte Konfiguration lädt er ohne Unterbrechung.
 - **CI:** Renovate/CI-Job „Infra“ prüft wöchentlich.
 - **Postgres-Major-Upgrade:** nicht automatisch. Über `pg_dump`/Restore oder `pg_upgrade` in einem eigenen, geplanten Schritt; danach neues Full-Backup und `mh-backup init` (neue Stanza-Version).
-- **Server:** Sicherheitsupdates des Betriebssystems laufen automatisch ab 21:00. Verlangt ein Update einen Neustart (meist der Kernel), startet der Server um 22:00 neu, sofern der Tang-Server kurz vorher antwortet ([Verschlüsselter Speicher](#verschlüsselter-speicher)): nach Feierabend, mit der Nacht als Puffer und vor den Backups (01:30 bis 05:00). Alle Dienste starten von selbst wieder; dass etwas hängt, meldet nur das Monitoring. Docker kommt aus einem eigenen Repo und wird bewusst nicht automatisch aktualisiert: monatlich `sudo apt update && sudo apt upgrade`, danach `check.sh`.
+- **Server:** Sicherheitsupdates des Betriebssystems laufen automatisch ab 21:00. Verlangt ein Update einen Neustart (meist der Kernel), startet der Server um 22:00 neu, der App-Server nur, wenn der Tang-Server unmittelbar davor antwortet ([Verschlüsselter Speicher](#verschlüsselter-speicher)): nach Feierabend, mit der Nacht als Puffer und vor den Backups (01:30 bis 05:00). Alle Dienste starten von selbst wieder; dass etwas hängt, meldet nur das Monitoring. Docker kommt aus einem eigenen Repo und wird bewusst nicht automatisch aktualisiert: monatlich `sudo apt update && sudo apt upgrade`, danach `check.sh`.
 
 ## Logs und Überwachung
 
@@ -246,7 +246,7 @@ Uptime Kuma und ntfy laufen auf einem eigenen Monitoring-Server: siehe [„Monit
 | `Job <job> fehlgeschlagen, Zeitüberschreitung` | Lauf dauert länger als die Ablaufzeit: Datenbank langsam oder gesperrt (`pg_stat_activity`), Object Storage oder SMTP hängt, ungewöhnlich große Datenmenge (z. B. erster WinWorker-Stand). Ursache beheben; dauert ein Lauf regulär länger, `expireInSeconds` der Queue erhöhen (Code-Änderung). |
 | `Job winworker-apply für <n> Betrieb(e) fehlgeschlagen` | `docker compose logs web \| grep "WinWorker-Übernahme"` zeigt die Fehlerarten. Welche Betriebe betroffen sind, steht bewusst weder im Alarm noch im Log; ob der neueste Stand übernommen wurde, zeigt die Seite „WinWorker-Importe“ im jeweiligen Betrieb. Kommt alle 15 min erneut, bis die Ursache behoben ist. |
 | `Job <job> fehlgeschlagen` | `docker compose logs web \| grep "<job>"` zeigt die Fehlerart je Versuch. Jobs sind idempotent: Ist die Ursache behoben (z. B. Datenbank wieder da), holt der nächste geplante Lauf alles nach. Häufige Ursachen: Datenbank/Platte, Object Storage (`S3_*`), SMTP. Bleibt es, Inhalt nur mit Betreiber-Rechten in `pgboss.job` (Spalte `output`) ansehen, nichts davon in Tickets kopieren. |
-| Job `storage-reboot-check` fehlgeschlagen, oder `/api/health` down seit 22:00 | Freigabe des Speichers fehlt: [Verschlüsselter Speicher](#verschlüsselter-speicher). |
+| Job `storage-reboot` fehlgeschlagen, oder `/api/health` down seit 22:00 | Freigabe des Speichers fehlt: [Verschlüsselter Speicher](#verschlüsselter-speicher). |
 | Backup-Alarm | siehe [backup.md](backup.md). |
 
 Der Ping von `winworker-apply` zeigt nur, dass der Job läuft, nicht dass der Sync-Dienst im Büro Daten schickt. Ob neue Stände ankommen, zeigt die Seite „WinWorker-Importe“.

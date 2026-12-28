@@ -4,7 +4,7 @@
 #   storage-unlock --wait            wartet auf die Freigabe durch den Tang-Server (Dienst storage-unlock)
 #   storage-unlock --passphrase      von Hand mit dem Notfall-Passwort
 #   storage-unlock --check           prüft, ob die Freigabe gerade möglich wäre, entsperrt nichts
-#   storage-unlock --before-reboot   wie --check, sagt bei Fehler einen geplanten Neustart ab (Timer)
+#   storage-unlock --reboot-if-required   wie --check, startet danach neu, falls ein Update es verlangt (Timer)
 set -euo pipefail
 image=/var/lib/luks/storage.img
 name=storage
@@ -69,14 +69,13 @@ case "${1:-}" in
     check || { echo "Keine Freigabe durch den Tang-Server." >&2; exit 1; }
     echo "Freigabe durch den Tang-Server möglich."
     ;;
-  --before-reboot)
-    check && { echo "Freigabe möglich, ein Neustart darf laufen."; exit 0; }
-    if grep -qs '^MODE=reboot' /run/systemd/shutdown/scheduled; then
-      shutdown -c
-      echo "Geplanter Neustart abgesagt: Der Speicher bliebe danach gesperrt. Neuer Versuch am nächsten Abend." >&2
-    fi
-    echo "Keine Freigabe durch den Tang-Server." >&2
-    exit 1
+  --reboot-if-required)
+    # Einziger automatischer Neustart auf diesem Server. Die Freigabe wird jeden Abend geprüft, auch ohne Bedarf:
+    # Dann fällt ein toter Tang-Server auf, bevor ein Update den Neustart braucht.
+    check || { echo "Keine Freigabe durch den Tang-Server, kein Neustart. Neuer Versuch am nächsten Abend." >&2; exit 1; }
+    [ -e /run/reboot-required ] || { echo "Freigabe möglich, kein Neustart nötig."; exit 0; }
+    echo "Freigabe möglich, Neustart wegen Updates."
+    systemctl reboot
     ;;
   *) sed -n '2,8s/^# \{0,1\}//p' "$0" >&2; exit 2 ;;
 esac

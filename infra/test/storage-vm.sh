@@ -78,13 +78,14 @@ warte() {
   local until=$((SECONDS + $1 * slow)); shift
   until "$@" >/dev/null 2>&1; do [ "$SECONDS" -lt "$until" ] || return 1; sleep 3; done
 }
-reboot_app() {
+boot_id() { app "cat /proc/sys/kernel/random/boot_id"; }
+# shellcheck disable=SC2329 # Aufruf über warte
+rebooted() { local now; now="$(boot_id)" && [ -n "$now" ] && [ "$now" != "$1" ]; }
+reboot_app() { # reboot_app [befehl]
   local before
-  before="$(app cat /proc/sys/kernel/random/boot_id)"
-  app "systemctl reboot" || true
-  # shellcheck disable=SC2329 # Aufruf über warte
-  rebooted() { local now; now="$(app cat /proc/sys/kernel/random/boot_id)" && [ -n "$now" ] && [ "$now" != "$before" ]; }
-  warte 180 rebooted || fail "App-Server nach dem Neustart nicht per SSH erreichbar"
+  before="$(boot_id)"
+  app "${1:-systemctl reboot}" || true
+  warte 180 rebooted "$before" || fail "App-Server nach dem Neustart nicht per SSH erreichbar"
 }
 running() { [ "$(app "docker exec probe /busybox cat /data/marker")" = "$marker" ]; }
 locked() { app "test ! -e /dev/mapper/storage && ! systemctl is-active -q docker && ! systemctl is-active -q containerd"; }
@@ -107,6 +108,10 @@ pick 2 || { tail -n 30 "$work/setup-2.txt"; fail "setup.sh (App-Server)"; }
 wait "$first" || { tail -n 30 "$work/setup-1.txt"; fail "setup.sh (Tang-Server)"; }
 
 step "Tang: nur für den App-Server erreichbar"
+for port in 22 80 443 0443 70000; do
+  if tang "TANG_PORT=$port APP_SERVER_ADDR=$app_ip /root/infra/server/setup-tang.sh" >/dev/null 2>&1; then fail "Tang-Port $port wird angenommen"; fi
+done
+tang "test ! -e /etc/nftables.d/tang.nft && test ! -e /etc/systemd/system/tangd.socket.d" || fail "abgelehnter Tang-Port hat etwas geändert"
 tang "APP_SERVER_ADDR=$app_ip /root/infra/server/setup-tang.sh" >"$work/tang.txt" 2>&1 || { cat "$work/tang.txt"; fail "setup-tang.sh"; }
 thumbprint="$(sed -n 's/^ *TANG_THUMBPRINT=//p' "$work/tang.txt")"
 app "curl -sf -m 10 -o /dev/null http://$tang_ip:7500/adv" || fail "App-Server erreicht Tang nicht"
@@ -117,6 +122,20 @@ app "curl -sf -m 10 -o /dev/null http://$tang_ip:7500/adv" || fail "Freigabe üb
 ok "Tang antwortet nur dem App-Server"
 
 storage="TANG_URL=http://$tang_ip:7500 TANG_THUMBPRINT=$thumbprint STORAGE_GB=5 SWAP_GB=1 /root/infra/server/setup-storage.sh"
+
+abgelehnt() { # abgelehnt <grund> <vorher> <nachher>: setup-storage.sh muss mit diesem Grund abbrechen
+  app "$2"
+  if app "$storage" </dev/null >"$work/abgelehnt.txt" 2>&1; then fail "setup-storage.sh läuft trotz: $1"; fi
+  app "$3"
+  grep -q "^ABBRUCH: .*$1" "$work/abgelehnt.txt" || { cat "$work/abgelehnt.txt"; fail "falscher Abbruchgrund, erwartet: $1"; }
+}
+
+step "Fremde Einhängepunkte werden abgelehnt"
+abgelehnt "etwas anderes als der verschlüsselte" "mount -t tmpfs fremd /var/lib/docker" "umount /var/lib/docker"
+abgelehnt "unter /opt ist schon etwas" "mkdir -p /opt/fremd && mount -t tmpfs fremd /opt/fremd" "umount /opt/fremd; rmdir /opt/fremd"
+abgelehnt "eigenen Eintrag für /var/lib/docker" "echo '/dev/fremd /var/lib/docker ext4 noauto 0 0' >>/etc/fstab" "sed -i '/^.dev.fremd /d' /etc/fstab"
+app "test ! -e /var/lib/luks" || fail "abgelehnter Lauf hat etwas angelegt"
+ok "keine Daten auf fremden Einhängepunkten"
 
 step "Erstlauf"
 app "${storage/$thumbprint/$(printf 'A%.0s' {1..43})}" >/dev/null 2>&1 && fail "fremder Tang-Schlüssel wird angenommen"
@@ -149,6 +168,9 @@ app "SWAP_GB=1 ADMIN_USER=ubuntu /root/infra/server/setup.sh" >"$work/setup-3.tx
 running || fail "Container läuft nach dem zweiten Lauf nicht"
 app "test ! -e /swapfile" || fail "unverschlüsselte Auslagerungsdatei ist wieder da"
 ok "idempotent"
+abgelehnt "etwas anderes als der verschlüsselte" "mount -t tmpfs fremd /var/lib/malerhub" \
+  "/root/infra/server/check.sh >/run/check.txt; umount /var/lib/malerhub; grep -q '^FEHLER  Verschlüsselt: /var/lib/malerhub' /run/check.txt"
+ok "fremder Einhängepunkt fällt auch später auf"
 
 step "Neustart mit Tang-Server"
 reboot_app
@@ -171,14 +193,21 @@ tang "systemctl start tangd.socket"
 warte 90 running || fail "kommt nach Rückkehr des Tang-Servers nicht von selbst hoch"
 ok "startet von selbst, sobald der Tang-Server wieder da ist"
 
-step "Geplanter Neustart nur mit Tang-Server"
-app "shutdown -r +600 2>/dev/null; storage-unlock --before-reboot" >/dev/null || fail "Prüfung vor dem Neustart scheitert trotz Tang-Server"
-app "test -e /run/systemd/shutdown/scheduled" || fail "Neustart wurde trotz Tang-Server abgesagt"
+step "Automatischer Neustart nur mit Tang-Server"
+# setup.sh lief oben noch einmal nach setup-storage.sh und darf den eigenen Neustart nicht wieder einschalten.
+app "apt-config dump Unattended-Upgrade::Automatic-Reboot | grep -q false" || fail "unattended-upgrades startet selbst neu"
+before="$(boot_id)"
+app "rm -f /run/reboot-required; systemctl start storage-reboot" || fail "Prüfung der Freigabe scheitert trotz Tang-Server"
 tang "systemctl stop tangd.socket"
-if app "systemctl start storage-reboot-check" 2>/dev/null; then fail "Prüfung vor dem Neustart meldet keinen Fehler"; fi
-if app "test -e /run/systemd/shutdown/scheduled"; then fail "Neustart wurde nicht abgesagt"; fi
+if app "touch /run/reboot-required; systemctl start storage-reboot" 2>/dev/null; then fail "fehlende Freigabe wird nicht gemeldet"; fi
+sleep $((5 * slow))
+[ "$(boot_id)" = "$before" ] || fail "Neustart ohne Bedarf oder ohne Freigabe"
 app "systemctl reset-failed"
-ok "Neustart wird ohne Tang-Server abgesagt"
+tang "systemctl start tangd.socket"
+reboot_app "systemctl start storage-reboot"
+warte 120 running || fail "Container kommt nach dem automatischen Neustart nicht hoch"
+tang "systemctl stop tangd.socket"
+ok "startet nur bei Bedarf und mit Freigabe neu"
 
 step "Notfall-Passwort und Header-Sicherung"
 reboot_app

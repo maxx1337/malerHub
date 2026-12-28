@@ -1,6 +1,0 @@
-[Unit]
-Description=Vor dem Neustart prüfen, ob der Tang-Server den Speicher wieder freigibt
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/sbin/storage-unlock --before-reboot

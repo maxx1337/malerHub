@@ -59,7 +59,7 @@ if [ -e /var/lib/luks/storage.img ]; then
     locked=1
   else
     # shellcheck disable=SC2329 # Aufruf über check
-    encrypted() { [[ "$(findmnt -n -o SOURCE --mountpoint "$1")" == "/dev/mapper/storage["* ]]; }
+    encrypted() { [ "$(findmnt -n -o SOURCE --mountpoint "$1")" = "/dev/mapper/storage[/$(tr / - <<<"${1#/}")]" ]; }
     # shellcheck disable=SC2329 # Aufruf über check
     is_luks() { grep -qE "type: +LUKS2" <<<"$(cryptsetup status storage)"; }
     check "Speicher mit LUKS verschlüsselt" is_luks
@@ -86,7 +86,10 @@ if [ -e /var/lib/luks/storage.img ]; then
   }
   check "Docker startet nur mit eingehängtem Speicher" docker_waits
   check "Speicher wird beim Start entsperrt" systemctl is-enabled storage-unlock
-  check "Prüfung vor dem Neustart aktiv" systemctl is-active storage-reboot-check.timer
+  check "Neustart nur nach Prüfung der Freigabe" systemctl is-active storage-reboot.timer
+  # shellcheck disable=SC2329 # Aufruf über check
+  no_other_reboot() { grep -qx 'Unattended-Upgrade::Automatic-Reboot "false";' <<<"$(apt-config dump Unattended-Upgrade::Automatic-Reboot)"; }
+  check "kein eigener Neustart durch unattended-upgrades" no_other_reboot
   plain_swap="$(swapon --show=NAME --noheadings | grep -vE '^(/srv/storage/|/dev/zram)' || true)"
   check "Auslagerung nur verschlüsselt" test -z "$plain_swap"
   # shellcheck disable=SC2329 # Aufruf über check

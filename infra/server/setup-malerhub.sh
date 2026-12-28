@@ -25,7 +25,7 @@ install -d -m 0755 /etc/malerhub
 
 # Volle Platte und fehlende Freigabe des Speichers über denselben Weg melden wie gescheiterte Backups
 # (infra/systemd/malerhub-alert@.service).
-for service in disk-check storage-reboot-check; do
+for service in disk-check storage-reboot; do
   install -d "/etc/systemd/system/$service.service.d"
   cat >"/etc/systemd/system/$service.service.d/override.conf" <<'CONF'
 # Angelegt von infra/server/setup-malerhub.sh.

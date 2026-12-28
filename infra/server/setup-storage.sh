@@ -25,6 +25,8 @@ note="# Angelegt von infra/server/setup-storage.sh. Ein erneuter Lauf überschre
 step() { printf '\n==> %s\n' "$*"; }
 die() { echo "ABBRUCH: $*" >&2; exit 1; }
 target() { echo "$root/$(tr / - <<<"${1#/}")"; }
+# Quelle eines Einhängepunkts, bei Ordnern mit Unterpfad: /dev/mapper/storage[/opt]. Mehrere übereinander = mehrere Zeilen.
+source_of() { findmnt -n -o SOURCE --mountpoint "$1"; }
 unit() { systemd-escape --path --suffix=mount "$1"; }
 
 # --- Vorprüfungen (noch keine Änderung) -------------------------------------------------------
@@ -39,6 +41,23 @@ TANG_URL="${TANG_URL:-$(saved TANG_URL)}"
 TANG_THUMBPRINT="${TANG_THUMBPRINT:-$(saved TANG_THUMBPRINT)}"
 [[ "$TANG_URL" =~ ^http://[][A-Za-z0-9.:-]+$ ]] || die "TANG_URL fehlt oder ist ungültig, z. B. http://203.0.113.9:7500"
 [[ "$TANG_THUMBPRINT" =~ ^[A-Za-z0-9_-]{43}$ ]] || die "TANG_THUMBPRINT fehlt oder ist ungültig (Ausgabe von setup-tang.sh)."
+begin="# --- setup-storage.sh: Anfang (nicht von Hand ändern) ---"
+end="# --- setup-storage.sh: Ende ---"
+foreign_fstab() { sed "/^$begin\$/,/^$end\$/d" /etc/fstab; }
+# Was hier schon eingehängt ist, muss aus dem verschlüsselten Speicher kommen. Sonst schriebe Docker im Klartext, z. B.
+# auf eine eigene Partition unter /var/lib/docker, und auch die systemd-Regeln merkten nichts.
+for dir in "$root" "${dirs[@]}"; do
+  [ ! -L "$dir" ] || die "$dir ist ein Link. Erst durch einen echten Ordner ersetzen."
+  [ -z "$(foreign_fstab | awk -v d="$dir" '$1 !~ /^#/ && ($2 == d || index($2, d "/") == 1)')" ] ||
+    die "/etc/fstab hat schon einen eigenen Eintrag für $dir. Erst entfernen."
+  if mountpoint -q "$dir"; then
+    expected=/dev/mapper/storage
+    [ "$dir" = "$root" ] || { expected="$(target "$dir")"; expected="/dev/mapper/storage[${expected#"$root"}]"; }
+    [ "$(source_of "$dir")" = "$expected" ] || die "auf $dir ist etwas anderes als der verschlüsselte Speicher eingehängt. Erst aushängen."
+  elif findmnt -rn -o TARGET | grep -q "^$dir/"; then
+    die "unter $dir ist schon etwas eingehängt. Erst aushängen."
+  fi
+done
 if [ -e "$image" ]; then
   mountpoint -q "$root" || [ ! -e /etc/systemd/system/storage-unlock.service ] || [ -e /dev/mapper/storage ] ||
     die "der Speicher ist gesperrt. Erst entsperren: sudo storage-unlock --passphrase"
@@ -138,7 +157,7 @@ CONF
 
 step "Entsperren beim Start"
 install -m 0755 "$here/storage-unlock.sh" /usr/local/sbin/storage-unlock
-install -m 0644 "$here/storage-unlock.service" "$here/storage-reboot-check.service" "$here/storage-reboot-check.timer" /etc/systemd/system/
+install -m 0644 "$here/storage-unlock.service" "$here/storage-reboot.service" "$here/storage-reboot.timer" /etc/systemd/system/
 systemctl daemon-reload
 storage-unlock --check
 systemctl enable -q storage-unlock
@@ -148,10 +167,8 @@ step "Einhängepunkte"
 # nofail und _netdev: Der Start des Servers (vor allem SSH) wartet nicht auf den Speicher.
 # device-timeout=0: Beim Warten auf den Tang-Server gibt systemd nicht nach 90 Sekunden auf.
 install -d -m 0755 "$root"
-begin="# --- setup-storage.sh: Anfang (nicht von Hand ändern) ---"
-end="# --- setup-storage.sh: Ende ---"
 {
-  sed "/^$begin\$/,/^$end\$/d" /etc/fstab
+  foreign_fstab
   echo "$begin"
   echo "/dev/mapper/storage $root ext4 defaults,nofail,_netdev,x-systemd.device-timeout=0,x-systemd.requires=storage-unlock.service 0 2"
   for dir in "${dirs[@]}"; do
@@ -215,8 +232,15 @@ fi
 systemctl daemon-reload
 [ "$SWAP_GB" = "0" ] || systemctl start "$(systemd-escape --path --suffix=swap "$root/swapfile")"
 
-step "Vor jedem Neustart um 22:00 prüfen, ob der Tang-Server freigibt"
-systemctl enable -q --now storage-reboot-check.timer
+step "Neustart um 22:00 nur, wenn der Tang-Server freigibt"
+# unattended-upgrades startet sonst selbst neu, ohne die Freigabe zu prüfen. Eigene Datei nach der von setup.sh (52),
+# damit ein erneuter Lauf von setup.sh das nicht zurücknimmt.
+cat >/etc/apt/apt.conf.d/53unattended-upgrades-storage <<CONF
+$note
+Unattended-Upgrade::Automatic-Reboot "false";
+CONF
+if grep -qs '^MODE=reboot' /run/systemd/shutdown/scheduled; then shutdown -c; fi
+systemctl enable -q --now storage-reboot.timer
 
 step "Fertig"
 if [ -n "$header" ]; then

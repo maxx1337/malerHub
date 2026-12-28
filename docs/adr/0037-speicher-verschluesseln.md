@@ -10,7 +10,7 @@
 - **Eigener Dienst `storage-unlock`** statt der Automatik von Clevis: Die entsperrt nur Blockgeräte, keine Dateien.
 - **Notfall-Passwort und Sicherung des LUKS-Headers** liegen offline.
 - **Docker startet nur mit eingehängtem Speicher**, doppelt gesichert: systemd-Regeln und unveränderliche leere Ordner darunter.
-- **Tang nicht erreichbar:** SSH geht, der Dienst versucht es alle 30 Sekunden weiter. Um 21:57 prüft der Server die Freigabe, sagt bei Fehler den Neustart um 22:00 ab und meldet es. Am nächsten Abend wird er neu geplant.
+- **Tang nicht erreichbar:** SSH geht, der Dienst versucht es alle 30 Sekunden weiter. Den Neustart um 22:00 löst auf dem App-Server nur ein eigener Job aus (`storage-reboot`), der unmittelbar davor die Freigabe prüft. Der Neustart durch `unattended-upgrades` ist dort abgeschaltet. Ohne Freigabe gibt es keinen Neustart, sondern einen Alarm, und am nächsten Abend einen neuen Versuch.
 - **Keine Speicherabbilder** (Core-Dumps, kdump), sie enthielten Daten und Schlüssel. Kein `qemu-guest-agent`: Er hält für Snapshots alle Dateisysteme an, bei einem Dateisystem in einer Datei kann das hängen.
 
 **Verworfen:**
