@@ -36,6 +36,9 @@ admin_home="$(getent passwd "$ADMIN_USER" | cut -d: -f6)"
 ssh-keygen -lf "$admin_home/.ssh/authorized_keys" >/dev/null 2>&1 ||
   die "kein gültiger SSH-Schlüssel in $admin_home/.ssh/authorized_keys. Erst hinterlegen (ssh-copy-id) und testen."
 [[ "$SWAP_GB" =~ ^[0-9]+$ ]] || die "SWAP_GB muss eine Zahl sein."
+# Mit setup-storage.sh eingerichtet: Docker wartet auf den Speicher, die Auslagerungsdatei liegt darin.
+storage=/var/lib/luks/storage.img
+if [ -e "$storage" ] && ! mountpoint -q /var/lib/docker; then die "der verschlüsselte Speicher ist gesperrt. Erst: sudo storage-unlock --passphrase"; fi
 allow4=()
 allow6=()
 if [ -n "$SSH_ALLOW_FROM" ]; then
@@ -87,7 +90,7 @@ systemctl enable -q docker
 systemctl reload-or-restart docker
 
 step "Auslagerungsdatei"
-if [ "$SWAP_GB" != "0" ] && [ -z "$(swapon --show --noheadings)" ]; then
+if [ ! -e "$storage" ] && [ "$SWAP_GB" != "0" ] && [ -z "$(swapon --show --noheadings)" ]; then
   fallocate -l "${SWAP_GB}G" /swapfile
   chmod 600 /swapfile
   mkswap /swapfile >/dev/null
@@ -236,6 +239,8 @@ table inet filter {
     drop
   }
 }
+# Zusätzliche Freigaben, z. B. von setup-tang.sh.
+include "/etc/nftables.d/*.nft"
 NFT
 nft -c -f "$new" || { rm -f "$new"; die "Firewall-Regeln ungültig, Firewall nicht geändert."; }
 install -m 0755 "$new" /etc/nftables.conf

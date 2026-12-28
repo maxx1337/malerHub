@@ -1,0 +1,9 @@
+[Unit]
+Description=Täglich kurz vor dem möglichen Neustart um 22:00
+
+[Timer]
+OnCalendar=*-*-* 21:57:00
+AccuracySec=1s
+
+[Install]
+WantedBy=timers.target
