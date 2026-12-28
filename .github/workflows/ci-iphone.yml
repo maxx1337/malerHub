@@ -1,23 +1,19 @@
 name: CI iPhone
 
-# iPhone-E2E (WebKit) auf macOS. Läuft nicht bei jedem Pull Request (lange Wartezeit auf macOS-Runner),
-# sondern nach dem Merge auf main, nachts, manuell und in PRs mit dem Label `ios-test`.
-# Bei Änderungen, die iOS betreffen können (Service Worker, Cookies, Kamera, Push), das Label setzen.
+# iPhone-E2E (WebKit) auf macOS. Läuft nur wöchentlich auf main und von Hand: macOS-Minuten kosten in privaten
+# Repos etwa das Zehnfache von Linux. Bei Änderungen, die iOS betreffen können (Service Worker, Cookies, Kamera,
+# Push), vor dem Merge von Hand auf dem Branch starten (Actions → CI iPhone → Run workflow).
 on:
-  push:
-    branches: [main]
   schedule:
-    - cron: "30 2 * * *"
+    - cron: "30 2 * * 1"
   workflow_dispatch:
-  pull_request:
-    types: [labeled, synchronize, reopened]
 
 permissions:
   contents: read
 
 concurrency:
   group: ci-iphone-${{ github.ref }}
-  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+  cancel-in-progress: true
 
 env:
   NEXT_TELEMETRY_DISABLED: "1"
@@ -25,8 +21,6 @@ env:
 jobs:
   e2e-iphone:
     name: E2E iPhone (WebKit, macOS)
-    # In PRs nur mit Label `ios-test`.
-    if: github.event_name != 'pull_request' || contains(github.event.pull_request.labels.*.name, 'ios-test')
     runs-on: macos-latest
     timeout-minutes: 10
     steps:
@@ -61,11 +55,11 @@ jobs:
           path: apps/web/playwright-report
           retention-days: 7
 
-  # Rote Läufe auf main oder nachts: Issue anlegen (eines, solange es offen ist).
+  # Rote Läufe auf main: Issue anlegen (eines, solange es offen ist).
   melden:
     name: Issue bei Fehler
     needs: e2e-iphone
-    if: failure() && github.event_name != 'pull_request'
+    if: failure() && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     permissions:
       issues: write
