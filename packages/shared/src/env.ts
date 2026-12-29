@@ -48,8 +48,9 @@ const baseSchema = z.object({
     .regex(/^(mailto:|https:\/\/)\S+$/)
     .optional(),
   /**
-   * Schlüssel für verschlüsselte Felder (z. B. Entra-Client-Secrets), 32 Byte Base64:
-   * `openssl rand -base64 32`. Ohne ihn ist die Microsoft-Anmeldung abgeschaltet.
+   * Schlüssel für Führerscheinfotos und verschlüsselte Felder (z. B. Entra-Client-Secrets), 32 Byte
+   * Base64: `openssl rand -base64 32`. Ohne ihn werden keine Führerscheinfotos gespeichert und die
+   * Microsoft-Anmeldung ist abgeschaltet. Auf Servern Pflicht (infra/scripts/check-config.sh).
    */
   DATA_ENCRYPTION_KEY: z
     .string()

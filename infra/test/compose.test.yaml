@@ -8,6 +8,10 @@ x-test-ca: &test-ca
   volumes: ["${TEST_TMP}/ca:/test-ca:ro"]
 
 services:
+  web:
+    environment:
+      DATA_ENCRYPTION_KEY: ${TEST_DATA_ENCRYPTION_KEY}
+
   s3:
     image: versity/versitygw:latest
     command:

@@ -20,6 +20,9 @@ export TEST_TMP
 export COMPOSE_PROJECT_NAME=malerhub-smoke
 export COMPOSE_FILE=compose.yaml:test/compose.test.yaml${SMOKE_COMPOSE_EXTRA:+:$SMOKE_COMPOSE_EXTRA}
 export COMPOSE_ENV_FILES="$TEST_TMP/env"
+# Für check-config.sh, ohne infra/app.env anzulegen (test/compose.test.yaml).
+TEST_DATA_ENCRYPTION_KEY="$(openssl rand -base64 32)"
+export TEST_DATA_ENCRYPTION_KEY
 
 step() { printf '\n==> %s\n' "$*"; }
 die() { echo "SMOKE-TEST FEHLGESCHLAGEN: $*" >&2; exit 1; }

@@ -10,7 +10,8 @@
     "./import-key": "./src/import-key.ts",
     "./tenant-slug": "./src/tenant-slug.ts",
     "./custom-domain": "./src/custom-domain.ts",
-    "./demo-data": "./src/demo-data.ts"
+    "./demo-data": "./src/demo-data.ts",
+    "./photo-crypto": "./src/photo-crypto.ts"
   },
   "scripts": {
     "typecheck": "tsc -p tsconfig.json"

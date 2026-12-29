@@ -7,6 +7,16 @@ T="$(mktemp -d)"
 trap 'rm -rf "${T:?}"' EXIT
 unset COMPOSE_FILE COMPOSE_PROJECT_NAME
 failed=0
+# Der Schlüssel steht in infra/app.env (kann fehlen): Der Test setzt ihn über eine eigene Compose-Datei.
+cat >"$T/key.yaml" <<'YAML'
+services:
+  web:
+    environment:
+      DATA_ENCRYPTION_KEY: "${TEST_KEY-}"
+YAML
+export COMPOSE_FILE="compose.yaml:$T/key.yaml"
+TEST_KEY="$(head -c 32 /dev/zero | base64)"
+export TEST_KEY
 fall() { # fall <ok|fehler> <Name> <Vorlage> [<sed-Ausdruck>]; leere Werte der Vorlage bekommen einen Platzhalter
   local ist=ok
   sed -e 's/=$/=x/' -e "${4:-}" "$3" >"$T/env"
@@ -23,4 +33,6 @@ done
 fall fehler "unbekannte Umgebung" .env.example 's/^MALERHUB_ENVIRONMENT=.*/MALERHUB_ENVIRONMENT=prod/'
 fall ok "Vorlage Staging, ohne Backups" staging.env.example
 fall fehler "Staging mit Backups, aber ohne Buckets" staging.env.example 's/^BACKUPS=.*/BACKUPS=on/'
+TEST_KEY="" fall fehler "ohne DATA_ENCRYPTION_KEY" staging.env.example; nennt DATA_ENCRYPTION_KEY
+TEST_KEY="a2V6" fall fehler "zu kurzer DATA_ENCRYPTION_KEY" .env.example; nennt DATA_ENCRYPTION_KEY
 exit "$failed"

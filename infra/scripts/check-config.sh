@@ -19,6 +19,11 @@ archive="$(get '(.services.postgres.command[]? | select(startswith("archive_mode
 if [ "$environment" = "production" ] && { [ "$backups" != "on" ] || [ "$archive" != "archive_mode=on" ]; }; then
   bad "In der Produktion sind Backups Pflicht (BACKUPS=on)."
 fi
+# Führerscheinfotos werden nur verschlüsselt gespeichert: ohne gültigen Schlüssel kein Deployment.
+key="$(get '.services.web.environment.DATA_ENCRYPTION_KEY')"
+if [ "$(printf '%s' "$key" | base64 -d 2>/dev/null | wc -c)" -ne 32 ]; then
+  bad "DATA_ENCRYPTION_KEY fehlt oder ist keine 32 Byte in Base64 (infra/app.env)."
+fi
 if [ "$backups" = "on" ]; then
   # Variable = Stelle in der aufgelösten Konfiguration
   while IFS='=' read -r name path; do

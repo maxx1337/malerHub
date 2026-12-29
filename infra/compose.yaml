@@ -76,7 +76,7 @@ services:
       STORAGE_LOCAL_DIR: /var/lib/malerhub/fotos
       # Alarm bei fehlgeschlagenen Jobs, wie beim Backup (leer = aus). Job-Pings: JOB_PING_URLS in app.env.
       ALERT_WEBHOOK_URL: ${ALERT_WEBHOOK_URL:-}
-    # Optionale Funktionen (Entra-Verschlüsselung, Web Push): infra/app.env.example
+    # DATA_ENCRYPTION_KEY (Pflicht) und optionale Funktionen (Web Push, Mail, S3): infra/app.env.example
     env_file:
       - path: ./app.env
         required: false
@@ -221,6 +221,10 @@ services:
       MALERHUB_ENVIRONMENT: ${MALERHUB_ENVIRONMENT:?}
       MIGRATION_DATABASE_URL: postgres://app_owner:${APP_OWNER_PASSWORD:?}@postgres:5432/${MALERHUB_DB:-malerhub}
       STORAGE_LOCAL_DIR: /var/lib/malerhub/fotos
+    # DATA_ENCRYPTION_KEY: Demo-Führerscheinfotos wie in der App verschlüsseln.
+    env_file:
+      - path: ./app.env
+        required: false
     volumes:
       - fotos:/var/lib/malerhub/fotos
     networks: [db]

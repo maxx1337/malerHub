@@ -42,6 +42,7 @@ Anzeigename, Symbol, Logo und Kontaktdaten sind Angaben zum Betrieb, keine Perso
 ## Führerscheinkontrolle
 
 - Fotos (Vorder-/Rückseite) nur mit dem Recht `license.review` (Standard `admin`/`office`, freischaltbar, [ADR 0031](adr/0031-konfigurierbare-rechte.md)), nur über signierte URLs (120 s) mit Anmeldung; jedes Ansehen der Prüfseite steht im Audit-Log (nur IDs). Die Geschäftsführung hat diese Rechte nicht, solange sie nicht freigeschaltet werden.
+- Die Fotos werden vor dem Speichern verschlüsselt, der Speicheranbieter kann sie nicht lesen ([security.md](security.md), „Fotos“).
 - **Nach Bestätigung werden die Fotos sofort gelöscht** (Datei und Verweis; Test beweist es). Bei Ablehnung werden sie ebenfalls gelöscht, der Fahrer fotografiert neu. Hängengebliebene Dateien entfernt der Job.
 - Dauerhaft bleiben nur: Prüfdatum, Prüfer, Klassen, Ablaufdatum, Ergebnis (bzw. Ablehnungsgrund bis zur neuen Einreichung).
 - Push-/Mail-Texte ohne Namen. Die Eskalations-Mail nennt nur die Anzahl überfälliger Prüfungen und den Link zur Übersicht.
