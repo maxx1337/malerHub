@@ -87,7 +87,7 @@ remember_healthy() { # remember_healthy <neuer commit>
 require_own_addresses() { # require_own_addresses <eigener ordner> <adresse …>
   local own="$1" other address
   for other in "$instances"/*/.env; do
-    [ -f "$other" ] && [ "$other" != "$own/.env" ] || continue
+    if [ ! -f "$other" ] || [ "$other" = "$own/.env" ]; then continue; fi
     for address in "${@:2}"; do
       ! grep -qxE "MALERHUB_(OPERATOR_)?DOMAIN=${address//./\\.}" "$other" ||
         fail "Die Adresse $address steht auch in $other. Jede Adresse darf nur in einer Instanz stehen."

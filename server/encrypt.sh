@@ -92,6 +92,7 @@ if [ "$0" = /shutdown ]; then
   # shellcheck disable=SC2016 # soll erst GRUB auflösen
   printf '# malerhub encrypt: Netzwerk beim Start für den Tang-Server, Passwortabfrage auf dem Bildschirm (Web-Konsole)\nGRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT %s console=tty1"\n' \
     "$kernel" >/mnt/etc/default/grub.d/90-malerhub.cfg
+  # shellcheck disable=SC2016 # löst erst die Shell im neuen System auf
   chroot /mnt /bin/bash -euc '
     mount -a
     clevis luks bind -y -d "$1" -k - tang "$2" <"$3"
