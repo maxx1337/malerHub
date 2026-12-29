@@ -9,19 +9,28 @@ Gebraucht werden zwei Server: der **App-Server** für MalerHub und ein kleiner *
 ## 1. App-Server mit sauberem Ubuntu bestellen
 
 - Standort Deutschland, neuestes Ubuntu LTS als Image des Hosters, **x86**, 4 vCPU und 8 GB RAM (er baut die App selbst). Einen vorhandenen Server vorher im Kundenbereich neu mit Ubuntu installieren lassen, dabei gehen alle Daten darauf verloren.
-- Der Hoster muss ein Feld für Cloud-init („User data“) und eine Web-Konsole (VNC) bieten, letztere für das Notfall-Passwort.
+- Der Hoster muss eine Web-Konsole (VNC, KVM) bieten, für das Notfall-Passwort.
 - AV-Vertrag abschließen, Konto mit 2FA schützen, Snapshots und Zusatz-Backups abschalten.
 - Den eigenen SSH-Schlüssel auswählen. Pflicht, die Anmeldung mit Passwort wird abgeschaltet.
-- In das Feld „Cloud-init“ oder „User data“ den Inhalt von [`server/cloud-init.yaml`](../server/cloud-init.yaml) einfügen.
+- Gibt es ein Feld „Cloud-init“ oder „User data“, den Inhalt von [`server/cloud-init.yaml`](../server/cloud-init.yaml) einfügen. Fehlt es (z. B. OVH VPS), geht es unten mit einem Befehl weiter.
 - Hat der Hoster eine Firewall, dort zusätzlich nur 22, 80 und 443 öffnen, für IPv4 und IPv6. SSH am besten nur für die eigene Adresse, falls sie fest ist.
 
-Beim ersten Start installiert `cloud-init.yaml` alles Nötige: Docker, Git, fail2ban, Firewall, automatische Sicherheitsupdates, SSH nur mit Schlüssel, Auslagerungsdatei, kurze Aufbewahrung der Protokolle. Es legt auch den Code von MalerHub unter `/opt/malerhub` ab, startet aber nichts davon. Bei privatem Repo vorher [diesen Abschnitt](server.md#privates-repo) lesen.
+`cloud-init.yaml` installiert alles Nötige: Docker, Git, fail2ban, Firewall, automatische Sicherheitsupdates, SSH nur mit Schlüssel, Auslagerungsdatei, kurze Aufbewahrung der Protokolle. Es legt auch den Code von MalerHub unter `/opt/malerhub` ab, startet aber nichts davon. Bei privatem Repo vorher [diesen Abschnitt](server.md#privates-repo) lesen.
 
 Anmelden (`ssh root@<adresse>`, bei anderem Benutzer danach `sudo -i`) und warten, bis alles fertig ist:
 
 ```bash
 cloud-init status --wait
 ```
+
+**Ohne Cloud-init-Feld** danach als root (`sudo -i`):
+
+```bash
+git clone https://github.com/maxx1337/malerhub.git /opt/malerhub
+/opt/malerhub/server/setup-host.sh
+```
+
+Das Skript wendet dieselbe Datei an. Es bricht ab, wenn kein SSH-Schlüssel hinterlegt ist, weil die Anmeldung mit Passwort danach nicht mehr geht.
 
 ## 2. Tang-Server vorbereiten
 

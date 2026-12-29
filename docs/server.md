@@ -37,7 +37,7 @@ Der Server braucht einen Deploy-Key und in der `.env` ein `GITHUB_TOKEN` mit dem
 
 ### Vor dem Merge auf einem Testserver ausprobieren
 
-Der Ordner `server/` fehlt auf `main`, solange der Branch nicht gemergt ist. In `cloud-init.yaml` dann `git clone -b <branch> …` verwenden und auf dem Server mit `malerhub update <branch>` aktualisieren. Das betrifft nur Staging, `release` lehnt Stände außerhalb von `main` ab. Der erste `malerhub start` nimmt für beide Instanzen den ausgecheckten Stand.
+Der Ordner `server/` fehlt auf `main`, solange der Branch nicht gemergt ist. In `cloud-init.yaml` bzw. vor `setup-host.sh` dann `git clone -b <branch> …` verwenden und auf dem Server mit `malerhub update <branch>` aktualisieren. Das betrifft nur Staging, `release` lehnt Stände außerhalb von `main` ab. Der erste `malerhub start` nimmt für beide Instanzen den ausgecheckten Stand.
 
 ## Alltag
 
