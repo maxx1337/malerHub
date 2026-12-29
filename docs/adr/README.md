@@ -43,5 +43,6 @@ Bis zum ersten Produktivbetrieb dürfen überholte ADRs korrigiert oder entfernt
 | 0036 | [Unabhängige Instanzen: Staging und Produktion auf einem Server](0036-staging-auf-einem-server.md) | angenommen |
 | 0037 | [Speicher des App-Servers mit LUKS verschlüsseln, Freigabe über Tang](0037-speicher-verschluesseln.md) | angenommen |
 | 0038 | [Deployment vom Server aus statt über GitHub Actions](0038-deployment-vom-server-aus.md) | angenommen |
-| 0039 | [Einfacher Server: ein Compose-Stack, ein Befehl](0039-einfacher-server.md) | angenommen (in Erprobung, `infra/` bleibt bis dahin) |
+| 0039 | [Einfacher Server: ein Compose-Stack, ein Befehl](0039-einfacher-server.md) | teilweise ersetzt durch 0041 (in Erprobung, `infra/` bleibt bis dahin) |
 | 0040 | [Ganze Platte verschlüsselt, Freigabe über eigenen Tang-Server](0040-ganze-platte-verschluesseln.md) | angenommen (für 0039, in Erprobung) |
+| 0041 | [Eine Compose-Datei je Instanz, Caddy als eigener Stack](0041-instanz-je-compose-datei.md) | angenommen (ersetzt Teile von 0039, in Erprobung) |

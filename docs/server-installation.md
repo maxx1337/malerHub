@@ -15,7 +15,7 @@ Gebraucht werden zwei Server: der **App-Server** für MalerHub und ein kleiner *
 - Gibt es ein Feld „Cloud-init“ oder „User data“, den Inhalt von [`server/cloud-init.yaml`](../server/cloud-init.yaml) einfügen. Fehlt es (z. B. OVH VPS), geht es unten mit einem Befehl weiter.
 - Hat der Hoster eine Firewall, dort zusätzlich nur 22, 80 und 443 öffnen, für IPv4 und IPv6. SSH am besten nur für die eigene Adresse, falls sie fest ist.
 
-`cloud-init.yaml` installiert alles Nötige: Docker, Git, fail2ban, Firewall, automatische Sicherheitsupdates, SSH nur mit Schlüssel, Auslagerungsdatei, kurze Aufbewahrung der Protokolle. Es legt auch den Code von MalerHub unter `/opt/malerhub` ab, startet aber nichts davon. Bei privatem Repo vorher [diesen Abschnitt](server.md#privates-repo) lesen.
+`cloud-init.yaml` installiert alles Nötige: Docker, Git, fail2ban, Firewall, automatische Sicherheitsupdates, SSH nur mit Schlüssel, Auslagerungsdatei, kurze Aufbewahrung der Protokolle. Der Code von MalerHub kommt danach von Hand, weil das Repo privat ist.
 
 Anmelden (`ssh root@<adresse>`, bei anderem Benutzer danach `sudo -i`) und warten, bis alles fertig ist:
 
@@ -23,14 +23,21 @@ Anmelden (`ssh root@<adresse>`, bei anderem Benutzer danach `sudo -i`) und warte
 cloud-init status --wait
 ```
 
-**Ohne Cloud-init-Feld** danach als root (`sudo -i`):
+**Code holen,** in jedem Fall, als root (`sudo -i`). Dazu bei GitHub unter „Settings“, „Developer settings“, „Fine-grained tokens“ ein Token anlegen: nur dieses eine Repo, Rechte „Contents: read“ und „Actions: read“ (damit prüft der Server die CI). Dann:
 
 ```bash
-git clone https://github.com/maxx1337/malerhub.git /opt/malerhub
+git clone -c credential.helper=store https://github.com/maxx1337/malerhub.git /opt/malerhub
+```
+
+Git fragt nach Benutzer (GitHub-Name) und Passwort (**das Token**, nicht das Kennwort) und merkt sich beides in `/root/.git-credentials`, nur für root lesbar. Läuft das Token ab, scheitert `malerhub deploy` mit einem Hinweis: neues anlegen, die Datei löschen, `git -C /opt/malerhub fetch` aufrufen und neu eingeben. Solange der Ordner `server/` noch nicht auf `main` ist, beim Klonen `-b <branch>` ergänzen.
+
+**Ohne Cloud-init-Feld** danach:
+
+```bash
 /opt/malerhub/server/setup-host.sh
 ```
 
-Das Skript wendet dieselbe Datei an. Es bricht ab, wenn kein SSH-Schlüssel hinterlegt ist, weil die Anmeldung mit Passwort danach nicht mehr geht.
+Das Skript wendet `cloud-init.yaml` an. Es bricht ab, wenn kein SSH-Schlüssel hinterlegt ist, weil die Anmeldung mit Passwort danach nicht mehr geht.
 
 ### Besonderheiten bei OVH (VPS)
 
@@ -72,7 +79,7 @@ Der Schlüssel dort muss nicht gesichert werden: Geht er verloren, hilft das Not
 
 ## 3. Ganze Platte verschlüsseln
 
-Auf dem App-Server, **vor** dem ersten `malerhub start`:
+Auf dem App-Server, **vor** der ersten Instanz (`malerhub new`):
 
 ```bash
 malerhub encrypt
@@ -100,9 +107,9 @@ Stimmt alles, ist der Server fertig. Weiter mit [MalerHub installieren](server.m
 
 | Fall | Was passiert | Was tun |
 |---|---|---|
-| Tang-Server kurz weg | Die App läuft weiter, nur ein Neustart würde warten. Der automatische Neustart um 22:00 fällt aus. Der Alarm des Backups schlägt an, bis die Prüfung wieder gelingt, den Grund zeigt `cd /opt/malerhub/server && docker compose logs backup` | Tang-Server reparieren, dann `malerhub reboot-if-needed` |
+| Tang-Server kurz weg | Die App läuft weiter, nur ein Neustart würde warten. Der automatische Neustart um 22:00 fällt aus. Der Alarm des Backups schlägt an, bis die Prüfung wieder gelingt, den Grund zeigt `cd /srv/malerhub/app && docker compose logs backup` | Tang-Server reparieren, dann `malerhub reboot-if-needed` |
 | Server startet, während der Tang-Server weg ist | Er wartet und startet von selbst, sobald der Tang-Server antwortet. SSH geht so lange nicht | Warten oder an der Web-Konsole das Notfall-Passwort eingeben. Bleibt er trotz Tang-Server stehen (Ubuntu 24.04 nach vielen Stunden): beim Hoster neu starten |
 | Tang-Server verloren oder Umzug auf einen anderen | wie oben | Neuen einrichten, dann `malerhub encrypt` noch einmal: stellt mit dem Notfall-Passwort auf ihn um |
 | Der App-Server bekommt eine neue Adresse | Nach dem nächsten Neustart käme er nicht mehr zum Tang-Server | **Vor** dem Neustart: auf dem Tang-Server die neue Adresse freigeben und die alte entfernen (`ufw delete allow from <alte-adresse> to any port 7500 proto tcp`), dann `malerhub encrypt` noch einmal |
 | App-Server gestohlen, gekündigt oder Verdacht darauf | Die Platte ist ohne Tang-Server nicht lesbar | Auf dem Tang-Server die Freigabe **löschen**: `ufw delete allow from <app-adresse> to any port 7500 proto tcp`, mit `ufw status` prüfen. Ein zusätzliches `ufw deny` wirkt nicht, die ältere Freigabe gilt weiter |
-| Tang-Server **und** Notfall-Passwort weg | Der Server lässt sich nach dem nächsten Neustart nicht mehr öffnen | Neuer Server, `malerhub restore` |
+| Tang-Server **und** Notfall-Passwort weg | Der Server lässt sich nach dem nächsten Neustart nicht mehr öffnen | Neuer Server, Backup zurückspielen ([server.md](server.md#wenn-etwas-schiefgeht)) |

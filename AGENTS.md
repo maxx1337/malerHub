@@ -103,7 +103,7 @@ Lokal anmelden: bei laufendem `pnpm dev` z. B. `pnpm auth:invite --tenant muster
 - **Internen Code frei umbauen**, ohne Rückwärtskompatibilität, außer es ist ausdrücklich gewünscht. Interne APIs sind kein Vertrag. Vertrag ist nur die Deploy-Oberfläche, und die ist unantastbar (Änderung nur nach Rückfrage, mit Übergangsweg):
   - Import-API-Vertrag v1 (`packages/shared/src/winworker-import.ts`, `/api/import/winworker/v1`): der Sync-Dienst im Büro wird nicht gleichzeitig mit der App aktualisiert.
   - Bereits angewendete Migrationen: nie ändern, nur neue anlegen.
-  - Env-Variablen, [Provider-Befehle](docs/operations.md#provider-befehle) und `infra/`. `server/` ([ADR 0039](docs/adr/0039-einfacher-server.md)) kommt dazu, sobald ein echter Server damit läuft.
+  - Env-Variablen, [Provider-Befehle](docs/operations.md#provider-befehle) und `infra/`. `server/` ([ADR 0041](docs/adr/0041-instanz-je-compose-datei.md)) kommt dazu, sobald ein echter Server damit läuft.
   - Von außen genutzte Adressen und Zustände: Einladungslinks, Passkey-Domains, Push-Abos, Pfad und Cache-Verhalten von `sw.js`, Outbox-Format in Dexie.
 
 ### Werkzeuge (verbindlich)

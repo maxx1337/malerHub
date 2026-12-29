@@ -1,6 +1,6 @@
 # 0039 Einfacher Server: ein Compose-Stack, ein Befehl
 
-**Status:** angenommen (2026-12-29), umgesetzt in `server/` ([server.md](../server.md)). Auf einem echten Server noch nicht erprobt. Bis dahin bleibt `infra/` unverändert daneben stehen. Nach der Erprobung ersetzt diese Entscheidung [0018](0018-backups-pgbackrest.md), [0036](0036-staging-auf-einem-server.md), [0037](0037-speicher-verschluesseln.md) und den Ablauf in [0038](0038-deployment-vom-server-aus.md), 0027 wird dann neu geprüft.
+**Status:** angenommen (2026-12-29). Den gemeinsamen Stack und den Ablauf mit `update` und `release` ersetzt [0041](0041-instanz-je-compose-datei.md), der Rest gilt weiter. Umgesetzt in `server/` ([server.md](../server.md)). Auf einem echten Server noch nicht erprobt. Bis dahin bleibt `infra/` unverändert daneben stehen. Nach der Erprobung ersetzt diese Entscheidung [0018](0018-backups-pgbackrest.md), [0036](0036-staging-auf-einem-server.md), [0037](0037-speicher-verschluesseln.md) und den Ablauf in [0038](0038-deployment-vom-server-aus.md), 0027 wird dann neu geprüft.
 
 **Kontext:** Der bisherige Weg braucht zwei Server, vier Einrichtungsskripte, drei Compose-Stacks und rund 80 Handgriffe. Für einen Pilotbetrieb mit etwa 20 Personen und einen einzelnen Provider ist das zu viel: Was niemand sicher bedienen kann, ist auch nicht sicher.
 
