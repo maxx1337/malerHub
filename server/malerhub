@@ -2,18 +2,18 @@
 # Bedienung des Servers (als root). Anleitung: docs/server.md. Alle Befehle sind beliebig oft aufrufbar.
 #
 #   malerhub start            einrichten bzw. starten, auch nach jeder Änderung an .env
-#   malerhub update [stand]   Stand bauen und auf Staging bringen (ohne Angabe: main, nur mit grüner CI)
-#   malerhub freigeben        genau den Stand von Staging in die Produktion übernehmen (nur Stände aus main)
-#   malerhub rueckgaengig     Produktion auf den Stand vor der letzten Freigabe zurücksetzen (ohne Datenbank)
+#   malerhub update [ref]     Stand bauen und auf Staging bringen (ohne Angabe: main, nur mit grüner CI)
+#   malerhub release          genau den Stand von Staging in die Produktion übernehmen (nur Stände aus main)
+#   malerhub rollback         Produktion auf den Stand vor der letzten Freigabe zurücksetzen (ohne Datenbank)
 #   malerhub backup           jetzt sichern und eine Wiederherstellung proben
 #   malerhub backups          vorhandene Backups auflisten
-#   malerhub zurueck [id]     Datenbank aus dem Backup zurückspielen (ohne id das neueste)
-#   malerhub link [staging]   neuer Anmeldelink für den Betreiber, das bisherige Gerät wird gesperrt
+#   malerhub restore [id]     Datenbank aus dem Backup zurückspielen (ohne id das neueste)
+#   malerhub link [staging]   neuer Anmeldelink für den Provider, das bisherige Gerät wird gesperrt
 #   malerhub demo             Demo-Daten in Staging laden
-#   malerhub tool <skript> …  Betreiber-Skripte für die Produktion: invite, entra, import-key, module, operator
-#   malerhub wartung          Updates für Caddy, Postgres und Backup (läuft wöchentlich per Zeitplan)
+#   malerhub tool <skript> …  Provider-Skripte für die Produktion: invite, entra, import-key, module, provider
+#   malerhub maintenance      Updates für Caddy, Postgres und Backup (läuft wöchentlich per Zeitplan)
 #
-# Notfall, wenn nur die Abfrage der CI ausfällt: OHNE_CI=1 malerhub update (ebenso freigeben)
+# Notfall, wenn nur die Abfrage der CI ausfällt: SKIP_CI=1 malerhub update (ebenso release)
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 
@@ -26,7 +26,7 @@ env_value() { sed -n "s/^$1=//p" .env; }
 running_image() { docker inspect -f '{{.Image}}' "$("$1" ps -aq "$2")" 2>/dev/null || true; }
 
 # Produktion und Staging nutzen compose.yaml jeweils in der Fassung ihres eigenen Stands: Die Produktion aus diesem
-# Ordner, der erst mit "freigeben" wechselt, Staging aus .staging. So wirkt ein ungeprüfter Stand nie auf die Produktion.
+# Ordner, der erst mit "release" wechselt, Staging aus .staging. So wirkt ein ungeprüfter Stand nie auf die Produktion.
 production() { docker compose "$@"; }
 staging() {
   local files=(-f .staging/server/compose.yaml)
@@ -97,14 +97,14 @@ ENV
 
 require_green_ci() { # require_green_ci <commit>
   local repo workflow token answer
-  [ "${OHNE_CI:-}" != 1 ] || return 0
+  [ "${SKIP_CI:-}" != 1 ] || return 0
   repo="$(git remote get-url origin | sed -E 's#.*github\.com[:/]##; s#\.git$##')"
   token="$(env_value GITHUB_TOKEN)"
   for workflow in ci.yml server.yml; do
     # Token über die Standardeingabe, damit es nicht in der Prozessliste steht.
     answer="$(printf '%s' "${token:+header = \"Authorization: Bearer $token\"}" |
       curl -fsS -m 30 -K - "https://api.github.com/repos/$repo/actions/workflows/$workflow/runs?head_sha=$1&branch=main&event=push")" ||
-      fail "GitHub beantwortet die Abfrage der CI nicht. Im Notfall: OHNE_CI=1 malerhub $command"
+      fail "GitHub beantwortet die Abfrage der CI nicht. Im Notfall: SKIP_CI=1 malerhub $command"
     jq -e '.workflow_runs[0].conclusion == "success"' <<<"$answer" >/dev/null ||
       fail "$workflow ist für ${1:0:8} auf main nicht (oder noch nicht) grün. Es läuft alles weiter wie bisher."
   done
@@ -122,7 +122,7 @@ build_image() { # build_image <commit>, falls es das Image noch nicht gibt
 # dann in $fallback.
 fallback=""
 switch_to() { # switch_to production|staging <neues image>
-  local previous web=web setup=setup tag=malerhub:produktion
+  local previous web=web setup=setup tag=malerhub:production
   if [ "$1" = staging ]; then web=web-staging setup=setup-staging tag=malerhub:staging; fi
   previous="$(running_image "$1" "$web")"
   use_image "$1" "$tag" "$2" || { fallback="Es läuft weiter der bisherige Stand."; return 1; }
@@ -150,15 +150,15 @@ backup_now() { production exec -T backup bash /backup.sh now; }
 start() {
   local commit domain name
   domain="$(env_value DOMAIN)"
-  if [ -z "$(image_id malerhub:produktion)" ]; then
+  if [ -z "$(image_id malerhub:production)" ]; then
     commit="$(git rev-parse HEAD)"
     build_image "$commit"
-    docker tag "malerhub:$commit" malerhub:produktion
+    docker tag "malerhub:$commit" malerhub:production
     docker tag "malerhub:$commit" malerhub:staging
   fi
   if ! production up -d --wait web; then
     production logs --no-log-prefix --tail 15 setup web
-    fail "Die App startet nicht, Grund siehe oben. Ist die Datenbank beschädigt: malerhub zurueck"
+    fail "Die App startet nicht, Grund siehe oben. Ist die Datenbank beschädigt: malerhub restore"
   fi
   start_helpers
   # Staging getrennt: Ein Fehler dort hält die Produktion nie auf.
@@ -169,11 +169,11 @@ start() {
   say "Backup"
   backup_now || true
   [ -n "$(env_value BACKUP_PING_URL)" ] || echo "ACHTUNG: BACKUP_PING_URL fehlt, ein ausbleibendes Backup meldet niemand."
-  for name in app betreiber staging betreiber-staging; do
+  for name in app provider staging provider-staging; do
     getent ahosts "$name.$domain" >/dev/null || echo "ACHTUNG: DNS-Eintrag für $name.$domain fehlt (am einfachsten *.$domain)."
   done
   echo "Die Datei $PWD/.env jetzt und nach jeder Änderung im Passwort-Manager sichern. Ohne sie ist kein Backup lesbar."
-  say "Läuft: https://app.$domain, Betreiber: https://betreiber.$domain"
+  say "Läuft: https://app.$domain, Provider: https://provider.$domain"
   # Nur solange noch niemand angemeldet ist. Eigener Lauf, damit der Link nicht im Protokoll eines Containers bleibt.
   production run --rm setup invite
 }
@@ -191,7 +191,7 @@ update() { # update [branch|tag|commit]
   build_image "$commit"
   switch_to staging "malerhub:$commit" || fail "Staging ist gescheitert. $fallback Die Produktion ist nicht betroffen."
   say "Auf Staging: ${commit:0:8} $(git log -1 --format=%s "$commit")"
-  echo "Dort prüfen, dann: malerhub freigeben"
+  echo "Dort prüfen, dann: malerhub release"
 }
 
 release() {
@@ -210,22 +210,22 @@ release() {
   require_green_ci "$commit"
   backup_now || fail "Kein Backup, deshalb kein Update. Es läuft alles weiter wie bisher."
   snapshot="$(production exec -T backup bash /backup.sh latest)"
-  # Vor dem Umschalten, damit "rueckgaengig" auch nach einem Abbruch stimmt.
-  before="$(image_id malerhub:vorher)"
-  [ -z "$current" ] || docker tag "$current" malerhub:vorher
+  # Vor dem Umschalten, damit "rollback" auch nach einem Abbruch stimmt.
+  before="$(image_id malerhub:previous)"
+  [ -z "$current" ] || docker tag "$current" malerhub:previous
   if ! switch_to production "$new"; then
-    [ -z "$before" ] || docker tag "$before" malerhub:vorher
+    [ -z "$before" ] || docker tag "$before" malerhub:previous
     fail "Die Freigabe ist gescheitert. $fallback
-Zeigt die App jetzt Fehler, war die Datenbank schon angepasst. Dann das Backup von davor einspielen: malerhub zurueck $snapshot"
+Zeigt die App jetzt Fehler, war die Datenbank schon angepasst. Dann das Backup von davor einspielen: malerhub restore $snapshot"
   fi
   start_helpers
   cleanup
   say "Produktion aktualisiert: ${commit:0:8}. Backup direkt davor: ${snapshot:-keines, die Datenbank war leer}"
 }
 
-undo_release() {
+rollback() {
   local previous
-  previous="$(image_id malerhub:vorher)"
+  previous="$(image_id malerhub:previous)"
   [ -n "$previous" ] || fail "Es gibt keinen vorherigen Stand."
   [ "$previous" != "$(running_image production web)" ] || { echo "Die Produktion läuft schon mit dem vorherigen Stand."; return 0; }
   switch_to production "$previous" || fail "Der Stand vor der letzten Freigabe startet nicht. $fallback"
@@ -251,9 +251,9 @@ restore() {
   fi
   # Das neueste Backup kann den Schaden schon enthalten, weil stündlich gesichert wird.
   production up -d --wait web ||
-    fail "Eingespielt, aber die App startet damit nicht. Der Schaden steckt wohl schon in diesem Backup. Ein älteres aus der Liste oben nehmen: malerhub zurueck <id>"
+    fail "Eingespielt, aber die App startet damit nicht. Der Schaden steckt wohl schon in diesem Backup. Ein älteres aus der Liste oben nehmen: malerhub restore <id>"
   start_helpers
-  say "Die App läuft mit dem Stand des Backups. Fehlen noch Daten: ein älteres nehmen, malerhub zurueck <id>"
+  say "Die App läuft mit dem Stand des Backups. Fehlen noch Daten: ein älteres nehmen, malerhub restore <id>"
 }
 
 tool() {
@@ -261,15 +261,16 @@ tool() {
   case "$script" in
     invite) script=create-invite ;;
     entra) script=configure-entra ;;
-    import-key | module | operator) ;;
-    *) fail "Aufruf: malerhub tool invite|entra|import-key|module|operator [optionen]" ;;
+    provider) script=operator ;;
+    import-key | module) ;;
+    *) fail "Aufruf: malerhub tool invite|entra|import-key|module|provider [optionen]" ;;
   esac
   shift
   # ENTRA_CLIENT_SECRET nur aus der aufrufenden Shell durchreichen, nie in einer Datei speichern.
   production run --rm -T --no-deps -e ENTRA_CLIENT_SECRET tool "/tools/scripts/$script.mjs" "$@"
 }
 
-maintain() {
+maintenance() {
   backup_now
   production pull -q caddy db
   production build -q --pull backup
@@ -295,7 +296,7 @@ detached() {
 command="${1:-}"
 [ $# = 0 ] || shift
 case "$command" in
-  start | update | freigeben | rueckgaengig | backup | backups | zurueck | link | demo | tool | wartung) ;;
+  start | update | release | rollback | backup | backups | restore | link | demo | tool | maintenance) ;;
   *) sed -n '2,/^set/p' "$0" | sed -n 's/^# \{0,1\}//p'; exit 0 ;;
 esac
 if [ ! -f .env ]; then
@@ -303,7 +304,7 @@ if [ ! -f .env ]; then
   create_env
 fi
 case "$command" in
-  update | freigeben | rueckgaengig | zurueck | wartung) [ "${MALERHUB_DETACHED:-}" = 1 ] || detached "$@" ;;
+  update | release | rollback | restore | maintenance) [ "${MALERHUB_DETACHED:-}" = 1 ] || detached "$@" ;;
 esac
 exec 9>.lock
 flock -w 600 9 || fail "Ein anderer Befehl läuft noch."
@@ -311,11 +312,11 @@ flock -w 600 9 || fail "Ein anderer Befehl läuft noch."
 case "$command" in
   start) start ;;
   update) update "$@" ;;
-  freigeben) release ;;
-  rueckgaengig) undo_release ;;
+  release) release ;;
+  rollback) rollback ;;
   backup) backup_now; production exec -T backup bash /backup.sh test ;;
   backups) production exec -T backup bash /backup.sh list ;;
-  zurueck) restore "$@" ;;
+  restore) restore "$@" ;;
   link)
     case "${1:-}" in
       "") production run --rm setup link ;;
@@ -324,5 +325,5 @@ case "$command" in
     esac ;;
   demo) staging run --rm demo ;;
   tool) tool "$@" ;;
-  wartung) maintain ;;
+  maintenance) maintenance ;;
 esac

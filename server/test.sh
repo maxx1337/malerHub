@@ -70,19 +70,19 @@ refused() { local what="$1"; shift; if "$@" >"$work/out" 2>&1; then cat "$work/o
 step "Einrichten"
 refused "Ungültige Domain" ./malerhub start <<<"https://Falsch"
 [ ! -e .env ] || die ".env trotz ungültiger Domain"
-./malerhub start <<<"$domain" | tee "$work/start.log" | grep -v '^https://betreiber.*#'
+./malerhub start <<<"$domain" | tee "$work/start.log" | grep -v '^https://provider.*#'
 first="$(git rev-parse HEAD)"
-grep -q "^https://betreiber.$domain/betreiber/einladung#" "$work/start.log" || die "kein Anmeldelink"
+grep -q "^https://provider.$domain/provider/einladung#" "$work/start.log" || die "kein Anmeldelink"
 expect ".env nur für root lesbar" "$(stat -c %a .env)" 600
 expect "Produktion läuft" "$(version app)" "$first"
 expect "Staging läuft" "$(version staging)" "$first"
-expect "Betreiber-Seite auf ihrer Adresse" "$(url betreiber /betreiber/anmelden)" 200
-expect "Betreiber-Seite nicht auf der App-Adresse" "$(url app /betreiber/anmelden)" 404
+expect "Provider-Seite auf ihrer Adresse" "$(url provider /provider/anmelden)" 200
+expect "Provider-Seite nicht auf der App-Adresse" "$(url app /provider/anmelden)" 404
 expect "Zertifikatsabfrage nicht von außen" "$(url app '/api/tls/ask?domain=x')" 404
 docker compose --profile staging logs setup setup-staging >"$work/out"
 ! grep -q einladung "$work/out" || die "Anmeldelink steht im Protokoll eines Containers"
 ok "Anmeldelink steht in keinem Protokoll"
-printf 'FROM malerhub:produktion\nCOPY . /context\nRUN test ! -e /context/server\n' >"$work/Dockerfile"
+printf 'FROM malerhub:production\nCOPY . /context\nRUN test ! -e /context/server\n' >"$work/Dockerfile"
 docker build -q --network none -f "$work/Dockerfile" .. >/dev/null || die "server/ (mit .env) landet im Image-Bau"
 ok ".env landet nicht im Image-Bau"
 
@@ -96,7 +96,7 @@ connects db-staging || die "Staging erreicht die eigene Datenbank nicht"
 ok "Staging erreicht die Produktions-Datenbank nicht"
 
 step "Backup"
-docker run -d --name malerhub-test-ping --network malerhub-test_egress --network-alias ping --entrypoint node malerhub:produktion \
+docker run -d --name malerhub-test-ping --network malerhub-test_egress --network-alias ping --entrypoint node malerhub:production \
   -e "require('http').createServer((q,r)=>{console.log(q.url);r.end()}).listen(8080)" >/dev/null
 pings() { docker logs malerhub-test-ping 2>&1; }
 wait_ping() { for _ in $(seq 60); do [ "$(pings | tail -1)" != "$1" ] || { ok "Alarm-Adresse bekommt $1"; return; }; sleep 1; done; die "Ping $1 fehlt (zuletzt: $(pings | tail -1))"; }
@@ -117,35 +117,35 @@ second="$(commit_on main '# zweiter Stand')"
 expect "Staging hat den neuen Stand" "$(version staging)" "$second"
 expect "Produktion bleibt" "$(version app)" "$first"
 echo "$second" >"$work/red"
-refused "Freigabe ohne grüne CI" ./malerhub freigeben
+refused "Freigabe ohne grüne CI" ./malerhub release
 refused "Update ohne grüne CI" ./malerhub update
 : >"$work/red"
 # Die SSH-Verbindung bricht mitten in der Freigabe ab.
-setsid ./malerhub freigeben >/dev/null 2>&1 &
+setsid ./malerhub release >/dev/null 2>&1 &
 sleep 2
 kill -HUP -- "-$!"
 for _ in $(seq 60); do [ "$(version app)" != "$second" ] || break; sleep 1; done
 flock -w 60 .lock true
 expect "Freigabe läuft trotz Verbindungsabbruch zu Ende" "$(version app)" "$second"
 expect "Serverdateien gehören zum Stand der Produktion" "$(git rev-parse HEAD)" "$second"
-./malerhub rueckgaengig
+./malerhub rollback
 expect "Rückgängig" "$(version app)" "$first"
 expect "Serverdateien ebenso" "$(git rev-parse HEAD)" "$first"
 # Abbruch zwischen Umbenennen und Start: Es zählt, was läuft.
-docker tag "malerhub:$second" malerhub:produktion
-./malerhub freigeben
+docker tag "malerhub:$second" malerhub:production
+./malerhub release
 expect "Erneut freigegeben" "$(version app)" "$second"
 
 step "Kaputte Stände"
 echo '# von Hand geändert' >>Dockerfile
 between="$(commit_on main '# Zwischenstand')"
 ./malerhub update
-refused "Freigabe bei von Hand geänderten Serverdateien" ./malerhub freigeben
+refused "Freigabe bei von Hand geänderten Serverdateien" ./malerhub release
 expect "Produktion läuft weiter" "$(version app)" "$second"
 git checkout -q Dockerfile
 expect "Staging hat den Zwischenstand" "$(version staging)" "$between"
 (cd "$work/dev" && git push -q -f origin "$second:main" && git fetch -q)
-OHNE_CI=1 ./malerhub update
+SKIP_CI=1 ./malerhub update
 commit_on main 'COPY --from=build /repo/package.json /tools/scripts/setup.mjs' >/dev/null
 refused "Scheiternde Datenbank-Anpassung" ./malerhub update
 expect "Staging läuft weiter" "$(version staging)" "$second"
@@ -158,7 +158,7 @@ expect "Staging läuft weiter" "$(version staging)" "$second"
 docker tag "malerhub:$broken" malerhub:staging
 printf 'services: { web-staging: { command: [node, server.js] } }\n' >"$work/staging-only.yaml"
 docker compose -f compose.yaml -f compose.override.yaml -f "$work/staging-only.yaml" up -d --wait --no-deps web-staging
-refused "Kaputter Stand in der Produktion" ./malerhub freigeben
+refused "Kaputter Stand in der Produktion" ./malerhub release
 expect "Produktion läuft weiter" "$(version app)" "$second"
 reset_main
 (cd "$work/dev" && git checkout -q -B versuch origin/main && echo '# Versuch' >>server/Caddyfile && git add server)
@@ -166,23 +166,23 @@ trial="$(commit_on_current versuch '# nur ein Versuch')"
 ./malerhub update versuch
 expect "Versuch läuft auf Staging" "$(version staging)" "$trial"
 expect "Serverdateien der Produktion bleiben" "$(git rev-parse HEAD)" "$second"
-refused "Freigabe eines Stands außerhalb von main" ./malerhub freigeben
+refused "Freigabe eines Stands außerhalb von main" ./malerhub release
 
 step "Wiederherstellen"
 damage() { sql db "SET client_min_messages = error; UPDATE tenants SET name = 'beschädigt'; DROP SCHEMA drizzle CASCADE"; }
 tenant() { sql db 'SELECT name FROM tenants'; }
 newest() { docker compose exec -T backup restic snapshots --json | jq -r '.[-1].short_id'; }
 damage
-./malerhub zurueck
+./malerhub restore
 expect "Neuestes Backup eingespielt" "$(tenant)" Testbetrieb
 good="$(newest)"
 damage
-refused "Unbekanntes Backup" ./malerhub zurueck deadbeef
+refused "Unbekanntes Backup" ./malerhub restore deadbeef
 expect "Datenbank unverändert" "$(tenant)" beschädigt
 # Die Schleife sichert inzwischen den Schaden: Das neueste Backup hilft nicht mehr, ein älteres schon.
 for _ in $(seq 60); do [ "$(newest)" = "$good" ] || break; sleep 1; done
-refused "Neuestes Backup mit demselben Schaden" ./malerhub zurueck
-./malerhub zurueck "$good"
+refused "Neuestes Backup mit demselben Schaden" ./malerhub restore
+./malerhub restore "$good"
 expect "Älteres Backup eingespielt" "$(tenant)" Testbetrieb
 expect "Produktion läuft" "$(version app)" "$second"
 
@@ -193,27 +193,27 @@ sed -i 's/^BACKUP_PASSWORD=.*/BACKUP_PASSWORD=falsch/' .env
 wait_ping /ping/fail
 third="$(commit_on main '# dritter Stand')"
 ./malerhub update
-refused "Freigabe ohne Backup" ./malerhub freigeben
+refused "Freigabe ohne Backup" ./malerhub release
 expect "Produktion bleibt" "$(version app)" "$second"
 cp "$work/env" .env
 ./malerhub start >/dev/null
 
-step "Betreiber, Demo, Wartung"
+step "Provider, Demo, Wartung"
 sql db "INSERT INTO operator_passkeys (operator_id, public_key, credential_id, counter, device_type, backed_up)
   SELECT id, 'x', 'x', 0, 'singleDevice', false FROM operators"
 ./malerhub link >"$work/out"
-grep -q "/betreiber/einladung#" "$work/out" || die "kein neuer Link"
+grep -q "/provider/einladung#" "$work/out" || die "kein neuer Link"
 expect "Altes Gerät gesperrt" "$(sql db 'SELECT count(*) FROM operator_passkeys')" 0
-./malerhub tool operator --list >"$work/out"
-grep -q Betreiber "$work/out" || die "Betreiber-Skripte laufen nicht"
+./malerhub tool provider --list >"$work/out"
+grep -q Provider "$work/out" || die "Provider-Skripte laufen nicht"
 ENTRA_CLIENT_SECRET="test" ./malerhub tool entra --tenant testbetrieb --directory-id 11111111-1111-4111-8111-111111111111 --client-id test >"$work/out" ||
   { cat "$work/out"; die "Microsoft-Anmeldung einrichten"; }
-ok "Betreiber-Skripte laufen"
+ok "Provider-Skripte laufen"
 ./malerhub demo >/dev/null
 [ "$(sql db-staging 'SELECT count(*) FROM tenants')" -gt 0 ] || die "keine Demo-Daten"
 expect "Demo nicht in der Produktion" "$(sql db 'SELECT count(*) FROM tenants')" 1
-./malerhub wartung
-./malerhub freigeben
+./malerhub maintenance
+./malerhub release
 expect "Nach der Wartung" "$(version app)" "$third"
 
 step "Neustart des Servers: App ist vor der Datenbank bereit"

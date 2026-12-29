@@ -18,11 +18,11 @@
 	}
 }
 
-app.{$DOMAIN}, betreiber.{$DOMAIN} {
+app.{$DOMAIN}, provider.{$DOMAIN} {
 	import app web
 }
 
-staging.{$DOMAIN}, betreiber-staging.{$DOMAIN} {
+staging.{$DOMAIN}, provider-staging.{$DOMAIN} {
 	header X-Robots-Tag "noindex, nofollow"
 	import app web-staging
 }

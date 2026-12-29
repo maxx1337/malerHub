@@ -9,13 +9,13 @@ x-base: &base
 
 x-web: &web
   <<: *base
-  image: malerhub:produktion
+  image: malerhub:production
   read_only: true
   tmpfs: [/tmp, /app/apps/web/.next/cache]
   cap_drop: [ALL]
 
 x-setup: &setup
-  image: malerhub:produktion
+  image: malerhub:production
   entrypoint: [node, /tools/scripts/setup.mjs]
   security_opt: ["no-new-privileges:true"]
   cap_drop: [ALL]
@@ -51,7 +51,7 @@ services:
     environment: &web-env
       APP_INSTANCE: produktion
       APP_URL: https://app.${DOMAIN}
-      OPERATOR_URL: https://betreiber.${DOMAIN}
+      OPERATOR_URL: https://provider.${DOMAIN}
       DATABASE_URL: postgres://app_login:${APP_LOGIN_PASSWORD:?}@db/malerhub
       BETTER_AUTH_SECRET: ${AUTH_SECRET:?}
       DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?}
@@ -77,11 +77,11 @@ services:
     environment:
       MIGRATION_DATABASE_URL: postgres://postgres:${DB_PASSWORD:?}@db/malerhub
       APP_LOGIN_PASSWORD: ${APP_LOGIN_PASSWORD}
-      OPERATOR_URL: https://betreiber.${DOMAIN}
+      OPERATOR_URL: https://provider.${DOMAIN}
     networks: [db]
     depends_on: { db: { condition: service_healthy } }
 
-  # Betreiber-Skripte (./malerhub tool). Eigener Dienst, damit setup den Schlüssel nicht bekommt.
+  # Provider-Skripte (./malerhub tool). Eigener Dienst, damit setup den Schlüssel nicht bekommt.
   tool:
     <<: *setup
     profiles: [tool]
@@ -89,7 +89,7 @@ services:
     environment:
       MIGRATION_DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db/malerhub
       APP_URL: https://app.${DOMAIN}
-      OPERATOR_URL: https://betreiber.${DOMAIN}
+      OPERATOR_URL: https://provider.${DOMAIN}
       DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY}
     networks: [db]
 
@@ -138,7 +138,7 @@ services:
     environment:
       APP_INSTANCE: staging
       APP_URL: https://staging.${DOMAIN}
-      OPERATOR_URL: https://betreiber-staging.${DOMAIN}
+      OPERATOR_URL: https://provider-staging.${DOMAIN}
       DATABASE_URL: postgres://app_login:${STAGING_LOGIN_PASSWORD:-}@db-staging/malerhub
       BETTER_AUTH_SECRET: ${STAGING_AUTH_SECRET:-}
       STORAGE_LOCAL_DIR: /var/lib/malerhub/fotos
@@ -156,7 +156,7 @@ services:
     environment:
       MIGRATION_DATABASE_URL: postgres://postgres:${STAGING_DB_PASSWORD:-}@db-staging/malerhub
       APP_LOGIN_PASSWORD: ${STAGING_LOGIN_PASSWORD:-}
-      OPERATOR_URL: https://betreiber-staging.${DOMAIN}
+      OPERATOR_URL: https://provider-staging.${DOMAIN}
     networks: [db-staging]
     depends_on: { db-staging: { condition: service_healthy } }
 

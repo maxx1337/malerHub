@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Verschlüsseltes Backup der Produktions-Datenbank mit restic: stündlich, dazu wöchentlich eine Probe-Wiederherstellung.
-# Läuft im Container "backup". Bedienung über ./malerhub backup | backups | zurueck.
+# Läuft im Container "backup". Bedienung über ./malerhub backup | backups | restore.
 # Fotos sind bewusst nicht enthalten (docs/backup.md).
 set -euo pipefail
 export RESTIC_CACHE_DIR=/tmp/restic
@@ -27,7 +27,7 @@ backup_now() {
   tenants="$(psql -Atc 'SELECT count(*) FROM tenants' 2>/dev/null)" || { echo "Datenbank nicht lesbar."; return 1; }
   if [ "$tenants" = 0 ]; then
     if [ "$(restic snapshots --tag db --json | jq length)" != 0 ]; then
-      echo "Die Datenbank ist leer, im Speicher liegen aber Backups. Zurückspielen: ./malerhub zurueck"
+      echo "Die Datenbank ist leer, im Speicher liegen aber Backups. Zurückspielen: ./malerhub restore"
       return 1
     fi
     echo "Noch kein Betrieb angelegt, nichts zu sichern."

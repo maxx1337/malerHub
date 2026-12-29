@@ -1,5 +1,5 @@
 # syntax=docker/dockerfile:1
-# Ein Image für alles: App, Startvorbereitung (setup), Betreiber-Skripte und Demo-Daten.
+# Ein Image für alles: App, Startvorbereitung (setup), Provider-Skripte und Demo-Daten.
 # Build-Kontext ist das Repo-Root: docker build -f server/Dockerfile .
 ARG NODE_IMAGE=node:22-bookworm-slim
 

@@ -4,18 +4,53 @@
 package_update: true
 package_upgrade: true
 packages:
-  [ca-certificates, curl, docker.io, docker-buildx, docker-compose-v2, git, jq, openssl, unattended-upgrades]
+  - ca-certificates
+  - curl
+  - docker.io
+  - docker-buildx
+  - docker-compose-v2
+  - fail2ban
+  - git
+  - jq
+  - openssl
+  - python3-systemd # fail2ban liest damit das Journal
+  - unattended-upgrades
 ssh_pwauth: false
 write_files:
   - path: /etc/cron.d/malerhub
     content: |
       # Sonntagnacht: Updates für Caddy, Postgres und Backup
-      30 2 * * 0 root /usr/local/bin/malerhub wartung >/dev/null 2>&1
+      30 2 * * 0 root /usr/local/bin/malerhub maintenance >/dev/null 2>&1
   - path: /etc/apt/apt.conf.d/52malerhub
     content: |
       // Verlangt ein Sicherheitsupdate einen Neustart: nach Feierabend. Alle Dienste starten von selbst wieder.
       Unattended-Upgrade::Automatic-Reboot "true";
       Unattended-Upgrade::Automatic-Reboot-Time "22:00";
+  - path: /etc/ssh/sshd_config.d/00-malerhub.conf
+    content: |
+      # Nur Schlüssel. 00-: Bei sshd gilt der erste Wert, die Vorgaben mancher Hoster (50-) erlauben Passwörter.
+      PermitRootLogin prohibit-password
+      PasswordAuthentication no
+      KbdInteractiveAuthentication no
+      MaxAuthTries 3
+      LoginGraceTime 30
+      X11Forwarding no
+      AllowAgentForwarding no
+      AllowTcpForwarding no
+  - path: /etc/fail2ban/jail.d/malerhub.local
+    content: |
+      # Nach 5 Fehlversuchen in 10 Minuten eine Stunde gesperrt, bei Wiederholung länger (höchstens eine Woche).
+      [DEFAULT]
+      banaction = nftables-multiport
+      banaction_allports = nftables-allports
+      findtime = 10m
+      maxretry = 5
+      bantime = 1h
+      bantime.increment = true
+      bantime.maxtime = 1w
+      [sshd]
+      enabled = true
+      backend = systemd
   - path: /etc/systemd/journald.conf.d/malerhub.conf
     content: |
       # Protokolle mit IP-Adressen (SSH) höchstens 14 Tage (docs/privacy.md). Gelöscht werden nur abgeschlossene
@@ -27,10 +62,10 @@ write_files:
       SystemMaxUse=1G
 runcmd:
   - timedatectl set-timezone Europe/Berlin
-  - systemctl restart systemd-journald
+  - systemctl restart systemd-journald ssh fail2ban
   # auth.log und die Anmeldelisten ebenso: täglich, 13 alte und die laufende Datei
   - |
-    for file in rsyslog wtmp btmp; do
+    for file in rsyslog fail2ban wtmp btmp; do
       [ ! -e "/etc/logrotate.d/$file" ] || sed -i -E \
         's/^([[:space:]]*)(weekly|monthly)$/\1daily/; s/^([[:space:]]*)rotate [0-9]+$/\1rotate 13/; s/^([[:space:]]*)notifempty$/\1ifempty/; /^[[:space:]]*minsize /d' \
         "/etc/logrotate.d/$file"
