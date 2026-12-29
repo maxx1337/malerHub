@@ -1,0 +1,43 @@
+name: Server-Verschlüsselung
+
+# Ganze Platte verschlüsseln und mit Tang-Server starten (server/encrypt.sh, ADR 0040), in virtuellen Maschinen.
+on:
+  push: # auch ohne PR: Ein Fehler hier macht einen Server unbrauchbar, und nur CI testet alle Varianten schnell.
+    paths:
+      - "server/encrypt.sh"
+      - "server/test-encrypt.sh"
+      - ".github/workflows/server-encrypt.yml"
+  schedule:
+    # Wöchentlich: neue Images und Pakete von Ubuntu.
+    - cron: "17 4 * * 1"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-encrypt-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  vm:
+    name: ${{ matrix.vm }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        vm:
+          - 26.04 bios dhcp boot
+          - 26.04 bios dhcp noboot
+          - 26.04 uefi static noboot
+          - 24.04 uefi static noboot
+          - 24.04 bios dhcp boot
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - name: QEMU und Tang installieren, KVM freigeben
+        run: |
+          sudo apt-get update -q
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils ovmf tang jose socat
+          sudo chmod 666 /dev/kvm
+      - run: server/test-encrypt.sh ${{ matrix.vm }}

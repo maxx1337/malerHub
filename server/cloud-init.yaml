@@ -1,5 +1,5 @@
 #cloud-config
-# Beim Bestellen des Servers ins Feld „Cloud-init“ / „User data“ einfügen. Anleitung: docs/server.md
+# Beim Bestellen des Servers ins Feld „Cloud-init“ / „User data“ einfügen. Anleitung: docs/server-installation.md
 # Vorher den eigenen SSH-Schlüssel beim Hoster auswählen: Die Anmeldung mit Passwort wird abgeschaltet.
 package_update: true
 package_upgrade: true
@@ -24,11 +24,12 @@ write_files:
     content: |
       # Sonntagnacht: Updates für Caddy, Postgres und Backup
       30 2 * * 0 root /usr/local/bin/malerhub maintenance >/dev/null 2>&1
+      # Nach Feierabend: Neustart, falls ein Sicherheitsupdate ihn verlangt. Alle Dienste starten von selbst wieder.
+      0 22 * * * root /usr/local/bin/malerhub reboot-if-needed >/dev/null 2>&1
   - path: /etc/apt/apt.conf.d/52malerhub
     content: |
-      // Verlangt ein Sicherheitsupdate einen Neustart: nach Feierabend. Alle Dienste starten von selbst wieder.
-      Unattended-Upgrade::Automatic-Reboot "true";
-      Unattended-Upgrade::Automatic-Reboot-Time "22:00";
+      // Den Neustart macht "malerhub reboot-if-needed", weil es vorher den Tang-Server prüft.
+      Unattended-Upgrade::Automatic-Reboot "false";
   - path: /etc/ssh/sshd_config.d/00-malerhub.conf
     content: |
       # Nur Schlüssel. 00-: Bei sshd gilt der erste Wert, die Vorgaben mancher Hoster (50-) erlauben Passwörter.
@@ -127,7 +128,7 @@ runcmd:
   - sysctl -q --system || true
   - systemctl daemon-reload
   - systemctl enable nftables
-  - systemctl restart nftables systemd-journald ssh fail2ban apt-daily-upgrade.timer
+  - systemctl restart cron nftables systemd-journald ssh fail2ban apt-daily-upgrade.timer
   # auth.log und die Anmeldelisten ebenso: täglich, 13 alte und die laufende Datei
   - |
     for file in rsyslog fail2ban wtmp btmp; do

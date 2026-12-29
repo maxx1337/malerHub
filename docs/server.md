@@ -1,6 +1,6 @@
 # Einfacher Server
 
-Produktion, Staging, HTTPS und Backup auf einem Server, bedient mit einem Befehl: `malerhub`. Alles liegt in [`server/`](../server). Warum so: [ADR 0039](adr/0039-einfacher-server.md).
+Produktion, Staging, HTTPS und Backup auf einem Server, bedient mit einem Befehl: `malerhub`. Alles liegt in [`server/`](../server). Zuerst den Server selbst installieren: [server-installation.md](server-installation.md). Warum so: [ADR 0039](adr/0039-einfacher-server.md).
 
 > **Stand:** in Erprobung. Auf einem echten Server noch nicht gelaufen, deshalb zunächst nur mit Demo-Daten. Der bisherige Weg ([operations.md](operations.md), `infra/`) bleibt daneben bestehen. Beide nie auf demselben Server einrichten.
 
@@ -10,30 +10,30 @@ Internet ─443─> caddy ─┬─ app.<domain>, provider.<domain>, eigene Adre
                                                             backup ──(stündlich, verschlüsselt)──> S3-Speicher
 ```
 
-## Einrichten
+## MalerHub installieren
 
-1. **Server bestellen:** Standort Deutschland, aktuelles Ubuntu LTS, **x86**, 4 vCPU und 8 GB RAM (er baut die App selbst). AV-Vertrag abschließen, Konto mit 2FA schützen. Bietet der Hoster Datenträger-Verschlüsselung an, einschalten (sonst siehe [Noch offen](#noch-offen)). Snapshots und Zusatz-Backups abschalten. Bei der Bestellung den eigenen SSH-Schlüssel auswählen (Pflicht) und [`server/cloud-init.yaml`](../server/cloud-init.yaml) einfügen. Hat der Hoster eine Firewall, dort zusätzlich nur 22, 80 und 443 öffnen, für IPv4 und IPv6. SSH am besten nur für die eigene Adresse, falls sie fest ist.
-2. **DNS:** `*.<domain>` als A-Eintrag auf die IPv4-Adresse, falls vorhanden als AAAA-Eintrag auf die IPv6-Adresse.
-3. **Backup-Speicher:** S3-Bucket bei einem anderen Anbieter in Deutschland, mit AV-Vertrag. Versionierung einschalten, alte Versionen nach 7 Tagen löschen lassen, dem Zugang das Recht zum Löschen von Versionen (`DeleteObjectVersion`) nicht geben.
-4. **Alarm:** Prüfung bei einem Dienst für Cron-Überwachung anlegen (Takt 1 Stunde, Karenz 1 Stunde). Sie bekommt nur „gelungen“ oder „gescheitert“. Am besten im Format von Healthchecks, dann kommt ein Fehler sofort an (Adresse mit `/fail` am Ende). Push-Adressen von Uptime Kuma gehen auch, dort löst erst das Ausbleiben den Alarm aus. Dazu eine Überwachung für `https://app.<domain>/api/health`.
-5. **Starten,** als root auf dem Server (`ssh root@<adresse>`, bei anderem Benutzer vorher `sudo -i`):
+**Voraussetzung:** ein fertig installierter Server nach [server-installation.md](server-installation.md): sauberes Ubuntu, abgesichert, verschlüsselt, mit Docker und dem Code unter `/opt/malerhub`.
+
+1. **DNS:** `*.<domain>` als A-Eintrag auf die IPv4-Adresse, falls vorhanden als AAAA-Eintrag auf die IPv6-Adresse.
+2. **Backup-Speicher:** S3-Bucket bei einem anderen Anbieter in Deutschland, mit AV-Vertrag. Versionierung einschalten, alte Versionen nach 7 Tagen löschen lassen, dem Zugang das Recht zum Löschen von Versionen (`DeleteObjectVersion`) nicht geben.
+3. **Alarm:** Prüfung bei einem Dienst für Cron-Überwachung anlegen (Takt 1 Stunde, Karenz 1 Stunde). Sie bekommt nur „gelungen“ oder „gescheitert“. Am besten im Format von Healthchecks, dann kommt ein Fehler sofort an (Adresse mit `/fail` am Ende). Push-Adressen von Uptime Kuma gehen auch, dort löst erst das Ausbleiben den Alarm aus. Dazu eine Überwachung für `https://app.<domain>/api/health`.
+4. **Starten,** als root auf dem Server (`ssh root@<adresse>`, bei anderem Benutzer vorher `sudo -i`):
    ```bash
-   cloud-init status --wait      # wartet, bis Docker und der Code da sind
    malerhub start                # fragt nach der Domain
    nano /opt/malerhub/server/.env   # die vier BACKUP_-Werte eintragen
    malerhub start                # zeigt am Ende den Anmeldelink für den Provider
    ```
-6. **`/opt/malerhub/server/.env` im Passwort-Manager sichern**, auch nach jeder späteren Änderung. Ohne diese Datei ist kein Backup lesbar.
-7. **Provider anmelden:** den Link aus dem letzten `malerhub start` am Handy öffnen und den Passkey anlegen. Dort den ersten Betrieb und dessen Admin anlegen. Der Link gilt einmal und 24 Stunden. Jeder weitere `malerhub start` ersetzt ihn, solange noch niemand angemeldet ist.
-8. **Backup prüfen:** `malerhub backup` muss mit „Probe-Wiederherstellung erfolgreich“ enden. Vor dem ersten Betrieb gibt es nichts zu sichern.
-9. **Staging nutzen:** `malerhub demo` lädt Demo-Daten, `malerhub link staging` zeigt den Anmeldelink für `provider-staging.<domain>`. Dort beim Demo-Betrieb einen Einladungslink für einen Admin erzeugen.
+5. **`/opt/malerhub/server/.env` im Passwort-Manager sichern**, auch nach jeder späteren Änderung. Ohne diese Datei ist kein Backup lesbar.
+6. **Provider anmelden:** den Link aus dem letzten `malerhub start` am Handy öffnen und den Passkey anlegen. Dort den ersten Betrieb und dessen Admin anlegen. Der Link gilt einmal und 24 Stunden. Jeder weitere `malerhub start` ersetzt ihn, solange noch niemand angemeldet ist.
+7. **Backup prüfen:** `malerhub backup` muss mit „Probe-Wiederherstellung erfolgreich“ enden. Vor dem ersten Betrieb gibt es nichts zu sichern.
+8. **Staging nutzen:** `malerhub demo` lädt Demo-Daten, `malerhub link staging` zeigt den Anmeldelink für `provider-staging.<domain>`. Dort beim Demo-Betrieb einen Einladungslink für einen Admin erzeugen.
 
 ### Privates Repo
 
 Der Server braucht einen Deploy-Key und in der `.env` ein `GITHUB_TOKEN` mit dem Recht „Actions: read“. Auf dem Server `ssh-keygen -t ed25519 -N ''` ausführen (ohne Passphrase, `update` kann keine abfragen) und `~/.ssh/id_ed25519.pub` im Repo als Deploy-Key eintragen (nur lesen). Dann:
 
 - **Server läuft schon:** `cd /opt/malerhub && git remote set-url origin git@github.com:<besitzer>/<repo>.git && git fetch`. Die Rückfrage zum Fingerabdruck von GitHub einmal bestätigen ([Vergleichswerte](https://docs.github.com/de/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints)).
-- **Neuer Server:** Der Klon aus `cloud-init.yaml` scheitert dann. Von Hand: `git clone git@github.com:<besitzer>/<repo>.git /opt/malerhub`, danach weiter mit Schritt 5.
+- **Neuer Server:** Der Klon aus `cloud-init.yaml` scheitert dann. Von Hand: `git clone git@github.com:<besitzer>/<repo>.git /opt/malerhub`, danach weiter in [server-installation.md](server-installation.md#2-tang-server-vorbereiten).
 
 ### Vor dem Merge auf einem Testserver ausprobieren
 
@@ -58,7 +58,7 @@ Der Ordner `server/` fehlt auf `main`, solange der Branch nicht gemergt ist. In 
 - `release` sichert vorher. Ohne Backup gibt es keine Freigabe. Die App ist dabei etwa eine Sekunde nicht erreichbar.
 - Änderungen an den Dateien in `server/` gehören zum Stand: `update` nutzt sie nur für Staging, für Produktion, Caddy und Backup gelten sie erst mit `release`. Dateien dort nicht von Hand ändern, außer `.env`.
 - `update`, `release`, `rollback`, `restore` und `maintenance` laufen weiter, wenn die SSH-Verbindung abbricht. Ausgabe: `/opt/malerhub/server/.last-<befehl>.log`. Bei allen anderen, auch `start`: den Befehl noch einmal aufrufen.
-- Sonntags um 02:30 aktualisiert `malerhub maintenance` Caddy, Postgres (nur kleine Versionen) und das Backup-Werkzeug. Das Betriebssystem aktualisiert sich selbst und startet nur bei Bedarf um 22:00 neu.
+- Sonntags um 02:30 aktualisiert `malerhub maintenance` Caddy, Postgres (nur kleine Versionen) und das Backup-Werkzeug. Das Betriebssystem aktualisiert sich selbst und startet nur bei Bedarf um 22:00 neu, und nur, wenn der Tang-Server antwortet (`malerhub reboot-if-needed`).
 
 ## Wenn etwas schiefgeht
 
@@ -70,7 +70,7 @@ Der Ordner `server/` fehlt auf `main`, solange der Branch nicht gemergt ist. In 
 | Daten beschädigt oder gelöscht | Der Schaden kann schon im neuesten Backup stecken, weil stündlich gesichert wird | `malerhub backups`, dann eines von vor dem Schaden: `malerhub restore <id>` |
 | Server mitten in einem Befehl neu gestartet | App oder Backup können stehen | `malerhub start`, dann den Befehl wiederholen |
 | Backup scheitert | Alarm, neuer Versuch alle 5 Minuten, keine Freigabe möglich | `docker compose logs backup`: meist Zugang oder voller Speicher |
-| Server verloren | – | Neuen Server wie oben einrichten, vor `malerhub start` die gesicherte `.env` nach `/opt/malerhub/server/.env` legen (`chmod 600`), DNS ändern, `malerhub start`, dann `malerhub restore`. Fotos sind nicht im Backup. |
+| Server verloren | – | Neuen Server [installieren](server-installation.md), vor `malerhub start` die gesicherte `.env` nach `/opt/malerhub/server/.env` legen (`chmod 600`), DNS ändern, `malerhub start`, dann `malerhub restore`. Fotos sind nicht im Backup. |
 
 Nach dem Zurückspielen laufen die Lösch-Jobs der App von selbst wieder ([backup.md](backup.md#aufbewahrung-und-löschfristen-dsgvo)).
 
@@ -83,6 +83,7 @@ Nach dem Zurückspielen laufen die Lösch-Jobs der App von selbst wieder ([backu
 | Firewall | nftables auf dem Server, für IPv4 und IPv6: von außen nur 22, 80 und 443. Gilt auch für Ports, die Docker versehentlich veröffentlicht (an `ufw` gingen sie vorbei). Regeln ansehen: `nft list table inet malerhub` |
 | Datenbanken | kein Port nach außen, eigene interne Netze |
 | Updates | Sicherheitsupdates täglich ab 21:00 von selbst, Neustart nur bei Bedarf um 22:00. Caddy, Postgres und Backup wöchentlich |
+| Verschlüsselung | ganze Platte außer `/boot` mit LUKS, Freigabe über den eigenen Tang-Server ([Anleitung](server-installation.md#3-ganze-platte-verschlüsseln)). Schützt ausgebaute Platten, Snapshots und Kopien beim Hoster, nicht vor Angriffen auf den laufenden Server |
 | Betriebssystem | Kernel-Einstellungen gegen Umleitungen und Auslesen von Kernel-Daten, 4 GB Auslagerungsdatei |
 | Platte zu 80 % voll | Alarm über die Backup-Adresse, Grund in `docker compose logs backup` |
 | Container | ohne Sonderrechte, App-Dateisystem schreibgeschützt, Staging erreicht die Produktion nicht |
@@ -96,11 +97,10 @@ Backups: 48 Stunden lang jedes, danach 30 Tage lang eines je Tag. Mit 7 Tagen f�
 
 ## Test
 
-`server/test-host.sh` prüft SSH, fail2ban, Protokolle und Firewall aus `cloud-init.yaml` in einem Ubuntu-Container. `server/test.sh` spielt alles mit Docker durch, auch kaputte Stände, gescheiterte Backups und die Wiederherstellung. Beide laufen in CI (Workflow „Server“), nie auf einem echten Server starten.
+`server/test-host.sh` prüft SSH, fail2ban, Protokolle und Firewall aus `cloud-init.yaml` in einem Ubuntu-Container. `server/test.sh` spielt alles mit Docker durch, auch kaputte Stände, gescheiterte Backups und die Wiederherstellung. `server/test-encrypt.sh` verschlüsselt virtuelle Maschinen und startet sie mit und ohne Tang-Server (Workflow „Server-Verschlüsselung“). Alle laufen in CI, nie auf einem echten Server starten.
 
 ## Noch offen
 
-- Einmal auf einem echten Server durchspielen: cloud-init, echte Zertifikate, IPv6, Neustart.
-- **Speicher verschlüsseln, wenn der Hoster es nicht anbietet.** Nötig vor den ersten echten Daten, die Lösung ist noch nicht entschieden.
+- Einmal auf einem echten Server durchspielen: cloud-init, `malerhub encrypt` mit dem Image und dem Netzwerk des Hosters, echte Zertifikate, IPv6, Neustart.
 - Führerscheinfotos verschlüsseln (Issue #125), Pflicht vor den ersten echten Fotos.
 - Danach `security.md`, `privacy.md`, `backup.md`, `operations.md` und den Skill `release-check` umstellen und `infra/` nach Rückfrage entfernen.

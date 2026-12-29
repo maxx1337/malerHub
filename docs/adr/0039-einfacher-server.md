@@ -12,13 +12,13 @@
 - **Erst Staging, dann Produktion:** `update` nimmt `main` nur mit grüner CI, andere Stände nur auf Wunsch und nur für Staging. `release` übernimmt genau das Image, das auf Staging läuft, und nur, wenn es zu `main` gehört und die CI dafür grün ist. Auch Compose-Datei, Caddyfile und Backup-Skript der Produktion wechseln erst dann. Vorher kommt ein Backup. Startet der neue Stand nicht, läuft wieder der alte.
 - **Backup stündlich** mit restic, verschlüsselt, zu einem anderen Anbieter, dazu wöchentlich eine Probe-Wiederherstellung.
 - **Startvorbereitung als Superuser** `postgres` (Dienst `setup`), statt der Rolle `app_owner`. Die App selbst verbindet sich weiter nur als `app_login`, ohne Superuser und ohne `BYPASSRLS`. Am RLS-Prinzip ([0005](0005-rls-zusaetzlich.md)) ändert sich nichts.
+- **Ganze Platte verschlüsselt** mit LUKS, Freigabe über einen eigenen Tang-Server: [0040](0040-ganze-platte-verschluesseln.md).
 
 **Bewusste Abstriche (vom Provider am 2026-12-29 bestätigt):**
 
 | Bisher | Jetzt | Ausgleich |
 |---|---|---|
-| Datenverlust höchstens 5 Minuten (WAL-Archiv) | höchstens rund 1 Stunde | Backup direkt vor jeder Freigabe |
-| Speicher mit LUKS, Freigabe über zweiten Server | Verschlüsselung des Hosters, falls er sie anbietet. Sonst offen: vor den ersten echten Daten entscheiden | Snapshots und Zusatz-Backups beim Hoster abschalten: Sie enthalten Daten und Schlüssel im Klartext |
+| Datenverlust höchstens 5 Minuten (WAL-Archiv) | höchstens rund 1 Stunde (vom Provider noch einmal bestätigt, WAL-Archiv vielleicht später) | Backup direkt vor jeder Freigabe |
 | Staging und Produktion mit eigener Compose-Datei | gemeinsame Datei | getrennte Netze, Daten und Passwörter, im Test geprüft |
 | Zwei Backup-Speicher, einer unveränderlich | einer | anderer Anbieter; Versionierung im Bucket, alte Versionen einige Tage behalten, Zugang ohne Recht zum Löschen von Versionen |
 

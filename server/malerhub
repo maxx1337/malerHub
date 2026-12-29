@@ -12,6 +12,8 @@
 #   malerhub demo             Demo-Daten in Staging laden
 #   malerhub tool <skript> …  Provider-Skripte für die Produktion: invite, entra, import-key, module, provider
 #   malerhub maintenance      Updates für Caddy, Postgres und Backup (läuft wöchentlich per Zeitplan)
+#   malerhub encrypt          die ganze Platte verschlüsseln, vor dem ersten start (später: Tang-Server wechseln)
+#   malerhub reboot-if-needed Neustart, falls ein Update ihn verlangt (läuft täglich per Zeitplan)
 #
 # Notfall, wenn nur die Abfrage der CI ausfällt: SKIP_CI=1 malerhub update (ebenso release)
 set -euo pipefail
@@ -279,6 +281,20 @@ maintenance() {
   start_helpers
 }
 
+# Prüft jeden Abend auch ohne Bedarf, ob der Tang-Server den Schlüssel herausgibt: Sonst fiele sein Ausfall erst auf,
+# wenn der Server nach einem Neustart auf das Notfall-Passwort wartet.
+reboot_if_needed() {
+  local url=""
+  if ! ./encrypt.sh check; then
+    [ ! -f .env ] || url="$(env_value BACKUP_PING_URL | tr -d "\"'")"
+    [ -z "$url" ] || [[ "$url" == *\?* ]] || curl -fsS -m 10 -o /dev/null "$url/fail" || true
+    logger -s -t malerhub "Der Tang-Server gibt den Schlüssel nicht heraus. Kein Neustart, neuer Versuch morgen."
+    return 1
+  fi
+  [ -e /run/reboot-required ] || { echo "Kein Neustart nötig."; return 0; }
+  systemctl reboot
+}
+
 # Läuft getrennt vom Terminal: Bricht die SSH-Verbindung ab, wird der Befehl trotzdem fertig.
 detached() {
   local log=".last-$command.log" pid view rc=0
@@ -296,10 +312,10 @@ detached() {
 command="${1:-}"
 [ $# = 0 ] || shift
 case "$command" in
-  start | update | release | rollback | backup | backups | restore | link | demo | tool | maintenance) ;;
+  start | update | release | rollback | backup | backups | restore | link | demo | tool | maintenance | encrypt | reboot-if-needed) ;;
   *) sed -n '2,/^set/p' "$0" | sed -n 's/^# \{0,1\}//p'; exit 0 ;;
 esac
-if [ ! -f .env ]; then
+if [ ! -f .env ] && [ "$command" != encrypt ] && [ "$command" != reboot-if-needed ]; then
   [ "$command" = start ] || fail "Noch nicht eingerichtet. Zuerst: malerhub start"
   create_env
 fi
@@ -326,4 +342,6 @@ case "$command" in
   demo) staging run --rm demo ;;
   tool) tool "$@" ;;
   maintenance) maintenance ;;
+  encrypt) ./encrypt.sh ;;
+  reboot-if-needed) reboot_if_needed ;;
 esac

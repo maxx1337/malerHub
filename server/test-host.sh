@@ -42,6 +42,8 @@ done
 ok "Protokolle 14 Tage"
 grep -q 'Unattended-Upgrade "1"' /etc/apt/apt.conf.d/20auto-upgrades || die "automatische Updates sind aus"
 systemd-analyze calendar "*-*-* 21:00" >/dev/null
+grep -q 'Automatic-Reboot "false"' <<<"$(apt-config dump Unattended-Upgrade::Automatic-Reboot)" || die "Neustart ohne Prüfung des Tang-Servers"
+grep -q '^0 22 .* malerhub reboot-if-needed' <(sed 's#/usr/local/bin/##' /etc/cron.d/malerhub) || die "täglicher Neustart bei Bedarf fehlt"
 ok "Automatische Sicherheitsupdates"
 
 # --- Firewall ---

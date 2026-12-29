@@ -1,0 +1,74 @@
+# Server installieren
+
+Vom leeren Server zum fertigen Grundsystem: sauberes Ubuntu, nötige Werkzeuge, abgesichert und ganz verschlüsselt. MalerHub läuft danach noch nicht, das kommt im zweiten Teil: [server.md](server.md#malerhub-installieren).
+
+> **Stand:** in Erprobung, auf einem echten Server noch nicht gelaufen. Zunächst nur mit Demo-Daten.
+
+Gebraucht werden zwei Server: der **App-Server** für MalerHub und ein kleiner **Tang-Server**, der ihm beim Start den Schlüssel für die Platte freigibt. Er darf andere Aufgaben haben.
+
+## 1. App-Server mit sauberem Ubuntu bestellen
+
+- Standort Deutschland, neuestes Ubuntu LTS als Image des Hosters, **x86**, 4 vCPU und 8 GB RAM (er baut die App selbst). Einen vorhandenen Server vorher im Kundenbereich neu mit Ubuntu installieren lassen, dabei gehen alle Daten darauf verloren.
+- Der Hoster muss ein Feld für Cloud-init („User data“) und eine Web-Konsole (VNC) bieten, letztere für das Notfall-Passwort.
+- AV-Vertrag abschließen, Konto mit 2FA schützen, Snapshots und Zusatz-Backups abschalten.
+- Den eigenen SSH-Schlüssel auswählen. Pflicht, die Anmeldung mit Passwort wird abgeschaltet.
+- In das Feld „Cloud-init“ oder „User data“ den Inhalt von [`server/cloud-init.yaml`](../server/cloud-init.yaml) einfügen.
+- Hat der Hoster eine Firewall, dort zusätzlich nur 22, 80 und 443 öffnen, für IPv4 und IPv6. SSH am besten nur für die eigene Adresse, falls sie fest ist.
+
+Beim ersten Start installiert `cloud-init.yaml` alles Nötige: Docker, Git, fail2ban, Firewall, automatische Sicherheitsupdates, SSH nur mit Schlüssel, Auslagerungsdatei, kurze Aufbewahrung der Protokolle. Es legt auch den Code von MalerHub unter `/opt/malerhub` ab, startet aber nichts davon. Bei privatem Repo vorher [diesen Abschnitt](server.md#privates-repo) lesen.
+
+Anmelden (`ssh root@<adresse>`, bei anderem Benutzer danach `sudo -i`) und warten, bis alles fertig ist:
+
+```bash
+cloud-init status --wait
+```
+
+## 2. Tang-Server vorbereiten
+
+Einmalig, auf dem anderen Server mit Ubuntu oder Debian, als root. Läuft dort schon ein Tang, nur die Adresse des App-Servers in der Firewall freigeben.
+
+```bash
+mkdir -p /etc/systemd/system/tangd.socket.d
+printf '[Socket]\nListenStream=\nListenStream=7500\n' >/etc/systemd/system/tangd.socket.d/port.conf
+apt install -y tang jose curl
+systemctl enable --now tangd.socket
+curl -sf -o /dev/null http://127.0.0.1:7500/adv && tang-show-keys 7500   # zeigt den Fingerabdruck
+```
+
+In der Firewall dieses Servers TCP-Port 7500 **nur** für die IPv4-Adresse des App-Servers öffnen, z. B. `ufw allow from <app-adresse> to any port 7500 proto tcp`. Wer sonst an den Port kommt und eine Kopie der Platte hat, kann sie öffnen. Der Schlüssel dort muss nicht gesichert werden: Geht er verloren, hilft das Notfall-Passwort, und ein neuer Tang-Server ist schnell eingetragen. Am besten steht der Tang-Server auch bei einem anderen Hoster.
+
+## 3. Ganze Platte verschlüsseln
+
+Auf dem App-Server, **vor** dem ersten `malerhub start`:
+
+```bash
+malerhub encrypt
+```
+
+Der Befehl fragt nach Adresse (`http://<tang-adresse>:7500`) und Fingerabdruck, probt die Freigabe und zeigt ein Notfall-Passwort. Das gehört sofort in den Passwort-Manager. Erst wenn es zur Kontrolle eingefügt ist, startet der Server neu und verschlüsselt sich, je nach Platte in einigen Minuten. Den Fortschritt zeigt die Web-Konsole. Dabei nicht ausschalten: Bei einem Abbruch muss der Server neu installiert werden.
+
+Unverschlüsselt bleibt nur `/boot` (Kernel und Startumgebung, keine Daten). Voraussetzung ist eine normale Installation mit einer ext4-Partition, wie sie die Hoster ausliefern. Sonst bricht der Befehl ab, ohne etwas zu ändern. Ein Server mit Daten lässt sich nicht nachträglich verschlüsseln: neuen Server verschlüsselt einrichten und das Backup zurückspielen.
+
+## 4. Prüfen
+
+Einmal `reboot`. Der Server muss ohne Eingriff wiederkommen. Danach:
+
+```bash
+findmnt -no SOURCE /                              # /dev/mapper/root: verschlüsselt
+systemctl is-active nftables fail2ban docker cron # viermal "active"
+nft list table inet malerhub | grep dport         # von außen nur 22, 80 und 443
+sshd -T | grep -E '^(passwordauthentication|permitrootlogin)'   # no, without-password
+malerhub reboot-if-needed                         # "Kein Neustart nötig" (oder er startet neu), kein Fehler zum Tang-Server
+```
+
+Stimmt alles, ist der Server fertig. Weiter mit [MalerHub installieren](server.md#malerhub-installieren).
+
+## Wenn der Tang-Server ausfällt
+
+| Fall | Was passiert | Was tun |
+|---|---|---|
+| Tang-Server kurz weg | Die App läuft weiter, nur ein Neustart würde warten. Der automatische Neustart um 22:00 fällt aus und meldet sich über die Backup-Adresse | Tang-Server reparieren |
+| Server startet, während der Tang-Server weg ist | Er wartet und startet von selbst, sobald der Tang-Server antwortet. SSH geht so lange nicht | Warten oder an der Web-Konsole das Notfall-Passwort eingeben |
+| Tang-Server verloren oder Umzug auf einen anderen | wie oben | Neuen einrichten, dann `malerhub encrypt` noch einmal: stellt mit dem Notfall-Passwort auf ihn um |
+| App-Server gestohlen, gekündigt oder Verdacht darauf | Die Platte ist ohne Tang-Server nicht lesbar | Seine Adresse in der Firewall des Tang-Servers sperren |
+| Tang-Server **und** Notfall-Passwort weg | Der Server lässt sich nach dem nächsten Neustart nicht mehr öffnen | Neuer Server, `malerhub restore` |

@@ -1,0 +1,216 @@
+#!/usr/bin/env bash
+# Verschlüsselt das ganze System nachträglich mit LUKS (./malerhub encrypt, docs/server-installation.md). Der Schlüssel
+# kommt bei jedem Start vom Tang-Server, ersatzweise das Notfall-Passwort an der Konsole des Hosters.
+#
+# Zwei Teile in einer Datei:
+#   1. Im laufenden System: prüfen, Passwort zeigen, alles Nötige in den Arbeitsspeicher legen, neu starten.
+#   2. Beim Herunterfahren: systemd hängt die Platte aus und startet /run/initramfs/shutdown, also diese Datei aus dem
+#      Arbeitsspeicher. Sie verschlüsselt die Platte an Ort und Stelle, trägt die Freigabe ein und startet neu.
+# Unverschlüsselt bleibt nur /boot (Kernel und Startumgebung). Liegt /boot auf der Systemplatte, bekommt es dabei eine
+# eigene Partition.
+set -euo pipefail
+say() { printf '\n==> %s\n' "$*"; }
+fail() { echo "FEHLER: $*" >&2; exit 1; }
+
+# ===== Teil 2: aus dem Arbeitsspeicher, die Platte ist ausgehängt ==============================================
+if [ "$0" = /shutdown ]; then
+  export PATH=/usr/sbin:/usr/bin DM_DISABLE_UDEV=1
+  exec > >(tee /log /dev/tty1) 2>&1 </dev/null
+  # shellcheck source=/dev/null
+  . /plan
+  : "${ROOT:?}" "${DISK:?}" "${PART:?}" "${IP_ARG:?}" "${SPLIT=}"
+  encrypted=""
+  restart() { sync; echo b >/proc/sysrq-trigger; sleep 60; }
+  # shellcheck disable=SC2329 # Aufruf über trap
+  stopped() {
+    if [ -z "$encrypted" ]; then
+      echo "ABGEBROCHEN, die Daten sind unverändert. Neustart in 60 Sekunden."; sleep 60
+    else
+      echo "ABGEBROCHEN. Den Server beim Hoster neu installieren lassen."; sleep infinity
+    fi
+    restart
+  }
+  trap stopped EXIT
+
+  say "Systemplatte $ROOT verschlüsseln. Nicht ausschalten."
+  for _ in 1 2 3 4 5; do umount -R /oldroot 2>/dev/null && break; sleep 1; done
+  if grep -q "^$ROOT " /proc/mounts; then fail "$ROOT ist noch eingehängt."; fi
+  e2fsck -fy "$ROOT" || [ $? -le 1 ] || fail "Das Dateisystem ist beschädigt."
+  sectors="$(blockdev --getsz "$ROOT")"
+  if [ -n "$SPLIT" ]; then sectors=$(((sectors - 2097152) / 2048 * 2048)); fi # 1 GiB für /boot
+  resize2fs "$ROOT" "$((sectors / 2 - 32768))K" # 32 MiB für den LUKS-Kopf
+  encrypted=1
+  if [ -n "$SPLIT" ]; then
+    start="$(cat "/sys/class/block/${ROOT#/dev/}/start")"
+    echo ",$sectors" | sfdisk -q --no-reread -N "$PART" "$DISK"
+    before="$(ls /sys/class/block)"
+    echo "start=$((start + sectors)),size=2097152,type=linux" | sfdisk -q --no-reread -a "$DISK"
+    blockdev --rereadpt "$DISK"
+    sleep 2
+    BOOT="/dev/$(comm -13 <(echo "$before") <(ls /sys/class/block))"
+    mkfs.ext4 -q -F -L BOOT "$BOOT"
+  fi
+  # Ohne Absicherung gegen Stromausfall, das ist viel schneller: Der Server ist frisch und hat noch keine Daten.
+  cryptsetup reencrypt --encrypt --type luks2 --batch-mode --resilience none --reduce-device-size 32M \
+    --progress-frequency 15 --key-file /key "$ROOT"
+  cryptsetup open --key-file /key "$ROOT" root
+  resize2fs /dev/mapper/root
+
+  say "Start vom verschlüsselten System einrichten"
+  mkdir /mnt
+  mount /dev/mapper/root /mnt
+  if [ -n "$SPLIT" ]; then
+    mkdir /newboot
+    mount "$BOOT" /newboot
+    cp -ax /mnt/boot/. /newboot/
+    umount /newboot
+    find /mnt/boot -mindepth 1 -delete
+    mkdir -p /mnt/boot
+    { # /boot vor /boot/efi
+      grep -vE '[[:space:]]/boot/efi[[:space:]]' /fstab
+      echo "UUID=$(blkid -s UUID -o value "$BOOT") /boot ext4 defaults 0 2"
+      grep -E '[[:space:]]/boot/efi[[:space:]]' /fstab || true
+    } >/mnt/etc/fstab
+  fi
+  for dir in dev proc sys run; do mount --rbind "/$dir" "/mnt/$dir"; done
+  uuid="$(cryptsetup luksUUID "$ROOT")"
+  if [ -e /mnt/usr/bin/dracut ]; then
+    echo "root UUID=$uuid none luks,x-initrd.attach" >>/mnt/etc/crypttab
+    echo 'add_dracutmodules+=" crypt clevis network "' >/mnt/etc/dracut.conf.d/90-malerhub.conf
+    kernel="rd.luks.name=$uuid=root rd.neednet=1 $IP_ARG"
+  else
+    echo "root UUID=$uuid none luks,initramfs,tries=0" >>/mnt/etc/crypttab
+    kernel="$IP_ARG"
+  fi
+  # Manche Images starten an der Startumgebung vorbei direkt von der Partition, das geht verschlüsselt nicht.
+  rm -f /mnt/etc/default/grub.d/40-force-partuuid.cfg
+  # shellcheck disable=SC2016 # soll erst GRUB auflösen
+  printf '# malerhub encrypt: Netzwerk beim Start für den Tang-Server, Passwortabfrage auf dem Bildschirm (Web-Konsole)\nGRUB_CMDLINE_LINUX_DEFAULT="$GRUB_CMDLINE_LINUX_DEFAULT %s console=tty1"\n' \
+    "$kernel" >/mnt/etc/default/grub.d/90-malerhub.cfg
+  chroot /mnt /bin/bash -euc '
+    mount -a
+    clevis luks bind -y -d "$1" -k - tang "$2" <"$3"
+    if [ -n "$4" ]; then
+      [ ! -d /usr/lib/grub/i386-pc ] || [ -d /sys/firmware/efi ] || grub-install --target=i386-pc "$5"
+      [ ! -d /sys/firmware/efi ] || grub-install --target=x86_64-efi --no-nvram
+    fi
+    if [ -e /usr/bin/dracut ]; then dracut --force --regenerate-all; else update-initramfs -u -k all; fi
+    update-grub
+  ' - "$ROOT" "$(cat /tang)" /run/malerhub-key "$SPLIT" "$DISK"
+  rm -f /run/malerhub-key
+  say "Fertig, das verschlüsselte System startet"
+  cp /log /mnt/var/log/malerhub-encrypt.log
+  trap - EXIT
+  sync
+  umount -R /mnt || true
+  restart
+fi
+
+# ===== Teil 1: im laufenden System =============================================================================
+[ "$(id -u)" = 0 ] || fail "Als root ausführen."
+root="$(findmnt -no SOURCE /)"
+device=""
+if [ "$root" = /dev/mapper/root ]; then device="/dev/$(lsblk -nso KNAME "$root" | sed -n 2p)"; fi
+
+# Gibt der Tang-Server den Schlüssel gerade heraus? Ändert nichts (für malerhub reboot-if-needed).
+if [ "${1:-}" = check ]; then
+  [ -n "$device" ] || exit 0
+  for _ in 1 2 3; do
+    for slot in $(clevis luks list -d "$device" | cut -d: -f1); do
+      if timeout 20 clevis luks pass -d "$device" -s "$slot" 2>/dev/null |
+        cryptsetup open --test-passphrase --key-file - "$device" 2>/dev/null; then exit 0; fi
+    done
+    sleep 5
+  done
+  exit 1
+fi
+
+read -rp "Adresse des Tang-Servers (z. B. http://203.0.113.9:7500): " url
+[[ "$url" =~ ^http://[0-9]+(\.[0-9]+){3}(:[0-9]+)?$ ]] || fail "Bitte mit IPv4-Adresse angeben, beim Start gibt es noch keine Namensauflösung."
+read -rp "Fingerabdruck seines Schlüssels (tang-show-keys): " thumbprint
+[[ "$thumbprint" =~ ^[A-Za-z0-9_-]{43}$ ]] || fail "Das ist kein Fingerabdruck (43 Zeichen)."
+
+export DEBIAN_FRONTEND=noninteractive
+packages=(clevis clevis-luks cryptsetup-bin e2fsprogs fdisk)
+if [ -e /usr/bin/dracut ]; then packages+=(clevis-dracut clevis-systemd dracut-network); else packages+=(clevis-initramfs cryptsetup-initramfs); fi
+apt-get update -q >/dev/null
+apt-get install -y -q "${packages[@]}" >/dev/null
+
+adv="$(curl -sf -m 10 "$url/adv/$thumbprint")" || fail "Der Tang-Server antwortet nicht oder hat einen anderen Schlüssel. Ist dort die Adresse dieses Servers freigegeben?"
+tang="$(jq -nc --arg url "$url" --arg thp "$thumbprint" --argjson adv "$adv" '{url: $url, thp: $thp, adv: $adv}')"
+# Einmal ganz durchspielen, bevor sich etwas ändert.
+[ "$(clevis encrypt tang "$tang" <<<probe | timeout 20 clevis decrypt)" = probe ] || fail "Die Probe mit dem Tang-Server ist gescheitert."
+
+if [ -n "$device" ]; then
+  say "Schon verschlüsselt. Auf diesen Tang-Server umstellen"
+  old="$(clevis luks list -d "$device" | cut -d: -f1)"
+  read -rsp "Notfall-Passwort: " passphrase; echo
+  printf %s "$passphrase" | cryptsetup open --test-passphrase --key-file - "$device" || fail "Falsches Passwort, nichts geändert."
+  printf %s "$passphrase" | clevis luks bind -y -d "$device" -k - tang "$tang"
+  for slot in $old; do clevis luks unbind -f -d "$device" -s "$slot"; done
+  say "Umgestellt. Der bisherige Tang-Server wird nicht mehr gebraucht."
+  exit 0
+fi
+
+type="$(lsblk -dno TYPE "$root")"
+if [ "$type" != part ] || [ "$(findmnt -no FSTYPE /)" != ext4 ]; then fail "Geht nur mit einer einfachen ext4-Partition, hier: $root ($type). Es wurde nichts geändert."; fi
+[ -z "$(find /var/lib/docker/volumes -mindepth 1 -maxdepth 1 -type d 2>/dev/null)" ] || fail "Auf dem Server gibt es schon Daten. Vor dem ersten malerhub start verschlüsseln, auf einem frischen Server."
+disk="/dev/$(lsblk -dno PKNAME "$root")"
+split=""
+mountpoint -q /boot || split=1
+[ -z "$split" ] || [ "$(df --output=avail -BM / | tail -1 | tr -dc 0-9)" -gt 3000 ] || fail "Zu wenig Platz für eine eigene Startpartition."
+
+# Adresse beim Start: wie jetzt, also automatisch (DHCP) oder fest.
+card="$(ip -4 route show default | grep -o 'dev [^ ]*' | cut -d' ' -f2 | head -1)"
+ip_arg="ip=dhcp"
+if ip -4 route show default | grep -vc 'proto dhcp' >/dev/null; then
+  address="$(ip -4 -j addr show dev "$card" scope global | jq -r '.[0].addr_info[0] | "\(.local)/\(.prefixlen)"')"
+  gateway="$(ip -4 route show default | grep -o 'via [^ ]*' | cut -d' ' -f2 | head -1)"
+  mask="$(python3 -c 'import ipaddress,sys; print(ipaddress.ip_interface(sys.argv[1]).netmask)' "$address")"
+  # Der Name, den die Karte beim Start bekommt. Danach benennen manche Images sie um.
+  name="$card"
+  if ! grep -q 'net.ifnames=0' /proc/cmdline; then
+    names="$(udevadm info -q property "/sys/class/net/$card")"
+    for key in ID_NET_NAME_PATH ID_NET_NAME_SLOT ID_NET_NAME_ONBOARD; do name="$(sed -n "s/^$key=//p" <<<"$names" | grep . || echo "$name")"; done
+  fi
+  ip_arg="ip=${address%/*}::$gateway:$mask::$name:none"
+fi
+
+# Ohne y und z: An der Konsole des Hosters gilt oft die amerikanische Tastatur.
+passphrase="$(tr -dc 'a-km-np-x2-9' </dev/urandom | head -c 24 || true)"
+minutes=$(($(blockdev --getsize64 "$root") / 200000000 / 60 + 3))
+cat <<TEXT
+
+Notfall-Passwort: $passphrase
+
+Jetzt im Passwort-Manager speichern. Es wird nur dieses eine Mal angezeigt. Fällt der Tang-Server aus, startet der
+Server nur noch damit (Eingabe an der Konsole im Kundenbereich des Hosters).
+Danach startet der Server neu und verschlüsselt $root. Das dauert etwa $minutes Minuten, SSH ist so lange weg.
+TEXT
+read -rp "Zur Kontrolle das gespeicherte Passwort einfügen: " again
+[ "$again" = "$passphrase" ] || fail "Stimmt nicht überein. Es wurde nichts geändert."
+
+# Kleines System im Arbeitsspeicher, in das systemd beim Herunterfahren wechselt.
+ram=/run/initramfs
+mountpoint -q "$ram" || { mkdir -p "$ram"; mount -t tmpfs -o mode=700,size=300M malerhub-encrypt "$ram"; }
+for bin in bash env blkid blockdev cat chroot comm cp cryptsetup e2fsck find grep ls mkdir mkfs.ext4 mount resize2fs rm sed sfdisk sleep sync tee umount; do
+  path="$(command -v "$bin")"
+  install -D "$(realpath "$path")" "$ram/usr/bin/$bin"
+  ldd "$path" | grep -o '/[^ ]*' | while read -r lib; do [ -e "$ram$lib" ] || install -D "$lib" "$ram$lib"; done
+done
+lib="$(ldconfig -p | awk '/libgcc_s.so.1 / && !found { print $NF; found = 1 }')"
+install -D "$lib" "$ram$lib"
+[ -e "$ram/bin" ] || ln -s usr/bin "$ram/bin"
+mkdir -p "$ram"/{etc,oldroot,tmp,proc,sys,dev,run}
+cp /etc/mke2fs.conf "$ram/etc/"
+cp /etc/fstab "$ram/fstab"
+printf %s "$passphrase" >"$ram/key"
+(umask 077; printf %s "$passphrase" >/run/malerhub-key)
+printf %s "$tang" >"$ram/tang"
+printf '%s=%q\n' ROOT "$root" DISK "$disk" PART "$(cat "/sys/class/block/${root#/dev/}/partition")" SPLIT "$split" IP_ARG "$ip_arg" >"$ram/plan"
+install -m 700 "$0" "$ram/shutdown"
+# Danach lässt sich kein Kernel-Modul mehr laden.
+modprobe -a dm_crypt vfat nls_iso8859-1
+cryptsetup benchmark -c aes-xts-plain64 -s 512 >/dev/null
+say "Neustart"
+systemctl reboot

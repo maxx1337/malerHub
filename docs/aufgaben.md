@@ -43,7 +43,7 @@ Offene Aufgaben (Ursprung: Architektur-Analyse vom 2026-12-15). Grundsatzentsche
 ### A7 · Einfacher Server 🔒
 **Status:** in Arbeit (`server/` und Test umgesetzt, [ADR 0039](adr/0039-einfacher-server.md); offen: Erprobung)
 **Umfang:**
-- Auf einem echten Server nach [server.md](server.md) einrichten, nur mit Demo-Daten: cloud-init, Zertifikate, IPv6 (Rate Limit je Anschluss), Neustart, ein Update, eine Freigabe, Server neu aufsetzen und Backup zurückspielen.
+- Auf einem echten Server nach [server-installation.md](server-installation.md) und [server.md](server.md) einrichten, nur mit Demo-Daten: cloud-init, Platte verschlüsseln mit eigenem Tang-Server ([ADR 0040](adr/0040-ganze-platte-verschluesseln.md)), Zertifikate, IPv6 (Rate Limit je Anschluss), Neustart, ein Update, eine Freigabe, Server neu aufsetzen und Backup zurückspielen.
 - Führerscheinfotos verschlüsseln (Issue #125), vor den ersten echten Fotos.
 - Umstellung: `security.md`, `privacy.md`, `backup.md`, `operations.md` und Skill `release-check` anpassen, ADR 0018, 0036, 0037, 0038 als ersetzt markieren, `infra/` nach Rückfrage entfernen. A6 (eigener Monitoring-Server) dann neu entscheiden.
 **Fertig, wenn:** die Produktion über `malerhub` läuft und eine Wiederherstellung auf einem neuen Server geklappt hat.

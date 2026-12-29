@@ -44,3 +44,4 @@ Bis zum ersten Produktivbetrieb dürfen überholte ADRs korrigiert oder entfernt
 | 0037 | [Speicher des App-Servers mit LUKS verschlüsseln, Freigabe über Tang](0037-speicher-verschluesseln.md) | angenommen |
 | 0038 | [Deployment vom Server aus statt über GitHub Actions](0038-deployment-vom-server-aus.md) | angenommen |
 | 0039 | [Einfacher Server: ein Compose-Stack, ein Befehl](0039-einfacher-server.md) | angenommen (in Erprobung, `infra/` bleibt bis dahin) |
+| 0040 | [Ganze Platte verschlüsselt, Freigabe über eigenen Tang-Server](0040-ganze-platte-verschluesseln.md) | angenommen (für 0039, in Erprobung) |
