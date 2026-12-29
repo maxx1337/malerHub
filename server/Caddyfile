@@ -1,0 +1,36 @@
+# HTTPS automatisch. Keine Zugriffsprotokolle (IP-Adressen sind personenbezogen).
+{
+	on_demand_tls {
+		ask http://web:3000/api/tls/ask
+	}
+}
+
+(app) {
+	encode zstd gzip
+	header Strict-Transport-Security "max-age=63072000"
+	header -Server
+	request_body {
+		max_size 11MB
+	}
+	respond /api/tls/* 404
+	reverse_proxy {args[0]}:3000 {
+		flush_interval -1
+	}
+}
+
+app.{$DOMAIN}, betreiber.{$DOMAIN} {
+	import app web
+}
+
+staging.{$DOMAIN}, betreiber-staging.{$DOMAIN} {
+	header X-Robots-Tag "noindex, nofollow"
+	import app web-staging
+}
+
+# Eigene Adressen der Betriebe: Zertifikat nur, wenn die App die Adresse kennt.
+https:// {
+	tls {
+		on_demand
+	}
+	import app web
+}

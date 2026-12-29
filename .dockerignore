@@ -14,3 +14,5 @@
 !.env.example
 infra/.env
 infra/app.env
+# Server-Dateien und Passwörter (server/.env) gehören nie in ein Image.
+server

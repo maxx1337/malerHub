@@ -1,0 +1,46 @@
+/**
+ * Startvorbereitung des einfachen Servers (server/, ADR 0039). Läuft vor jedem Start der App, beliebig oft
+ * wiederholbar: Rollen, Migrationen, beim ersten Mal der Anmeldelink für den Betreiber.
+ *
+ *   node setup.mjs         # vor jedem Start (compose: setup)
+ *   node setup.mjs link    # Gerät verloren: neuer Link, alter Passkey und Sitzungen ungültig
+ *
+ * Braucht einen Postgres-Superuser in MIGRATION_DATABASE_URL, dazu APP_LOGIN_PASSWORD und OPERATOR_URL.
+ */
+import { connectPostgres, migratePostgresUrl, requireOwnerUrl } from "@malerhub/db/admin";
+import { sql } from "drizzle-orm";
+import { describeSetupError, isValidLoginPassword, operatorInvite, prepareRoles } from "../src/server-setup";
+import { inviteUrl } from "../src/tokens";
+
+const ownerUrl = requireOwnerUrl();
+const loginPassword = process.env.APP_LOGIN_PASSWORD ?? "";
+const operatorUrl = process.env.OPERATOR_URL ?? "";
+if (!isValidLoginPassword(loginPassword) || !operatorUrl) {
+  console.error("APP_LOGIN_PASSWORD (mindestens 24 Buchstaben/Ziffern) und OPERATOR_URL angeben.");
+  process.exit(1);
+}
+
+const { db, close } = connectPostgres(ownerUrl, { max: 1 });
+let step = "Verbindung";
+try {
+  // Sperre für diese Verbindung: Zwei gleichzeitige Starts stören sich nicht.
+  await db.execute(sql`SELECT pg_advisory_lock(720191)`);
+  // Scheitert ein Befehl, darf sein Text (mit dem Passwort) nicht im Datenbank-Log stehen.
+  await db.execute(sql`SET log_min_error_statement = panic`);
+  step = "Rollen";
+  await prepareRoles(db, loginPassword);
+  step = "Migrationen";
+  await migratePostgresUrl(ownerUrl);
+  console.log("Datenbank ist aktuell.");
+  step = "Betreiber-Einladung";
+  const token = await operatorInvite(db, { replaceDevice: process.argv[2] === "link" });
+  if (token) {
+    console.log("\nHier als Betreiber anmelden und den Passkey anlegen (24 Stunden gültig, einmalig):");
+    console.log(inviteUrl(operatorUrl, token, "/betreiber/einladung"));
+  }
+} catch (error) {
+  console.error(`Startvorbereitung gescheitert (${step}): ${describeSetupError(error)}`);
+  process.exitCode = 1;
+} finally {
+  await close();
+}

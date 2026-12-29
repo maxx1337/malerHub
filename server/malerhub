@@ -1,0 +1,268 @@
+#!/usr/bin/env bash
+# Bedienung des Servers (als root). Anleitung: docs/server.md. Alle Befehle sind beliebig oft aufrufbar.
+#
+#   malerhub start            einrichten bzw. starten, auch nach jeder Änderung an .env
+#   malerhub update [stand]   Stand bauen und auf Staging bringen (ohne Angabe: main, nur mit grüner CI)
+#   malerhub freigeben        genau den Stand von Staging in die Produktion übernehmen (nur Stände aus main)
+#   malerhub rueckgaengig     Produktion auf den Stand vor der letzten Freigabe zurücksetzen (ohne Datenbank)
+#   malerhub backup           jetzt sichern und eine Wiederherstellung proben
+#   malerhub backups          vorhandene Backups auflisten
+#   malerhub zurueck [id]     Datenbank aus dem Backup zurückspielen (ohne id das neueste)
+#   malerhub link [staging]   neuer Anmeldelink für den Betreiber, das bisherige Gerät wird gesperrt
+#   malerhub demo             Demo-Daten in Staging laden
+#   malerhub tool <skript> …  Betreiber-Skripte: invite, entra, import-key, module, operator
+#   malerhub wartung          Updates für Caddy, Postgres und Backup (läuft wöchentlich per Zeitplan)
+#
+# Notfall, wenn GitHub nicht antwortet: OHNE_CI=1 malerhub update
+set -euo pipefail
+cd "$(dirname "$(readlink -f "$0")")"
+
+say() { printf '\n==> %s\n' "$*"; }
+fail() { echo "FEHLER: $*" >&2; exit 1; }
+image_id() { docker image inspect -f '{{.Id}}' "$1" 2>/dev/null || true; }
+image_commit() { docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$1" | sed -n 's/^APP_VERSION=//p'; }
+env_value() { sed -n "s/^$1=//p" .env; }
+quiet_setup() { docker compose run --rm "$1" >/dev/null; }
+
+create_env() {
+  local domain key
+  read -rp "Domain (z. B. malerhub.example.de): " domain
+  [[ "$domain" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]+$ ]] || fail "Nur die Domain, ohne https:// und ohne Großbuchstaben."
+  secret() { openssl rand -hex 24; }
+  base64url() { base64 -w0 | tr '+/' '-_' | tr -d '='; }
+  # Schlüsselpaar für Push-Nachrichten (VAPID): 32 Byte ab Position 7 geheim, die letzten 65 Byte öffentlich.
+  key="$(mktemp)"
+  openssl ecparam -genkey -name prime256v1 -noout -outform DER >"$key"
+  (umask 077; cat >.env.new) <<ENV
+DOMAIN=$domain
+COMPOSE_PROFILES=staging
+
+# Von Hand: Backup-Speicher (S3, anderer Anbieter als der Server) und Adresse für den Alarm.
+# Beispiel: BACKUP_REPOSITORY=s3:https://s3.example.com/mein-bucket
+BACKUP_REPOSITORY=
+BACKUP_S3_KEY=
+BACKUP_S3_SECRET=
+BACKUP_PING_URL=
+
+# Freiwillig (Bedeutung: .env.example im Hauptordner). Werte mit Sonderzeichen in einfache Anführungszeichen.
+#ALERT_WEBHOOK_URL=
+#JOB_PING_URLS=
+#MAIL_TRANSPORT=smtp
+#SMTP_HOST=
+#SMTP_PORT=587
+#SMTP_USER=
+#SMTP_PASSWORD=''
+#MAIL_FROM='MalerHub <noreply@example.de>'
+
+# Nur bei privatem Repo: Token mit dem Recht "Actions: read", für die Abfrage der CI.
+#GITHUB_TOKEN=
+
+# Automatisch erzeugt, nicht ändern.
+BACKUP_PASSWORD=$(secret)
+DB_PASSWORD=$(secret)
+APP_LOGIN_PASSWORD=$(secret)
+AUTH_SECRET=$(secret)
+DATA_ENCRYPTION_KEY=$(openssl rand -base64 32)
+VAPID_PRIVATE_KEY=$(head -c 39 "$key" | tail -c 32 | base64url)
+VAPID_PUBLIC_KEY=$(tail -c 65 "$key" | base64url)
+VAPID_SUBJECT=https://app.$domain
+STAGING_DB_PASSWORD=$(secret)
+STAGING_LOGIN_PASSWORD=$(secret)
+STAGING_AUTH_SECRET=$(secret)
+ENV
+  rm -f "$key"
+  mv .env.new .env
+}
+
+require_green_ci() { # require_green_ci <commit>
+  local repo workflow token
+  repo="$(git remote get-url origin | sed -E 's#.*github\.com[:/]##; s#\.git$##')"
+  token="$(env_value GITHUB_TOKEN)"
+  for workflow in ci.yml server.yml; do
+    # Token über die Standardeingabe, damit es nicht in der Prozessliste steht.
+    printf '%s' "${token:+header = \"Authorization: Bearer $token\"}" |
+      curl -fsS -m 30 -K - "https://api.github.com/repos/$repo/actions/workflows/$workflow/runs?head_sha=$1&branch=main&event=push" |
+      jq -e '.workflow_runs[0].conclusion == "success"' >/dev/null ||
+      fail "$workflow ist für ${1:0:8} nicht (oder noch nicht) grün. Es läuft alles weiter wie bisher."
+  done
+}
+
+build_image() { # build_image <commit>, falls es das Image noch nicht gibt
+  [ -z "$(image_id "malerhub:$1")" ] || return 0
+  say "Baue ${1:0:8}, das dauert einige Minuten"
+  docker build -q --pull --build-arg MALERHUB_COMMIT="$1" -t "malerhub:$1" -f Dockerfile .. >/dev/null ||
+    fail "Der Bau ist gescheitert. Es läuft alles weiter wie bisher."
+}
+
+# Neues Image starten. Scheitern Datenbank-Anpassung oder App, startet wieder das vorherige; was jetzt läuft, steht
+# dann in $fallback.
+fallback=""
+switch_to() { # switch_to <dienst> <setup-dienst> <tag> <neues image>
+  local previous
+  previous="$(image_id "malerhub:$3")"
+  docker tag "$4" "malerhub:$3"
+  if quiet_setup "$2" && docker compose up -d --wait --no-deps "$1"; then return 0; fi
+  fallback="Auch der vorherige Stand startet nicht (docker compose logs $1)."
+  [ -n "$previous" ] || return 1
+  docker tag "$previous" "malerhub:$3"
+  if docker compose up -d --wait --no-deps "$1"; then fallback="Es läuft wieder der vorherige Stand."; fi
+  return 1
+}
+
+# Caddy und Backup: neu erstellen, wenn sich ihre Konfiguration geändert hat (label in compose.yaml).
+start_helpers() {
+  FILES_HASH="$(cat Caddyfile backup.sh | sha256sum | cut -c1-12)" docker compose up -d --no-deps caddy backup
+}
+
+start() {
+  [ -f .env ] || create_env
+  local commit domain name
+  domain="$(env_value DOMAIN)"
+  if [ -z "$(image_id malerhub:produktion)" ]; then
+    commit="$(git rev-parse HEAD)"
+    build_image "$commit"
+    docker tag "malerhub:$commit" malerhub:produktion
+    docker tag "malerhub:$commit" malerhub:staging
+  fi
+  if ! docker compose up -d --wait web; then
+    docker compose logs --no-log-prefix --tail 15 setup web
+    fail "Die App startet nicht, Grund siehe oben. Ist die Datenbank beschädigt: malerhub zurueck"
+  fi
+  start_helpers
+  # Staging getrennt: Ein Fehler dort hält die Produktion nie auf.
+  if [[ "$(env_value COMPOSE_PROFILES)" == *staging* ]]; then
+    docker compose up -d --wait web-staging || echo "ACHTUNG: Staging startet nicht (docker compose logs setup-staging web-staging)." >&2
+  fi
+
+  say "Backup"
+  docker compose exec -T backup bash /backup.sh now || true
+  [ -n "$(env_value BACKUP_PING_URL)" ] || echo "ACHTUNG: BACKUP_PING_URL fehlt, ein ausbleibendes Backup meldet niemand."
+  for name in app betreiber staging betreiber-staging; do
+    getent ahosts "$name.$domain" >/dev/null || echo "ACHTUNG: DNS-Eintrag für $name.$domain fehlt (am einfachsten *.$domain)."
+  done
+  echo "Die Datei $PWD/.env jetzt und nach jeder Änderung im Passwort-Manager sichern. Ohne sie ist kein Backup lesbar."
+  docker compose logs --no-log-prefix --tail 3 setup
+  say "Läuft: https://app.$domain, Betreiber: https://betreiber.$domain"
+}
+
+update() { # update [branch|tag|commit]
+  local ref="${1:-main}" commit
+  git fetch -q origin "$ref"
+  commit="$(git rev-parse FETCH_HEAD)"
+  git cat-file -e "$commit:server/malerhub" 2>/dev/null || fail "Dieser Stand kennt den Ordner server/ noch nicht."
+  if [ "$ref" != main ]; then
+    echo "ACHTUNG: $ref ist nicht main. Nur für Staging, ohne Prüfung der CI."
+  elif [ "${OHNE_CI:-}" != 1 ]; then
+    require_green_ci "$commit"
+  fi
+  git checkout -q --detach "$commit"
+  build_image "$commit"
+  switch_to web-staging setup-staging staging "malerhub:$commit" ||
+    fail "Staging ist gescheitert. $fallback Die Produktion ist nicht betroffen."
+  say "Auf Staging: ${commit:0:8} $(git log -1 --format=%s "$commit")"
+  echo "Dort prüfen, dann: malerhub freigeben"
+}
+
+release() {
+  local new current commit
+  new="$(image_id malerhub:staging)"
+  current="$(image_id malerhub:produktion)"
+  [ "$new" != "$current" ] || { echo "Die Produktion hat schon diesen Stand."; return 0; }
+  commit="$(image_commit malerhub:staging)"
+  git fetch -q origin main || true # GitHub nicht erreichbar: der zuletzt geholte Stand von main zählt
+  git merge-base --is-ancestor "$commit" origin/main || fail "${commit:0:8} gehört nicht zu main. Erst mergen, dann: malerhub update"
+  docker compose exec -T web-staging node -e \
+    "fetch('http://127.0.0.1:3000/api/health').then(r=>process.exit(r.ok?0:1),()=>process.exit(1))" ||
+    fail "Staging ist nicht gesund."
+  docker compose exec -T backup bash /backup.sh now || fail "Kein Backup, deshalb kein Update. Es läuft alles weiter wie bisher."
+  switch_to web setup produktion "$new" || fail "Die Freigabe ist gescheitert. $fallback
+Zeigt die App jetzt Fehler, war die Datenbank schon angepasst. Dann das Backup von eben zurückspielen: malerhub zurueck"
+  docker tag "$current" malerhub:vorher
+  start_helpers
+  cleanup
+  say "Produktion aktualisiert: ${commit:0:8}"
+}
+
+undo_release() {
+  local previous
+  previous="$(image_id malerhub:vorher)"
+  [ -n "$previous" ] || fail "Es gibt keinen vorherigen Stand."
+  [ "$previous" != "$(image_id malerhub:produktion)" ] || { echo "Die Produktion läuft schon mit dem vorherigen Stand."; return 0; }
+  switch_to web setup produktion malerhub:vorher || fail "Der Stand vor der letzten Freigabe startet nicht. $fallback"
+  say "Produktion läuft wieder mit $(image_commit malerhub:produktion | cut -c1-8). Die Datenbank ist unverändert."
+}
+
+# Behält die drei neuesten Images. Benutzte bleiben immer, weil sie zusätzlich einen festen Namen haben.
+cleanup() {
+  docker images malerhub --format '{{.Tag}}' | grep -E '^[0-9a-f]{40}$' | tail -n +4 | sed 's/^/malerhub:/' |
+    xargs -r docker rmi >/dev/null 2>&1 || true
+  docker builder prune -f --filter until=168h >/dev/null || true
+}
+
+restore() {
+  docker compose up -d --wait db
+  # Erst prüfen, dass der Speicher antwortet, dann die App anhalten.
+  docker compose run --rm --no-deps backup list || fail "Der Backup-Speicher ist nicht lesbar. Es wurde nichts verändert."
+  docker compose stop web backup
+  if ! docker compose run --rm --no-deps backup restore "${1:-latest}"; then
+    docker compose start web backup || true
+    fail "Nicht zurückgespielt, die Datenbank ist unverändert."
+  fi
+  # Das neueste Backup kann den Schaden schon enthalten, weil stündlich gesichert wird.
+  docker compose up -d --wait web ||
+    fail "Eingespielt, aber die App startet damit nicht. Der Schaden steckt wohl schon in diesem Backup. Ein älteres aus der Liste oben nehmen: malerhub zurueck <id>"
+  start_helpers
+  say "Die App läuft mit dem Stand des Backups. Fehlen noch Daten: ein älteres nehmen, malerhub zurueck <id>"
+}
+
+tool() {
+  local script="${1:-}"
+  case "$script" in
+    invite) script=create-invite ;;
+    entra) script=configure-entra ;;
+    import-key | module | operator) ;;
+    *) fail "Aufruf: malerhub tool invite|entra|import-key|module|operator [optionen]" ;;
+  esac
+  shift
+  # ENTRA_CLIENT_SECRET nur aus der aufrufenden Shell durchreichen, nie in einer Datei speichern.
+  docker compose run --rm -T --no-deps -e ENTRA_CLIENT_SECRET -e APP_URL="https://app.$(env_value DOMAIN)" \
+    --entrypoint node setup "/tools/scripts/$script.mjs" "$@"
+}
+
+maintain() {
+  docker compose exec -T backup bash /backup.sh now
+  docker compose pull -q caddy db
+  docker compose build -q --pull backup
+  docker compose up -d --wait --no-deps db
+  docker compose up -d --wait web
+  start_helpers
+}
+
+command="${1:-}"
+[ $# = 0 ] || shift
+case "$command" in
+  start | update | freigeben | rueckgaengig | backup | backups | zurueck | link | demo | tool | wartung) ;;
+  *) sed -n '2,/^set/p' "$0" | sed -n 's/^# \{0,1\}//p'; exit 0 ;;
+esac
+[ "$command" = start ] || [ -f .env ] || fail "Noch nicht eingerichtet. Zuerst: malerhub start"
+exec 9>.lock
+flock -w 600 9 || fail "Ein anderer Befehl läuft noch."
+
+case "$command" in
+  start) start ;;
+  update) update "$@" ;;
+  freigeben) release ;;
+  rueckgaengig) undo_release ;;
+  backup) docker compose exec -T backup bash /backup.sh now; docker compose exec -T backup bash /backup.sh test ;;
+  backups) docker compose exec -T backup bash /backup.sh list ;;
+  zurueck) restore "$@" ;;
+  link)
+    case "${1:-}" in
+      "") docker compose run --rm setup link ;;
+      staging) docker compose run --rm setup-staging link ;;
+      *) fail "Aufruf: malerhub link [staging]" ;;
+    esac ;;
+  demo) docker compose run --rm demo ;;
+  tool) tool "$@" ;;
+  wartung) maintain ;;
+esac

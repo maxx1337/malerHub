@@ -1,0 +1,28 @@
+#cloud-config
+# Beim Bestellen des Servers ins Feld „Cloud-init“ / „User data“ einfügen. Anleitung: docs/server.md
+# Vorher den eigenen SSH-Schlüssel beim Hoster auswählen: Die Anmeldung mit Passwort wird abgeschaltet.
+package_update: true
+package_upgrade: true
+packages:
+  [ca-certificates, curl, docker.io, docker-buildx, docker-compose-v2, git, jq, openssl, unattended-upgrades]
+ssh_pwauth: false
+write_files:
+  - path: /etc/cron.d/malerhub
+    content: |
+      # Sonntagnacht: Updates für Caddy, Postgres und Backup
+      30 2 * * 0 root /usr/local/bin/malerhub wartung >/dev/null 2>&1
+  - path: /etc/apt/apt.conf.d/52malerhub
+    content: |
+      // Verlangt ein Sicherheitsupdate einen Neustart: nach Feierabend. Alle Dienste starten von selbst wieder.
+      Unattended-Upgrade::Automatic-Reboot "true";
+      Unattended-Upgrade::Automatic-Reboot-Time "22:00";
+  - path: /etc/systemd/journald.conf.d/malerhub.conf
+    content: |
+      # Protokolle mit IP-Adressen (SSH) höchstens 14 Tage, docs/privacy.md
+      [Journal]
+      MaxRetentionSec=14day
+runcmd:
+  - timedatectl set-timezone Europe/Berlin
+  - systemctl restart systemd-journald
+  - git clone https://github.com/maxx1337/malerhub.git /opt/malerhub
+  - ln -s /opt/malerhub/server/malerhub /usr/local/bin/malerhub
