@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Prüft encrypt.sh in einer virtuellen Maschine: verschlüsseln, Start mit und ohne Tang-Server, Notfall-Passwort,
+# Prüft setup-host.sh und encrypt.sh in einer virtuellen Maschine: einrichten, verschlüsseln, Start mit und ohne Tang-Server, Notfall-Passwort,
 # neue Startumgebung und ob auf der Platte noch Klartext steht.
 #   server/test-encrypt.sh <ubuntu-version> [bios|uefi] [dhcp|static|onlink] [boot|noboot]
 # onlink: einzelne Adresse (/32) mit Gateway außerhalb, wie bei manchen Hostern.
@@ -70,7 +70,7 @@ else
 fi
 printf 'version: 2\nethernets:\n  wan: { match: { macaddress: "52:54:00:00:01:02" }, %s }\n' "$setting" >"$work/net"
 cloud-localds --network-config="$work/net" "$work/seed.img" "$work/user" "$work/meta"
-qemu-img create -q -f qcow2 -b "$(realpath "$image")" -F qcow2 "$work/disk.qcow2" 8G
+qemu-img create -q -f qcow2 -b "$(realpath "$image")" -F qcow2 "$work/disk.qcow2" 14G
 bios=()
 if [ "$firmware" = uefi ]; then
   cp /usr/share/OVMF/OVMF_VARS_4M.fd "$work/vars.fd"
@@ -125,6 +125,21 @@ if [ "$layout" = noboot ]; then
   if vm "mountpoint -q /boot"; then die "/boot ist noch eine eigene Partition"; fi
 fi
 
+step "Grundeinrichtung"
+tar -C .. -cz server | vm "mkdir -p /opt/malerhub && tar -xz -C /opt/malerhub && chown -R root: /opt/malerhub"
+if vm "mv /home/ubuntu/.ssh/authorized_keys /tmp/keys; /opt/malerhub/server/setup-host.sh; rc=\$?; mv /tmp/keys /home/ubuntu/.ssh/authorized_keys; exit \$rc" >"$work/setup" 2>&1; then die "läuft ohne SSH-Schlüssel"; fi
+grep -q "kein SSH-Schlüssel" "$work/setup" || { cat "$work/setup"; die "falscher Grund"; }
+for _ in 1 2; do # zweimal: muss sich wiederholen lassen
+  vm "/opt/malerhub/server/setup-host.sh" >"$work/setup" 2>&1 || { tail -n 40 "$work/setup"; die "setup-host.sh"; }
+done
+hardened() {
+  vm "systemctl is-active -q nftables fail2ban docker cron && nft list table inet malerhub | grep -q 'policy drop' &&
+    [ \"\$(sshd -T | grep -c '^passwordauthentication no')\" = 1 ] && [ \"\$(swapon --show --noheadings | wc -l)\" = 1 ] &&
+    [ \"\$(grep -c swapfile /etc/fstab)\" = 1 ] && command -v malerhub" >/dev/null
+}
+hardened || die "Grundeinrichtung unvollständig"
+ok "Eingerichtet, ohne SSH-Schlüssel abgelehnt"
+
 step "Verschlüsseln"
 vm "cat >/root/encrypt.sh; chmod +x /root/encrypt.sh" <encrypt.sh
 if printf 'http://10.0.2.2:%s\n%s\n' "$tang_port" "$(printf 'A%.0s' {1..43})" | vm /root/encrypt.sh >"$work/out" 2>&1; then die "fremder Schlüssel wird angenommen"; fi
@@ -146,6 +161,7 @@ vm "mountpoint -q /boot && ! systemctl --failed --no-legend | grep ." || die "Sy
 vm "swapon --show --noheadings; lsblk -o NAME,FSTYPE,SIZE,MOUNTPOINTS"
 if grep -aqF "$(passphrase)" "$work/console.log"; then die "Notfall-Passwort steht auf der Konsole"; fi
 if vm "journalctl -o cat; cat /var/log/*.log" | grep -acF "$(passphrase)" >/dev/null; then die "Notfall-Passwort steht im Protokoll"; fi
+hardened || die "Grundeinrichtung nach dem Verschlüsseln unvollständig"
 ok "Verschlüsselt, startet mit dem Tang-Server ohne Eingriff"
 
 step "Neue Startumgebung, wie nach einem Kernel-Update"

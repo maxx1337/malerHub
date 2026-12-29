@@ -1,5 +1,6 @@
 #cloud-config
 # Beim Bestellen des Servers ins Feld „Cloud-init“ / „User data“ einfügen. Anleitung: docs/server-installation.md
+# Hat der Hoster kein solches Feld: setup-host.sh wendet diese Datei auf einem frischen Server an.
 # Vorher den eigenen SSH-Schlüssel beim Hoster auswählen: Die Anmeldung mit Passwort wird abgeschaltet.
 package_update: true
 package_upgrade: true
@@ -136,5 +137,5 @@ runcmd:
         's/^([[:space:]]*)(weekly|monthly)$/\1daily/; s/^([[:space:]]*)rotate [0-9]+$/\1rotate 13/; s/^([[:space:]]*)notifempty$/\1ifempty/; /^[[:space:]]*minsize /d' \
         "/etc/logrotate.d/$file"
     done
-  - git clone https://github.com/maxx1337/malerhub.git /opt/malerhub
-  - ln -s /opt/malerhub/server/malerhub /usr/local/bin/malerhub
+  - "[ -e /opt/malerhub ] || git clone https://github.com/maxx1337/malerhub.git /opt/malerhub"
+  - ln -sfn /opt/malerhub/server/malerhub /usr/local/bin/malerhub

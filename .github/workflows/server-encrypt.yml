@@ -5,6 +5,8 @@ on:
   push: # auch ohne PR: Ein Fehler hier macht einen Server unbrauchbar, und nur CI testet alle Varianten schnell.
     paths:
       - "server/encrypt.sh"
+      - "server/setup-host.sh"
+      - "server/cloud-init.yaml"
       - "server/test-encrypt.sh"
       - ".github/workflows/server-encrypt.yml"
   schedule:
