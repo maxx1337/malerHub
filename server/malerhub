@@ -280,12 +280,13 @@ maintain() {
 
 # Läuft getrennt vom Terminal: Bricht die SSH-Verbindung ab, wird der Befehl trotzdem fertig.
 detached() {
-  local log=".last-$command.log" pid rc=0
+  local log=".last-$command.log" pid view rc=0
   : >"$log"
   MALERHUB_DETACHED=1 setsid ./malerhub "$command" "$@" >>"$log" 2>&1 </dev/null &
   pid=$!
-  trap 'echo; echo "Läuft im Hintergrund weiter. Ausgabe: tail -f $PWD/$log"; exit 130' INT
   tail -n +1 -f --pid="$pid" "$log" &
+  view=$!
+  trap 'kill "$view" 2>/dev/null; echo; echo "Läuft im Hintergrund weiter. Ausgabe: tail -f $PWD/$log"; exit 130' INT
   wait "$pid" || rc=$?
   wait
   exit "$rc"

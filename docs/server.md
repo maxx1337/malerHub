@@ -30,9 +30,9 @@ Internet ─443─> caddy ─┬─ app.<domain>, betreiber.<domain>, eigene Adr
 
 ### Privates Repo
 
-Der Server braucht einen Deploy-Key und in der `.env` ein `GITHUB_TOKEN` mit dem Recht „Actions: read“. Auf dem Server `ssh-keygen -t ed25519` ausführen und `~/.ssh/id_ed25519.pub` im Repo als Deploy-Key eintragen (nur lesen). Dann:
+Der Server braucht einen Deploy-Key und in der `.env` ein `GITHUB_TOKEN` mit dem Recht „Actions: read“. Auf dem Server `ssh-keygen -t ed25519 -N ''` ausführen (ohne Passphrase, `update` kann keine abfragen) und `~/.ssh/id_ed25519.pub` im Repo als Deploy-Key eintragen (nur lesen). Dann:
 
-- **Server läuft schon:** `cd /opt/malerhub && git remote set-url origin git@github.com:<besitzer>/<repo>.git`
+- **Server läuft schon:** `cd /opt/malerhub && git remote set-url origin git@github.com:<besitzer>/<repo>.git && git fetch`. Die Rückfrage zum Fingerabdruck von GitHub einmal bestätigen ([Vergleichswerte](https://docs.github.com/de/authentication/keeping-your-account-and-data-secure/githubs-ssh-key-fingerprints)).
 - **Neuer Server:** Der Klon aus `cloud-init.yaml` scheitert dann. Von Hand: `git clone git@github.com:<besitzer>/<repo>.git /opt/malerhub`, danach weiter mit Schritt 5.
 
 ### Vor dem Merge auf einem Testserver ausprobieren
@@ -57,7 +57,7 @@ Der Ordner `server/` fehlt auf `main`, solange der Branch nicht gemergt ist. In 
 - `update` baut nur, wenn die Workflows „CI“ und „Server“ für genau diesen Commit grün sind. `freigeben` prüft das noch einmal. Fällt nur diese Abfrage aus: `OHNE_CI=1 malerhub update` bzw. `freigeben`.
 - `freigeben` sichert vorher. Ohne Backup gibt es keine Freigabe. Die App ist dabei etwa eine Sekunde nicht erreichbar.
 - Änderungen an den Dateien in `server/` gehören zum Stand: `update` nutzt sie nur für Staging, für Produktion, Caddy und Backup gelten sie erst mit `freigeben`. Dateien dort nicht von Hand ändern, außer `.env`.
-- Längere Befehle laufen weiter, wenn die SSH-Verbindung abbricht. Ausgabe: `/opt/malerhub/server/.last-<befehl>.log`.
+- `update`, `freigeben`, `rueckgaengig`, `zurueck` und `wartung` laufen weiter, wenn die SSH-Verbindung abbricht. Ausgabe: `/opt/malerhub/server/.last-<befehl>.log`. Bei allen anderen, auch `start`: den Befehl noch einmal aufrufen.
 - Sonntags um 02:30 aktualisiert `malerhub wartung` Caddy, Postgres (nur kleine Versionen) und das Backup-Werkzeug. Das Betriebssystem aktualisiert sich selbst und startet nur bei Bedarf um 22:00 neu.
 
 ## Wenn etwas schiefgeht
