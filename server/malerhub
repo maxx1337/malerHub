@@ -45,15 +45,23 @@ use_staging_files() { # use_staging_files <commit>
   fi
 }
 
+# Neues Schlüsselpaar für Push-Nachrichten (VAPID) als Zeilen für die .env.
+push_keys() { # push_keys [STAGING_]
+  local key
+  base64url() { base64 -w0 | tr '+/' '-_' | tr -d '='; }
+  key="$(mktemp)"
+  # 32 Byte ab Position 7 sind geheim, die letzten 65 Byte öffentlich.
+  openssl ecparam -genkey -name prime256v1 -noout -outform DER >"$key"
+  echo "${1:-}VAPID_PRIVATE_KEY=$(head -c 39 "$key" | tail -c 32 | base64url)"
+  echo "${1:-}VAPID_PUBLIC_KEY=$(tail -c 65 "$key" | base64url)"
+  rm -f "$key"
+}
+
 create_env() {
-  local domain key
+  local domain
   read -rp "Domain (z. B. malerhub.example.de): " domain
   [[ "$domain" =~ ^[a-z0-9-]+(\.[a-z0-9-]+)*\.[a-z]+$ ]] || fail "Nur die Domain, ohne https:// und ohne Großbuchstaben."
   secret() { openssl rand -hex 24; }
-  base64url() { base64 -w0 | tr '+/' '-_' | tr -d '='; }
-  # Schlüsselpaar für Push-Nachrichten (VAPID): 32 Byte ab Position 7 geheim, die letzten 65 Byte öffentlich.
-  key="$(mktemp)"
-  openssl ecparam -genkey -name prime256v1 -noout -outform DER >"$key"
   (umask 077; cat >.env.new) <<ENV
 DOMAIN=$domain
 COMPOSE_PROFILES=staging
@@ -86,14 +94,12 @@ DB_PASSWORD=$(secret)
 APP_LOGIN_PASSWORD=$(secret)
 AUTH_SECRET=$(secret)
 DATA_ENCRYPTION_KEY=$(openssl rand -base64 32)
-VAPID_PRIVATE_KEY=$(head -c 39 "$key" | tail -c 32 | base64url)
-VAPID_PUBLIC_KEY=$(tail -c 65 "$key" | base64url)
+$(push_keys)
 VAPID_SUBJECT=https://app.$domain
 STAGING_DB_PASSWORD=$(secret)
 STAGING_LOGIN_PASSWORD=$(secret)
 STAGING_AUTH_SECRET=$(secret)
 ENV
-  rm -f "$key"
   mv .env.new .env
 }
 
@@ -152,6 +158,8 @@ backup_now() { production exec -T backup bash /backup.sh now; }
 start() {
   local commit domain name
   domain="$(env_value DOMAIN)"
+  # Hier statt in create_env, damit auch eine ältere .env sie bekommt.
+  [ -n "$(env_value STAGING_VAPID_PUBLIC_KEY)" ] || push_keys STAGING_ >>.env
   if [ -z "$(image_id malerhub:production)" ]; then
     commit="$(git rev-parse HEAD)"
     build_image "$commit"

@@ -85,6 +85,15 @@ ok "Anmeldelink steht in keinem Protokoll"
 printf 'FROM malerhub:production\nCOPY . /context\nRUN test ! -e /context/server\n' >"$work/Dockerfile"
 docker build -q --network none -f "$work/Dockerfile" .. >/dev/null || die "server/ (mit .env) landet im Image-Bau"
 ok ".env landet nicht im Image-Bau"
+# push_key <dienst>: öffentlicher Schlüssel, wenn er zum geheimen passt und die Kontaktadresse gesetzt ist
+push_key() { docker compose --profile staging exec -T "$1" node -e "
+  const e = process.env, pair = require('crypto').createECDH('prime256v1');
+  pair.setPrivateKey(e.VAPID_PRIVATE_KEY, 'base64url');
+  if (e.VAPID_SUBJECT && pair.getPublicKey('base64url') === e.VAPID_PUBLIC_KEY) console.log(e.VAPID_PUBLIC_KEY)" || true; }
+[ -n "$(push_key web)" ] || die "Push in der Produktion nicht eingerichtet"
+[ -n "$(push_key web-staging)" ] || die "Push in Staging nicht eingerichtet"
+[ "$(push_key web)" != "$(push_key web-staging)" ] || die "Staging nutzt die Push-Schlüssel der Produktion"
+ok "Push eingerichtet, Staging mit eigenen Schlüsseln"
 
 step "Trennung"
 expect "app_login ohne Sonderrechte" "$(sql db "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname='app_login'")" f

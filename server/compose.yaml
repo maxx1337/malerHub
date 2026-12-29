@@ -141,6 +141,10 @@ services:
       OPERATOR_URL: https://provider-staging.${DOMAIN}
       DATABASE_URL: postgres://app_login:${STAGING_LOGIN_PASSWORD:-}@db-staging/malerhub
       BETTER_AUTH_SECRET: ${STAGING_AUTH_SECRET:-}
+      # Eigene Schlüssel für Push, von malerhub start erzeugt. Fehlen sie, bleibt Push aus.
+      VAPID_PUBLIC_KEY: ${STAGING_VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${STAGING_VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${STAGING_VAPID_PUBLIC_KEY:+https://staging.${DOMAIN}}
       STORAGE_LOCAL_DIR: /var/lib/malerhub/fotos
     volumes: ["fotos-staging:/var/lib/malerhub/fotos"]
     networks: [staging, db-staging]
