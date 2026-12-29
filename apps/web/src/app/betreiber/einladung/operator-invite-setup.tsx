@@ -46,7 +46,7 @@ export function OperatorInviteSetup() {
   if (state.step === "invalid") {
     return (
       <Notice tone="error">
-        Der Einladungslink ist ungültig oder abgelaufen. Neuen Link erzeugen: pnpm auth:operator --invite
+        Der Einladungslink ist ungültig oder abgelaufen. Einen neuen Link gibt es auf dem Server.
       </Notice>
     );
   }

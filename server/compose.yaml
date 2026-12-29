@@ -81,6 +81,18 @@ services:
     networks: [db]
     depends_on: { db: { condition: service_healthy } }
 
+  # Betreiber-Skripte (./malerhub tool). Eigener Dienst, damit setup den Schlüssel nicht bekommt.
+  tool:
+    <<: *setup
+    profiles: [tool]
+    entrypoint: [node]
+    environment:
+      MIGRATION_DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db/malerhub
+      APP_URL: https://app.${DOMAIN}
+      OPERATOR_URL: https://betreiber.${DOMAIN}
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY}
+    networks: [db]
+
   db:
     <<: *db
     environment:
@@ -94,10 +106,11 @@ services:
       context: .
       dockerfile_inline: |
         FROM postgres:17-alpine
-        RUN apk add --no-cache restic jq
+        RUN apk add --no-cache restic jq tzdata
     init: true
     entrypoint: [bash, /backup.sh]
     environment:
+      TZ: Europe/Berlin # Zeiten in "malerhub backups"
       PGHOST: db
       PGUSER: postgres
       PGPASSWORD: ${DB_PASSWORD}

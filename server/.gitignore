@@ -1,2 +1,4 @@
 .lock
+.last-*.log
+.staging/
 compose.override.yaml

@@ -8,6 +8,8 @@ ROLES="app_user auth_service import_service job_service job_queue operator_servi
 LOCAL=/local # Volume auf demselben Server, gilt nicht als Backup
 
 ping() { [ -z "$PING_URL" ] || wget -q -T 10 -O /dev/null "$PING_URL$1" || true; }
+# Adressen mit "?" (Uptime Kuma) verstehen kein /fail: nicht aufrufen, das Ausbleiben löst den Alarm aus.
+ping_fail() { [[ "$PING_URL" == *\?* ]] || ping /fail; }
 
 backup_now() {
   # 10 = Speicher erreichbar, aber noch leer. Alles andere ist ein Fehler (Zugang, Adresse, Netz).
@@ -33,8 +35,9 @@ backup_now() {
     # Unkomprimiert, damit restic nur Änderungen speichert (es komprimiert selbst).
     restic backup -q --retry-lock 5m --host malerhub --tag db --stdin-filename malerhub.dump \
       --stdin-from-command -- pg_dump -Fc -Z0
-    restic forget -q --retry-lock 5m --host malerhub --group-by tags --keep-within 48h --keep-within-daily 30d --prune
-    echo "Backup fertig: $(date -u +%FT%TZ)"
+    restic forget -q --retry-lock 5m --host malerhub --group-by tags --keep-within 48h --keep-within-daily 30d \
+      --prune --max-unused 0 # gelöschte Daten ganz entfernen, sonst bleiben bis zu 5 % liegen (Löschfrist)
+    echo "Backup fertig: $(date "+%d.%m.%Y %H:%M %Z")"
   fi
   if [ "$RESTIC_REPOSITORY" = "$LOCAL" ]; then
     echo "ACHTUNG: Es liegt nur auf diesem Server. BACKUP_REPOSITORY in der .env eintragen."
@@ -55,17 +58,17 @@ test_restore() {
     echo "Noch kein Backup vorhanden, nichts zu proben."
     return 0
   fi
+  # Auch nach einem Abbruch: Wegwerf-Datenbank beenden, Daten löschen.
+  trap 'gosu postgres pg_ctl -D '"$dir"' -m immediate stop >/dev/null 2>&1; rm -rf '"$dir" EXIT
   rm -rf "$dir"
   install -d -o postgres -g postgres "$dir"
   gosu postgres initdb -D "$dir" -A trust >/dev/null 2>&1
-  gosu postgres pg_ctl -D "$dir" -w -o "-c listen_addresses='' -k /tmp" start >/dev/null
+  gosu postgres pg_ctl -D "$dir" -w -o "-c listen_addresses='' -k /tmp" start >/dev/null 8>&- # ohne die Sperre von unten
   # Rollen ohne Rechte genügen zum Einspielen der Policies und GRANTs.
   for role in $ROLES; do "${target[@]}" psql -qc "CREATE ROLE $role"; done
   if fetch latest | "${target[@]}" pg_restore --exit-on-error -d postgres; then ok=1; fi
   restored="$("${target[@]}" psql -Atc "$count")"
   live="$(psql -Atc "$count")"
-  gosu postgres pg_ctl -D "$dir" -m immediate stop >/dev/null
-  rm -rf "$dir"
   if [ "$ok" != 1 ] || [ "$restored" != "$live" ]; then
     echo "PROBE-WIEDERHERSTELLUNG GESCHEITERT ($restored statt $live)"
     return 1
@@ -101,7 +104,7 @@ loop() {
       ping ""
       wait_s=3600
     else
-      ping /fail
+      ping_fail
       wait_s=300
     fi
     sleep "$wait_s" &
@@ -115,13 +118,16 @@ command="${1:-loop}"
 # Speicher gleichzeitig an, ist er unbrauchbar.
 if [ "$command" != loop ]; then
   exec 8>"$LOCAL/.lock"
-  flock 8
+  # Höchstens 15 Minuten warten (flock in Alpine kennt kein Zeitlimit).
+  for ((i = 0; i < 900; i++)); do if flock -n 8; then break; fi; sleep 1; done
+  flock -n 8 || { echo "Ein anderer Backup-Lauf blockiert seit 15 Minuten."; exit 1; }
 fi
 case "$command" in
   loop) loop ;;
   now) backup_now ;;
   test) test_restore ;;
+  latest) timeout 60 restic snapshots --tag db --latest 1 --json | jq -r '.[-1].short_id // empty' ;;
   list) timeout 60 restic snapshots --tag db ;;
   restore) restore "${2:-latest}" ;;
-  *) echo "Aufruf: backup.sh [now|test|list|restore [id]]" >&2; exit 2 ;;
+  *) echo "Aufruf: backup.sh [now|test|list|latest|restore [id]]" >&2; exit 2 ;;
 esac

@@ -1,8 +1,10 @@
 /**
  * Startvorbereitung des einfachen Servers (server/, ADR 0039). Läuft vor jedem Start der App, beliebig oft
- * wiederholbar: Rollen, Migrationen, beim ersten Mal der Anmeldelink für den Betreiber.
+ * wiederholbar: Rollen und Migrationen. Den Anmeldelink für den Betreiber nur auf Wunsch, damit er nie im Protokoll
+ * eines dauerhaften Containers steht.
  *
  *   node setup.mjs         # vor jedem Start (compose: setup)
+ *   node setup.mjs invite  # dazu Link ausgeben, solange noch kein Betreiber ein Gerät hat (malerhub start)
  *   node setup.mjs link    # Gerät verloren: neuer Link, alter Passkey und Sitzungen ungültig
  *
  * Braucht einen Postgres-Superuser in MIGRATION_DATABASE_URL, dazu APP_LOGIN_PASSWORD und OPERATOR_URL.
@@ -33,7 +35,11 @@ try {
   await migratePostgresUrl(ownerUrl);
   console.log("Datenbank ist aktuell.");
   step = "Betreiber-Einladung";
-  const token = await operatorInvite(db, { replaceDevice: process.argv[2] === "link" });
+  const mode = process.argv[2];
+  const token =
+    mode === "invite" || mode === "link"
+      ? await operatorInvite(db, { replaceDevice: mode === "link" })
+      : null;
   if (token) {
     console.log("\nHier als Betreiber anmelden und den Passkey anlegen (24 Stunden gültig, einmalig):");
     console.log(inviteUrl(operatorUrl, token, "/betreiber/einladung"));

@@ -44,7 +44,7 @@ export async function prepareRoles(db: AnyDatabase, loginPassword: string): Prom
 
 /**
  * Einladung für den Betreiber (Klartext-Token) oder `null`, wenn keine nötig ist.
- * - Normaler Start: nur solange noch kein Betreiber einen Passkey hat. Legt beim ersten Mal das Konto an.
+ * - Ohne `replaceDevice`: nur solange noch kein Betreiber einen Passkey hat. Legt beim ersten Mal das Konto an.
  * - `replaceDevice`: Gerät verloren. Bisherige Passkeys und Sitzungen sind danach ungültig.
  */
 export async function operatorInvite(

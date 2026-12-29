@@ -42,7 +42,8 @@ async function start(): Promise<PgBoss> {
   const boss = newJobQueue();
   // pg-Fehlermeldungen können Werte enthalten: nur die Art loggen.
   boss.on("error", (error) => console.error(`Jobs: Fehler (${errorName(error)})`));
-  await boss.start();
+  // Nach einem Neustart des Servers ist die Datenbank oft noch nicht bereit: rund 30 Sekunden lang erneut versuchen.
+  await boss.start({ attempts: 6 });
 
   // Ping nach Erfolg, Alarm nach dem letzten gescheiterten Versuch (docs/operations.md).
   const monitor = createJobMonitor({ pingUrls: env.JOB_PING_URLS, alertUrl: env.ALERT_WEBHOOK_URL });

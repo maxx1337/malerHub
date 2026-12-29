@@ -18,11 +18,22 @@ write_files:
       Unattended-Upgrade::Automatic-Reboot-Time "22:00";
   - path: /etc/systemd/journald.conf.d/malerhub.conf
     content: |
-      # Protokolle mit IP-Adressen (SSH) höchstens 14 Tage, docs/privacy.md
+      # Protokolle mit IP-Adressen (SSH) höchstens 14 Tage (docs/privacy.md). Gelöscht werden nur abgeschlossene
+      # Dateien: täglich eine neue, dann 13 Tage.
       [Journal]
-      MaxRetentionSec=14day
+      Storage=persistent
+      MaxRetentionSec=13day
+      MaxFileSec=1day
+      SystemMaxUse=1G
 runcmd:
   - timedatectl set-timezone Europe/Berlin
   - systemctl restart systemd-journald
+  # auth.log und die Anmeldelisten ebenso: täglich, 13 alte und die laufende Datei
+  - |
+    for file in rsyslog wtmp btmp; do
+      [ ! -e "/etc/logrotate.d/$file" ] || sed -i -E \
+        's/^([[:space:]]*)(weekly|monthly)$/\1daily/; s/^([[:space:]]*)rotate [0-9]+$/\1rotate 13/; s/^([[:space:]]*)notifempty$/\1ifempty/; /^[[:space:]]*minsize /d' \
+        "/etc/logrotate.d/$file"
+    done
   - git clone https://github.com/maxx1337/malerhub.git /opt/malerhub
   - ln -s /opt/malerhub/server/malerhub /usr/local/bin/malerhub
