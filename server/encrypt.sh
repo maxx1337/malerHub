@@ -215,8 +215,9 @@ mountpoint -q /boot || split=1
 
 ip_arg="$(ip_argument)"
 
-# Ohne y und z: An der Konsole des Hosters gilt oft die amerikanische Tastatur.
-passphrase="$(tr -dc 'a-km-np-x2-9' </dev/urandom | head -c 24 || true)"
+# Nur Buchstaben, die auf deutscher, amerikanischer und französischer Tastatur gleich liegen: Welche an der Konsole des
+# Hosters gilt, ist oft unklar (OVH: us oder fr). 24 Zeichen aus 18 sind 100 Bit.
+passphrase="$(tr -dc 'b-knpr-vx' </dev/urandom | head -c 24 || true)"
 minutes=$(($(blockdev --getsize64 "$root") / 200000000 / 60 + 3))
 cat <<TEXT
 

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Prüft setup-host.sh und encrypt.sh in einer virtuellen Maschine: einrichten, verschlüsseln, Start mit und ohne Tang-Server, Notfall-Passwort,
 # neue Startumgebung und ob auf der Platte noch Klartext steht.
-#   server/test-encrypt.sh <ubuntu-version> [bios|uefi] [dhcp|static|onlink] [boot|noboot]
+#   server/test-encrypt.sh <ubuntu-version> [bios|uefi] [dhcp|dhcp32|static|onlink] [boot|noboot]
 # onlink: einzelne Adresse (/32) mit Gateway außerhalb, wie bei manchen Hostern.
+# dhcp32: dasselbe per DHCP und Platte als sda, wie bei OVH VPS. Legt eine Netzwerkkarte an, braucht sudo und dnsmasq.
 # noboot: /boot liegt wie bei manchen Hostern auf der Systemplatte und bekommt erst dabei eine eigene Partition.
 # Braucht qemu-system-x86, qemu-utils, cloud-image-utils, ovmf, tang, jose, socat und am besten /dev/kvm (ohne
 # dauert es etwa zehnmal so lang). VM_IMAGE=<datei> nutzt ein vorhandenes Image, WORK=<ordner> bleibt danach stehen.
@@ -16,6 +17,10 @@ vm_pid="" tang_pid=""
 finish() {
   [ -z "$vm_pid" ] || kill "$vm_pid" 2>/dev/null || true
   [ -z "$tang_pid" ] || kill "$tang_pid" 2>/dev/null || true
+  if [ "$network" = dhcp32 ]; then
+    [ ! -e "$work/dnsmasq.pid" ] || sudo kill "$(cat "$work/dnsmasq.pid")" || true
+    sudo ip link del mhtest 2>/dev/null || true
+  fi
   [ -n "${WORK:-}" ] || rm -rf "$work"
 }
 trap finish EXIT
@@ -76,17 +81,32 @@ if [ "$firmware" = uefi ]; then
   cp /usr/share/OVMF/OVMF_VARS_4M.fd "$work/vars.fd"
   bios=(-drive "if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd" -drive "if=pflash,format=raw,file=$work/vars.fd")
 fi
+drive=(-drive "file=$work/disk.qcow2,if=virtio,cache=unsafe,discard=unmap")
+netdev="user,id=wan,hostfwd=tcp:127.0.0.1:$port-:22" address=127.0.0.1
+if [ "$network" = dhcp32 ]; then
+  sudo ip tuntap add mhtest mode tap user "$(id -un)"
+  sudo ip addr add 10.0.2.2/24 dev mhtest
+  sudo ip link set mhtest up
+  sudo sysctl -qw net.ipv4.ip_forward=1
+  sudo iptables -t nat -A POSTROUTING -s 10.0.2.0/24 ! -o mhtest -j MASQUERADE
+  sudo iptables -I FORWARD -i mhtest -j ACCEPT
+  sudo iptables -I FORWARD -o mhtest -j ACCEPT
+  sudo dnsmasq --conf-file=/dev/null --interface=mhtest --bind-interfaces --pid-file="$work/dnsmasq.pid" --dhcp-leasefile="$work/leases" \
+    --user=root --dhcp-range=10.0.2.15,10.0.2.15 --dhcp-option-force=1,255.255.255.255 --dhcp-option-force=3,10.0.2.2 --dhcp-option-force=6,10.0.2.2
+  drive=(-device virtio-scsi-pci -drive "file=$work/disk.qcow2,if=none,id=system,cache=unsafe,discard=unmap" -device "scsi-hd,drive=system")
+  netdev="tap,id=wan,ifname=mhtest,script=no,downscript=no" address=10.0.2.15 port=22
+fi
 start_vm() {
   qemu-system-x86_64 -machine q35 "${accel[@]}" -smp 2 -m 3072 -display none ${bios[@]+"${bios[@]}"} \
     -serial "file:$work/console.log" -monitor "unix:$work/monitor,server=on,wait=off" \
-    -drive "file=$work/disk.qcow2,if=virtio,cache=unsafe,discard=unmap" -drive "file=$work/seed.img,if=virtio,format=raw,readonly=on" \
-    -netdev "user,id=wan,hostfwd=tcp:127.0.0.1:$port-:22" -device "virtio-net-pci,netdev=wan,mac=52:54:00:00:01:02" &
+    "${drive[@]}" -drive "file=$work/seed.img,if=virtio,format=raw,readonly=on" \
+    -netdev "$netdev" -device "virtio-net-pci,netdev=wan,mac=52:54:00:00:01:02" &
   vm_pid=$!
 }
 vm() {
   # shellcheck disable=SC2029 # soll hier aufgelöst werden
   ssh -q -i "$work/key" -p "$port" -o StrictHostKeyChecking=no -o UserKnownHostsFile=/dev/null -o ConnectTimeout=10 \
-    -o ServerAliveInterval=15 ubuntu@127.0.0.1 "sudo bash -c $(printf '%q' "$*")"
+    -o ServerAliveInterval=15 "ubuntu@$address" "sudo bash -c $(printf '%q' "$*")"
 }
 wait_for() { # wait_for <sekunden> <befehl…>
   local until=$((SECONDS + $1 * slow)); shift
@@ -115,6 +135,9 @@ start_vm
 wait_for 120 vm "cloud-init status --wait || true" || die "VM startet nicht"
 vm "echo VORHER-klartext-marke >/root/before; dd if=/dev/urandom of=/root/big bs=1M count=100 status=none; sha256sum /root/big >/root/sum; sync"
 
+if [ "$network" = dhcp32 ]; then
+  vm "ip -4 -o addr show scope global | grep -q '10.0.2.15/32' && ip route show default | grep -q 'proto dhcp' && [ -e /dev/sda1 ]" || die "stellt OVH nicht nach"
+fi
 if [ "$layout" = noboot ]; then
   step "/boot auf die Systemplatte legen"
   before="$(boot_id)"

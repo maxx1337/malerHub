@@ -30,10 +30,12 @@ jobs:
       fail-fast: false
       matrix:
         vm:
+          - 26.04 bios dhcp32 boot
           - 26.04 bios dhcp boot
           - 26.04 bios dhcp noboot
           - 26.04 uefi onlink noboot
           - 24.04 uefi static noboot
+          - 24.04 bios dhcp32 boot
           - 24.04 bios dhcp boot
           - 24.04 bios onlink boot
     steps:
@@ -41,6 +43,6 @@ jobs:
       - name: QEMU und Tang installieren, KVM freigeben
         run: |
           sudo apt-get update -q
-          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils ovmf tang jose socat
+          sudo apt-get install -y -q --no-install-recommends qemu-system-x86 qemu-utils cloud-image-utils ovmf tang jose socat dnsmasq-base
           sudo chmod 666 /dev/kvm
       - run: server/test-encrypt.sh ${{ matrix.vm }}

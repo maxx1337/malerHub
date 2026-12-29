@@ -10,7 +10,7 @@ Gebraucht werden zwei Server: der **App-Server** für MalerHub und ein kleiner *
 
 - Standort Deutschland, neuestes Ubuntu LTS als Image des Hosters, **x86**, 4 vCPU und 8 GB RAM (er baut die App selbst). Einen vorhandenen Server vorher im Kundenbereich neu mit Ubuntu installieren lassen, dabei gehen alle Daten darauf verloren.
 - Der Hoster muss eine Web-Konsole (VNC, KVM) bieten, für das Notfall-Passwort.
-- AV-Vertrag abschließen, Konto mit 2FA schützen, Snapshots und Zusatz-Backups abschalten.
+- AV-Vertrag abschließen, Konto mit 2FA schützen, Snapshots und Zusatz-Backups abschalten, soweit es geht.
 - Den eigenen SSH-Schlüssel auswählen. Pflicht, die Anmeldung mit Passwort wird abgeschaltet.
 - Gibt es ein Feld „Cloud-init“ oder „User data“, den Inhalt von [`server/cloud-init.yaml`](../server/cloud-init.yaml) einfügen. Fehlt es (z. B. OVH VPS), geht es unten mit einem Befehl weiter.
 - Hat der Hoster eine Firewall, dort zusätzlich nur 22, 80 und 443 öffnen, für IPv4 und IPv6. SSH am besten nur für die eigene Adresse, falls sie fest ist.
@@ -31,6 +31,16 @@ git clone https://github.com/maxx1337/malerhub.git /opt/malerhub
 ```
 
 Das Skript wendet dieselbe Datei an. Es bricht ab, wenn kein SSH-Schlüssel hinterlegt ist, weil die Anmeldung mit Passwort danach nicht mehr geht.
+
+### Besonderheiten bei OVH (VPS)
+
+Aus der Dokumentation und Schnittstelle von OVH, Stand Dezember 2026, noch nicht auf einem echten VPS bestätigt.
+
+- **Standort:** Er lässt sich später nicht ändern, auch nicht durch eine Neuinstallation. „Region“ im Kundenbereich muss Deutschland (Limburg) zeigen.
+- **Neuinstallation:** Ubuntu 26.04 und den SSH-Schlüssel wählen. Der Benutzer heißt `ubuntu`, danach `sudo -i`. Ein Cloud-init-Feld gibt es nicht, also `setup-host.sh`.
+- **Backup von OVH:** Ein wöchentliches ist im Preis enthalten, eine Abschaltung ist nicht dokumentiert. Deshalb erst verschlüsseln, dann Daten einspielen. Ältere Stände sind unverschlüsselt.
+- **Firewall von OVH („Edge Network Firewall“):** Ohne eigene Regeln stört sie nicht. Wer dort alles andere sperrt, braucht davor die Regel „TCP ESTABLISHED erlauben“, sonst kommt die Antwort des Tang-Servers nicht an.
+- **Web-Konsole:** Tab „KVM Console“. Die Belegung kann amerikanisch oder französisch sein. Das Notfall-Passwort besteht nur aus Buchstaben, die überall gleich liegen.
 
 ## 2. Tang-Server vorbereiten
 
@@ -55,6 +65,8 @@ ufw status             # muss "active" zeigen
 ```
 
 Gegenprobe vom eigenen Rechner: `curl -m 5 http://<tang-adresse>:7500/adv` darf **keine** Antwort bekommen.
+
+**Bei netcup** zusätzlich die Firewall im Server Control Panel nutzen. Sobald es dort eine eigene eingehende Regel gibt, ist alles andere eingehend gesperrt, also diese zusammen anlegen: TCP 22, TCP 7500 nur von der Adresse des App-Servers, UDP von Quellport 123 (Uhrzeit) und bei automatischer Adresse UDP von Quellport 67 nach 68 (DHCP). Der Server braucht eine IPv4-Adresse, die Variante „nur IPv6“ geht nicht.
 
 Der Schlüssel dort muss nicht gesichert werden: Geht er verloren, hilft das Notfall-Passwort, und ein neuer Tang-Server ist schnell eingetragen. Am besten steht der Tang-Server auch bei einem anderen Hoster.
 
