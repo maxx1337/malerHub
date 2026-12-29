@@ -41,6 +41,20 @@ Die `compose.yaml` ist überall dieselbe Datei ([Inhalt](../server/compose.yaml)
 8. **Backup prüfen:** `docker compose exec backup backup.sh now`, danach muss `docker compose exec backup backup.sh test` „Probe-Wiederherstellung erfolgreich“ melden. Vor dem ersten Betrieb gibt es nichts zu sichern.
 9. **Demo-Daten in Staging:** `cd /srv/malerhub/staging && docker compose run --rm demo`. Danach in der Provider-Oberfläche beim Demo-Betrieb einen Einladungslink für einen Admin erzeugen.
 
+### Umzug vom alten Aufbau
+
+Nur für Server, die noch mit `malerhub start` eingerichtet wurden (ein gemeinsamer Stack, `/opt/malerhub/server/.env`). Neu installieren ist nicht nötig, die Verschlüsselung bleibt, wie sie ist. Das Skript baut zuerst den neuen Stand und hält dann den alten Aufbau an, die App ist ein paar Minuten nicht erreichbar:
+
+```bash
+cd /opt/malerhub
+git fetch origin && git checkout --detach origin/main     # vor dem Merge: origin/<branch>
+server/migrate-old-layout.sh
+```
+
+Es übernimmt Passwörter, Schlüssel, Datenbanken, Fotos und Zertifikate von Produktion und Staging. Anmeldungen, Passkeys und Push laufen weiter. Ein Backup allein reicht dafür nicht: Darin fehlen Staging und alle Fotos. Die alten Volumes bleiben liegen, bis du sie löschst, den Befehl nennt das Skript am Ende.
+
+**Zurück zum alten Aufbau,** falls etwas nicht stimmt: in beiden Ordnern unter `/srv/malerhub` und in `server/proxy` jeweils `docker compose --profile backup down`, dann `git checkout --detach <alter commit>` und `malerhub start`. Den alten Commit vorher mit `git rev-parse HEAD` notieren. Was in der Zwischenzeit eingegeben wurde, fehlt dort, und die Backups im Speicher heißen dann schon wie im neuen Aufbau.
+
 ## Neuen Stand ausliefern
 
 ```bash
