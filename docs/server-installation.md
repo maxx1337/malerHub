@@ -79,9 +79,9 @@ Stimmt alles, ist der Server fertig. Weiter mit [MalerHub installieren](server.m
 
 | Fall | Was passiert | Was tun |
 |---|---|---|
-| Tang-Server kurz weg | Die App läuft weiter, nur ein Neustart würde warten. Der automatische Neustart um 22:00 fällt aus. Der Alarm des Backups schlägt an, bis die Prüfung wieder gelingt, den Grund zeigt `docker compose logs backup` | Tang-Server reparieren, dann `malerhub reboot-if-needed` |
+| Tang-Server kurz weg | Die App läuft weiter, nur ein Neustart würde warten. Der automatische Neustart um 22:00 fällt aus. Der Alarm des Backups schlägt an, bis die Prüfung wieder gelingt, den Grund zeigt `cd /opt/malerhub/server && docker compose logs backup` | Tang-Server reparieren, dann `malerhub reboot-if-needed` |
 | Server startet, während der Tang-Server weg ist | Er wartet und startet von selbst, sobald der Tang-Server antwortet. SSH geht so lange nicht | Warten oder an der Web-Konsole das Notfall-Passwort eingeben. Bleibt er trotz Tang-Server stehen (Ubuntu 24.04 nach vielen Stunden): beim Hoster neu starten |
 | Tang-Server verloren oder Umzug auf einen anderen | wie oben | Neuen einrichten, dann `malerhub encrypt` noch einmal: stellt mit dem Notfall-Passwort auf ihn um |
-| Der App-Server bekommt eine neue Adresse | Nach dem nächsten Neustart käme er nicht mehr zum Tang-Server | **Vor** dem Neustart: Firewall des Tang-Servers anpassen, dann `malerhub encrypt` noch einmal |
-| App-Server gestohlen, gekündigt oder Verdacht darauf | Die Platte ist ohne Tang-Server nicht lesbar | Seine Adresse in der Firewall des Tang-Servers sperren |
+| Der App-Server bekommt eine neue Adresse | Nach dem nächsten Neustart käme er nicht mehr zum Tang-Server | **Vor** dem Neustart: auf dem Tang-Server die neue Adresse freigeben und die alte entfernen (`ufw delete allow from <alte-adresse> to any port 7500 proto tcp`), dann `malerhub encrypt` noch einmal |
+| App-Server gestohlen, gekündigt oder Verdacht darauf | Die Platte ist ohne Tang-Server nicht lesbar | Auf dem Tang-Server die Freigabe **löschen**: `ufw delete allow from <app-adresse> to any port 7500 proto tcp`, mit `ufw status` prüfen. Ein zusätzliches `ufw deny` wirkt nicht, die ältere Freigabe gilt weiter |
 | Tang-Server **und** Notfall-Passwort weg | Der Server lässt sich nach dem nächsten Neustart nicht mehr öffnen | Neuer Server, `malerhub restore` |

@@ -80,7 +80,7 @@ if [ "$0" = /shutdown ]; then
   uuid="$(cryptsetup luksUUID "$ROOT")"
   link_uuid "$ROOT"
   if [ -e /mnt/usr/bin/dracut ]; then
-    echo "root UUID=$uuid none luks,x-initrd.attach" >>/mnt/etc/crypttab
+    echo "root UUID=$uuid none luks,x-initrd.attach,tries=0" >>/mnt/etc/crypttab
     echo 'add_dracutmodules+=" crypt clevis network "' >/mnt/etc/dracut.conf.d/90-malerhub.conf
     kernel="rd.luks.name=$uuid=root rd.luks.options=tries=0 rd.neednet=1 $IP_ARG"
   else
@@ -124,8 +124,9 @@ ip_argument() {
   card="$(ip -4 route show default | grep -o 'dev [^ ]*' | cut -d' ' -f2 | head -1)"
   [ -n "$card" ] || fail "Keine IPv4-Verbindung nach außen gefunden. Es wurde nichts geändert."
   if ! ip -4 route show default | grep -vc 'proto dhcp' >/dev/null; then
-    # initramfs-tools nimmt sonst irgendeine Karte, z. B. die eines privaten Netzes.
-    if [ -e /usr/bin/dracut ]; then echo "ip=dhcp"; else echo "ip=dhcp BOOTIF=01-$(tr : - <"/sys/class/net/$card/address")"; fi
+    # initramfs-tools nimmt sonst irgendeine Karte, z. B. die eines privaten Netzes. DHCP ist dort der Standard, mit
+    # "ip=dhcp" sucht Clevis vergeblich eine Karte namens "dhcp".
+    if [ -e /usr/bin/dracut ]; then echo "ip=dhcp"; else echo "BOOTIF=01-$(tr : - <"/sys/class/net/$card/address")"; fi
     return
   fi
   address="$(ip -4 -j addr show dev "$card" scope global | jq -r '.[0].addr_info[0] | "\(.local)/\(.prefixlen)"')"
@@ -185,17 +186,16 @@ tang="$(jq -nc --arg url "$url" --arg thp "$thumbprint" --argjson adv "$adv" '{u
 [ "$(clevis encrypt tang "$tang" <<<probe | timeout 20 clevis decrypt)" = probe ] || fail "Die Probe mit dem Tang-Server ist gescheitert."
 
 if [ -n "$device" ]; then
-  say "Schon verschlüsselt. Auf diesen Tang-Server umstellen"
+  say "Schon verschlüsselt. Tang-Server und eigene Adresse neu eintragen"
+  ip_arg="$(ip_argument)"
   old="$(clevis luks list -d "$device" | cut -d: -f1)"
   read -rsp "Notfall-Passwort: " passphrase; echo
   printf %s "$passphrase" | cryptsetup open --test-passphrase --key-file - "$device" || fail "Falsches Passwort, nichts geändert."
   printf %s "$passphrase" | clevis luks bind -y -d "$device" -k - tang "$tang"
+  sed -i -E "s/ (ip|BOOTIF)=[^ ]+ console=/ $ip_arg console=/" "$grub_config"
+  update-grub
   for slot in $old; do clevis luks unbind -f -d "$device" -s "$slot"; done
-  # Falls sich die eigene Adresse geändert hat
-  ip_arg="$(ip_argument)"
-  sed -i -E "s/ ip=[^ ]+( BOOTIF=[^ ]+)?/ $ip_arg/" "$grub_config"
-  update-grub 2>/dev/null
-  say "Umgestellt. Der bisherige Tang-Server wird nicht mehr gebraucht."
+  say "Eingetragen ist jetzt nur noch $url."
   exit 0
 fi
 
@@ -203,10 +203,11 @@ type="$(lsblk -dno TYPE "$root")"
 if [ "$type" != part ] || [ "$(findmnt -no FSTYPE /)" != ext4 ]; then fail "Geht nur mit einer einfachen ext4-Partition, hier: $root ($type). Es wurde nichts geändert."; fi
 [ -z "$(find /var/lib/docker/volumes -mindepth 1 -maxdepth 1 -type d 2>/dev/null)" ] || fail "Auf dem Server gibt es schon Daten. Vor dem ersten malerhub start verschlüsseln, auf einem frischen Server."
 others="$({
-  swapon --noheadings --raw --show=NAME,TYPE | awk '$2 == "partition" && $1 !~ /zram/ { print $1 }'
+  # Auch abgeschaltete: systemd nimmt Swap-Partitionen beim Start von selbst in Betrieb.
+  lsblk -rno PATH,TYPE,FSTYPE | awk '$2 == "part" && $3 == "swap" { print $1 " (swap)" }'
   findmnt -rno SOURCE,TARGET | awk '$1 ~ /^\/dev\// && $1 !~ /^\/dev\/loop/ && $1 !~ /\[/ && $2 != "/" && $2 != "/boot" && $2 != "/boot/efi" { print $1 " (" $2 ")" }'
 } | sort -u)"
-[ -z "$others" ] || fail "Diese Partitionen blieben unverschlüsselt: $(paste -sd, <<<"$others"). Swap-Partition: swapoff -a und den Eintrag aus /etc/fstab entfernen. Es wurde nichts geändert."
+[ -z "$others" ] || fail "Diese Partitionen blieben unverschlüsselt: $(paste -sd, <<<"$others"). Eine Swap-Partition abschalten (swapoff -a), aus /etc/fstab entfernen und löschen (sfdisk --delete <platte> <nummer>). Es wurde nichts geändert."
 disk="/dev/$(lsblk -dno PKNAME "$root")"
 split=""
 mountpoint -q /boot || split=1

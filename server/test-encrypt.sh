@@ -96,12 +96,15 @@ boot_id() { vm "cat /proc/sys/kernel/random/boot_id"; }
 # shellcheck disable=SC2329 # Aufruf über wait_for
 rebooted() { local now; now="$(boot_id)" && [ -n "$now" ] && [ "$now" != "$before" ]; }
 monitor() { socat - "UNIX-CONNECT:$work/monitor" >/dev/null; }
+type_keys() { { grep -o . <<<"$1" | sed 's/^/sendkey /'; echo "sendkey ret"; } | while read -r line; do echo "$line"; sleep 0.3; done | monitor; }
 # Tippt wie an der Web-Konsole des Hosters, immer wieder, bis das System startet.
 type_passphrase() {
   local try
+  # Mehr Fehlversuche als die üblichen drei dürfen nicht aussperren.
+  for try in 1 2 3 4 5; do type_keys falsch; sleep $((4 * slow)); done
   for try in 1 2 3 4 5 6; do
     monitor <<<"screendump $work/prompt-$try.ppm"
-    { passphrase | grep -o . | sed 's/^/sendkey /'; echo "sendkey ret"; } | while read -r line; do echo "$line"; sleep 0.3; done | monitor
+    type_keys "$(passphrase)"
     if wait_for 30 rebooted; then return 0; fi
   done
   return 1
@@ -166,7 +169,7 @@ stop_tang
 vm "systemctl reboot" || true
 sleep $((25 + 5 * slow))
 type_passphrase || die "Notfall-Passwort öffnet nicht"
-ok "Notfall-Passwort an der Konsole"
+ok "Notfall-Passwort an der Konsole, auch nach fünf Fehlversuchen"
 
 step "Umzug auf einen anderen Tang-Server"
 if vm "/root/encrypt.sh check"; then die "Prüfung gelingt ohne Tang-Server"; fi
