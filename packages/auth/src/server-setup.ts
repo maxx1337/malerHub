@@ -1,5 +1,5 @@
 import { operatorPasskeys, operatorSessions, operators } from "@malerhub/db";
-import type { AnyDatabase } from "@malerhub/db/admin";
+import { type AnyDatabase, MigrationOrderError } from "@malerhub/db/admin";
 import { eq, sql } from "drizzle-orm";
 import { hashInviteToken, INVITE_TTL_MS, newInviteToken } from "./tokens";
 
@@ -85,7 +85,7 @@ export async function operatorInvite(
 
 /** Fehler ohne SQL-Text und Datenwerte: Beides kann Personendaten oder das Passwort enthalten. */
 export function describeSetupError(error: unknown): string {
-  if (error instanceof SetupError) return error.message;
+  if (error instanceof SetupError || error instanceof MigrationOrderError) return error.message;
   const cause = error instanceof Error && error.cause ? error.cause : error;
   if (typeof cause !== "object" || cause === null) return "unbekannt";
   const fields = cause as Record<string, unknown>;

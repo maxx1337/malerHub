@@ -1,5 +1,5 @@
 import { operatorPasskeys, operatorSessions, operators } from "@malerhub/db";
-import { openPglite } from "@malerhub/db/admin";
+import { MigrationOrderError, openPglite } from "@malerhub/db/admin";
 import { createTestDatabase, queryRows, type TestDatabase } from "@malerhub/db/testing";
 import { eq, sql } from "drizzle-orm";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
@@ -121,6 +121,7 @@ describe("describeSetupError", () => {
     expect(text).toBe("code=23505 constraint_name=users_email_key");
     expect(describeSetupError(new Error("geheim"))).toBe("unbekannt");
     expect(describeSetupError("geheim")).toBe("unbekannt");
+    expect(describeSetupError(new MigrationOrderError("übersprungen: 0042_x"))).toBe("übersprungen: 0042_x");
     expect(describeSetupError(new SetupError("Mehrere Provider-Konten."))).toBe("Mehrere Provider-Konten.");
   });
 });

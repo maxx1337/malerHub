@@ -49,3 +49,12 @@ Tabellen und Zugriffsregeln. Grundsätze: [security.md](security.md), [architect
 | `training_talks` | Gespräch: Person, Tag, unterweisende Person (Name als Kopie) | lesen wie Zuweisungen; anlegen `training.instruct`, nur im eigenen Namen und nie für sich selbst; `job_service`: nach Fristende löschen |
 | `training_records` | Nachweis: bestanden am, unterschrieben am, Unterschrift, Papierliste, storniert | lesen wie Zuweisungen; anlegen und unterschreiben nur die Person selbst; danach unveränderlich, `training.manage` vermerkt nur Papierliste und Storno; kein DELETE für die App; `job_service`: nach Fristende löschen |
 | `training_questions` | Rückfragen und Antworten | nur `training.instruct` und die fragende Person; `job_service`: 30 Tage nach der Klärung löschen |
+
+## Reihenfolge der Migrationen
+
+Drizzle merkt sich bis Version 1.0 nur, wann die zuletzt angewendete Migration entstanden ist. Ältere, die noch fehlen, überspringt es ohne Meldung. Das passiert, wenn zwei Branches in anderer Reihenfolge gemergt werden, als ihre Migrationen entstanden sind, oder wenn eine Datenbank zwischen Branches wechselt. Erst Drizzle 1.0 (Ende 2026 noch Vorabversion) wendet alle fehlenden an. Bis dahin gilt:
+
+- **CI:** `packages/db/test/migration-order.test.ts` verlangt aufsteigende Zeitpunkte im Journal. Schlägt er nach einem Rebase fehl: die eigene Migration löschen und mit `pnpm db:generate` neu erzeugen, Custom-SQL vorher sichern.
+- **Vor jedem Migrieren** vergleicht `packages/db/src/migration-order.ts` das Journal mit der Datenbank und bricht ab, bevor sich etwas ändert.
+- **Abbruch lokal oder in einer Testinstanz:** Datenbank löschen und neu anlegen (`.pgdata/` bzw. `docker compose down -v`). Jeder Branch bekommt am besten eine eigene Instanz.
+- **Abbruch in der Produktion:** Der alte Stand läuft weiter. Die genannte Migration mit neuem Zeitpunkt neu erzeugen, mergen und ausliefern. Hat eine andere Datenbank sie schon, muss der Inhalt dort gefahrlos ein zweites Mal laufen können (`IF NOT EXISTS`) oder diese Datenbank neu entstehen.
