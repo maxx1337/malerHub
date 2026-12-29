@@ -28,8 +28,8 @@ PY
 mkdir -p /run/sshd
 sshd -t || die "sshd lehnt die Konfiguration ab"
 ssh="$(sshd -T -C user=root,host=x,addr=192.0.2.1)"
-for want in "passwordauthentication no" "kbdinteractiveauthentication no" "permitrootlogin without-password"; do
-  grep -qx "$want" <<<"$ssh" || die "SSH: $want fehlt"
+for want in "passwordauthentication no" "kbdinteractiveauthentication no" "permitrootlogin (without|prohibit)-password"; do
+  grep -qxE "$want" <<<"$ssh" || die "SSH: $want fehlt"
 done
 ok "SSH nur mit Schlüssel"
 fail2ban-client -t >/dev/null 2>&1 || die "fail2ban lehnt die Konfiguration ab"

@@ -8,7 +8,7 @@
 - **Nachträglich an Ort und Stelle:** `malerhub encrypt` läuft auf dem frischen Server, so wie ihn der Hoster liefert. Beim Neustart hängt systemd die Platte aus und startet ein kleines System aus dem Arbeitsspeicher. Es verschlüsselt mit `cryptsetup reencrypt` die ganze Partition, auch den freien Platz.
 - **Freigabe über Tang/Clevis** aus der Startumgebung heraus, auf einem anderen Server unter eigener Kontrolle. Die Pakete kommen von Ubuntu, ein eigener Dienst ist nicht nötig. Der Schlüssel verlässt den App-Server nie, der Tang-Server erfährt ihn nicht.
 - **Notfall-Passwort** (24 zufällige Zeichen) für die Web-Konsole des Hosters. Der Befehl lässt es zur Kontrolle eingeben, bevor er etwas ändert.
-- **Neustart nur mit Freigabe:** Den täglichen Neustart bei Bedarf macht `malerhub reboot-if-needed`. Es prüft jeden Abend den Tang-Server und meldet einen Ausfall über die Alarm-Adresse des Backups.
+- **Neustart nur mit Freigabe:** Den täglichen Neustart bei Bedarf macht `malerhub reboot-if-needed`. Es prüft jeden Abend den Tang-Server und meldet einen Ausfall über den Alarm des Backups, bis die Prüfung wieder gelingt.
 
 **Verworfen:**
 - *Neuinstallation über Rettungssystem oder eigenes ISO:* bei jedem Hoster anders und viele Handgriffe.
@@ -20,4 +20,5 @@
 - `/boot` bleibt unverschlüsselt. Wer die Platte im ausgeschalteten Zustand verändern kann, kann dort etwas unterschieben. Dagegen hülfe nur Secure Boot mit eigenen Schlüsseln.
 - Ist der Tang-Server beim Start weg, wartet der Server, auch SSH geht dann nicht.
 - Geschützt sind Platten, Snapshots und Kopien beim Hoster, nicht der Arbeitsspeicher und nicht der laufende Server. Führerscheinfotos werden deshalb zusätzlich in der App verschlüsselt (Issue #125).
-- Der Tang-Server muss die Adresse des App-Servers kennen. Ändert sie sich, zuerst die Firewall dort anpassen.
+- Der Tang-Server muss die Adresse des App-Servers kennen. Ändert sie sich, zuerst die Firewall dort anpassen und vor dem nächsten Neustart `malerhub encrypt` noch einmal ausführen: Eine feste Adresse steht auch in der Kernel-Zeile.
+- Nur eine ext4-Systempartition. Bei weiteren Partitionen oder RAID bricht der Befehl ab, statt etwas unverschlüsselt zu lassen.

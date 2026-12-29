@@ -83,6 +83,7 @@ Nach dem Zurückspielen laufen die Lösch-Jobs der App von selbst wieder ([backu
 | Firewall | nftables auf dem Server, für IPv4 und IPv6: von außen nur 22, 80 und 443. Gilt auch für Ports, die Docker versehentlich veröffentlicht (an `ufw` gingen sie vorbei). Regeln ansehen: `nft list table inet malerhub` |
 | Datenbanken | kein Port nach außen, eigene interne Netze |
 | Updates | Sicherheitsupdates täglich ab 21:00 von selbst, Neustart nur bei Bedarf um 22:00. Caddy, Postgres und Backup wöchentlich |
+| Neustart nicht möglich, weil der Tang-Server fehlt | Alarm wie bei voller Platte |
 | Verschlüsselung | ganze Platte außer `/boot` mit LUKS, Freigabe über den eigenen Tang-Server ([Anleitung](server-installation.md#3-ganze-platte-verschlüsseln)). Schützt ausgebaute Platten, Snapshots und Kopien beim Hoster, nicht vor Angriffen auf den laufenden Server |
 | Betriebssystem | Kernel-Einstellungen gegen Umleitungen und Auslesen von Kernel-Daten, 4 GB Auslagerungsdatei |
 | Platte zu 80 % voll | Alarm über die Backup-Adresse, Grund in `docker compose logs backup` |

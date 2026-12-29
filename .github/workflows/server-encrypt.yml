@@ -30,9 +30,10 @@ jobs:
         vm:
           - 26.04 bios dhcp boot
           - 26.04 bios dhcp noboot
-          - 26.04 uefi static noboot
+          - 26.04 uefi onlink noboot
           - 24.04 uefi static noboot
           - 24.04 bios dhcp boot
+          - 24.04 bios onlink boot
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: QEMU und Tang installieren, KVM freigeben

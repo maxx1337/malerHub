@@ -284,11 +284,15 @@ maintenance() {
 # Prüft jeden Abend auch ohne Bedarf, ob der Tang-Server den Schlüssel herausgibt: Sonst fiele sein Ausfall erst auf,
 # wenn der Server nach einem Neustart auf das Notfall-Passwort wartet.
 reboot_if_needed() {
-  local url=""
-  if ! ./encrypt.sh check; then
-    [ ! -f .env ] || url="$(env_value BACKUP_PING_URL | tr -d "\"'")"
-    [ -z "$url" ] || [[ "$url" == *\?* ]] || curl -fsS -m 10 -o /dev/null "$url/fail" || true
-    logger -s -t malerhub "Der Tang-Server gibt den Schlüssel nicht heraus. Kein Neustart, neuer Versuch morgen."
+  local problem=""
+  problem="$(./encrypt.sh check)" || problem="${problem:-Die Prüfung des Tang-Servers ist gescheitert.}"
+  # Solange die Datei liegt, meldet das Backup stündlich einen Fehler statt Erfolg (backup.sh).
+  if [ -f .env ]; then
+    production exec -T backup sh -c 'if [ -n "$1" ]; then echo "$1" >/local/reboot-problem; else rm -f /local/reboot-problem; fi' - "$problem" ||
+      echo "ACHTUNG: Der Backup-Container läuft nicht." >&2
+  fi
+  if [ -n "$problem" ]; then
+    logger -s -t malerhub "$problem Kein Neustart, neuer Versuch morgen."
     return 1
   fi
   [ -e /run/reboot-required ] || { echo "Kein Neustart nötig."; return 0; }

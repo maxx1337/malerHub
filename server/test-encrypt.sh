@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Prüft encrypt.sh in einer virtuellen Maschine: verschlüsseln, Start mit und ohne Tang-Server, Notfall-Passwort,
 # neue Startumgebung und ob auf der Platte noch Klartext steht.
-#   server/test-encrypt.sh <ubuntu-version> [bios|uefi] [dhcp|static] [boot|noboot]
+#   server/test-encrypt.sh <ubuntu-version> [bios|uefi] [dhcp|static|onlink] [boot|noboot]
+# onlink: einzelne Adresse (/32) mit Gateway außerhalb, wie bei manchen Hostern.
 # noboot: /boot liegt wie bei manchen Hostern auf der Systemplatte und bekommt erst dabei eine eigene Partition.
 # Braucht qemu-system-x86, qemu-utils, cloud-image-utils, ovmf, tang, jose, socat und am besten /dev/kvm (ohne
 # dauert es etwa zehnmal so lang). VM_IMAGE=<datei> nutzt ein vorhandenes Image, WORK=<ordner> bleibt danach stehen.
@@ -62,6 +63,8 @@ ssh-keygen -q -t ed25519 -N "" -f "$work/key"
 echo "instance-id: test" >"$work/meta"
 if [ "$network" = static ]; then
   setting='addresses: [10.0.2.15/24], routes: [{ to: 0.0.0.0/0, via: 10.0.2.2 }], nameservers: { addresses: [10.0.2.3] }'
+elif [ "$network" = onlink ]; then
+  setting='addresses: [10.0.2.15/32], routes: [{ to: 0.0.0.0/0, via: 10.0.2.2, on-link: true }], nameservers: { addresses: [10.0.2.3] }'
 else
   setting='dhcp4: true'
 fi

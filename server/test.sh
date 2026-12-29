@@ -110,6 +110,20 @@ grep -q "Probe-Wiederherstellung erfolgreich" "$work/out" || die "Probe fehlt"
 docker compose exec -T -e DISK_LIMIT=0 backup timeout 20 bash /backup.sh loop >"$work/out" 2>&1 || true
 grep -q "PLATTE ZU" "$work/out" || { cat "$work/out"; die "keine Warnung bei voller Platte"; }
 wait_ping /ping/fail
+# Tang-Server weg: kein Neustart, dafür Alarm, bis er wieder antwortet. systemctl ersetzt, damit hier nichts neu startet.
+mkdir -p "$work/bin"
+printf '#!/bin/sh\nexit 0\n' | tee "$work/bin/systemctl" >"$work/bin/logger"
+chmod +x "$work"/bin/*
+printf '#!/bin/sh\necho "Tang fehlt."\nexit 1\n' >encrypt.sh
+refused "Neustart ohne Tang-Server" env PATH="$work/bin:$PATH" ./malerhub reboot-if-needed
+docker compose exec -T backup timeout 20 bash /backup.sh loop >"$work/out" 2>&1 || true
+grep -q "NEUSTART NICHT MÖGLICH: Tang fehlt" "$work/out" || { cat "$work/out"; die "kein Alarm ohne Tang-Server"; }
+printf '#!/bin/sh\nexit 0\n' >encrypt.sh
+PATH="$work/bin:$PATH" ./malerhub reboot-if-needed >/dev/null
+docker compose exec -T backup timeout 20 bash /backup.sh loop >"$work/out" 2>&1 || true
+if grep -q "NEUSTART" "$work/out"; then die "Alarm bleibt nach Rückkehr des Tang-Servers"; fi
+git checkout -q encrypt.sh
+ok "Alarm bei fehlendem Tang-Server"
 refused "Probe ohne Produktions-Datenbank" docker compose exec -T -e PGHOST=nirgends backup bash /backup.sh test
 timeout 30 ./malerhub backups >/dev/null || die "Die abgebrochene Probe blockiert weitere Backups"
 ok "Abgebrochene Probe blockiert nichts"

@@ -25,17 +25,29 @@ cloud-init status --wait
 
 ## 2. Tang-Server vorbereiten
 
-Einmalig, auf dem anderen Server mit Ubuntu oder Debian, als root. Läuft dort schon ein Tang, nur die Adresse des App-Servers in der Firewall freigeben.
+Einmalig, auf dem anderen Server mit Ubuntu oder Debian, als root. Läuft dort schon ein Tang, nur die Adresse des App-Servers in der Firewall freigeben und den Fingerabdruck mit `tang-show-keys <port>` anzeigen.
 
 ```bash
 mkdir -p /etc/systemd/system/tangd.socket.d
 printf '[Socket]\nListenStream=\nListenStream=7500\n' >/etc/systemd/system/tangd.socket.d/port.conf
-apt install -y tang jose curl
+apt update && apt install -y tang jose curl
 systemctl enable --now tangd.socket
 curl -sf -o /dev/null http://127.0.0.1:7500/adv && tang-show-keys 7500   # zeigt den Fingerabdruck
 ```
 
-In der Firewall dieses Servers TCP-Port 7500 **nur** für die IPv4-Adresse des App-Servers öffnen, z. B. `ufw allow from <app-adresse> to any port 7500 proto tcp`. Wer sonst an den Port kommt und eine Kopie der Platte hat, kann sie öffnen. Der Schlüssel dort muss nicht gesichert werden: Geht er verloren, hilft das Notfall-Passwort, und ein neuer Tang-Server ist schnell eingetragen. Am besten steht der Tang-Server auch bei einem anderen Hoster.
+Port 7500 darf **nur** für die IPv4-Adresse des App-Servers offen sein: Wer sonst an den Port kommt und eine Kopie der Platte hat, kann sie öffnen. Hat der Server noch keine Firewall:
+
+```bash
+apt install -y ufw
+ufw allow OpenSSH      # vor dem Einschalten, sonst sperrst du dich aus. Ebenso alle anderen Ports, die der Server braucht
+ufw allow from <app-adresse> to any port 7500 proto tcp
+ufw enable
+ufw status             # muss "active" zeigen
+```
+
+Gegenprobe vom eigenen Rechner: `curl -m 5 http://<tang-adresse>:7500/adv` darf **keine** Antwort bekommen.
+
+Der Schlüssel dort muss nicht gesichert werden: Geht er verloren, hilft das Notfall-Passwort, und ein neuer Tang-Server ist schnell eingetragen. Am besten steht der Tang-Server auch bei einem anderen Hoster.
 
 ## 3. Ganze Platte verschlüsseln
 
@@ -47,7 +59,7 @@ malerhub encrypt
 
 Der Befehl fragt nach Adresse (`http://<tang-adresse>:7500`) und Fingerabdruck, probt die Freigabe und zeigt ein Notfall-Passwort. Das gehört sofort in den Passwort-Manager. Erst wenn es zur Kontrolle eingefügt ist, startet der Server neu und verschlüsselt sich, je nach Platte in einigen Minuten. Den Fortschritt zeigt die Web-Konsole. Dabei nicht ausschalten: Bei einem Abbruch muss der Server neu installiert werden.
 
-Unverschlüsselt bleibt nur `/boot` (Kernel und Startumgebung, keine Daten). Voraussetzung ist eine normale Installation mit einer ext4-Partition, wie sie die Hoster ausliefern. Sonst bricht der Befehl ab, ohne etwas zu ändern. Ein Server mit Daten lässt sich nicht nachträglich verschlüsseln: neuen Server verschlüsselt einrichten und das Backup zurückspielen.
+Unverschlüsselt bleibt nur `/boot` (Kernel und Startumgebung, keine Daten). Voraussetzung ist eine normale Installation mit einer ext4-Partition, wie sie die Hoster ausliefern. Gibt es weitere Partitionen (Swap, `/home`, `/var`) oder ein RAID, bricht der Befehl ab, ohne etwas zu ändern. Ein Server mit Daten lässt sich nicht nachträglich verschlüsseln: neuen Server verschlüsselt einrichten und das Backup zurückspielen.
 
 ## 4. Prüfen
 
@@ -57,7 +69,7 @@ Einmal `reboot`. Der Server muss ohne Eingriff wiederkommen. Danach:
 findmnt -no SOURCE /                              # /dev/mapper/root: verschlüsselt
 systemctl is-active nftables fail2ban docker cron # viermal "active"
 nft list table inet malerhub | grep dport         # von außen nur 22, 80 und 443
-sshd -T | grep -E '^(passwordauthentication|permitrootlogin)'   # no, without-password
+sshd -T | grep -E '^(passwordauthentication|permitrootlogin)'   # no und prohibit-password (Ubuntu 24.04: without-password)
 malerhub reboot-if-needed                         # "Kein Neustart nötig" (oder er startet neu), kein Fehler zum Tang-Server
 ```
 
@@ -67,8 +79,9 @@ Stimmt alles, ist der Server fertig. Weiter mit [MalerHub installieren](server.m
 
 | Fall | Was passiert | Was tun |
 |---|---|---|
-| Tang-Server kurz weg | Die App läuft weiter, nur ein Neustart würde warten. Der automatische Neustart um 22:00 fällt aus und meldet sich über die Backup-Adresse | Tang-Server reparieren |
-| Server startet, während der Tang-Server weg ist | Er wartet und startet von selbst, sobald der Tang-Server antwortet. SSH geht so lange nicht | Warten oder an der Web-Konsole das Notfall-Passwort eingeben |
+| Tang-Server kurz weg | Die App läuft weiter, nur ein Neustart würde warten. Der automatische Neustart um 22:00 fällt aus. Der Alarm des Backups schlägt an, bis die Prüfung wieder gelingt, den Grund zeigt `docker compose logs backup` | Tang-Server reparieren, dann `malerhub reboot-if-needed` |
+| Server startet, während der Tang-Server weg ist | Er wartet und startet von selbst, sobald der Tang-Server antwortet. SSH geht so lange nicht | Warten oder an der Web-Konsole das Notfall-Passwort eingeben. Bleibt er trotz Tang-Server stehen (Ubuntu 24.04 nach vielen Stunden): beim Hoster neu starten |
 | Tang-Server verloren oder Umzug auf einen anderen | wie oben | Neuen einrichten, dann `malerhub encrypt` noch einmal: stellt mit dem Notfall-Passwort auf ihn um |
+| Der App-Server bekommt eine neue Adresse | Nach dem nächsten Neustart käme er nicht mehr zum Tang-Server | **Vor** dem Neustart: Firewall des Tang-Servers anpassen, dann `malerhub encrypt` noch einmal |
 | App-Server gestohlen, gekündigt oder Verdacht darauf | Die Platte ist ohne Tang-Server nicht lesbar | Seine Adresse in der Firewall des Tang-Servers sperren |
 | Tang-Server **und** Notfall-Passwort weg | Der Server lässt sich nach dem nächsten Neustart nicht mehr öffnen | Neuer Server, `malerhub restore` |

@@ -20,6 +20,8 @@ if [ "$0" = /shutdown ]; then
   . /plan
   : "${ROOT:?}" "${DISK:?}" "${PART:?}" "${IP_ARG:?}" "${SPLIT=}"
   encrypted=""
+  # Ohne udev fehlen diese Verweise. Die Werkzeuge für Startumgebung und GRUB suchen darüber die Partitionen.
+  link_uuid() { mkdir -p /dev/disk/by-uuid; ln -sf "$1" "/dev/disk/by-uuid/$(blkid -p -s UUID -o value "$1")"; }
   restart() { sync; echo b >/proc/sysrq-trigger; sleep 60; }
   # shellcheck disable=SC2329 # Aufruf über trap
   stopped() {
@@ -48,7 +50,9 @@ if [ "$0" = /shutdown ]; then
     blockdev --rereadpt "$DISK"
     sleep 2
     BOOT="/dev/$(comm -13 <(echo "$before") <(ls /sys/class/block))"
+    blkdiscard -f -z "$BOOT" # hier lagen vorher unverschlüsselte Dateien
     mkfs.ext4 -q -F -L BOOT "$BOOT"
+    link_uuid "$BOOT"
   fi
   # Ohne Absicherung gegen Stromausfall, das ist viel schneller: Der Server ist frisch und hat noch keine Daten.
   cryptsetup reencrypt --encrypt --type luks2 --batch-mode --resilience none --reduce-device-size 32M \
@@ -74,10 +78,11 @@ if [ "$0" = /shutdown ]; then
   fi
   for dir in dev proc sys run; do mount --rbind "/$dir" "/mnt/$dir"; done
   uuid="$(cryptsetup luksUUID "$ROOT")"
+  link_uuid "$ROOT"
   if [ -e /mnt/usr/bin/dracut ]; then
     echo "root UUID=$uuid none luks,x-initrd.attach" >>/mnt/etc/crypttab
     echo 'add_dracutmodules+=" crypt clevis network "' >/mnt/etc/dracut.conf.d/90-malerhub.conf
-    kernel="rd.luks.name=$uuid=root rd.neednet=1 $IP_ARG"
+    kernel="rd.luks.name=$uuid=root rd.luks.options=tries=0 rd.neednet=1 $IP_ARG"
   else
     echo "root UUID=$uuid none luks,initramfs,tries=0" >>/mnt/etc/crypttab
     kernel="$IP_ARG"
@@ -109,12 +114,46 @@ fi
 # ===== Teil 1: im laufenden System =============================================================================
 [ "$(id -u)" = 0 ] || fail "Als root ausführen."
 root="$(findmnt -no SOURCE /)"
+grub_config=/etc/default/grub.d/90-malerhub.cfg
 device=""
-if [ "$root" = /dev/mapper/root ]; then device="/dev/$(lsblk -nso KNAME "$root" | sed -n 2p)"; fi
+if [ "$root" = /dev/mapper/root ]; then device="$(cryptsetup status root | awk '$1 == "device:" { print $2 }')"; fi
 
-# Gibt der Tang-Server den Schlüssel gerade heraus? Ändert nichts (für malerhub reboot-if-needed).
+# Netzwerk beim Start: wie jetzt, also automatisch (DHCP) oder mit fester Adresse.
+ip_argument() {
+  local card address gateway mask name names key
+  card="$(ip -4 route show default | grep -o 'dev [^ ]*' | cut -d' ' -f2 | head -1)"
+  [ -n "$card" ] || fail "Keine IPv4-Verbindung nach außen gefunden. Es wurde nichts geändert."
+  if ! ip -4 route show default | grep -vc 'proto dhcp' >/dev/null; then
+    # initramfs-tools nimmt sonst irgendeine Karte, z. B. die eines privaten Netzes.
+    if [ -e /usr/bin/dracut ]; then echo "ip=dhcp"; else echo "ip=dhcp BOOTIF=01-$(tr : - <"/sys/class/net/$card/address")"; fi
+    return
+  fi
+  address="$(ip -4 -j addr show dev "$card" scope global | jq -r '.[0].addr_info[0] | "\(.local)/\(.prefixlen)"')"
+  gateway="$(ip -4 route show default | grep -o 'via [^ ]*' | cut -d' ' -f2 | head -1)"
+  # Manche Hoster geben einzelne Adressen (/32) mit einem Gateway außerhalb. Das kann die Startumgebung nicht, darum das
+  # Netz so weit vergrößern, dass es das Gateway enthält.
+  mask="$(python3 -c 'import ipaddress, sys
+net = ipaddress.ip_interface(sys.argv[1]).network
+while ipaddress.ip_address(sys.argv[2]) not in net: net = net.supernet()
+print(net.netmask) if net.prefixlen >= 16 else sys.exit(1)' "$address" "$gateway")" ||
+    fail "Das Gateway $gateway liegt zu weit außerhalb des Netzes von $address, der Server käme beim Start nicht zum Tang-Server. Es wurde nichts geändert."
+  # Der Name, den die Karte beim Start bekommt. Danach benennen manche Images sie um.
+  name="$card"
+  if ! grep -q 'net.ifnames=0' /proc/cmdline; then
+    names="$(udevadm info -q property "/sys/class/net/$card")"
+    for key in ID_NET_NAME_PATH ID_NET_NAME_SLOT ID_NET_NAME_ONBOARD; do name="$(sed -n "s/^$key=//p" <<<"$names" | grep . || echo "$name")"; done
+  fi
+  echo "ip=${address%/*}::$gateway:$mask::$name:none"
+}
+
+# Käme der Server nach einem Neustart von selbst wieder? Ändert nichts (für malerhub reboot-if-needed).
 if [ "${1:-}" = check ]; then
   [ -n "$device" ] || exit 0
+  address="$(sed -n 's/.* ip=\([0-9.]*\)::.*/\1/p' "$grub_config")"
+  if [ -n "$address" ] && ! ip -4 -o addr | grep -cF " $address/" >/dev/null; then
+    echo "Die Adresse des Servers hat sich geändert. Noch einmal ausführen: malerhub encrypt"
+    exit 1
+  fi
   for _ in 1 2 3; do
     for slot in $(clevis luks list -d "$device" | cut -d: -f1); do
       if timeout 20 clevis luks pass -d "$device" -s "$slot" 2>/dev/null |
@@ -122,8 +161,12 @@ if [ "${1:-}" = check ]; then
     done
     sleep 5
   done
+  echo "Der Tang-Server gibt den Schlüssel nicht heraus."
   exit 1
 fi
+
+# Reste eines abgebrochenen Laufs: Damit würde der nächste beliebige Neustart verschlüsseln.
+rm -f /run/initramfs/shutdown /run/initramfs/key /run/malerhub-key
 
 read -rp "Adresse des Tang-Servers (z. B. http://203.0.113.9:7500): " url
 [[ "$url" =~ ^http://[0-9]+(\.[0-9]+){3}(:[0-9]+)?$ ]] || fail "Bitte mit IPv4-Adresse angeben, beim Start gibt es noch keine Namensauflösung."
@@ -148,6 +191,10 @@ if [ -n "$device" ]; then
   printf %s "$passphrase" | cryptsetup open --test-passphrase --key-file - "$device" || fail "Falsches Passwort, nichts geändert."
   printf %s "$passphrase" | clevis luks bind -y -d "$device" -k - tang "$tang"
   for slot in $old; do clevis luks unbind -f -d "$device" -s "$slot"; done
+  # Falls sich die eigene Adresse geändert hat
+  ip_arg="$(ip_argument)"
+  sed -i -E "s/ ip=[^ ]+( BOOTIF=[^ ]+)?/ $ip_arg/" "$grub_config"
+  update-grub 2>/dev/null
   say "Umgestellt. Der bisherige Tang-Server wird nicht mehr gebraucht."
   exit 0
 fi
@@ -155,26 +202,17 @@ fi
 type="$(lsblk -dno TYPE "$root")"
 if [ "$type" != part ] || [ "$(findmnt -no FSTYPE /)" != ext4 ]; then fail "Geht nur mit einer einfachen ext4-Partition, hier: $root ($type). Es wurde nichts geändert."; fi
 [ -z "$(find /var/lib/docker/volumes -mindepth 1 -maxdepth 1 -type d 2>/dev/null)" ] || fail "Auf dem Server gibt es schon Daten. Vor dem ersten malerhub start verschlüsseln, auf einem frischen Server."
+others="$({
+  swapon --noheadings --raw --show=NAME,TYPE | awk '$2 == "partition" && $1 !~ /zram/ { print $1 }'
+  findmnt -rno SOURCE,TARGET | awk '$1 ~ /^\/dev\// && $1 !~ /^\/dev\/loop/ && $1 !~ /\[/ && $2 != "/" && $2 != "/boot" && $2 != "/boot/efi" { print $1 " (" $2 ")" }'
+} | sort -u)"
+[ -z "$others" ] || fail "Diese Partitionen blieben unverschlüsselt: $(paste -sd, <<<"$others"). Swap-Partition: swapoff -a und den Eintrag aus /etc/fstab entfernen. Es wurde nichts geändert."
 disk="/dev/$(lsblk -dno PKNAME "$root")"
 split=""
 mountpoint -q /boot || split=1
 [ -z "$split" ] || [ "$(df --output=avail -BM / | tail -1 | tr -dc 0-9)" -gt 3000 ] || fail "Zu wenig Platz für eine eigene Startpartition."
 
-# Adresse beim Start: wie jetzt, also automatisch (DHCP) oder fest.
-card="$(ip -4 route show default | grep -o 'dev [^ ]*' | cut -d' ' -f2 | head -1)"
-ip_arg="ip=dhcp"
-if ip -4 route show default | grep -vc 'proto dhcp' >/dev/null; then
-  address="$(ip -4 -j addr show dev "$card" scope global | jq -r '.[0].addr_info[0] | "\(.local)/\(.prefixlen)"')"
-  gateway="$(ip -4 route show default | grep -o 'via [^ ]*' | cut -d' ' -f2 | head -1)"
-  mask="$(python3 -c 'import ipaddress,sys; print(ipaddress.ip_interface(sys.argv[1]).netmask)' "$address")"
-  # Der Name, den die Karte beim Start bekommt. Danach benennen manche Images sie um.
-  name="$card"
-  if ! grep -q 'net.ifnames=0' /proc/cmdline; then
-    names="$(udevadm info -q property "/sys/class/net/$card")"
-    for key in ID_NET_NAME_PATH ID_NET_NAME_SLOT ID_NET_NAME_ONBOARD; do name="$(sed -n "s/^$key=//p" <<<"$names" | grep . || echo "$name")"; done
-  fi
-  ip_arg="ip=${address%/*}::$gateway:$mask::$name:none"
-fi
+ip_arg="$(ip_argument)"
 
 # Ohne y und z: An der Konsole des Hosters gilt oft die amerikanische Tastatur.
 passphrase="$(tr -dc 'a-km-np-x2-9' </dev/urandom | head -c 24 || true)"
@@ -193,7 +231,7 @@ read -rp "Zur Kontrolle das gespeicherte Passwort einfügen: " again
 # Kleines System im Arbeitsspeicher, in das systemd beim Herunterfahren wechselt.
 ram=/run/initramfs
 mountpoint -q "$ram" || { mkdir -p "$ram"; mount -t tmpfs -o mode=700,size=300M malerhub-encrypt "$ram"; }
-for bin in bash env blkid blockdev cat chroot comm cp cryptsetup e2fsck find grep ls mkdir mkfs.ext4 mount resize2fs rm sed sfdisk sleep sync tee umount; do
+for bin in bash env blkdiscard blkid blockdev cat chroot comm cp cryptsetup e2fsck find grep ln ls mkdir mkfs.ext4 mount resize2fs rm sed sfdisk sleep sync tee umount; do
   path="$(command -v "$bin")"
   install -D "$(realpath "$path")" "$ram/usr/bin/$bin"
   ldd "$path" | grep -o '/[^ ]*' | while read -r lib; do [ -e "$ram$lib" ] || install -D "$lib" "$ram$lib"; done
@@ -208,9 +246,13 @@ printf %s "$passphrase" >"$ram/key"
 (umask 077; printf %s "$passphrase" >/run/malerhub-key)
 printf %s "$tang" >"$ram/tang"
 printf '%s=%q\n' ROOT "$root" DISK "$disk" PART "$(cat "/sys/class/block/${root#/dev/}/partition")" SPLIT "$split" IP_ARG "$ip_arg" >"$ram/plan"
-install -m 700 "$0" "$ram/shutdown"
 # Danach lässt sich kein Kernel-Modul mehr laden.
 modprobe -a dm_crypt vfat nls_iso8859-1
 cryptsetup benchmark -c aes-xts-plain64 -s 512 >/dev/null
+# Erst jetzt scharf: Ab hier verschlüsselt jeder Neustart.
+install -m 700 "$0" "$ram/shutdown"
 say "Neustart"
-systemctl reboot
+systemctl reboot || {
+  rm -f "$ram/shutdown" "$ram/key" /run/malerhub-key
+  fail "Der Neustart wurde abgelehnt, vermutlich laufen gerade Updates. Es wurde nichts geändert, später noch einmal versuchen."
+}
