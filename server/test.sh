@@ -107,6 +107,9 @@ sed -i 's#^BACKUP_REPOSITORY=.*#BACKUP_REPOSITORY=/local/extern#; s#^BACKUP_PING
 wait_ping /ping
 ./malerhub backup | tee "$work/out"
 grep -q "Probe-Wiederherstellung erfolgreich" "$work/out" || die "Probe fehlt"
+docker compose exec -T -e DISK_LIMIT=0 backup timeout 20 bash /backup.sh loop >"$work/out" 2>&1 || true
+grep -q "PLATTE ZU" "$work/out" || { cat "$work/out"; die "keine Warnung bei voller Platte"; }
+wait_ping /ping/fail
 refused "Probe ohne Produktions-Datenbank" docker compose exec -T -e PGHOST=nirgends backup bash /backup.sh test
 timeout 30 ./malerhub backups >/dev/null || die "Die abgebrochene Probe blockiert weitere Backups"
 ok "Abgebrochene Probe blockiert nichts"

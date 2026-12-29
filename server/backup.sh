@@ -101,7 +101,7 @@ loop() {
   while true; do
     # Eigene Prozesse: In einer if-Bedingung gilt "set -e" sonst nicht, und ein Fehler sähe wie ein Erfolg aus.
     if bash "$0" now && [ "$RESTIC_REPOSITORY" != "$LOCAL" ] && { recently_tested || bash "$0" test; }; then
-      ping ""
+      if disk_ok; then ping ""; else ping_fail; fi
       wait_s=3600
     else
       ping_fail
@@ -110,6 +110,11 @@ loop() {
     sleep "$wait_s" &
     wait $!
   done
+}
+disk_ok() { # Platte des Servers: Läuft sie voll, steht auch die Datenbank.
+  local used
+  used="$(df -P "$LOCAL" | awk 'NR == 2 { print $5 + 0 }')"
+  [ "$used" -lt "${DISK_LIMIT:-80}" ] || { echo "PLATTE ZU $used % VOLL. Das Backup selbst ist gelungen."; return 1; }
 }
 recently_tested() { [ -n "$(find "$LOCAL/last-test" -mtime -7 2>/dev/null)" ]; }
 

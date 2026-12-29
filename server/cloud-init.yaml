@@ -12,10 +12,13 @@ packages:
   - fail2ban
   - git
   - jq
+  - nftables
   - openssl
   - python3-systemd # fail2ban liest damit das Journal
   - unattended-upgrades
 ssh_pwauth: false
+# Reserve für den Bau der App
+swap: { filename: /swapfile, size: 4294967296, maxsize: 4294967296 }
 write_files:
   - path: /etc/cron.d/malerhub
     content: |
@@ -37,6 +40,65 @@ write_files:
       X11Forwarding no
       AllowAgentForwarding no
       AllowTcpForwarding no
+  - path: /etc/nftables.conf
+    content: |
+      #!/usr/sbin/nft -f
+      # Firewall für IPv4 und IPv6: von außen nur 22, 80 und 443. Docker veröffentlicht Ports an ufw vorbei, die
+      # forward-Kette hier läuft vor Docker. Ohne "flush ruleset", das löschte auch die Regeln von Docker und fail2ban.
+      table inet malerhub
+      delete table inet malerhub
+      table inet malerhub {
+        chain input {
+          type filter hook input priority filter; policy drop;
+          ct state established,related accept
+          ct state invalid drop
+          iif lo accept
+          # Neighbour Discovery nie begrenzen, sonst fällt IPv6 aus.
+          icmpv6 type { nd-neighbor-solicit, nd-neighbor-advert, nd-router-advert } accept
+          meta l4proto { icmp, ipv6-icmp } limit rate 50/second accept
+          udp sport 67 udp dport 68 accept
+          udp dport 546 accept
+          tcp dport { 22, 80, 443 } accept
+          udp dport 443 accept
+        }
+        chain forward {
+          type filter hook forward priority filter - 10; policy drop;
+          ct state established,related accept
+          # Container nach draußen und untereinander (Trennung der Netze macht Docker).
+          iifname "docker0" accept
+          iifname "br-*" accept
+          ct original proto-dst { 80, 443 } meta l4proto { tcp, udp } accept
+        }
+      }
+  - path: /etc/systemd/system/nftables.service.d/malerhub.conf
+    content: |
+      # Beim Stoppen nur die eigene Tabelle entfernen (Standard wäre "flush ruleset").
+      [Service]
+      ExecStop=
+      ExecStop=/usr/sbin/nft delete table inet malerhub
+  - path: /etc/sysctl.d/90-malerhub.conf
+    content: |
+      vm.swappiness = 10
+      kernel.kptr_restrict = 2
+      kernel.dmesg_restrict = 1
+      kernel.unprivileged_bpf_disabled = 1
+      net.ipv4.tcp_syncookies = 1
+      net.ipv4.conf.all.accept_redirects = 0
+      net.ipv4.conf.default.accept_redirects = 0
+      net.ipv4.conf.all.send_redirects = 0
+      net.ipv4.conf.all.accept_source_route = 0
+      net.ipv6.conf.all.accept_redirects = 0
+      net.ipv6.conf.default.accept_redirects = 0
+  - path: /etc/docker/daemon.json
+    content: |
+      { "live-restore": true }
+  - path: /etc/systemd/system/apt-daily-upgrade.timer.d/malerhub.conf
+    content: |
+      # Ubuntu spielt Updates sonst zwischen 6 und 7 Uhr ein, kurz vor Arbeitsbeginn.
+      [Timer]
+      OnCalendar=
+      OnCalendar=*-*-* 21:00
+      RandomizedDelaySec=15m
   - path: /etc/fail2ban/jail.d/malerhub.local
     content: |
       # Nach 5 Fehlversuchen in 10 Minuten eine Stunde gesperrt, bei Wiederholung länger (höchstens eine Woche).
@@ -62,7 +124,10 @@ write_files:
       SystemMaxUse=1G
 runcmd:
   - timedatectl set-timezone Europe/Berlin
-  - systemctl restart systemd-journald ssh fail2ban
+  - sysctl -q --system || true
+  - systemctl daemon-reload
+  - systemctl enable nftables
+  - systemctl restart nftables systemd-journald ssh fail2ban apt-daily-upgrade.timer
   # auth.log und die Anmeldelisten ebenso: täglich, 13 alte und die laufende Datei
   - |
     for file in rsyslog fail2ban wtmp btmp; do

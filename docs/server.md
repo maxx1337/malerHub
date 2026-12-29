@@ -12,7 +12,7 @@ Internet ─443─> caddy ─┬─ app.<domain>, provider.<domain>, eigene Adre
 
 ## Einrichten
 
-1. **Server bestellen:** Standort Deutschland, aktuelles Ubuntu LTS, **x86**, 4 vCPU und 8 GB RAM (er baut die App selbst). AV-Vertrag abschließen, Konto mit 2FA schützen. Bietet der Hoster Datenträger-Verschlüsselung an, einschalten (sonst siehe [Noch offen](#noch-offen)). Snapshots und Zusatz-Backups abschalten. Bei der Bestellung den eigenen SSH-Schlüssel auswählen (Pflicht) und [`server/cloud-init.yaml`](../server/cloud-init.yaml) einfügen. Hat der Hoster eine Firewall, dort nur 22, 80 und 443 öffnen, für IPv4 und IPv6.
+1. **Server bestellen:** Standort Deutschland, aktuelles Ubuntu LTS, **x86**, 4 vCPU und 8 GB RAM (er baut die App selbst). AV-Vertrag abschließen, Konto mit 2FA schützen. Bietet der Hoster Datenträger-Verschlüsselung an, einschalten (sonst siehe [Noch offen](#noch-offen)). Snapshots und Zusatz-Backups abschalten. Bei der Bestellung den eigenen SSH-Schlüssel auswählen (Pflicht) und [`server/cloud-init.yaml`](../server/cloud-init.yaml) einfügen. Hat der Hoster eine Firewall, dort zusätzlich nur 22, 80 und 443 öffnen, für IPv4 und IPv6. SSH am besten nur für die eigene Adresse, falls sie fest ist.
 2. **DNS:** `*.<domain>` als A-Eintrag auf die IPv4-Adresse, falls vorhanden als AAAA-Eintrag auf die IPv6-Adresse.
 3. **Backup-Speicher:** S3-Bucket bei einem anderen Anbieter in Deutschland, mit AV-Vertrag. Versionierung einschalten, alte Versionen nach 7 Tagen löschen lassen, dem Zugang das Recht zum Löschen von Versionen (`DeleteObjectVersion`) nicht geben.
 4. **Alarm:** Prüfung bei einem Dienst für Cron-Überwachung anlegen (Takt 1 Stunde, Karenz 1 Stunde). Sie bekommt nur „gelungen“ oder „gescheitert“. Am besten im Format von Healthchecks, dann kommt ein Fehler sofort an (Adresse mit `/fail` am Ende). Push-Adressen von Uptime Kuma gehen auch, dort löst erst das Ausbleiben den Alarm aus. Dazu eine Überwachung für `https://app.<domain>/api/health`.
@@ -80,12 +80,15 @@ Nach dem Zurückspielen laufen die Lösch-Jobs der App von selbst wieder ([backu
 |---|---|
 | SSH | nur mit Schlüssel, `root` nie mit Passwort, höchstens 3 Versuche je Verbindung |
 | fail2ban | 5 Fehlversuche in 10 Minuten: eine Stunde gesperrt, bei Wiederholung länger. Gesperrte ansehen: `fail2ban-client status sshd`, freigeben: `fail2ban-client unban <adresse>` |
-| Offene Ports | 22, 80, 443. Datenbanken und App haben keinen Port nach außen |
-| Updates | Sicherheitsupdates täglich von selbst, Caddy, Postgres und Backup wöchentlich |
+| Firewall | nftables auf dem Server, für IPv4 und IPv6: von außen nur 22, 80 und 443. Gilt auch für Ports, die Docker versehentlich veröffentlicht (an `ufw` gingen sie vorbei). Regeln ansehen: `nft list table inet malerhub` |
+| Datenbanken | kein Port nach außen, eigene interne Netze |
+| Updates | Sicherheitsupdates täglich ab 21:00 von selbst, Neustart nur bei Bedarf um 22:00. Caddy, Postgres und Backup wöchentlich |
+| Betriebssystem | Kernel-Einstellungen gegen Umleitungen und Auslesen von Kernel-Daten, 4 GB Auslagerungsdatei |
+| Platte zu 80 % voll | Alarm über die Backup-Adresse, Grund in `docker compose logs backup` |
 | Container | ohne Sonderrechte, App-Dateisystem schreibgeschützt, Staging erreicht die Produktion nicht |
 | Anmeldung an der App | Passkeys und Begrenzung der Versuche in der App selbst ([security.md](security.md)), deshalb dort kein fail2ban nötig |
 
-SSH und fail2ban richtet [`server/cloud-init.yaml`](../server/cloud-init.yaml) beim ersten Start ein.
+SSH, fail2ban, Firewall, Kernel-Einstellungen und Update-Zeiten richtet [`server/cloud-init.yaml`](../server/cloud-init.yaml) beim ersten Start ein. Es läuft nur dann. Spätere Änderungen daran kommen nicht von selbst auf einen laufenden Server.
 
 ## Aufbewahrung
 
@@ -93,7 +96,7 @@ Backups: 48 Stunden lang jedes, danach 30 Tage lang eines je Tag. Mit 7 Tagen f�
 
 ## Test
 
-`server/test.sh` spielt alles mit Docker durch, auch kaputte Stände, gescheiterte Backups und die Wiederherstellung. Läuft in CI (Workflow „Server“). Nie auf einem echten Server starten.
+`server/test-host.sh` prüft SSH, fail2ban, Protokolle und Firewall aus `cloud-init.yaml` in einem Ubuntu-Container. `server/test.sh` spielt alles mit Docker durch, auch kaputte Stände, gescheiterte Backups und die Wiederherstellung. Beide laufen in CI (Workflow „Server“), nie auf einem echten Server starten.
 
 ## Noch offen
 
