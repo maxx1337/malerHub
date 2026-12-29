@@ -26,7 +26,7 @@ finish() {
 trap finish EXIT
 step() { printf '\n### [%4ss] %s\n' "$SECONDS" "$*"; }
 ok() { echo "ok: $*"; }
-die() { echo "FEHLGESCHLAGEN: $*" >&2; tail -n 60 "$work/console.log" >&2 || true; exit 1; }
+die() { echo "FEHLGESCHLAGEN: $*" >&2; tail -n 60 "$work/console.log" >&2 || true; sudo tail -n 40 "$work/dnsmasq.log" >&2 2>/dev/null || true; exit 1; }
 if [ -w /dev/kvm ]; then accel=(-enable-kvm -cpu host) slow=1; else accel=(-accel "tcg,thread=multi" -cpu max) slow=10; fi
 
 image="${VM_IMAGE:-$work/base.img}"
@@ -91,8 +91,11 @@ if [ "$network" = dhcp32 ]; then
   sudo iptables -t nat -A POSTROUTING -s 10.0.2.0/24 ! -o mhtest -j MASQUERADE
   sudo iptables -I FORWARD -i mhtest -j ACCEPT
   sudo iptables -I FORWARD -o mhtest -j ACCEPT
+  # Adresse fest an der Netzwerkkarte, wie beim Hoster: Die Startumgebung meldet sich mit einer anderen Kennung als das
+  # System, ohne feste Zuordnung wäre die einzige Adresse dann vergeben.
   sudo dnsmasq --conf-file=/dev/null --interface=mhtest --bind-interfaces --pid-file="$work/dnsmasq.pid" --dhcp-leasefile="$work/leases" \
-    --user=root --dhcp-range=10.0.2.15,10.0.2.15 --dhcp-option-force=1,255.255.255.255 --dhcp-option-force=3,10.0.2.2 --dhcp-option-force=6,10.0.2.2
+    --user=root --dhcp-range=10.0.2.15,10.0.2.15 --dhcp-host=52:54:00:00:01:02,10.0.2.15 \
+    --log-dhcp --log-facility="$work/dnsmasq.log" --dhcp-option-force=1,255.255.255.255 --dhcp-option-force=3,10.0.2.2 --dhcp-option-force=6,10.0.2.2
   drive=(-device virtio-scsi-pci -drive "file=$work/disk.qcow2,if=none,id=system,cache=unsafe,discard=unmap" -device "scsi-hd,drive=system")
   netdev="tap,id=wan,ifname=mhtest,script=no,downscript=no" address=10.0.2.15 port=22
 fi
