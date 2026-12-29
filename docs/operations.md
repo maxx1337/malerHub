@@ -1,5 +1,7 @@
 # Betrieb (Produktion)
 
+> Ein einfacherer Weg mit einem Server und einem Befehl ist in Erprobung: [server.md](server.md) ([ADR 0039](adr/0039-einfacher-server.md)). Bis er sich bewährt hat, gilt für die Produktion diese Anleitung.
+
 Ein Server in Deutschland (Hoster austauschbar), Docker Compose, Caddy, dazu optional [weitere Instanzen](#weitere-instanzen-staging-demo) wie Staging. Alles liegt in `infra/`.
 Backups und Wiederherstellung: [backup.md](backup.md). Entscheidungen: [ADR 0008](adr/0008-selfhosting.md), [ADR 0018](adr/0018-backups-pgbackrest.md).
 
@@ -369,6 +371,7 @@ Lokal aus dem Repo (`.env` erspart die `MIGRATION_DATABASE_URL=…`-Präfixe); a
 | Modul für Betrieb ein-/ausschalten | `MIGRATION_DATABASE_URL=… pnpm db:module --tenant <slug> --enable license-check` (`--disable <id>`, `--list`) |
 | Microsoft-Anmeldung für Betrieb einrichten | `ENTRA_CLIENT_SECRET=… MIGRATION_DATABASE_URL=… pnpm auth:entra --tenant <slug> --directory-id <uuid> --client-id <id>` (`--disable` schaltet ab) |
 | Betreiber-Konto (Betreiber-Oberfläche) | `MIGRATION_DATABASE_URL=… OPERATOR_URL=… pnpm auth:operator --new "Name"` (`--invite <id>`, `--disable <id>`, `--list`) |
+| Einfacher Server (`server/`): alle Befehle | `malerhub`, siehe [server.md](server.md#alltag) |
 | Infra-Smoke-Test (Docker: Stack, Backup, Restore) | `infra/test/smoke.sh` |
 | Deployment von `main` (auf dem Server) | `sudo malerhub-release [ordner]`, siehe „Deployment“ |
 | Deployment eines bestimmten Stands (Staging, Notfall) | `infra/scripts/deploy.sh <commit>` |

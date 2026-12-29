@@ -40,6 +40,14 @@ Offene Aufgaben (Ursprung: Architektur-Analyse vom 2026-12-15). Grundsatzentsche
 - Keine Personendaten in Alarmen.
 **Fertig, wenn:** Test für Ping/Alarm-Aufruf (gemockt), [operations.md](operations.md) beschreibt Einrichtung und Reaktion.
 
+### A7 · Einfacher Server 🔒
+**Status:** in Arbeit (`server/` und Test umgesetzt, [ADR 0039](adr/0039-einfacher-server.md); offen: Erprobung)
+**Umfang:**
+- Auf einem echten Server nach [server.md](server.md) einrichten, nur mit Demo-Daten: cloud-init, Zertifikate, IPv6 (Rate Limit je Anschluss), Neustart, ein Update, eine Freigabe, Server neu aufsetzen und Backup zurückspielen.
+- Führerscheinfotos verschlüsseln (Issue #125), vor den ersten echten Fotos.
+- Umstellung: `security.md`, `privacy.md`, `backup.md`, `operations.md` und Skill `release-check` anpassen, ADR 0018, 0036, 0037, 0038 als ersetzt markieren, `infra/` nach Rückfrage entfernen. A6 (eigener Monitoring-Server) dann neu entscheiden.
+**Fertig, wenn:** die Produktion über `malerhub` läuft und eine Wiederherstellung auf einem neuen Server geklappt hat.
+
 ## Phase 2: vor dem zweiten Betrieb / Lizenzbetrieb
 
 ### B1 · ADR + Umsetzung: Vertragsende eines Betriebs 🔒

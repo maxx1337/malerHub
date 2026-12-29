@@ -5,7 +5,7 @@ Regeln für alle, die hier entwickeln – Menschen und KI-Agenten ([AGENTS.md](h
 Mobile Web-App (PWA) für Handwerksbetriebe: Büro und Baustelle. Erster Pilot ist ein Malerbetrieb (~20 Mitarbeitende); später Lizenzierung an weitere Betriebe.
 **Mandantenfähig von Anfang an** (ein Tenant pro Betrieb). Keine betriebsspezifische Logik im Code – das gehört in Konfiguration/Daten, nie ins Repo.
 
-Details: [docs/architecture.md](docs/architecture.md), [docs/datenbank.md](docs/datenbank.md), [docs/security.md](docs/security.md), [docs/operations.md](docs/operations.md), [docs/backup.md](docs/backup.md), [docs/privacy.md](docs/privacy.md), [docs/testing.md](docs/testing.md), [docs/design.md](docs/design.md), [docs/qualitaet.md](docs/qualitaet.md), [docs/offline-und-dateien.md](docs/offline-und-dateien.md), [docs/winworker-sync.md](docs/winworker-sync.md), [docs/geraetetests.md](docs/geraetetests.md), offene Aufgaben in [docs/aufgaben.md](docs/aufgaben.md), Ablauf mit Agenten in [docs/arbeitsablauf.md](docs/arbeitsablauf.md), Entscheidungen in [docs/adr/](docs/adr/README.md).
+Details: [docs/architecture.md](docs/architecture.md), [docs/datenbank.md](docs/datenbank.md), [docs/security.md](docs/security.md), [docs/operations.md](docs/operations.md), [docs/server.md](docs/server.md) (einfacher Server, in Erprobung), [docs/backup.md](docs/backup.md), [docs/privacy.md](docs/privacy.md), [docs/testing.md](docs/testing.md), [docs/design.md](docs/design.md), [docs/qualitaet.md](docs/qualitaet.md), [docs/offline-und-dateien.md](docs/offline-und-dateien.md), [docs/winworker-sync.md](docs/winworker-sync.md), [docs/geraetetests.md](docs/geraetetests.md), offene Aufgaben in [docs/aufgaben.md](docs/aufgaben.md), Ablauf mit Agenten in [docs/arbeitsablauf.md](docs/arbeitsablauf.md), Entscheidungen in [docs/adr/](docs/adr/README.md).
 
 ## Nicht verhandelbar
 
@@ -103,7 +103,7 @@ Lokal anmelden: bei laufendem `pnpm dev` z. B. `pnpm auth:invite --tenant muster
 - **Internen Code frei umbauen**, ohne Rückwärtskompatibilität, außer es ist ausdrücklich gewünscht. Interne APIs sind kein Vertrag. Vertrag ist nur die Deploy-Oberfläche, und die ist unantastbar (Änderung nur nach Rückfrage, mit Übergangsweg):
   - Import-API-Vertrag v1 (`packages/shared/src/winworker-import.ts`, `/api/import/winworker/v1`): der Sync-Dienst im Büro wird nicht gleichzeitig mit der App aktualisiert.
   - Bereits angewendete Migrationen: nie ändern, nur neue anlegen.
-  - Env-Variablen, [Betreiber-Befehle](docs/operations.md#betreiber-befehle) und `infra/`.
+  - Env-Variablen, [Betreiber-Befehle](docs/operations.md#betreiber-befehle) und `infra/`. `server/` ([ADR 0039](docs/adr/0039-einfacher-server.md)) kommt dazu, sobald ein echter Server damit läuft.
   - Von außen genutzte Adressen und Zustände: Einladungslinks, Passkey-Domains, Push-Abos, Pfad und Cache-Verhalten von `sw.js`, Outbox-Format in Dexie.
 
 ### Werkzeuge (verbindlich)
