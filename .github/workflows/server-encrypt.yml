@@ -1,8 +1,9 @@
 name: Server-Verschlüsselung
 
 # Ganze Platte verschlüsseln und mit Tang-Server starten (server/encrypt.sh, ADR 0040), in virtuellen Maschinen.
+# Jede Variante braucht rund 15 CI-Minuten: bei Änderungen nur zwei, alle monatlich und von Hand.
 on:
-  push: # auch ohne PR: Ein Fehler hier macht einen Server unbrauchbar, und nur CI testet alle Varianten schnell.
+  push: # auch ohne PR: Ein Fehler hier macht einen Server unbrauchbar.
     paths:
       - "server/encrypt.sh"
       - "server/setup-host.sh"
@@ -10,8 +11,8 @@ on:
       - "server/test-encrypt.sh"
       - ".github/workflows/server-encrypt.yml"
   schedule:
-    # Wöchentlich: neue Images und Pakete von Ubuntu.
-    - cron: "17 4 * * 1"
+    # Monatlich: neue Images und Pakete von Ubuntu.
+    - cron: "17 4 1 * *"
   workflow_dispatch:
 
 permissions:
@@ -29,15 +30,11 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        vm:
-          - 26.04 bios dhcp32 boot
-          - 26.04 bios dhcp boot
-          - 26.04 bios dhcp noboot
-          - 26.04 uefi onlink noboot
-          - 24.04 uefi static noboot
-          - 24.04 bios dhcp32 boot
-          - 24.04 bios dhcp boot
-          - 24.04 bios onlink boot
+        vm: >-
+          ${{ fromJSON(github.event_name == 'push'
+          && '["26.04 bios dhcp32 boot", "24.04 uefi static noboot"]'
+          || '["26.04 bios dhcp32 boot", "26.04 bios dhcp boot", "26.04 bios dhcp noboot", "26.04 uefi onlink noboot",
+          "24.04 uefi static noboot", "24.04 bios dhcp32 boot", "24.04 bios dhcp boot", "24.04 bios onlink boot"]') }}
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
       - name: QEMU und Tang installieren, KVM freigeben
