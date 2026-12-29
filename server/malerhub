@@ -296,12 +296,15 @@ Zeigt die App jetzt Fehler, war die Datenbank schon angepasst. Dann das Backup v
   [ -z "$snapshot" ] || echo "Backup direkt davor: $snapshot"
 }
 
-# Behält eingetragene Stände, den jeweils vorherigen und die drei neuesten.
+# Behält eingetragene Stände, den jeweils vorherigen und die drei zuletzt gebauten. Nicht nach dem Alter der Images
+# sortieren: Kommen alle Schichten aus dem Cache, ist es bei mehreren Ständen gleich.
 cleanup() {
   local used tag
   used="$(cat "$instances"/*/.env | sed -nE 's/^MALERHUB_(VERSION|PREVIOUS)=(.+)/\2/p' |
     while read -r tag; do echo "$tag"; image_commit "malerhub:$tag"; done)"
-  docker images malerhub --format '{{.Tag}}' | { grep -vxF -- "$used" || true; } | tail -n +4 | while read -r tag; do
+  docker images malerhub --format '{{.Tag}}' | { grep -vxF -- "$used" || true; } | while read -r tag; do
+    docker image inspect -f "{{json .Metadata.LastTagTime}} {{.Id}} $tag" "malerhub:$tag" 2>/dev/null || true
+  done | sort -r | awk '!seen[$2]++ { count++ } count > 3 { print $3 }' | while read -r tag; do # ein Stand kann mehrere Namen haben
     docker rmi "malerhub:$tag" "malerhub-backup:$tag" >/dev/null 2>&1 || true
   done
   docker image prune -f >/dev/null || true # von der Wartung ersetzte Images

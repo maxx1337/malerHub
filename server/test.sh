@@ -342,6 +342,9 @@ for text in 6 7 8 9; do commit_on "alt$text" "# $text" >/dev/null; ./malerhub bu
 ./malerhub deploy staging "$second"
 docker image inspect "malerhub:$(sed -n 's/^MALERHUB_PREVIOUS=//p' "$MALERHUB_INSTANCES/app/.env")" >/dev/null || die "Das Image für den Rückweg ist gelöscht"
 ! docker image inspect "malerhub:$trial" >/dev/null 2>&1 || die "Alte Images bleiben liegen"
+for text in 7 8 9; do
+  docker image inspect "malerhub:$(git rev-parse "origin/alt$text")" >/dev/null || die "Zuletzt gebautes Image ist gelöscht"
+done
 ok "Aufräumen behält den Rückweg"
 [ "$(sql staging 'SELECT count(*) FROM tenants')" -gt 0 ] || die "keine Demo-Daten"
 refused "Demo-Daten in der Produktion" at app docker compose run --rm -T demo
