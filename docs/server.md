@@ -54,7 +54,7 @@ Der Ordner `server/` fehlt auf `main`, solange der Branch nicht gemergt ist. In 
 | Provider-Skripte für die Produktion ([Übersicht](operations.md#provider-befehle)) | `malerhub tool invite\|entra\|import-key\|module\|provider …` |
 | Protokolle | `cd /opt/malerhub/server && docker compose logs web` |
 
-- **Push-Nachrichten** brauchen keine Einrichtung: `malerhub start` erzeugt die Schlüssel (VAPID) für Produktion und Staging getrennt in der `.env`. Nicht ändern, sonst müssen alle Geräte Push neu einschalten. Ob es eingerichtet ist, zeigt die Provider-Oberfläche unter „Web Push“.
+- **Push-Nachrichten** brauchen keine Einrichtung: `malerhub start` erzeugt die Schlüssel (VAPID) für Produktion und Staging getrennt in der `.env`. Nicht ändern, sonst müssen alle Geräte Push neu einschalten. Ob es eingerichtet ist, zeigt die Provider-Oberfläche unter „System“ bei „Web Push“.
 - `update` baut nur, wenn die Workflows „CI“ und „Server“ für genau diesen Commit grün sind. `release` prüft das noch einmal. Fällt nur diese Abfrage aus: `SKIP_CI=1 malerhub update` bzw. `release`.
 - `release` sichert vorher. Ohne Backup gibt es keine Freigabe. Die App ist dabei etwa eine Sekunde nicht erreichbar.
 - Änderungen an den Dateien in `server/` gehören zum Stand: `update` nutzt sie nur für Staging, für Produktion, Caddy und Backup gelten sie erst mit `release`. Dateien dort nicht von Hand ändern, außer `.env`.
