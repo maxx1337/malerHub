@@ -9,7 +9,7 @@
 - **Ein Befehl:** `malerhub` richtet ein, aktualisiert, sichert und stellt wieder her. Passwörter und Schlüssel erzeugt er selbst.
 - **Ein Image** für App, Migrationen, Betreiber-Skripte und Demo-Daten. Demo-Daten lädt es nur in Staging: Bei `NODE_ENV=production` bricht das Skript ab, und der Dienst kennt nur die Staging-Datenbank.
 - **Der Server baut selbst**, wie in 0038. Keine Image-Ablage: Dort könnte jeder mit Schreibrecht im Repo über einen eigenen Workflow ein ungeprüftes Image ablegen.
-- **Erst Staging, dann Produktion:** `update` nimmt nur `main` mit grüner CI. `freigeben` übernimmt genau das Image, das auf Staging läuft, und nur, wenn es zu `main` gehört. Vorher kommt ein Backup. Startet der neue Stand nicht, läuft wieder der alte.
+- **Erst Staging, dann Produktion:** `update` nimmt `main` nur mit grüner CI, andere Stände nur auf Wunsch und nur für Staging. `freigeben` übernimmt genau das Image, das auf Staging läuft, und nur, wenn es zu `main` gehört und die CI dafür grün ist. Auch Compose-Datei, Caddyfile und Backup-Skript der Produktion wechseln erst dann. Vorher kommt ein Backup. Startet der neue Stand nicht, läuft wieder der alte.
 - **Backup stündlich** mit restic, verschlüsselt, zu einem anderen Anbieter, dazu wöchentlich eine Probe-Wiederherstellung.
 - **Startvorbereitung als Superuser** `postgres` (Dienst `setup`), statt der Rolle `app_owner`. Die App selbst verbindet sich weiter nur als `app_login`, ohne Superuser und ohne `BYPASSRLS`. Am RLS-Prinzip ([0005](0005-rls-zusaetzlich.md)) ändert sich nichts.
 
