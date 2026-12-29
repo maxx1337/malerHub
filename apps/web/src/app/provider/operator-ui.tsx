@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import type { Health } from "@/server/operator-health";
 
 /*
- * Bausteine der Betreiber-Konsole (ADR 0033). Desktop zuerst, am Handy eine Spalte.
+ * Bausteine der Provider-Konsole (ADR 0033). Desktop zuerst, am Handy eine Spalte.
  * Status immer mit Icon und Text, nie nur Farbe (docs/design.md).
  */
 

@@ -17,7 +17,7 @@ export default async function OperatorTenants() {
           {tenants.map((t) => (
             <li key={t.id}>
               <Link
-                href={`/betreiber/tenants/${t.slug}`}
+                href={`/provider/tenants/${t.slug}`}
                 className="flex min-h-14 flex-wrap items-center justify-between gap-2 rounded-xl border-2 border-line bg-surface p-4 hover:bg-surface-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
               >
                 <span className="flex flex-col">

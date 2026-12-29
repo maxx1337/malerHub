@@ -5,21 +5,21 @@ import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
 
 const ITEMS: { href: string; label: string; icon: LucideIcon }[] = [
-  { href: "/betreiber", label: "Übersicht", icon: House },
-  { href: "/betreiber/tenants", label: "Betriebe", icon: Building2 },
-  { href: "/betreiber/jobs", label: "Jobs und Zeitpläne", icon: CalendarClock },
-  { href: "/betreiber/sync", label: "Sync-Läufe", icon: RefreshCw },
-  { href: "/betreiber/system", label: "System", icon: Activity },
+  { href: "/provider", label: "Übersicht", icon: House },
+  { href: "/provider/tenants", label: "Betriebe", icon: Building2 },
+  { href: "/provider/jobs", label: "Jobs und Zeitpläne", icon: CalendarClock },
+  { href: "/provider/sync", label: "Sync-Läufe", icon: RefreshCw },
+  { href: "/provider/system", label: "System", icon: Activity },
 ];
 
 const isActive = (pathname: string, href: string) =>
-  href === "/betreiber" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
+  href === "/provider" ? pathname === href : pathname === href || pathname.startsWith(`${href}/`);
 
-/** Navigation der Betreiber-Konsole: Seitenleiste ab Tablet, waagerechte Leiste am Handy. */
+/** Navigation der Provider-Konsole: Seitenleiste ab Tablet, waagerechte Leiste am Handy. */
 export function OperatorNav({ orientation }: { orientation: "vertical" | "horizontal" }) {
   const pathname = usePathname();
   return (
-    <nav aria-label="Betreiber">
+    <nav aria-label="Provider">
       <ul className={cn("flex gap-1", orientation === "vertical" ? "flex-col" : "overflow-x-auto pb-1")}>
         {ITEMS.map(({ href, label, icon: Icon }) => {
           const active = isActive(pathname, href);

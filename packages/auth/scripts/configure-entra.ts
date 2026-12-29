@@ -1,5 +1,5 @@
 /**
- * Betreiber-Werkzeug: Microsoft-Entra-Anmeldung für einen Betrieb einrichten,
+ * Provider-Werkzeug: Microsoft-Entra-Anmeldung für einen Betrieb einrichten,
  * ändern oder abschalten. Läuft mit der Owner-Verbindung (MIGRATION_DATABASE_URL).
  *
  *   ENTRA_CLIENT_SECRET=… pnpm auth:entra --tenant muster-maler --directory-id <uuid> --client-id <id>

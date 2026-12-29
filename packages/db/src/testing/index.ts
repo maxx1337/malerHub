@@ -38,7 +38,7 @@ export interface TestDatabase {
   import: ImportDatabase;
   /** Hintergrund-Jobs (Rolle job_service, Mandant je Aufruf). */
   jobs: JobsDatabase;
-  /** Betreiber-Oberfläche (Rolle operator_service). */
+  /** Provider-Oberfläche (Rolle operator_service). */
   operator: OperatorDatabase;
   close(): Promise<void>;
 }

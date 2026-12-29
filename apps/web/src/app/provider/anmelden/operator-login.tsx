@@ -19,7 +19,7 @@ export function OperatorLogin() {
       setError(passkeyErrorMessage(err));
       return;
     }
-    router.replace("/betreiber");
+    router.replace("/provider");
     router.refresh();
   }
 

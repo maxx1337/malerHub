@@ -10,7 +10,7 @@ export function OperatorSignOut() {
       variant="secondary"
       onClick={async () => {
         await operatorAuthClient.signOut();
-        router.replace("/betreiber/anmelden");
+        router.replace("/provider/anmelden");
         router.refresh();
       }}
     >

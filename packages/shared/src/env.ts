@@ -24,8 +24,8 @@ const baseSchema = z.object({
   /** Öffentliche Adresse der App (Basis für Einladungslinks, Passkey-Domain, Cookies). */
   APP_URL: z.url().optional(),
   /**
-   * Adresse der Betreiber-Oberfläche (ADR 0021), z. B. `https://betreiber.example.de`. Eigener Host,
-   * nicht der von APP_URL. Ohne Wert ist die Betreiber-Oberfläche abgeschaltet.
+   * Adresse der Provider-Oberfläche (ADR 0021), z. B. `https://provider.example.de`. Eigener Host,
+   * nicht der von APP_URL. Ohne Wert ist die Provider-Oberfläche abgeschaltet.
    */
   OPERATOR_URL: z.url().optional(),
   /** Signiert Sitzungs-Cookies. Mindestens 32 Zeichen, z. B. `openssl rand -base64 32`. */
@@ -42,7 +42,7 @@ const baseSchema = z.object({
     .string()
     .regex(/^[A-Za-z0-9_-]{43}$/)
     .optional(),
-  /** Kontakt für die Push-Dienste: `mailto:` oder `https:`-Adresse des Betreibers (nicht des Kunden). */
+  /** Kontakt für die Push-Dienste: `mailto:` oder `https:`-Adresse des Providers (nicht des Kunden). */
   VAPID_SUBJECT: z
     .string()
     .regex(/^(mailto:|https:\/\/)\S+$/)
@@ -69,7 +69,7 @@ const baseSchema = z.object({
   S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   /**
    * E-Mail: `log` schreibt nur Betreff + Empfängerzahl ins Log (Standard, kein Versand),
-   * `smtp` versendet über den Standard-SMTP-Server des Betreibers (ADR 0020).
+   * `smtp` versendet über den Standard-SMTP-Server des Providers (ADR 0020).
    */
   MAIL_TRANSPORT: z.enum(["log", "smtp"]).default("log"),
   SMTP_HOST: z.string().min(1).optional(),

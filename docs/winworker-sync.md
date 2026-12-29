@@ -114,7 +114,7 @@ Node ≥ 22. Keine eingehenden Ports nötig.
    - In den beiden letzten Skripten ist `@login` auf `malerHub-sync` voreingestellt: auf den angelegten Login
      (`malerhub_reader`) ändern. Der Mandant ist auf `Standard` voreingestellt (`@pattern` bzw. `@suffix`).
    - Jeweils erst mit `@apply = 0` (nur anzeigen), dann mit `@apply = 1`.
-2. **Import-Schlüssel anlegen** (Betreiber): in der Betreiber-Oberfläche unter dem Betrieb
+2. **Import-Schlüssel anlegen** (Provider): in der Provider-Oberfläche unter dem Betrieb
    („Import-Schlüssel (WinWorker-Sync)“) oder auf dem Server mit
    `infra/scripts/tool.sh import-key --tenant <slug> --create "Büro-Server"`. Der Schlüssel wird nur einmal
    angezeigt; gespeichert ist nur der Hash. Nicht per Mail oder Chat weitergeben, direkt in die `.env` eintragen.
@@ -149,6 +149,6 @@ Node ≥ 22. Keine eingehenden Ports nötig.
 | Entität „übersprungen“ im Log | 0 Zeilen gelesen (nicht bei den vier neuen Entitäten) oder mehr als 10 % ungültig. Probelauf mit `--dry-run`, Feldnamen im Log ansehen. |
 | „Zurückgehalten“ unter WinWorker-Importe | Neuer Stand ist viel kleiner. Im Büro klären (z. B. falscher Mandant, WinWorker-Fehler), dann freigeben oder verwerfen. Freigeben setzt fehlende Baustellen inaktiv. |
 | Stand kommt an, Baustellen ändern sich nicht | Job `winworker-apply` läuft nicht (Entwicklung: `JOBS_ENABLED`), oder er scheitert: Alarm und Log siehe [operations.md](operations.md). |
-| Schlüssel verloren oder Rechner getauscht | Alten Schlüssel widerrufen (`tool.sh import-key --tenant <slug> --revoke <präfix>` oder Betreiber-Oberfläche), neuen anlegen. |
+| Schlüssel verloren oder Rechner getauscht | Alten Schlüssel widerrufen (`tool.sh import-key --tenant <slug> --revoke <präfix>` oder Provider-Oberfläche), neuen anlegen. |
 
 Logs des Dienstes enthalten nie Datenwerte: SQL-Fehler nur mit Art und Nummer, ungültige Zeilen nur mit Position und Feldnamen.

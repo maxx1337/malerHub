@@ -6,9 +6,9 @@ import { OperatorInviteSetup } from "./operator-invite-setup";
 export const metadata: Metadata = { title: "Zugang einrichten" };
 
 export default async function OperatorInvite() {
-  await getOperator(); // 404 außerhalb des Betreiber-Hosts
+  await getOperator(); // 404 außerhalb des Provider-Hosts
   return (
-    <Page title="Betreiber-Zugang einrichten" shell={false}>
+    <Page title="Provider-Zugang einrichten" shell={false}>
       <OperatorInviteSetup />
     </Page>
   );

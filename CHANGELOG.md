@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- „Betreiber“ heißt jetzt „Provider“, in der Oberfläche und in der Adresse: `/betreiber` wird `/provider`, `/api/betreiber` wird `/api/provider`. **Beim Update beachten:** Lesezeichen und noch offene Einladungslinks für Betreiber gelten nicht mehr, neuen Link erzeugen. Passkeys bleiben gültig, solange der Host in `OPERATOR_URL` gleich bleibt. Env-Variablen, Datenbank und `infra/` unverändert.
 - Betrieb, in Erprobung (ADR 0039): einfacher Server in `server/` mit einem Compose-Stack und dem Befehl `malerhub` für Einrichten, Staging, Freigabe, Backup und Wiederherstellung ([docs/server.md](docs/server.md)). `infra/` und der bisherige Weg bleiben unverändert. Neuer CI-Workflow „Server“. Keine Migration, keine neuen Env-Variablen der App.
 - Betrieb: Deployment der Produktion mit `sudo malerhub-release` (ADR 0038). Liefert immer genau `main` aus und nur, wenn „CI“ und „Infra“ für diesen Commit grün sind; läuft als Dienst weiter, wenn die SSH-Verbindung abbricht. `deploy.sh <commit>` bleibt für Staging und Notfälle. Ersetzt den geplanten Weg über GitHub Actions. Bei privatem Repo ist ein GitHub-Token (nur „Actions: read“) nötig. Actions in der CI sind auf feste Commit-SHAs gesetzt. Für Büro/Baustelle ändert sich nichts, keine Migration.
 - CI: iPhone-E2E (WebKit, macOS) läuft nur noch wöchentlich auf `main` und von Hand, nicht mehr nach jedem Merge, nachts oder per Label `ios-test`. Bei Änderungen, die iOS betreffen können, vor dem Merge von Hand auf dem Branch starten.

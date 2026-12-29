@@ -57,9 +57,9 @@ Offene Aufgaben (Ursprung: Architektur-Analyse vom 2026-12-15). Grundsatzentsche
 - ADR: Status `terminated` (nur Admins können sich anmelden, nur Export-Seite), Export-Format (JSON/CSV + Fotos als ZIP), 90 Tage Download über signierte URL, danach Löschung.
 - Export-Job (pg-boss) schreibt ZIP in den Object Storage; Download im Audit-Log.
 - Lösch-Job: Betrieb in der DB (Kaskade), alle Storage-Präfixe, Domain/Zertifikat.
-- Löschnachweis beim Betreiber ohne Personendaten (Betriebs-ID, Datum, Anzahlen) + Hinweis, bis wann die Daten noch in Backups liegen ([backup.md](backup.md)).
+- Löschnachweis beim Provider ohne Personendaten (Betriebs-ID, Datum, Anzahlen) + Hinweis, bis wann die Daten noch in Backups liegen ([backup.md](backup.md)).
 - Führerschein-Nachweise (3 Jahre Aufbewahrung) müssen im Export enthalten sein.
-- Betreiber-Oberfläche: Kündigen, Status, Nachweis abrufen.
+- Provider-Oberfläche: Kündigen, Status, Nachweis abrufen.
 **Fertig, wenn:** RLS-Tests, Job-Tests (Export vollständig, Löschung restlos inkl. Storage), Doku in [operations.md](operations.md) und [privacy.md](privacy.md).
 
 ### B10 · WinWorker-Daten weiter nutzen

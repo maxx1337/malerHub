@@ -16,7 +16,7 @@ import { formatAgo, formatNumber, formatTime, StatusBadge } from "./operator-ui"
 import { RunNowButton } from "./run-now";
 
 /*
- * Abschnitte der Betreiber-Konsole (ADR 0033), auf Übersicht und Unterseiten gleich.
+ * Abschnitte der Provider-Konsole (ADR 0033), auf Übersicht und Unterseiten gleich.
  * Tabellen am Rechner (`DataTable`, ab 1280 px), darunter Karten.
  */
 

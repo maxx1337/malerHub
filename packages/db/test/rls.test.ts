@@ -108,7 +108,7 @@ describe("tenants", () => {
     expect(updated).toHaveLength(0);
   });
 
-  it("Admin kann Status, Slug und Einstellungen nicht ändern (nur Betreiber)", async () => {
+  it("Admin kann Status, Slug und Einstellungen nicht ändern (nur Provider)", async () => {
     for (const set of [{ status: "suspended" as const }, { slug: "neu" }, { settings: { modules: ["x"] } }]) {
       await expectDbError(
         t.app.withTenant(seedContext("aAdmin"), (tx) =>

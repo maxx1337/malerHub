@@ -69,9 +69,9 @@ describe("prepareRoles", () => {
 });
 
 describe("operatorInvite", () => {
-  it("erster Start: legt den Betreiber an, Link gilt; solange kein Gerät da ist, gibt es einen neuen", async () => {
+  it("erster Start: legt den Provider an, Link gilt; solange kein Gerät da ist, gibt es einen neuen", async () => {
     const first = await operatorInvite(t.owner, { replaceDevice: false });
-    expect(await findOperatorInvite(t.auth, first)).toMatchObject({ displayName: "Betreiber" });
+    expect(await findOperatorInvite(t.auth, first)).toMatchObject({ displayName: "Provider" });
     const second = await operatorInvite(t.owner, { replaceDevice: false });
     expect(await findOperatorInvite(t.auth, first)).toBeNull();
     expect(await findOperatorInvite(t.auth, second)).not.toBeNull();
@@ -94,13 +94,13 @@ describe("operatorInvite", () => {
     expect(await t.owner.select().from(operatorSessions)).toEqual([]);
   });
 
-  it("mehrere Betreiber: rät nicht, wessen Gerät weg ist", async () => {
+  it("mehrere Provider: rät nicht, wessen Gerät weg ist", async () => {
     const [a] = await t.owner
       .insert(operators)
       .values([{ displayName: "Otto" }, { displayName: "Olga" }])
       .returning();
     await addDevice(a?.id ?? "");
-    await expect(operatorInvite(t.owner, { replaceDevice: true })).rejects.toThrow("Mehrere Betreiber");
+    await expect(operatorInvite(t.owner, { replaceDevice: true })).rejects.toThrow("Mehrere Provider");
     expect(
       await t.owner
         .select()
@@ -121,6 +121,6 @@ describe("describeSetupError", () => {
     expect(text).toBe("code=23505 constraint_name=users_email_key");
     expect(describeSetupError(new Error("geheim"))).toBe("unbekannt");
     expect(describeSetupError("geheim")).toBe("unbekannt");
-    expect(describeSetupError(new SetupError("Mehrere Betreiber-Konten."))).toBe("Mehrere Betreiber-Konten.");
+    expect(describeSetupError(new SetupError("Mehrere Provider-Konten."))).toBe("Mehrere Provider-Konten.");
   });
 });

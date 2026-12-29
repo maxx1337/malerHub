@@ -1,5 +1,5 @@
 /**
- * Betreiber-Werkzeug: API-Schlüssel für den WinWorker-Sync eines Betriebs verwalten.
+ * Provider-Werkzeug: API-Schlüssel für den WinWorker-Sync eines Betriebs verwalten.
  * Läuft mit der Owner-Verbindung (MIGRATION_DATABASE_URL).
  *
  *   pnpm db:import-key --tenant muster-maler --create "Büro-Server"   # gibt den Schlüssel EINMAL aus

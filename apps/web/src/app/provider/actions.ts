@@ -20,7 +20,7 @@ import { isAppQueue, runQueueNow } from "@/server/jobs";
 import { type CurrentOperator, requireOperator } from "@/server/operator";
 
 /*
- * Server Actions der Betreiber-Oberfläche (ADR 0021). Jede beginnt mit requireOperator();
+ * Server Actions der Provider-Oberfläche (ADR 0021). Jede beginnt mit requireOperator();
  * Datenzugriff nur über operator.db (Rolle operator_service, Audit im Betrieb).
  */
 
@@ -30,7 +30,7 @@ const fail = (message: string): OperatorResult => ({ ok: false, message });
 const INVALID = fail("Bitte die Eingaben prüfen.");
 const name = z.string().trim().min(2).max(100);
 
-/** Betreiber + Betrieb zum Kürzel; `null`, wenn es ihn nicht gibt. */
+/** Provider + Betrieb zum Kürzel; `null`, wenn es ihn nicht gibt. */
 async function tenantOf(
   slug: string,
 ): Promise<{ operator: CurrentOperator; tenantId: string; modules: string[] } | null> {
@@ -40,7 +40,7 @@ async function tenantOf(
 }
 
 const done = (slug: string, message: string, secret?: string): OperatorResult => {
-  revalidatePath(`/betreiber/tenants/${slug}`);
+  revalidatePath(`/provider/tenants/${slug}`);
   return { ok: true, message, secret };
 };
 
@@ -57,7 +57,7 @@ export async function createTenantAction(
   }
   const created = await operator.db.createTenant(operator.id, input.data);
   if (!created) return fail("Dieses Kürzel ist schon vergeben.");
-  redirect(`/betreiber/tenants/${input.data.slug}`);
+  redirect(`/provider/tenants/${input.data.slug}`);
 }
 
 export async function updateTenantAction(
@@ -109,7 +109,7 @@ export async function revokeImportKeyAction(slug: string, form: FormData): Promi
   const keyId = z.uuid().safeParse(form.get("keyId"));
   if (!ctx || !keyId.success) return;
   await ctx.operator.db.revokeImportKey(ctx.operator.id, ctx.tenantId, keyId.data);
-  revalidatePath(`/betreiber/tenants/${slug}`);
+  revalidatePath(`/provider/tenants/${slug}`);
 }
 
 export async function saveEntraAction(
@@ -148,7 +148,7 @@ export async function disableEntraAction(slug: string): Promise<void> {
   const ctx = await tenantOf(slug);
   if (!ctx) return;
   await ctx.operator.db.disableEntra(ctx.operator.id, ctx.tenantId);
-  revalidatePath(`/betreiber/tenants/${slug}`);
+  revalidatePath(`/provider/tenants/${slug}`);
 }
 
 /** Neuer Einladungslink für einen Admin (alter offener Link wird ungültig). */
@@ -251,8 +251,8 @@ export async function runQueueNowAction(
   if (!isAppQueue(queue)) return fail("Unbekannter Job.");
   if (!(await runQueueNow(queue)))
     return fail("Nicht möglich: Hintergrund-Jobs laufen auf diesem Server nicht.");
-  revalidatePath("/betreiber/jobs");
-  revalidatePath("/betreiber");
+  revalidatePath("/provider/jobs");
+  revalidatePath("/provider");
   return { ok: true, message: "Angestoßen. Der Lauf startet in wenigen Sekunden." };
 }
 
@@ -260,5 +260,5 @@ export async function removeDomainAction(slug: string): Promise<void> {
   const ctx = await tenantOf(slug);
   if (!ctx) return;
   await ctx.operator.db.removeDomain(ctx.operator.id, ctx.tenantId);
-  revalidatePath(`/betreiber/tenants/${slug}`);
+  revalidatePath(`/provider/tenants/${slug}`);
 }

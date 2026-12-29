@@ -22,7 +22,7 @@ export function OperatorInviteSetup() {
     }
     (async () => {
       await operatorAuthClient.signOut().catch(() => {});
-      const res = await fetch("/api/betreiber/auth/invite/start", {
+      const res = await fetch("/api/provider/auth/invite/start", {
         method: "POST",
         headers: { "content-type": "application/json" },
         body: JSON.stringify({ token }),
@@ -54,7 +54,7 @@ export function OperatorInviteSetup() {
     return (
       <div className="flex flex-col gap-5">
         <Notice tone="success">Passkey eingerichtet, Sie sind angemeldet.</Notice>
-        <LinkButton href="/betreiber">Zur Übersicht</LinkButton>
+        <LinkButton href="/provider">Zur Übersicht</LinkButton>
       </div>
     );
   }

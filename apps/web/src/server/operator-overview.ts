@@ -14,8 +14,8 @@ import {
 import { fileStorage } from "./storage";
 
 /*
- * Betreiber-Übersicht (ADR 0033): Stand von Jobs, Sync-Läufen und System. Nur für angemeldete
- * Betreiber (`CurrentOperator` kommt aus `requireOperator()`); Betriebsdaten über `operator.db`
+ * Provider-Übersicht (ADR 0033): Stand von Jobs, Sync-Läufen und System. Nur für angemeldete
+ * Provider (`CurrentOperator` kommt aus `requireOperator()`); Betriebsdaten über `operator.db`
  * (Rolle operator_service, je Betrieb), Jobs über pg-boss. Keine Inhalte, keine Personen.
  */
 
@@ -56,7 +56,7 @@ async function databaseCheck(operator: CurrentOperator): Promise<SystemCheck> {
       value: `erreichbar, ${ms} ms`,
     };
   } catch (error) {
-    console.warn(`Betreiber: Datenbank-Prüfung fehlgeschlagen (${errorName(error)})`);
+    console.warn(`Provider: Datenbank-Prüfung fehlgeschlagen (${errorName(error)})`);
     return { key: "database", label: "Datenbank", health: "error", value: "nicht erreichbar" };
   }
 }
@@ -67,7 +67,7 @@ async function storageCheck(): Promise<SystemCheck> {
     await withTimeout(fileStorage().get("system/erreichbarkeit"));
     return { key: "storage", label: "Dateispeicher erreichbar", health: "ok", value: "ja" };
   } catch (error) {
-    console.warn(`Betreiber: Speicher-Prüfung fehlgeschlagen (${errorName(error)})`);
+    console.warn(`Provider: Speicher-Prüfung fehlgeschlagen (${errorName(error)})`);
     return { key: "storage", label: "Dateispeicher erreichbar", health: "error", value: "nicht erreichbar" };
   }
 }

@@ -30,8 +30,8 @@ const RETRY_INTERVAL_MS = 30_000;
  * nach einem neuen Build senden können; nachgeladene Teile lägen nicht sicher im Cache.
  */
 export function PwaClient() {
-  // Betreiber-Oberfläche (eigener Host): kein Service Worker, keine Outbox.
-  return usePathname().startsWith("/betreiber") ? null : <AppPwaClient />;
+  // Provider-Oberfläche (eigener Host): kein Service Worker, keine Outbox.
+  return usePathname().startsWith("/provider") ? null : <AppPwaClient />;
 }
 
 function AppPwaClient() {

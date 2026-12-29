@@ -240,7 +240,7 @@ const QUEUE_NAMES: readonly string[] = Object.values(QUEUES);
 export const isAppQueue = (name: string): boolean => QUEUE_NAMES.includes(name);
 
 /**
- * Stand der Warteschlangen für die Betreiber-Übersicht (ADR 0033): Anzahlen, Zeitplan, letzter
+ * Stand der Warteschlangen für die Provider-Übersicht (ADR 0033): Anzahlen, Zeitplan, letzter
  * geplanter Lauf. Liest über die Verbindung von pg-boss (Rolle `job_queue`, keine App-Tabellen).
  */
 export async function jobsOverview(): Promise<JobsOverview> {
@@ -270,7 +270,7 @@ export async function jobsOverview(): Promise<JobsOverview> {
 }
 
 /**
- * Lauf einer Warteschlange sofort anstoßen (Betreiber-Oberfläche). Handler sind idempotent;
+ * Lauf einer Warteschlange sofort anstoßen (Provider-Oberfläche). Handler sind idempotent;
  * die Regeln der Queue (singleton/stately) verhindern doppelte Läufe. `false` ohne Jobs.
  */
 export async function runQueueNow(name: string): Promise<boolean> {
@@ -279,7 +279,7 @@ export async function runQueueNow(name: string): Promise<boolean> {
   if (!boss) return false;
   try {
     await boss.send(name, {});
-    console.info(`Jobs: ${name} von Betreiber angestoßen`);
+    console.info(`Jobs: ${name} von Provider angestoßen`);
     return true;
   } catch (error) {
     console.warn(`Jobs: Anstoßen fehlgeschlagen (${errorName(error)})`);

@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 /**
  * Strukturtest Navigation: Jede angemeldete Seite (mit Seitenrahmen) hat einen Weg zurück über
  * `back` am `Page`. Ausnahmen: die Startseite selbst und Seiten ohne Rahmen (Anmeldung,
- * Einladung, Offline-Erfassung, Betreiber), die ihre Wege selbst anbieten.
+ * Einladung, Offline-Erfassung, Provider), die ihre Wege selbst anbieten.
  */
 const appDir = fileURLToPath(new URL(".", import.meta.url));
 

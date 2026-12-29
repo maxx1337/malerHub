@@ -16,7 +16,7 @@ Internet ─443/80─> caddy ──<projekt>-proxy──> web (Next.js) ──db
 | `caddy` (eigener Stack, `infra/proxy`) | `caddy:2` | für alle Instanzen des Servers: HTTPS (Let's Encrypt), HSTS, HTTP→HTTPS, keine Zugriffslogs |
 | `web` | `infra/web/Dockerfile` | App (Next.js `standalone`, ohne Entwicklungs-Pakete), läuft als `node`, Dateisystem schreibgeschützt |
 | `postgres` | `infra/postgres/Dockerfile` | Postgres 17 + pgBackRest, keine veröffentlichten Ports |
-| `migrate` | `infra/web/Dockerfile` (Ziel `migrate`) | Einmal-Job: Migrationen und Betreiber-Skripte als `app_owner` (mit esbuild gebündelt, nur Node.js) |
+| `migrate` | `infra/web/Dockerfile` (Ziel `migrate`) | Einmal-Job: Migrationen und Provider-Skripte als `app_owner` (mit esbuild gebündelt, nur Node.js) |
 | `backup` / `restore-test` | wie `postgres` | Einmal-Jobs: `pg_dump`, Restore-Test |
 
 ## Datenbank-Rollen
@@ -28,7 +28,7 @@ Angelegt von `infra/postgres/bin/mh-db-roles` (beim ersten Start und bei jedem D
 | `postgres` | Superuser | nur Notfall/pgBackRest (lokaler Socket im Container) |
 | `app_owner` | `LOGIN`, `BYPASSRLS`, besitzt die Datenbank, kein Superuser | Migrationen, `pg_dump` |
 | `app_user` | `NOLOGIN`, Träger der Policies der App | – |
-| `auth_service`, `import_service`, `job_service`, `job_queue`, `operator_service` | `NOLOGIN`, Anmeldeschicht ([ADR 0014](adr/0014-anmeldung.md)), Import-API ([ADR 0016](adr/0016-import-api.md)), Hintergrund-Jobs und pg-boss ([ADR 0019](adr/0019-hintergrund-jobs.md)) bzw. Betreiber-Oberfläche ([ADR 0021](adr/0021-betreiber-oberflaeche.md)); vorab angelegt, weil `app_owner` kein `CREATEROLE` hat (Liste `APP_ROLES` im Skript) | – |
+| `auth_service`, `import_service`, `job_service`, `job_queue`, `operator_service` | `NOLOGIN`, Anmeldeschicht ([ADR 0014](adr/0014-anmeldung.md)), Import-API ([ADR 0016](adr/0016-import-api.md)), Hintergrund-Jobs und pg-boss ([ADR 0019](adr/0019-hintergrund-jobs.md)) bzw. Provider-Oberfläche ([ADR 0021](adr/0021-betreiber-oberflaeche.md)); vorab angelegt, weil `app_owner` kein `CREATEROLE` hat (Liste `APP_ROLES` im Skript) | – |
 | `app_login` | `LOGIN`, Mitglied aller `APP_ROLES` **ohne INHERIT** (Rechte nur nach `SET ROLE` durch `withTenant`/`withAuthService`), `statement_timeout` 30 s | App (`DATABASE_URL`) |
 
 Der Smoke-Test prüft: `app_login` hat ohne `SET ROLE` keine Rechte, als `app_user` ohne Mandanten-Kontext keine Zeilen und darf keine Mandanten anlegen; Einladung (über `auth_service`) und Import-API (über `import_service`) funktionieren; `app_owner` sieht alles.
@@ -93,10 +93,10 @@ Wiederholbare Skripte für Ubuntu LTS oder Debian, in dieser Reihenfolge:
    ```
    Der erste Name ist `COMPOSE_PROJECT_NAME` aus der `infra/.env` der Instanz, danach folgen alle ihre Adressen. `--custom-domains` erlaubt eigene Adressen der Betriebe (höchstens eine Instanz je Server). Erneutes `add` ersetzt den Eintrag, also immer alle Adressen und Schalter angeben.
 10. **Erstes Deployment** (als `malerhub` in `/opt/malerhub`): `ALLOW_WITHOUT_RESTORE_TEST=1 infra/scripts/release.sh`
-11. **Erster Betrieb und Admin:** Mandant per SQL als `app_owner` anlegen, dann `infra/scripts/tool.sh invite --tenant <slug> --new-admin "Name"`; den ausgegebenen Link der Person geben. Weitere Betreiber-Skripte: `tool.sh import-key` (Schlüssel für den Sync-Dienst; Einrichtung im Büro: [winworker-sync.md](winworker-sync.md)), `tool.sh module` (Modul ein-/ausschalten), `ENTRA_CLIENT_SECRET=… tool.sh entra` (Microsoft-Anmeldung; Secret nur in der Shell, nie in einer Datei).
+11. **Erster Betrieb und Admin:** Mandant per SQL als `app_owner` anlegen, dann `infra/scripts/tool.sh invite --tenant <slug> --new-admin "Name"`; den ausgegebenen Link der Person geben. Weitere Provider-Skripte: `tool.sh import-key` (Schlüssel für den Sync-Dienst; Einrichtung im Büro: [winworker-sync.md](winworker-sync.md)), `tool.sh module` (Modul ein-/ausschalten), `ENTRA_CLIENT_SECRET=… tool.sh entra` (Microsoft-Anmeldung; Secret nur in der Shell, nie in einer Datei).
 12. **Backups starten:** `docker compose -f infra/compose.yaml exec postgres mh-backup init`, dann `infra/scripts/backup-job.sh full`, `… dump`, `… restore-test`.
 13. **Timer** für Backups und Alarm, dazu der Dienst für weitere Deployments: `sudo cp infra/systemd/* /etc/systemd/system/ && sudo systemctl daemon-reload && sudo systemctl enable --now malerhub-backup-full.timer malerhub-backup-diff.timer malerhub-dump.timer malerhub-restore-test.timer`
-14. **Betreiber-Oberfläche (optional, [ADR 0021](adr/0021-betreiber-oberflaeche.md)):** DNS-Eintrag für eine eigene Subdomain (z. B. `betreiber.example.de`) auf den Server, `MALERHUB_OPERATOR_DOMAIN` in `infra/.env` setzen, beim Proxy als weitere Adresse eintragen (`proxy.sh add malerhub-production app.example.de betreiber.example.de --custom-domains`), deployen. Konto anlegen: `infra/scripts/tool.sh operator --new "Name"`, Link auf dem eigenen Gerät öffnen und Passkey einrichten. Danach gehen Betrieb anlegen, Module, Import-Schlüssel, Entra und erster Admin auch im Browser. Sperren: `tool.sh operator --disable <id>`. Optional den Host in Caddy zusätzlich auf feste IP-Adressen beschränken.
+14. **Provider-Oberfläche (optional, [ADR 0021](adr/0021-betreiber-oberflaeche.md)):** DNS-Eintrag für eine eigene Subdomain (z. B. `provider.example.de`) auf den Server, `MALERHUB_OPERATOR_DOMAIN` in `infra/.env` setzen, beim Proxy als weitere Adresse eintragen (`proxy.sh add malerhub-production app.example.de provider.example.de --custom-domains`), deployen. Konto anlegen: `infra/scripts/tool.sh operator --new "Name"`, Link auf dem eigenen Gerät öffnen und Passkey einrichten. Danach gehen Betrieb anlegen, Module, Import-Schlüssel, Entra und erster Admin auch im Browser. Sperren: `tool.sh operator --disable <id>`. Optional den Host in Caddy zusätzlich auf feste IP-Adressen beschränken.
 
 15. **Eigene Adresse eines Betriebs (optional, [ADR 0022](adr/0022-eigene-domains.md)):** Schritt für Schritt unter „Eigene Adresse für einen Betrieb einrichten“.
 
@@ -169,16 +169,16 @@ Eine dritte Instanz geht genauso: eigener Ordner `/opt/malerhub-<name>`, in der 
 
 ## Eigene Adresse für einen Betrieb einrichten
 
-Betriebe können die App unter einer eigenen Adresse nutzen (z. B. `app.betrieb.de`). Nur der Betreiber trägt sie ein ([ADR 0022](adr/0022-eigene-domains.md)); es gibt keine automatischen Subdomains.
+Betriebe können die App unter einer eigenen Adresse nutzen (z. B. `app.betrieb.de`). Nur der Provider trägt sie ein ([ADR 0022](adr/0022-eigene-domains.md)); es gibt keine automatischen Subdomains.
 
 | Schritt | Wer | Was |
 |---|---|---|
-| 1 | Betreiber | Betreiber-Oberfläche, Betrieb öffnen, Abschnitt „Eigene Adresse“: Adresse eintragen (ohne `https://`). Die Seite zeigt zwei DNS-Einträge. |
+| 1 | Provider | Provider-Oberfläche, Betrieb öffnen, Abschnitt „Eigene Adresse“: Adresse eintragen (ohne `https://`). Die Seite zeigt zwei DNS-Einträge. |
 | 2 | Betrieb (DNS-Anbieter) | `CNAME <adresse> → <App-Host>` (der angezeigte Host) und `TXT _malerhub-verify.<adresse> = <angezeigter Wert>` anlegen. |
-| 3 | Betreiber | „DNS prüfen und bestätigen“. Erst danach gilt die Adresse; schlägt die Prüfung fehl, ist der Eintrag noch nicht sichtbar (Wartezeit bis zur TTL abwarten, Schreibweise des TXT-Namens prüfen). |
+| 3 | Provider | „DNS prüfen und bestätigen“. Erst danach gilt die Adresse; schlägt die Prüfung fehl, ist der Eintrag noch nicht sichtbar (Wartezeit bis zur TTL abwarten, Schreibweise des TXT-Namens prüfen). |
 | 4 | automatisch | Das Zertifikat holt Caddy beim ersten Aufruf der Adresse (on-demand TLS, nur für bestätigte Adressen). Der erste Aufruf kann einige Sekunden dauern. Bei Fehlern: `docker compose logs caddy` in `/opt/malerhub-proxy/infra/proxy`. |
-| 5 | Betreiber | **Alle Personen des Betriebs brauchen neue Einladungslinks:** Passkeys gelten nur für die Adresse, unter der sie angelegt wurden. Der Admin des Betriebs setzt unter Team im Drei-Punkte-Menü „Zugang zurücksetzen (Handy verloren)“ und verschickt die Links; den ersten Admin lädt der Betreiber neu ein (`tool.sh invite --tenant <slug> --new-admin "Name"` oder in der Betreiber-Oberfläche). |
-| 6 | Betrieb mit Microsoft-Anmeldung | In der Entra-App-Registrierung die Umleitungs-URI (Web) `https://<adresse>/api/auth/entra/callback` ergänzen; die Betreiber-Oberfläche zeigt sie im Abschnitt „Microsoft-Anmeldung“. |
+| 5 | Provider | **Alle Personen des Betriebs brauchen neue Einladungslinks:** Passkeys gelten nur für die Adresse, unter der sie angelegt wurden. Der Admin des Betriebs setzt unter Team im Drei-Punkte-Menü „Zugang zurücksetzen (Handy verloren)“ und verschickt die Links; den ersten Admin lädt der Provider neu ein (`tool.sh invite --tenant <slug> --new-admin "Name"` oder in der Provider-Oberfläche). |
+| 6 | Betrieb mit Microsoft-Anmeldung | In der Entra-App-Registrierung die Umleitungs-URI (Web) `https://<adresse>/api/auth/entra/callback` ergänzen; die Provider-Oberfläche zeigt sie im Abschnitt „Microsoft-Anmeldung“. |
 
 Hinweise:
 
@@ -247,7 +247,7 @@ Ist es abgelaufen, bricht `malerhub-release` ab, die laufende App ist nicht betr
 - Container-Logs: `docker compose logs`, rotiert (5 × 10 MB je Dienst). Caddy schreibt keine Zugriffslogs (IP-Adressen sind personenbezogen); Postgres loggt ohne `DETAIL` (`log_error_verbosity=terse`), damit keine Werte wie E-Mail-Adressen im Log landen.
 - Fehlgeschlagene Backup-Jobs: `malerhub-alert@.service` schreibt ins Journal und ruft optional `ALERT_WEBHOOK_URL` auf (z. B. eigenes Uptime Kuma/ntfy; ein externer Dienst nur mit AV-Vertrag und ohne Personendaten).
 - Hintergrund-Jobs (pg-boss) und Erreichbarkeit: siehe „Überwachung und Alarm“. Plattenplatz: `disk-check.timer` scheitert ab 80 % Belegung und meldet das über `malerhub-alert@.service`.
-- **Betreiber-Übersicht** (`https://<MALERHUB_OPERATOR_DOMAIN>/betreiber`, [ADR 0033](adr/0033-betreiber-uebersicht.md)): Stand der Jobs und Zeitpläne (mit „Ausführen“), Warteschlangen, Sync-Läufe aller Betriebe und Systemprüfungen auf einen Blick. Sie ersetzt die Alarme nicht, sondern zeigt nach einem Alarm, wo es klemmt. Fehlertexte stehen weiter nur in `docker compose logs web`.
+- **Provider-Übersicht** (`https://<MALERHUB_OPERATOR_DOMAIN>/provider`, [ADR 0033](adr/0033-betreiber-uebersicht.md)): Stand der Jobs und Zeitpläne (mit „Ausführen“), Warteschlangen, Sync-Läufe aller Betriebe und Systemprüfungen auf einen Blick. Sie ersetzt die Alarme nicht, sondern zeigt nach einem Alarm, wo es klemmt. Fehlertexte stehen weiter nur in `docker compose logs web`.
 
 ## Überwachung und Alarm
 
@@ -282,7 +282,7 @@ Uptime Kuma und ntfy laufen auf einem eigenen Monitoring-Server: siehe [„Monit
 | Push-Monitor eines Jobs ausgeblieben | Läuft die App (`/api/health`)? `docker compose logs web \| grep "Jobs:"`: steht dort „Start fehlgeschlagen“, laufen gar keine Jobs (Datenbank-Rollen `job_service`/`job_queue`, `JOBS_ENABLED`). Fehlen nur Pings: Netz vom App-Server zum Monitor-Server (Log `Ping für … fehlgeschlagen`). Alle Jobs gleichzeitig = meist App oder Monitor-Server, ein einzelner = dieser Job. |
 | `Job <job> fehlgeschlagen, Zeitüberschreitung` | Lauf dauert länger als die Ablaufzeit: Datenbank langsam oder gesperrt (`pg_stat_activity`), Object Storage oder SMTP hängt, ungewöhnlich große Datenmenge (z. B. erster WinWorker-Stand). Ursache beheben; dauert ein Lauf regulär länger, `expireInSeconds` der Queue erhöhen (Code-Änderung). |
 | `Job winworker-apply für <n> Betrieb(e) fehlgeschlagen` | `docker compose logs web \| grep "WinWorker-Übernahme"` zeigt die Fehlerarten. Welche Betriebe betroffen sind, steht bewusst weder im Alarm noch im Log; ob der neueste Stand übernommen wurde, zeigt die Seite „WinWorker-Importe“ im jeweiligen Betrieb. Kommt alle 15 min erneut, bis die Ursache behoben ist. |
-| `Job <job> fehlgeschlagen` | `docker compose logs web \| grep "<job>"` zeigt die Fehlerart je Versuch. Jobs sind idempotent: Ist die Ursache behoben (z. B. Datenbank wieder da), holt der nächste geplante Lauf alles nach. Häufige Ursachen: Datenbank/Platte, Object Storage (`S3_*`), SMTP. Bleibt es, Inhalt nur mit Betreiber-Rechten in `pgboss.job` (Spalte `output`) ansehen, nichts davon in Tickets kopieren. |
+| `Job <job> fehlgeschlagen` | `docker compose logs web \| grep "<job>"` zeigt die Fehlerart je Versuch. Jobs sind idempotent: Ist die Ursache behoben (z. B. Datenbank wieder da), holt der nächste geplante Lauf alles nach. Häufige Ursachen: Datenbank/Platte, Object Storage (`S3_*`), SMTP. Bleibt es, Inhalt nur mit Provider-Rechten in `pgboss.job` (Spalte `output`) ansehen, nichts davon in Tickets kopieren. |
 | Job `storage-reboot` fehlgeschlagen, oder `/api/health` down seit 22:00 | Freigabe des Speichers fehlt: [Verschlüsselter Speicher](#verschlüsselter-speicher). |
 | Backup-Alarm | siehe [backup.md](backup.md). |
 
@@ -330,9 +330,9 @@ Alle mit `no-new-privileges`. Updates: neuen Tag prüfen (Kuma nur stabile 2.x, 
    docker compose exec ntfy ntfy access melder malerhub-alarm wo
    docker compose exec ntfy ntfy token add melder               # gibt tk_… aus
    ```
-   ntfy-App auf dem Handy des Betreibers: eigener Server `https://<NTFY_DOMAIN>`, Konto `betreiber`, Topic `malerhub-alarm` abonnieren. Android braucht nichts weiter. iPhone: Sofort-Benachrichtigungen für eigene Server laufen nur über das Weiterleiten an ntfy.sh (`NTFY_UPSTREAM_BASE_URL`, überträgt nur Topic-Hash und Nachrichten-ID). Das ist ein externer Dienst und erst nach Rückfrage einzuschalten; sonst Benachrichtigung per Mail (Schritt 7).
+   ntfy-App auf dem Handy des Providers: eigener Server `https://<NTFY_DOMAIN>`, Konto `betreiber`, Topic `malerhub-alarm` abonnieren. Android braucht nichts weiter. iPhone: Sofort-Benachrichtigungen für eigene Server laufen nur über das Weiterleiten an ntfy.sh (`NTFY_UPSTREAM_BASE_URL`, überträgt nur Topic-Hash und Nachrichten-ID). Das ist ein externer Dienst und erst nach Rückfrage einzuschalten; sonst Benachrichtigung per Mail (Schritt 7).
 7. **Uptime Kuma** (`https://<MONITOR_DOMAIN>`): beim ersten Aufruf sofort Admin-Konto anlegen (starkes Passwort), danach unter Einstellungen → Sicherheit 2FA einschalten. Datenbank: SQLite (ist vorgegeben).
-   - **Benachrichtigung** (Einstellungen → Benachrichtigungen, „Standard für neue Monitore“): Typ ntfy, Server `https://<NTFY_DOMAIN>`, Topic `malerhub-alarm`, Authentifizierung per Zugriffstoken des Kontos `melder`. Alternativ oder zusätzlich SMTP (Postfach des Betreibers, Port 587 mit STARTTLS). Keine Dienste außerhalb der EU ohne AV-Vertrag.
+   - **Benachrichtigung** (Einstellungen → Benachrichtigungen, „Standard für neue Monitore“): Typ ntfy, Server `https://<NTFY_DOMAIN>`, Topic `malerhub-alarm`, Authentifizierung per Zugriffstoken des Kontos `melder`. Alternativ oder zusätzlich SMTP (Postfach des Providers, Port 587 mit STARTTLS). Keine Dienste außerhalb der EU ohne AV-Vertrag.
    - **HTTP-Monitor** „MalerHub App“: Typ „HTTP(s) - Schlüsselwort“, `https://<MALERHUB_DOMAIN>/api/health`, Schlüsselwort `"status":"ok"`, alle 60 s, Wiederholungen 2 (Alarm nach 3 Fehlversuchen), Zertifikatsablauf-Benachrichtigung an.
    - **Push-Monitore** je Job (Typ „Push“), Name = Queue-Name aus `apps/web/src/server/jobs.ts` (`QUEUES`), Intervall = Takt + Puffer:
 
@@ -359,18 +359,18 @@ Alle mit `no-new-privileges`. Updates: neuen Tag prüfen (Kuma nur stabile 2.x, 
 
 **Reaktion bei Alarm:** siehe „Reaktion auf Alarme“ oben. Meldet Uptime Kuma alle Monitore gleichzeitig rot, zuerst den Monitoring-Server prüfen (`docker compose ps`, ausgehendes Netz).
 
-## Betreiber-Befehle
+## Provider-Befehle
 
 Lokal aus dem Repo (`.env` erspart die `MIGRATION_DATABASE_URL=…`-Präfixe); auf dem Server über `infra/scripts/tool.sh` (siehe „Server einrichten“). Diese Befehle gehören zur Deploy-Oberfläche ([AGENTS.md](../AGENTS.md#codequalität)).
 
 | Zweck | Befehl |
 |---|---|
-| Einladungslink (Betreiber, z. B. erster Admin) | `MIGRATION_DATABASE_URL=… APP_URL=… pnpm auth:invite --tenant <slug> --email <mail>` bzw. `--new-admin "Name"` |
+| Einladungslink (Provider, z. B. erster Admin) | `MIGRATION_DATABASE_URL=… APP_URL=… pnpm auth:invite --tenant <slug> --email <mail>` bzw. `--new-admin "Name"` |
 | VAPID-Schlüssel für Web Push (optional) | `pnpm --filter @malerhub/web exec web-push generate-vapid-keys` |
-| Import-API-Schlüssel (Betreiber) | `MIGRATION_DATABASE_URL=… pnpm db:import-key --tenant <slug> --create "Büro"` (`--list`, `--revoke <präfix>`) |
+| Import-API-Schlüssel (Provider) | `MIGRATION_DATABASE_URL=… pnpm db:import-key --tenant <slug> --create "Büro"` (`--list`, `--revoke <präfix>`) |
 | Modul für Betrieb ein-/ausschalten | `MIGRATION_DATABASE_URL=… pnpm db:module --tenant <slug> --enable license-check` (`--disable <id>`, `--list`) |
 | Microsoft-Anmeldung für Betrieb einrichten | `ENTRA_CLIENT_SECRET=… MIGRATION_DATABASE_URL=… pnpm auth:entra --tenant <slug> --directory-id <uuid> --client-id <id>` (`--disable` schaltet ab) |
-| Betreiber-Konto (Betreiber-Oberfläche) | `MIGRATION_DATABASE_URL=… OPERATOR_URL=… pnpm auth:operator --new "Name"` (`--invite <id>`, `--disable <id>`, `--list`) |
+| Provider-Konto (Provider-Oberfläche) | `MIGRATION_DATABASE_URL=… OPERATOR_URL=… pnpm auth:operator --new "Name"` (`--invite <id>`, `--disable <id>`, `--list`) |
 | Einfacher Server (`server/`): alle Befehle | `malerhub`, siehe [server.md](server.md#alltag) |
 | Infra-Smoke-Test (Docker: Stack, Backup, Restore) | `infra/test/smoke.sh` |
 | Deployment von `main` (auf dem Server) | `sudo malerhub-release [ordner]`, siehe „Deployment“ |
@@ -379,13 +379,13 @@ Lokal aus dem Repo (`.env` erspart die `MIGRATION_DATABASE_URL=…`-Präfixe); a
 
 ## Lokal testen
 
-`infra/test/smoke.sh` baut alle Images und startet den Stack mit einer S3-Attrappe (versitygw, eigene TLS-CA). Geprüft werden Rollen/RLS, Betreiber-Skripte, Einladung, Import-API, HTTPS/HSTS/CSP, WAL-Archiv, Full-Backup, `pg_dump`, Restore-Test mit PITR dass der Restore-Test einen fehlenden Dump als Fehler meldet und dass Instanzen unabhängig sind: Staging allein starten, Produktion ergänzen, Staging entfernen, Demo ergänzen, dabei bleibt die Produktion durchgehend erreichbar. Läuft in CI (Workflow „Infra“); dort liegen die Build-Schichten im GitHub-Actions-Cache (`infra/test/compose.ci.yaml`).
+`infra/test/smoke.sh` baut alle Images und startet den Stack mit einer S3-Attrappe (versitygw, eigene TLS-CA). Geprüft werden Rollen/RLS, Provider-Skripte, Einladung, Import-API, HTTPS/HSTS/CSP, WAL-Archiv, Full-Backup, `pg_dump`, Restore-Test mit PITR dass der Restore-Test einen fehlenden Dump als Fehler meldet und dass Instanzen unabhängig sind: Staging allein starten, Produktion ergänzen, Staging entfernen, Demo ergänzen, dabei bleibt die Produktion durchgehend erreichbar. Läuft in CI (Workflow „Infra“); dort liegen die Build-Schichten im GitHub-Actions-Cache (`infra/test/compose.ci.yaml`).
 
 `infra/test/storage-vm.sh` prüft Härtung, Tang und verschlüsselten Speicher in zwei virtuellen Maschinen (Workflow „Server-Speicher“): Erstlauf, zweiter Lauf, Neustart mit und ohne Tang, Absage des Neustarts, Notfall-Passwort, Header-Sicherung, Schlüsselwechsel und dass im Abbild der Platte kein Klartext steht.
 
 ## Offen / später
 
 - Migrations-Job: brach lokal 2-mal in den ersten ~15 Smoke-Läufen mit einem Verbindungsfehler von postgres.js ab, danach in 37 Läufen nicht mehr (Ursache nicht belegt). `deploy.sh` versucht es einmal neu (Migrationen sind transaktional); der Smoke-Test nicht und protokolliert Verbindungen (`log_connections`), damit ein erneuter Fall in CI auswertbar ist.
-- Deployment per Knopf in der Betreiber-Oberfläche ([ADR 0038](adr/0038-deployment-vom-server-aus.md)).
+- Deployment per Knopf in der Provider-Oberfläche ([ADR 0038](adr/0038-deployment-vom-server-aus.md)).
 - Images in der CI bauen und aus einer Registry holen, falls der Bau auf dem Server stört.
 - HSTS `preload` erst, wenn alle Subdomains dauerhaft HTTPS haben (schwer rückgängig zu machen).

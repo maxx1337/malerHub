@@ -4,7 +4,7 @@ import { auditLog, importApiKeys, tenants } from "./schema";
 import type { AnyDatabase } from "./types";
 
 /**
- * API-Schlüssel für den WinWorker-Sync (Owner-Verbindung, Betreiber-Werkzeuge).
+ * API-Schlüssel für den WinWorker-Sync (Owner-Verbindung, Provider-Werkzeuge).
  * Gespeichert wird nur der Hash; der Schlüssel selbst wird genau einmal zurückgegeben.
  */
 export async function createImportKey(db: AnyDatabase, tenantId: string, name: string): Promise<string> {

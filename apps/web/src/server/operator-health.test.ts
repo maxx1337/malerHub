@@ -181,7 +181,7 @@ describe("collectProblems", () => {
       ],
       ["warning", "Sync Stiller Betrieb: seit über 24 Stunden nichts empfangen"],
     ]);
-    expect(problems[2]?.href).toBe("/betreiber/sync#muster");
+    expect(problems[2]?.href).toBe("/provider/sync#muster");
   });
 
   it("gesperrte Betriebe und Betriebe ohne Sync melden nichts", () => {

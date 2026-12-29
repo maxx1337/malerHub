@@ -120,7 +120,7 @@ export default async function OperatorOverviewPage() {
             wide
             title="Jobs"
             icon={Workflow}
-            href="/betreiber/jobs"
+            href="/provider/jobs"
             value={jobs.state === "ok" ? `${failedQueues} fehlgeschlagen` : "nicht verfügbar"}
             detail={
               jobs.state === "ok"
@@ -141,14 +141,14 @@ export default async function OperatorOverviewPage() {
           <Tile
             title="Zeitpläne"
             icon={CalendarClock}
-            href="/betreiber/jobs"
+            href="/provider/jobs"
             value={`${scheduled} aktiv`}
             detail={`letzter geplanter Lauf ${formatAgo(lastScheduled ?? null, now)}`}
           />
           <Tile
             title="Sync"
             icon={RefreshCw}
-            href="/betreiber/sync"
+            href="/provider/sync"
             value={syncAttention > 0 ? `${syncAttention} prüfen` : "in Ordnung"}
             detail={`letzter Empfang ${formatAgo(newestSync ?? null, now)}`}
             status={syncAttention > 0 ? { health: "warning", label: "Prüfen" } : undefined}
@@ -156,7 +156,7 @@ export default async function OperatorOverviewPage() {
           <Tile
             title="Warteschlangen"
             icon={Inbox}
-            href="/betreiber/jobs#warteschlangen"
+            href="/provider/jobs#warteschlangen"
             value={`${open} offen`}
             detail={`${open - deferred} bereit · ${deferred} später (z. B. Wiederholung)`}
           />
@@ -170,7 +170,7 @@ export default async function OperatorOverviewPage() {
         <Panel
           title="Letzte Sync-Läufe"
           aside={
-            <Link href="/betreiber/sync" className="flex min-h-12 items-center font-semibold text-accent">
+            <Link href="/provider/sync" className="flex min-h-12 items-center font-semibold text-accent">
               Alle ansehen
             </Link>
           }
@@ -180,7 +180,7 @@ export default async function OperatorOverviewPage() {
         <Panel
           title="System"
           aside={
-            <Link href="/betreiber/system" className="flex min-h-12 items-center font-semibold text-accent">
+            <Link href="/provider/system" className="flex min-h-12 items-center font-semibold text-accent">
               Details
             </Link>
           }

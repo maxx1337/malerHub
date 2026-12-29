@@ -63,7 +63,7 @@ export default async function OperatorSyncPage() {
             {withoutRuns.map((t) => (
               <li key={t.slug}>
                 <Link
-                  href={`/betreiber/tenants/${t.slug}`}
+                  href={`/provider/tenants/${t.slug}`}
                   className="flex min-h-12 items-center font-semibold text-accent underline underline-offset-4"
                 >
                   {t.name}

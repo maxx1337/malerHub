@@ -3,7 +3,7 @@ import { boolean, index, integer, pgPolicy, pgTable, text, timestamp, uuid } fro
 import { authService, currentUserId, operatorService } from "./_rls";
 
 /*
- * Betreiber-Konten (ADR 0021). Global, ohne Mandantenbezug: Betreiber sind keine
+ * Provider-Konten (ADR 0021). Global, ohne Mandantenbezug: Provider sind keine
  * Mitarbeitenden eines Betriebs. Anmeldung (zweite Better-Auth-Instanz) nur über
  * `auth_service`; Anlegen/Sperren nur per Kommandozeile (Owner-Verbindung).
  * Die App-Rolle `app_user` hat keinerlei Rechte auf diese Tabellen.
@@ -31,7 +31,7 @@ export const operators = pgTable(
   },
   () => [
     authServiceAll("operators"),
-    // Betreiber-Oberfläche: nur die eigene Zeile (Status prüfen, Name anzeigen).
+    // Provider-Oberfläche: nur die eigene Zeile (Status prüfen, Name anzeigen).
     pgPolicy("operators_select_self", {
       for: "select",
       to: operatorService,
@@ -40,7 +40,7 @@ export const operators = pgTable(
   ],
 ).enableRLS();
 
-/** Sitzungen der Betreiber. Ohne IP-Adresse und Browserkennung (immer NULL). */
+/** Sitzungen der Provider. Ohne IP-Adresse und Browserkennung (immer NULL). */
 export const operatorSessions = pgTable(
   "operator_sessions",
   {
@@ -58,7 +58,7 @@ export const operatorSessions = pgTable(
   (t) => [index("operator_sessions_operator_idx").on(t.operatorId), authServiceAll("operator_sessions")],
 ).enableRLS();
 
-/** Passkeys der Betreiber (nur öffentlicher Schlüssel). */
+/** Passkeys der Provider (nur öffentlicher Schlüssel). */
 export const operatorPasskeys = pgTable(
   "operator_passkeys",
   {

@@ -67,7 +67,7 @@ Aufgaben sagen, was gebraucht wird, nicht wie gut. Für jedes Element, das du ba
 | WinWorker-Sync (Mock, nichts senden) | `pnpm --filter @malerhub/sync-winworker start --dry-run` |
 | WinWorker-Sync (Mock) gegen laufendes `pnpm dev` | `pnpm dev:sync` (`--watch` alle 5 min) |
 
-Betreiber-Befehle (Einladung, Import-Schlüssel, Module, Entra, Betreiber-Konto, VAPID, Smoke-Test, Deployment): [docs/operations.md](docs/operations.md#betreiber-befehle).
+Provider-Befehle (Einladung, Import-Schlüssel, Module, Entra, Provider-Konto, VAPID, Smoke-Test, Deployment): [docs/operations.md](docs/operations.md#provider-befehle).
 
 Lokale Konfiguration: nur die `.env` im Hauptordner (Kopie von `.env.example`). `pnpm dev` und die Skripte in `packages/auth`/`packages/db` lesen sie (Werte aus der Shell haben Vorrang), dann entfallen die `MIGRATION_DATABASE_URL=…`-Präfixe oben. Keine `apps/web/.env.local` (`pnpm dev` warnt). Produktion: `infra/.env`, `infra/app.env` (weitere Instanzen: eigener Klon mit `infra/.env`; Proxy: `infra/proxy/.env`); Sync-Dienst: `packages/sync-winworker/.env`.
 Lokale DB zurücksetzen: `.pgdata/` löschen, `pnpm dev` migriert und seedet neu.
@@ -103,7 +103,7 @@ Lokal anmelden: bei laufendem `pnpm dev` z. B. `pnpm auth:invite --tenant muster
 - **Internen Code frei umbauen**, ohne Rückwärtskompatibilität, außer es ist ausdrücklich gewünscht. Interne APIs sind kein Vertrag. Vertrag ist nur die Deploy-Oberfläche, und die ist unantastbar (Änderung nur nach Rückfrage, mit Übergangsweg):
   - Import-API-Vertrag v1 (`packages/shared/src/winworker-import.ts`, `/api/import/winworker/v1`): der Sync-Dienst im Büro wird nicht gleichzeitig mit der App aktualisiert.
   - Bereits angewendete Migrationen: nie ändern, nur neue anlegen.
-  - Env-Variablen, [Betreiber-Befehle](docs/operations.md#betreiber-befehle) und `infra/`. `server/` ([ADR 0039](docs/adr/0039-einfacher-server.md)) kommt dazu, sobald ein echter Server damit läuft.
+  - Env-Variablen, [Provider-Befehle](docs/operations.md#provider-befehle) und `infra/`. `server/` ([ADR 0039](docs/adr/0039-einfacher-server.md)) kommt dazu, sobald ein echter Server damit läuft.
   - Von außen genutzte Adressen und Zustände: Einladungslinks, Passkey-Domains, Push-Abos, Pfad und Cache-Verhalten von `sw.js`, Outbox-Format in Dexie.
 
 ### Werkzeuge (verbindlich)

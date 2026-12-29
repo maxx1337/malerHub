@@ -5,7 +5,7 @@ import { keepInput } from "@/components/keep-input";
 import { Button, Notice } from "@/components/ui";
 import type { OperatorResult } from "./actions";
 
-/** Formular der Betreiber-Oberfläche: zeigt Ergebnis und ggf. einmalig ein Geheimnis (Schlüssel/Link). */
+/** Formular der Provider-Oberfläche: zeigt Ergebnis und ggf. einmalig ein Geheimnis (Schlüssel/Link). */
 export function OperatorForm({
   action,
   submitLabel,

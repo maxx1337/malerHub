@@ -49,11 +49,11 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
   return (
     <OperatorPage
       title={tenant.name}
-      back={{ href: "/betreiber/tenants", label: "Alle Betriebe" }}
+      back={{ href: "/provider/tenants", label: "Alle Betriebe" }}
       description={`Kürzel: ${tenant.slug} · angelegt ${date(tenant.createdAt)}`}
       actions={
         <Link
-          href={`/betreiber/sync#${tenant.slug}`}
+          href={`/provider/sync#${tenant.slug}`}
           className="flex min-h-12 items-center rounded-xl px-3 text-lg font-semibold text-accent hover:bg-accent-subtle focus-visible:outline-3 focus-visible:outline-accent"
         >
           Sync-Läufe ansehen

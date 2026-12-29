@@ -5,7 +5,7 @@
  * (`tsx --env-file-if-exists=../../.env`, Strukturtest `local-env.test.ts`).
  *
  * Produktion nutzt sie nie: Dort setzt Compose die Umgebung (`infra/.env`, `infra/app.env`), und die
- * Betreiber-Skripte laufen gebündelt im Container (`infra/scripts/tool.sh`).
+ * Provider-Skripte laufen gebündelt im Container (`infra/scripts/tool.sh`).
  */
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";

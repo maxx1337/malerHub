@@ -43,8 +43,8 @@ export async function prepareRoles(db: AnyDatabase, loginPassword: string): Prom
 }
 
 /**
- * Einladung für den Betreiber (Klartext-Token) oder `null`, wenn keine nötig ist.
- * - Ohne `replaceDevice`: nur solange noch kein Betreiber einen Passkey hat. Legt beim ersten Mal das Konto an.
+ * Einladung für den Provider (Klartext-Token) oder `null`, wenn keine nötig ist.
+ * - Ohne `replaceDevice`: nur solange noch kein Provider einen Passkey hat. Legt beim ersten Mal das Konto an.
  * - `replaceDevice`: Gerät verloren. Bisherige Passkeys und Sitzungen sind danach ungültig.
  */
 export async function operatorInvite(
@@ -59,12 +59,12 @@ export async function operatorInvite(
     }
     // Nie raten, wessen Gerät weg ist.
     if (existing.length > 1)
-      throw new SetupError("Mehrere Betreiber-Konten. Verwalten mit: malerhub tool operator --list");
+      throw new SetupError("Mehrere Provider-Konten. Verwalten mit: malerhub tool provider --list");
     const [operator] =
       existing.length === 1
         ? existing
-        : await tx.insert(operators).values({ displayName: "Betreiber" }).returning({ id: operators.id });
-    if (!operator) throw new SetupError("Betreiber konnte nicht angelegt werden.");
+        : await tx.insert(operators).values({ displayName: "Provider" }).returning({ id: operators.id });
+    if (!operator) throw new SetupError("Provider konnte nicht angelegt werden.");
     if (options.replaceDevice) {
       await tx.delete(operatorSessions).where(eq(operatorSessions.operatorId, operator.id));
       await tx.delete(operatorPasskeys).where(eq(operatorPasskeys.operatorId, operator.id));
