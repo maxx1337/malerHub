@@ -137,5 +137,5 @@ runcmd:
         's/^([[:space:]]*)(weekly|monthly)$/\1daily/; s/^([[:space:]]*)rotate [0-9]+$/\1rotate 13/; s/^([[:space:]]*)notifempty$/\1ifempty/; /^[[:space:]]*minsize /d' \
         "/etc/logrotate.d/$file"
     done
-  - "[ -e /opt/malerhub ] || git clone https://github.com/maxx1337/malerhub.git /opt/malerhub"
+  # Der Code kommt danach von Hand (docs/server-installation.md): Das Repo ist privat, ein Zugang gehört nicht hierher.
   - ln -sfn /opt/malerhub/server/malerhub /usr/local/bin/malerhub

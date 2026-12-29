@@ -201,7 +201,7 @@ fi
 
 type="$(lsblk -dno TYPE "$root")"
 if [ "$type" != part ] || [ "$(findmnt -no FSTYPE /)" != ext4 ]; then fail "Geht nur mit einer einfachen ext4-Partition, hier: $root ($type). Es wurde nichts geändert."; fi
-[ -z "$(find /var/lib/docker/volumes -mindepth 1 -maxdepth 1 -type d 2>/dev/null)" ] || fail "Auf dem Server gibt es schon Daten. Vor dem ersten malerhub start verschlüsseln, auf einem frischen Server."
+[ -z "$(find /var/lib/docker/volumes -mindepth 1 -maxdepth 1 -type d 2>/dev/null)" ] || fail "Auf dem Server gibt es schon Daten. Vor der ersten Instanz (malerhub new) verschlüsseln, auf einem frischen Server."
 others="$({
   # Auch abgeschaltete: systemd nimmt Swap-Partitionen beim Start von selbst in Betrieb.
   lsblk -rno PATH,TYPE,FSTYPE | awk '$2 == "part" && $3 == "swap" { print $1 " (swap)" }'

@@ -1,10 +1,10 @@
 /**
- * Startvorbereitung des einfachen Servers (server/, ADR 0039). Läuft vor jedem Start der App, beliebig oft
+ * Startvorbereitung des einfachen Servers (server/, ADR 0039 und 0041). Läuft vor jedem Start der App, beliebig oft
  * wiederholbar: Rollen und Migrationen. Den Anmeldelink für den Provider nur auf Wunsch, damit er nie im Protokoll
  * eines dauerhaften Containers steht.
  *
  *   node setup.mjs         # vor jedem Start (compose: setup)
- *   node setup.mjs invite  # dazu Link ausgeben, solange noch kein Provider ein Gerät hat (malerhub start)
+ *   node setup.mjs invite  # dazu Link ausgeben, solange noch kein Provider ein Gerät hat (malerhub new)
  *   node setup.mjs link    # Gerät verloren: neuer Link, alter Passkey und Sitzungen ungültig
  *
  * Braucht einen Postgres-Superuser in MIGRATION_DATABASE_URL, dazu APP_LOGIN_PASSWORD und OPERATOR_URL.

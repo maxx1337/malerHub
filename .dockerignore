@@ -14,5 +14,6 @@
 !.env.example
 infra/.env
 infra/app.env
-# Server-Dateien und Passwörter (server/.env) gehören nie in ein Image.
-server
+# Server-Dateien gehören nicht in das Image der App.
+server/*
+!server/backup.sh

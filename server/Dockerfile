@@ -1,5 +1,6 @@
 # syntax=docker/dockerfile:1
-# Ein Image für alles: App, Startvorbereitung (setup), Provider-Skripte und Demo-Daten.
+# Ein Image für App, Startvorbereitung (setup), Provider-Skripte und Demo-Daten, dazu ein kleines für das Backup
+# (--target backup). Normalerweise baut sie "malerhub build".
 # Build-Kontext ist das Repo-Root: docker build -f server/Dockerfile .
 ARG NODE_IMAGE=node:22-bookworm-slim
 
@@ -22,6 +23,11 @@ RUN pnpm exec esbuild \
       --outdir=/tools/scripts --entry-names='[name]' --out-extension:.js=.mjs \
       '--external:@electric-sql/*' '--external:drizzle-orm/pglite*' \
  && cp -r packages/db/migrations packages/db/demo-fotos /tools/
+
+FROM postgres:17-alpine AS backup
+RUN apk add --no-cache restic jq tzdata
+COPY server/backup.sh /usr/local/bin/backup.sh
+ENTRYPOINT ["backup.sh"]
 
 FROM ${NODE_IMAGE}
 ENV NODE_ENV=production NEXT_TELEMETRY_DISABLED=1 PORT=3000 HOSTNAME=0.0.0.0

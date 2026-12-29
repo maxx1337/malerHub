@@ -1,0 +1,17 @@
+# Aus einem Ordner mit dem Code selbst bauen, statt ein fertiges Image zu nehmen. In der .env der Instanz:
+#   COMPOSE_FILE=compose.yaml:/opt/malerhub/server/compose.build.yaml
+#   MALERHUB_SOURCE=/pfad/zum/code
+#   MALERHUB_VERSION=eigener-name
+# Gibt es eine compose.override.yaml, sie in COMPOSE_FILE hinten anhängen (:compose.override.yaml), sonst gilt sie nicht.
+# Danach: docker compose up -d --build
+services:
+  web: &app
+    build:
+      {
+        context: "${MALERHUB_SOURCE:?}",
+        dockerfile: server/Dockerfile,
+        args: { MALERHUB_COMMIT: "${MALERHUB_VERSION}" },
+      }
+  setup: *app
+  backup:
+    build: { context: "${MALERHUB_SOURCE}", dockerfile: server/Dockerfile, target: backup }

@@ -1,65 +1,38 @@
-# Der ganze Server in einer Datei: Produktion, Staging, Caddy und Backup (ADR 0039, docs/server.md).
-# Bedienung nur über ./malerhub.
-name: malerhub
+# Eine Instanz von MalerHub: App, Datenbank und auf Wunsch Backup. Produktion, Staging und jeder Branch haben je einen
+# eigenen Ordner mit dieser Datei und einer .env (Vorlage: .env.example). Starten und jede Änderung an der .env anwenden:
+#   docker compose up -d
+# HTTPS macht der eigene Stack in proxy/, er muss einmal je Server laufen. Eigene Anpassungen in compose.override.yaml.
+# Anleitung: docs/server.md
 
 x-base: &base
   restart: unless-stopped
   security_opt: ["no-new-privileges:true"]
   logging: { driver: json-file, options: { max-size: 10m, max-file: "5" } }
 
-x-web: &web
-  <<: *base
-  image: malerhub:production
-  read_only: true
-  tmpfs: [/tmp, /app/apps/web/.next/cache]
-  cap_drop: [ALL]
-
-x-setup: &setup
-  image: malerhub:production
-  entrypoint: [node, /tools/scripts/setup.mjs]
+# App, Startvorbereitung und Skripte sind dasselbe Image. Es liegt nur auf diesem Server ("malerhub build").
+x-tools: &tools
+  image: malerhub:${MALERHUB_VERSION:?}
+  pull_policy: never
   security_opt: ["no-new-privileges:true"]
   cap_drop: [ALL]
 
-x-db: &db
-  <<: *base
-  image: postgres:17-alpine
-  command: [postgres, -c, log_error_verbosity=terse, -c, log_min_duration_statement=-1]
-  shm_size: 256mb
-  stop_grace_period: 60s
-  healthcheck:
-    test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, malerhub]
-    interval: 5s
-    start_period: 60s
-    start_interval: 1s
-
 services:
-  caddy:
-    <<: *base
-    image: caddy:2-alpine
-    cap_drop: [ALL]
-    cap_add: [NET_BIND_SERVICE]
-    ports: ["80:80", "443:443", "443:443/udp"]
-    environment: { DOMAIN: "${DOMAIN:?}" }
-    volumes: ["./Caddyfile:/etc/caddy/Caddyfile:ro", "caddy:/data"]
-    networks: [web, staging]
-    # Ändert sich mit Caddyfile und backup.sh (./malerhub), sonst bliebe der alte Inhalt eingehängt.
-    labels: { malerhub.files: "${FILES_HASH:-}" }
-
-  # --- Produktion ---------------------------------------------------------------------
   web:
-    <<: *web
-    environment: &web-env
-      APP_INSTANCE: produktion
-      APP_URL: https://app.${DOMAIN}
-      OPERATOR_URL: https://provider.${DOMAIN}
+    <<: [*tools, *base]
+    read_only: true
+    tmpfs: [/tmp, /app/apps/web/.next/cache]
+    environment:
+      APP_INSTANCE: ${COMPOSE_PROJECT_NAME}
+      APP_URL: https://${MALERHUB_DOMAIN:?}
+      OPERATOR_URL: https://${MALERHUB_OPERATOR_DOMAIN:?}
       DATABASE_URL: postgres://app_login:${APP_LOGIN_PASSWORD:?}@db/malerhub
       BETTER_AUTH_SECRET: ${AUTH_SECRET:?}
       DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY:?}
       STORAGE_LOCAL_DIR: /var/lib/malerhub/fotos
+      VAPID_PUBLIC_KEY: ${VAPID_PUBLIC_KEY:-}
+      VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
+      VAPID_SUBJECT: ${VAPID_PUBLIC_KEY:+https://${MALERHUB_DOMAIN}}
       # Freiwillig, nur wirksam wenn in der .env gesetzt:
-      VAPID_PUBLIC_KEY:
-      VAPID_PRIVATE_KEY:
-      VAPID_SUBJECT:
       MAIL_TRANSPORT:
       SMTP_HOST:
       SMTP_PORT:
@@ -69,128 +42,108 @@ services:
       ALERT_WEBHOOK_URL:
       JOB_PING_URLS:
     volumes: ["fotos:/var/lib/malerhub/fotos"]
-    networks: [web, db]
+    networks:
+      proxy: { aliases: ["${MALERHUB_ENVIRONMENT}-web"] }
+      db:
+    # Daraus baut Caddy die Adresse (proxy/Caddyfile: Regeln "production" und "staging").
+    labels:
+      caddy: "${MALERHUB_DOMAIN}, ${MALERHUB_OPERATOR_DOMAIN}"
+      caddy.import: ${MALERHUB_ENVIRONMENT}
+      caddy.reverse_proxy: "{{upstreams 3000}}"
+      caddy.reverse_proxy.flush_interval: "-1"
+    mem_limit: ${WEB_MEMORY:-1g}
+    cpus: ${WEB_CPUS:-1}
+    oom_score_adj: ${OOM_SCORE:-500}
     depends_on: { setup: { condition: service_completed_successfully } }
 
+  # Vor jedem Start der App: Datenbank-Rollen und Migrationen. Anmeldelink: docker compose run --rm setup invite|link
   setup:
-    <<: *setup
+    <<: *tools
+    entrypoint: [node, /tools/scripts/setup.mjs]
     environment:
       MIGRATION_DATABASE_URL: postgres://postgres:${DB_PASSWORD:?}@db/malerhub
       APP_LOGIN_PASSWORD: ${APP_LOGIN_PASSWORD}
-      OPERATOR_URL: https://provider.${DOMAIN}
+      OPERATOR_URL: https://${MALERHUB_OPERATOR_DOMAIN}
     networks: [db]
     depends_on: { db: { condition: service_healthy } }
 
-  # Provider-Skripte (./malerhub tool). Eigener Dienst, damit setup den Schlüssel nicht bekommt.
+  # Provider-Skripte: docker compose run --rm tool operator|create-invite|configure-entra|import-key|module …
+  # Eigener Dienst, damit setup den Schlüssel nicht bekommt.
   tool:
-    <<: *setup
+    <<: *tools
     profiles: [tool]
-    entrypoint: [node]
+    entrypoint: [sh, -c, 'script="$$1"; shift; exec node "/tools/scripts/$$script.mjs" "$$@"', tool]
     environment:
       MIGRATION_DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db/malerhub
-      APP_URL: https://app.${DOMAIN}
-      OPERATOR_URL: https://provider.${DOMAIN}
+      APP_URL: https://${MALERHUB_DOMAIN}
+      OPERATOR_URL: https://${MALERHUB_OPERATOR_DOMAIN}
       DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY}
+      ENTRA_CLIENT_SECRET: # nur aus der aufrufenden Shell, nie in einer Datei speichern
+    networks: [db]
+
+  # Demo-Daten: docker compose run --rm demo. In der Produktion bricht das Skript ab.
+  demo:
+    <<: *tools
+    profiles: [demo]
+    entrypoint: [node, /tools/scripts/demo.mjs]
+    environment:
+      NODE_ENV: staging
+      MALERHUB_ENVIRONMENT: ${MALERHUB_ENVIRONMENT:?}
+      MIGRATION_DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db/malerhub
+      STORAGE_LOCAL_DIR: /var/lib/malerhub/fotos
+    volumes: ["fotos:/var/lib/malerhub/fotos"]
     networks: [db]
 
   db:
-    <<: *db
+    <<: *base
+    image: postgres:17-alpine
+    command: [postgres, -c, log_error_verbosity=terse, -c, log_min_duration_statement=-1]
+    shm_size: 256mb
+    stop_grace_period: 60s
     environment:
       { POSTGRES_PASSWORD: "${DB_PASSWORD}", POSTGRES_DB: malerhub, POSTGRES_INITDB_ARGS: --data-checksums }
     volumes: ["db:/var/lib/postgresql/data"]
     networks: [db]
+    mem_limit: ${DB_MEMORY:-512m}
+    oom_score_adj: ${OOM_SCORE:-500}
+    healthcheck:
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, malerhub]
+      interval: 5s
+      start_period: 60s
+      start_interval: 1s
 
+  # Stündlich, nur mit COMPOSE_PROFILES=backup. Bedienen: docker compose exec backup backup.sh now|test|list
   backup:
     <<: *base
-    build:
-      context: .
-      dockerfile_inline: |
-        FROM postgres:17-alpine
-        RUN apk add --no-cache restic jq tzdata
+    profiles: [backup]
+    image: malerhub-backup:${MALERHUB_VERSION}
+    pull_policy: never
     init: true
-    entrypoint: [bash, /backup.sh]
     environment:
-      TZ: Europe/Berlin # Zeiten in "malerhub backups"
+      TZ: Europe/Berlin
       PGHOST: db
       PGUSER: postgres
       PGPASSWORD: ${DB_PASSWORD}
       PGDATABASE: malerhub
+      BACKUP_HOST: ${MALERHUB_DOMAIN} # trennt Instanzen, falls zwei denselben Speicher eingetragen haben
       RESTIC_REPOSITORY: ${BACKUP_REPOSITORY:-/local}
-      RESTIC_PASSWORD: ${BACKUP_PASSWORD:?}
+      RESTIC_PASSWORD: ${BACKUP_PASSWORD:-}
       AWS_ACCESS_KEY_ID: ${BACKUP_S3_KEY:-}
       AWS_SECRET_ACCESS_KEY: ${BACKUP_S3_SECRET:-}
       PING_URL: ${BACKUP_PING_URL:-}
-    volumes: ["./backup.sh:/backup.sh:ro", "backup:/local"]
+    volumes: ["backup:/local"]
     # Rot, wenn seit 2 Stunden kein Backup gelungen ist.
     healthcheck:
       test: [CMD-SHELL, 'test -n "$$(find /tmp/last-backup -mmin -120)"']
       interval: 60s
       start_period: 120s
     networks: [db, egress]
-    labels: { malerhub.files: "${FILES_HASH:-}" }
     depends_on: { db: { condition: service_healthy } }
 
-  # --- Staging (Demo-Daten), nur mit COMPOSE_PROFILES=staging ---------------------------
-  web-staging:
-    <<: *web
-    profiles: [staging]
-    image: malerhub:staging
-    environment:
-      APP_INSTANCE: staging
-      APP_URL: https://staging.${DOMAIN}
-      OPERATOR_URL: https://provider-staging.${DOMAIN}
-      DATABASE_URL: postgres://app_login:${STAGING_LOGIN_PASSWORD:-}@db-staging/malerhub
-      BETTER_AUTH_SECRET: ${STAGING_AUTH_SECRET:-}
-      # Eigene Schlüssel für Push, von malerhub start erzeugt. Fehlen sie, bleibt Push aus.
-      VAPID_PUBLIC_KEY: ${STAGING_VAPID_PUBLIC_KEY:-}
-      VAPID_PRIVATE_KEY: ${STAGING_VAPID_PRIVATE_KEY:-}
-      VAPID_SUBJECT: ${STAGING_VAPID_PUBLIC_KEY:+https://staging.${DOMAIN}}
-      STORAGE_LOCAL_DIR: /var/lib/malerhub/fotos
-    volumes: ["fotos-staging:/var/lib/malerhub/fotos"]
-    networks: [staging, db-staging]
-    mem_limit: 1g
-    cpus: 1
-    oom_score_adj: 500
-    depends_on: { setup-staging: { condition: service_completed_successfully } }
-
-  setup-staging:
-    <<: *setup
-    profiles: [staging]
-    image: malerhub:staging
-    environment:
-      MIGRATION_DATABASE_URL: postgres://postgres:${STAGING_DB_PASSWORD:-}@db-staging/malerhub
-      APP_LOGIN_PASSWORD: ${STAGING_LOGIN_PASSWORD:-}
-      OPERATOR_URL: https://provider-staging.${DOMAIN}
-    networks: [db-staging]
-    depends_on: { db-staging: { condition: service_healthy } }
-
-  db-staging:
-    <<: *db
-    profiles: [staging]
-    environment: { POSTGRES_PASSWORD: "${STAGING_DB_PASSWORD:-}", POSTGRES_DB: malerhub }
-    volumes: ["db-staging:/var/lib/postgresql/data"]
-    networks: [db-staging]
-    mem_limit: 512m
-    oom_score_adj: 500
-
-  demo:
-    <<: *setup
-    profiles: [demo]
-    image: malerhub:staging
-    entrypoint: [node, /tools/scripts/demo.mjs]
-    environment:
-      NODE_ENV: staging
-      MIGRATION_DATABASE_URL: postgres://postgres:${STAGING_DB_PASSWORD:-}@db-staging/malerhub
-      STORAGE_LOCAL_DIR: /var/lib/malerhub/fotos
-    volumes: ["fotos-staging:/var/lib/malerhub/fotos"]
-    networks: [db-staging]
-
 networks:
-  # IPv6, sonst zählen alle Handys im Mobilfunk beim Rate Limit als eine Adresse.
-  web: { enable_ipv6: true }
-  staging: { enable_ipv6: true }
-  egress: {}
+  # Vom Stack in proxy/ angelegt. Zwei getrennte, damit Testinstanzen die Produktion nicht erreichen.
+  proxy: { external: true, name: "proxy-${MALERHUB_ENVIRONMENT:?production oder staging}" }
   db: { internal: true }
-  db-staging: { internal: true }
+  egress: {}
 
-volumes: { caddy: {}, db: {}, fotos: {}, backup: {}, db-staging: {}, fotos-staging: {} }
+volumes: { db: {}, fotos: {}, backup: {} }

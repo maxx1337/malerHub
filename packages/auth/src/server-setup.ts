@@ -59,7 +59,9 @@ export async function operatorInvite(
     }
     // Nie raten, wessen Gerät weg ist.
     if (existing.length > 1)
-      throw new SetupError("Mehrere Provider-Konten. Verwalten mit: malerhub tool provider --list");
+      throw new SetupError(
+        "Mehrere Provider-Konten. Verwalten mit: docker compose run --rm tool operator --list",
+      );
     const [operator] =
       existing.length === 1
         ? existing

@@ -1,44 +1,52 @@
 #!/usr/bin/env bash
-# Prüft den ganzen Ablauf des Servers mit Docker: einrichten, aktualisieren, scheitern, sichern, zurückspielen.
+# Prüft den ganzen Ablauf des Servers mit Docker: Instanzen anlegen, aktualisieren, scheitern, sichern, zurückspielen.
 #   server/test.sh            (KEEP=1 lässt die Umgebung danach stehen)
-# Arbeitet mit einer Kopie des letzten Commits, eigenem Projektnamen und eigenen Ports. Nie auf einem echten Server.
+# Arbeitet mit einer Kopie des letzten Commits, eigenem Ordner und eigenem Port. Nie auf einem echten Server.
 set -euo pipefail
 repo="$(cd "$(dirname "$0")/.." && pwd)"
-export COMPOSE_PROJECT_NAME=malerhub-test
-domain=malerhub.localhost # Caddy stellt dafür eigene Zertifikate aus
+domain=malerhub.localhost
 work="$(mktemp -d)"
+export MALERHUB_INSTANCES="$work/instances"
 
 step() { printf '\n### %s\n' "$*"; }
 die() { echo "FEHLGESCHLAGEN: $*" >&2; exit 1; }
 ok() { echo "ok: $*"; }
-[ -z "$(docker images -q malerhub)" ] || die "Hier gibt es schon Images namens malerhub. Der Test löscht sie, also nicht auf einem echten Server ausführen."
+[ -z "$(docker images -q malerhub)$(docker ps -aqf name=malerhub-proxy)" ] ||
+  die "Hier gibt es schon MalerHub. Der Test löscht Images und Volumes, also nicht auf einem echten Server ausführen."
 
+# at <instanz> <befehl …>
+at() { (cd "$MALERHUB_INSTANCES/$1" && "${@:2}"); }
 finish() {
-  local rc=$?
-  cd "$work/server/server" 2>/dev/null || exit "$rc"
-  if [ "$rc" != 0 ]; then docker compose --profile staging logs --tail 30 setup web backup setup-staging web-staging || true; fi
+  local rc=$? name
+  for name in "$MALERHUB_INSTANCES"/*/; do
+    [ -d "$name" ] || continue
+    name="$(basename "$name")"
+    if [ "$rc" != 0 ]; then at "$name" docker compose logs --tail 30 setup web backup || true; fi
+    [ -n "${KEEP:-}" ] || at "$name" docker compose --profile demo --profile tool --profile backup down -v --remove-orphans >/dev/null 2>&1 || true
+  done
+  if [ "$rc" != 0 ]; then (cd "$work/server/server/proxy" && docker compose logs --tail 30) || true; fi
   if [ -z "${KEEP:-}" ]; then
     docker rm -f malerhub-test-ping >/dev/null 2>&1 || true
-    docker compose --profile staging --profile demo down -v --remove-orphans >/dev/null 2>&1 || true
-    docker images malerhub --format 'malerhub:{{.Tag}}' | xargs -r docker rmi -f >/dev/null 2>&1 || true
+    (cd "$work/server/server/proxy" && docker compose down -v) >/dev/null 2>&1 || true
+    docker images --format '{{.Repository}}:{{.Tag}}' | grep -E '^malerhub(-backup|-caddy)?:' | xargs -r docker rmi -f >/dev/null 2>&1 || true
     rm -rf "$work"
   fi
   exit "$rc"
 }
 trap finish EXIT
 
-# Attrappe für die CI-Abfrage von malerhub: grün, außer für Commits in $work/red. Merkt sich die Anfragen.
+# Attrappe für die CI-Abfrage von malerhub: grün, außer für Commits in $work/red. Dazu Befehle, die hier nichts tun dürfen.
 mkdir "$work/bin"
 : >"$work/red"
 cat >"$work/bin/curl" <<CURL
 #!/usr/bin/env bash
 cat >/dev/null
-echo "\$*" >>"$work/ci-requests"
 sha="\$(sed -E 's/.*head_sha=([0-9a-f]+).*/\\1/' <<<"\$*")"
 if grep -q "\$sha" "$work/red"; then conclusion=failure; else conclusion=success; fi
 echo "{\"workflow_runs\":[{\"conclusion\":\"\$conclusion\"}]}"
 CURL
-chmod +x "$work/bin/curl"
+printf '#!/bin/sh\nexit 0\n' | tee "$work/bin/systemctl" >"$work/bin/logger"
+chmod +x "$work"/bin/*
 real_curl="$(command -v curl)"
 export PATH="$work/bin:$PATH"
 
@@ -49,206 +57,310 @@ git -C "$work/github.git" symbolic-ref HEAD refs/heads/main
 git clone -q "$work/github.git" "$work/dev"
 git clone -q "$work/github.git" "$work/server"
 cd "$work/server/server"
-cat >compose.override.yaml <<'YAML'
-services:
-  caddy:
-    ports: !override ["127.0.0.1:18443:443"]
-YAML
+{
+  printf 'services: { caddy: { ports: !override ["127.0.0.1:18443:443"], labels: { caddy.local_certs: "" } } }\n'
+  [ -e /proc/net/if_inet6 ] || printf 'networks: { production: { enable_ipv6: false }, staging: { enable_ipv6: false } }\n'
+} >proxy/compose.override.yaml # eigener Port, von Caddy selbst ausgestellte Zertifikate
 
-# commit_on <branch> <text>: Änderung am Image für alle Stände, ohne die App neu zu bauen
+# commit_on <branch> <text> [datei]: Änderung für alle Stände, ohne die App neu zu bauen
 commit_on() { (cd "$work/dev" && git checkout -q -B "$1" origin/main); commit_on_current "$@"; }
 commit_on_current() {
-  (cd "$work/dev" && printf '%s\n' "$2" >>server/Dockerfile &&
+  (cd "$work/dev" && printf '%s\n' "$2" >>"server/${3:-Dockerfile}" &&
     git -c user.name=Test -c user.email=test@example.test commit -qam "Test: $2" && git push -q -f origin "$1" && git fetch -q && git rev-parse HEAD)
 }
-url() { "$real_curl" -sk --noproxy '*' -m 5 --connect-to "::127.0.0.1:18443" -o "${3:-/dev/null}" -w '%{http_code}' "https://$1.$domain$2" || true; }
-version() { rm -f "$work/health"; [ "$(url "$1" /api/health "$work/health")" != 200 ] || jq -r .version "$work/health"; }
-sql() { docker compose exec -T "$1" psql -U postgres -d malerhub -v ON_ERROR_STOP=1 -Atqc "$2"; }
+main_to() { (cd "$work/dev" && git push -q -f origin "$1:main" && git fetch -q); }
+url() { "$real_curl" -sk --noproxy '*' -m 5 --connect-to "::127.0.0.1:18443" -D "$work/headers" -o "${3:-/dev/null}" -w '%{http_code}' "https://$1$2" || true; }
+health() { rm -f "$work/health"; [ "$(url "$1.$domain" /api/health "$work/health")" != 200 ] || jq -r "$2" "$work/health"; }
+version() { health "$1" .version; }
+wait_version() { for _ in $(seq 60); do [ "$(version "$1")" != "$2" ] || return 0; sleep 1; done; }
+sql() { at "$1" docker compose exec -T db psql -U postgres -d malerhub -v ON_ERROR_STOP=1 -Atqc "$2"; }
+env_set() { sed -i "s#^$2=.*#$2=$3#" "$MALERHUB_INSTANCES/$1/.env"; }
 expect() { [ "$2" = "$3" ] || die "$1: erwartet '$3', war '$2'"; ok "$1"; }
 refused() { local what="$1"; shift; if "$@" >"$work/out" 2>&1; then cat "$work/out"; die "$what hätte scheitern müssen"; fi; ok "$what wird abgelehnt: $(grep -m1 FEHLER "$work/out" || tail -1 "$work/out")"; }
+backup() { at app docker compose exec -T backup "$@"; }
 
-step "Einrichten"
-refused "Ungültige Domain" ./malerhub start <<<"https://Falsch"
-[ ! -e .env ] || die ".env trotz ungültiger Domain"
-./malerhub start <<<"$domain" | tee "$work/start.log" | grep -v '^https://provider.*#'
+step "Instanzen anlegen"
+refused "Ungültige Adresse" ./malerhub new https://Falsch --production
+./malerhub new "app.$domain" --production | tee "$work/start.log" | grep -v '^https://provider.*#'
 first="$(git rev-parse HEAD)"
 grep -q "^https://provider.$domain/provider/einladung#" "$work/start.log" || die "kein Anmeldelink"
-expect ".env nur für root lesbar" "$(stat -c %a .env)" 600
+./malerhub new "staging.$domain" >/dev/null
+refused "Zweite Produktion" ./malerhub new "zwei.$domain" --production
+refused "Instanz mit dem Namen main" ./malerhub new "main.$domain"
+refused "Vorhandener Name" ./malerhub new "app.$domain"
+expect ".env nur für root lesbar" "$(stat -c %a "$MALERHUB_INSTANCES/app/.env")" 600
 expect "Produktion läuft" "$(version app)" "$first"
 expect "Staging läuft" "$(version staging)" "$first"
-expect "Provider-Seite auf ihrer Adresse" "$(url provider /provider/anmelden)" 200
-expect "Provider-Seite nicht auf der App-Adresse" "$(url app /provider/anmelden)" 404
-expect "Zertifikatsabfrage nicht von außen" "$(url app '/api/tls/ask?domain=x')" 404
-docker compose --profile staging logs setup setup-staging >"$work/out"
+expect "Instanz nennt ihren Namen" "$(health staging .instance)" staging
+expect "Provider-Seite auf ihrer Adresse" "$(url "provider.$domain" /provider/anmelden)" 200
+expect "Provider-Seite nicht auf der App-Adresse" "$(url "app.$domain" /provider/anmelden)" 404
+grep -qi '^strict-transport-security' "$work/headers" || die "HSTS fehlt"
+! grep -qi '^x-robots-tag' "$work/headers" || die "Produktion ist für Suchmaschinen gesperrt"
+url "provider-staging.$domain" /provider/anmelden >/dev/null
+grep -qi '^x-robots-tag: noindex' "$work/headers" || die "Staging darf in Suchmaschinen"
+ok "Kopfzeilen"
+expect "Zertifikatsabfrage nicht von außen" "$(url "app.$domain" '/api/tls/ask?domain=x')" 404
+sql app "INSERT INTO tenants (name, slug) VALUES ('Testbetrieb', 'testbetrieb')"
+expect "Unbekannte Adresse bekommt kein Zertifikat" "$(url kunde.localhost /api/health)" 000
+sql app "INSERT INTO tenant_domains (tenant_id, hostname, verification_token, verified_at) SELECT id, 'kunde.localhost', 'x', now() FROM tenants"
+expect "Eigene Adresse eines Betriebs" "$(url kunde.localhost /api/health)" 200
+for name in app staging; do at "$name" docker compose logs setup; done >"$work/out"
 ! grep -q einladung "$work/out" || die "Anmeldelink steht im Protokoll eines Containers"
 ok "Anmeldelink steht in keinem Protokoll"
-printf 'FROM malerhub:production\nCOPY . /context\nRUN test ! -e /context/server\n' >"$work/Dockerfile"
-docker build -q --network none -f "$work/Dockerfile" .. >/dev/null || die "server/ (mit .env) landet im Image-Bau"
-ok ".env landet nicht im Image-Bau"
-# push_key <dienst>: öffentlicher Schlüssel, wenn er zum geheimen passt und die Kontaktadresse gesetzt ist
-push_key() { docker compose --profile staging exec -T "$1" node -e "
+# push_key <instanz>: öffentlicher Schlüssel, wenn er zum geheimen passt und die Kontaktadresse gesetzt ist
+push_key() { at "$1" docker compose exec -T web node -e "
   const e = process.env, pair = require('crypto').createECDH('prime256v1');
   pair.setPrivateKey(e.VAPID_PRIVATE_KEY, 'base64url');
   if (e.VAPID_SUBJECT && pair.getPublicKey('base64url') === e.VAPID_PUBLIC_KEY) console.log(e.VAPID_PUBLIC_KEY)" || true; }
-[ -n "$(push_key web)" ] || die "Push in der Produktion nicht eingerichtet"
-[ -n "$(push_key web-staging)" ] || die "Push in Staging nicht eingerichtet"
-[ "$(push_key web)" != "$(push_key web-staging)" ] || die "Staging nutzt die Push-Schlüssel der Produktion"
-ok "Push eingerichtet, Staging mit eigenen Schlüsseln"
+[ -n "$(push_key app)" ] || die "Push in der Produktion nicht eingerichtet"
+[ -n "$(push_key staging)" ] || die "Push in Staging nicht eingerichtet"
+[ "$(push_key app)" != "$(push_key staging)" ] || die "Staging nutzt die Push-Schlüssel der Produktion"
+ok "Push eingerichtet, jede Instanz mit eigenen Schlüsseln"
 
 step "Trennung"
-expect "app_login ohne Sonderrechte" "$(sql db "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname='app_login'")" f
-expect "app_login ohne SET ROLE ohne Rechte" "$(sql db "SELECT has_table_privilege('app_login','tenants','SELECT')")" f
-connects() { docker compose exec -T web-staging node -e \
-  "require('net').connect({port:5432,host:'$1',timeout:3000}).on('connect',()=>process.exit(0)).on('timeout',()=>process.exit(1)).on('error',()=>process.exit(1))"; }
-connects db-staging || die "Staging erreicht die eigene Datenbank nicht"
-! connects "$(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}}{{end}}' "$(docker compose ps -q db)")" || die "Staging erreicht die Produktions-Datenbank"
-ok "Staging erreicht die Produktions-Datenbank nicht"
+expect "app_login ohne Sonderrechte" "$(sql app "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname='app_login'")" f
+expect "app_login ohne SET ROLE ohne Rechte" "$(sql app "SELECT has_table_privilege('app_login','tenants','SELECT')")" f
+connects() { at staging docker compose exec -T web node -e \
+  "require('net').connect({port:$2,host:'$1',timeout:3000}).on('connect',()=>process.exit(0)).on('timeout',()=>process.exit(1)).on('error',()=>process.exit(1))"; }
+connects db 5432 || die "Staging erreicht die eigene Datenbank nicht"
+for service in db:5432 web:3000; do
+  for ip in $(docker inspect -f '{{range .NetworkSettings.Networks}}{{.IPAddress}} {{end}}' "$(at app docker compose ps -q "${service%:*}")"); do
+    ! connects "$ip" "${service#*:}" || die "Staging erreicht ${service%:*} der Produktion"
+  done
+done
+ok "Staging erreicht weder Datenbank noch App der Produktion"
+docker_api() { (cd proxy && docker compose exec -T caddy wget -qO- "http://docker:2375/$1") 2>&1 || true; }
+grep -q '"Id"' <<<"$(docker_api containers/json)" || die "Caddy sieht die Container nicht"
+for path in "containers/$(at app docker compose ps -q web)/json" images/json; do
+  grep -q 403 <<<"$(docker_api "$path")" || die "Caddy darf bei Docker mehr als nötig: $path"
+done
+ok "Caddy sieht keine Umgebungsvariablen anderer Container"
 
 step "Backup"
-docker run -d --name malerhub-test-ping --network malerhub-test_egress --network-alias ping --entrypoint node malerhub:production \
+docker run -d --name malerhub-test-ping --network app_egress --network-alias ping --entrypoint node "malerhub:$first" \
   -e "require('http').createServer((q,r)=>{console.log(q.url);r.end()}).listen(8080)" >/dev/null
 pings() { docker logs malerhub-test-ping 2>&1; }
 wait_ping() { for _ in $(seq 60); do [ "$(pings | tail -1)" != "$1" ] || { ok "Alarm-Adresse bekommt $1"; return; }; sleep 1; done; die "Ping $1 fehlt (zuletzt: $(pings | tail -1))"; }
-sql db "INSERT INTO tenants (name, slug) VALUES ('Testbetrieb', 'testbetrieb')"
 # Ein anderer Pfad als /local gilt dem Skript als externer Speicher.
-sed -i 's#^BACKUP_REPOSITORY=.*#BACKUP_REPOSITORY=/local/extern#; s#^BACKUP_PING_URL=.*#BACKUP_PING_URL=http://ping:8080/ping#' .env
-./malerhub start >/dev/null
+env_set app BACKUP_REPOSITORY /local/extern
+env_set app BACKUP_PING_URL http://ping:8080/ping
+at app docker compose up -d
 wait_ping /ping
-./malerhub backup | tee "$work/out"
+backup backup.sh now
+backup backup.sh test | tee "$work/out"
 grep -q "Probe-Wiederherstellung erfolgreich" "$work/out" || die "Probe fehlt"
-docker compose exec -T -e DISK_LIMIT=0 backup timeout 20 bash /backup.sh loop >"$work/out" 2>&1 || true
+expect "Andere Instanz am selben Speicher sieht diese Backups nicht" "$(backup env BACKUP_HOST=andere backup.sh latest)" ""
+backup env DISK_LIMIT=0 timeout 20 backup.sh loop >"$work/out" 2>&1 || true
 grep -q "PLATTE ZU" "$work/out" || { cat "$work/out"; die "keine Warnung bei voller Platte"; }
 wait_ping /ping/fail
-# Tang-Server weg: kein Neustart, dafür Alarm, bis er wieder antwortet. systemctl ersetzt, damit hier nichts neu startet.
-mkdir -p "$work/bin"
-printf '#!/bin/sh\nexit 0\n' | tee "$work/bin/systemctl" >"$work/bin/logger"
-chmod +x "$work"/bin/*
+# Tang-Server weg: kein Neustart, dafür Alarm, bis er wieder antwortet.
 printf '#!/bin/sh\necho "Tang fehlt."\nexit 1\n' >encrypt.sh
-refused "Neustart ohne Tang-Server" env PATH="$work/bin:$PATH" ./malerhub reboot-if-needed
-docker compose exec -T backup timeout 20 bash /backup.sh loop >"$work/out" 2>&1 || true
+refused "Neustart ohne Tang-Server" ./malerhub reboot-if-needed
+backup timeout 20 backup.sh loop >"$work/out" 2>&1 || true
 grep -q "NEUSTART NICHT MÖGLICH: Tang fehlt" "$work/out" || { cat "$work/out"; die "kein Alarm ohne Tang-Server"; }
 printf '#!/bin/sh\nexit 0\n' >encrypt.sh
-PATH="$work/bin:$PATH" ./malerhub reboot-if-needed >/dev/null
-docker compose exec -T backup timeout 20 bash /backup.sh loop >"$work/out" 2>&1 || true
+./malerhub reboot-if-needed >/dev/null
+backup timeout 20 backup.sh loop >"$work/out" 2>&1 || true
 if grep -q "NEUSTART" "$work/out"; then die "Alarm bleibt nach Rückkehr des Tang-Servers"; fi
 git checkout -q encrypt.sh
 ok "Alarm bei fehlendem Tang-Server"
-refused "Probe ohne Produktions-Datenbank" docker compose exec -T -e PGHOST=nirgends backup bash /backup.sh test
-timeout 30 ./malerhub backups >/dev/null || die "Die abgebrochene Probe blockiert weitere Backups"
+refused "Probe ohne Produktions-Datenbank" backup env PGHOST=nirgends backup.sh test
+timeout 30 docker compose --project-directory "$MALERHUB_INSTANCES/app" exec -T backup backup.sh list >/dev/null || die "Die abgebrochene Probe blockiert weitere Backups"
 ok "Abgebrochene Probe blockiert nichts"
 
 step "Aktualisieren"
 second="$(commit_on main '# zweiter Stand')"
-./malerhub update
+./malerhub deploy staging
 expect "Staging hat den neuen Stand" "$(version staging)" "$second"
 expect "Produktion bleibt" "$(version app)" "$first"
 echo "$second" >"$work/red"
-refused "Freigabe ohne grüne CI" ./malerhub release
-refused "Update ohne grüne CI" ./malerhub update
+refused "Produktion ohne grüne CI" ./malerhub deploy app staging
 : >"$work/red"
-# Die SSH-Verbindung bricht mitten in der Freigabe ab.
-setsid ./malerhub release >/dev/null 2>&1 &
+# Die SSH-Verbindung bricht mitten im Befehl ab.
+setsid ./malerhub deploy app staging >/dev/null 2>&1 &
 sleep 2
 kill -HUP -- "-$!"
-for _ in $(seq 60); do [ "$(version app)" != "$second" ] || break; sleep 1; done
-flock -w 60 .lock true
-expect "Freigabe läuft trotz Verbindungsabbruch zu Ende" "$(version app)" "$second"
+wait_version app "$second"
+flock -w 60 "$MALERHUB_INSTANCES/.lock" true
+expect "Läuft trotz Verbindungsabbruch zu Ende" "$(version app)" "$second"
 expect "Serverdateien gehören zum Stand der Produktion" "$(git rev-parse HEAD)" "$second"
-./malerhub rollback
-expect "Rückgängig" "$(version app)" "$first"
+./malerhub deploy app "$first"
+expect "Zurück zum vorherigen Stand" "$(version app)" "$first"
 expect "Serverdateien ebenso" "$(git rev-parse HEAD)" "$first"
-# Abbruch zwischen Umbenennen und Start: Es zählt, was läuft.
-docker tag "malerhub:$second" malerhub:production
-./malerhub release
-expect "Erneut freigegeben" "$(version app)" "$second"
+# Abbruch zwischen Eintragen und Start: Es zählt, was läuft.
+env_set app MALERHUB_VERSION "$second"
+./malerhub deploy app "$second" | tee "$work/out"
+grep -q "malerhub deploy app $first" "$work/out" || die "Der Rückweg nennt nicht den Stand, der lief"
+expect "Wieder der neue Stand" "$(version app)" "$second"
+
+# Der Rückweg geht auch ohne GitHub und Backup-Speicher, und nur dieser.
+cp "$MALERHUB_INSTANCES/app/.env" "$work/env"
+env_set app BACKUP_PASSWORD falsch
+at app docker compose up -d
+echo "$first" >"$work/red"
+mv "$work/github.git" "$work/weg.git"
+refused "Anderer Stand ohne Backup" ./malerhub deploy app "$second"
+./malerhub deploy app "$first" 2>&1 | grep "ACHTUNG: Kein Backup" || die "kein Hinweis auf das fehlende Backup"
+expect "Rückweg ohne GitHub und Backup" "$(version app)" "$first"
+mv "$work/weg.git" "$work/github.git"
+: >"$work/red"
+cat "$work/env" >"$MALERHUB_INSTANCES/app/.env"
+at app docker compose up -d
+wait_version app "$second"
+expect "Wieder der neue Stand" "$(version app)" "$second"
+
+step "Testinstanz je Branch"
+trial="$(commit_on feature/x 'x-versuch: true' compose.yaml)"
+./malerhub new "feature-x.$domain" feature/x >/dev/null
+expect "Eigene Instanz für den Branch" "$(version feature-x)" "$trial"
+grep -q x-versuch "$MALERHUB_INSTANCES/feature-x/compose.yaml" || die "Die Compose-Datei stammt nicht aus dem Branch"
+expect "Provider-Seite des Branches" "$(url "provider-feature-x.$domain" /provider/anmelden)" 200
+trial="$(commit_on feature-x '# Branch heißt wie die Instanz')"
+./malerhub deploy feature-x feature-x
+expect "Branch mit dem Namen der Instanz" "$(version feature-x)" "$trial"
+refused "Branch in der Produktion" ./malerhub deploy app feature-x
+# Ohne malerhub: Stand eintragen, starten.
+trial="$(commit_on feature/x '# weiter')"
+./malerhub build feature/x
+env_set feature-x MALERHUB_VERSION feature-x
+at feature-x docker compose up -d --wait web
+expect "Stand in der .env geändert, docker compose up -d" "$(version feature-x)" "$trial"
+# Selbst gebaut aus einem Ordner mit dem Code
+env_set feature-x MALERHUB_VERSION eigenbau
+printf 'COMPOSE_FILE=compose.yaml:%s/compose.build.yaml\nMALERHUB_SOURCE=%s/dev\n' "$PWD" "$work" >>"$MALERHUB_INSTANCES/feature-x/.env"
+at feature-x docker compose build -q
+at feature-x docker compose up -d --wait web
+expect "Selbst gebaut" "$(version feature-x)" eigenbau
+commit_on kaputt 'CMD ["node", "-e", "process.exit(1)"]' >/dev/null
+refused "Kaputter Stand nach selbst gebautem" ./malerhub deploy feature-x kaputt
+expect "Der selbst gebaute läuft wieder" "$(version feature-x)" eigenbau
+# Von Hand kopierte .env: Die Adresse der Produktion darf nicht zweimal vorkommen.
+cp "$MALERHUB_INSTANCES/feature-x/.env" "$work/env"
+env_set feature-x MALERHUB_DOMAIN "app.$domain"
+refused "Doppelte Adresse" ./malerhub deploy app
+cat "$work/env" >"$MALERHUB_INSTANCES/feature-x/.env"
+# Abgebrochen: eingetragen ist ein anderer Stand, als läuft. Die Wartung liefert ihn nicht nebenbei aus.
+env_set feature-x MALERHUB_VERSION "$first"
+refused "Wartung mit nicht gestartetem Stand" ./malerhub maintenance
+expect "Stand unverändert" "$(version feature-x)" eigenbau
+at feature-x docker compose down 2>/dev/null
+./malerhub maintenance
+expect "Gestoppte Instanz bleibt aus" "$(at feature-x docker compose ps -q)" ""
+at feature-x docker compose --profile backup down -v 2>/dev/null
+rm -r "$MALERHUB_INSTANCES/feature-x"
+expect "Andere Instanzen bleiben" "$(version app)$(version staging)" "$second$second"
 
 step "Kaputte Stände"
-echo '# von Hand geändert' >>Dockerfile
 between="$(commit_on main '# Zwischenstand')"
-./malerhub update
-refused "Freigabe bei von Hand geänderten Serverdateien" ./malerhub release
-expect "Produktion läuft weiter" "$(version app)" "$second"
+echo '# von Hand geändert' >>Dockerfile
+refused "Produktion bei von Hand geänderten Serverdateien" ./malerhub deploy app
 git checkout -q Dockerfile
+echo '# von Hand geändert' >>"$MALERHUB_INSTANCES/staging/compose.yaml"
+./malerhub deploy staging 2>&1 | grep "ACHTUNG: compose.yaml war von Hand geändert" || die "Geänderte Compose-Datei ohne Hinweis ersetzt"
 expect "Staging hat den Zwischenstand" "$(version staging)" "$between"
-(cd "$work/dev" && git push -q -f origin "$second:main" && git fetch -q)
-SKIP_CI=1 ./malerhub update
+main_to "$second"
 commit_on main 'COPY --from=build /repo/package.json /tools/scripts/setup.mjs' >/dev/null
-refused "Scheiternde Datenbank-Anpassung" ./malerhub update
-expect "Staging läuft weiter" "$(version staging)" "$second"
-reset_main() { (cd "$work/dev" && git push -q -f origin "$second:main" && git fetch -q); }
-reset_main
+for name in staging app; do
+  refused "Scheiternde Datenbank-Anpassung ($name)" ./malerhub deploy "$name"
+  grep -q "Es läuft wieder der vorherige Stand" "$work/out" || die "Der alte Stand läuft nicht"
+done
+main_to "$second"
 broken="$(commit_on main 'CMD ["node", "-e", "process.exit(1)"]')"
-refused "App, die nicht startet" ./malerhub update
-expect "Staging läuft weiter" "$(version staging)" "$second"
-# Als wäre es auf Staging nicht aufgefallen: gleicher Stand mit einem Startbefehl, der nur dort funktioniert.
-docker tag "malerhub:$broken" malerhub:staging
-printf 'services: { web-staging: { command: [node, server.js] } }\n' >"$work/staging-only.yaml"
-docker compose -f compose.yaml -f compose.override.yaml -f "$work/staging-only.yaml" up -d --wait --no-deps web-staging
-refused "Kaputter Stand in der Produktion" ./malerhub release
+refused "App, die nicht startet" ./malerhub deploy app
 expect "Produktion läuft weiter" "$(version app)" "$second"
-reset_main
-(cd "$work/dev" && git checkout -q -B versuch origin/main && echo '# Versuch' >>server/Caddyfile && git add server)
-trial="$(commit_on_current versuch '# nur ein Versuch')"
-./malerhub update versuch
-expect "Versuch läuft auf Staging" "$(version staging)" "$trial"
-expect "Serverdateien der Produktion bleiben" "$(git rev-parse HEAD)" "$second"
-refused "Freigabe eines Stands außerhalb von main" ./malerhub release
+expect "Serverdateien bleiben" "$(git rev-parse HEAD)" "$second"
+expect "Eingetragen ist, was läuft" "$(sed -n 's/^MALERHUB_VERSION=//p' "$MALERHUB_INSTANCES/app/.env")" "$second"
+# Abgebrochen, nachdem der kaputte Stand die App schon ersetzt hatte: Rückweg ist der letzte gesunde, nicht der kaputte.
+previous_before="$(sed -n 's/^MALERHUB_PREVIOUS=//p' "$MALERHUB_INSTANCES/app/.env")"
+env_set app MALERHUB_VERSION "$broken"
+env_set app MALERHUB_PREVIOUS "$second"
+git checkout -q --detach "$broken"
+at app docker compose up -d web
+sleep 3
+refused "Kaputter Stand nach einem Abbruch noch einmal" ./malerhub deploy app
+grep -q "Es läuft wieder der vorherige Stand" "$work/out" || die "Der alte Stand läuft nicht"
+expect "Produktion läuft wieder" "$(version app)" "$second"
+expect "Serverdateien ebenso" "$(git rev-parse HEAD)" "$second"
+env_set app MALERHUB_PREVIOUS "$previous_before"
+main_to "$second"
+refused "Stand, der nicht mehr zu main gehört" ./malerhub deploy app "$broken"
 
 step "Wiederherstellen"
-damage() { sql db "SET client_min_messages = error; UPDATE tenants SET name = 'beschädigt'; DROP SCHEMA drizzle CASCADE"; }
-tenant() { sql db 'SELECT name FROM tenants'; }
-newest() { docker compose exec -T backup restic snapshots --json | jq -r '.[-1].short_id'; }
+damage() { sql app "SET client_min_messages = error; UPDATE tenants SET name = 'beschädigt'; DROP SCHEMA drizzle CASCADE"; }
+tenant() { sql app 'SELECT name FROM tenants'; }
+newest() { backup backup.sh latest; }
 damage
-./malerhub restore
+./malerhub restore app
 expect "Neuestes Backup eingespielt" "$(tenant)" Testbetrieb
 good="$(newest)"
 damage
-refused "Unbekanntes Backup" ./malerhub restore deadbeef
+refused "Unbekanntes Backup" ./malerhub restore app deadbeef
 expect "Datenbank unverändert" "$(tenant)" beschädigt
 # Die Schleife sichert inzwischen den Schaden: Das neueste Backup hilft nicht mehr, ein älteres schon.
 for _ in $(seq 60); do [ "$(newest)" = "$good" ] || break; sleep 1; done
-refused "Neuestes Backup mit demselben Schaden" ./malerhub restore
-./malerhub restore "$good"
+refused "Neuestes Backup mit demselben Schaden" ./malerhub restore app
+./malerhub restore app "$good"
 expect "Älteres Backup eingespielt" "$(tenant)" Testbetrieb
 expect "Produktion läuft" "$(version app)" "$second"
 
+step "Server verloren: gesicherte .env, sonst nichts"
+at app docker compose down 2>/dev/null
+docker volume rm app_db app_fotos >/dev/null # app_backup steht hier für den Speicher beim anderen Anbieter
+find "$MALERHUB_INSTANCES/app" -type f ! -name .env -delete
+refused "Gesicherte .env mit anderer Adresse" ./malerhub new "app.anders.$domain" --production
+./malerhub new "app.$domain" --production >/dev/null
+expect "Neue, leere Datenbank" "$(sql app 'SELECT count(*) FROM tenants')" 0
+./malerhub restore app
+expect "Daten sind zurück" "$(tenant)" Testbetrieb
+expect "Produktion läuft" "$(version app)" "$second"
+
 step "Backup scheitert"
-cp .env "$work/env"
-sed -i 's/^BACKUP_PASSWORD=.*/BACKUP_PASSWORD=falsch/' .env
-./malerhub start >/dev/null
+cp "$MALERHUB_INSTANCES/app/.env" "$work/env"
+env_set app BACKUP_PASSWORD falsch
+at app docker compose up -d
 wait_ping /ping/fail
-third="$(commit_on main '# dritter Stand')"
-./malerhub update
-refused "Freigabe ohne Backup" ./malerhub release
+(cd "$work/dev" && git checkout -q -B main origin/main && sed -i 's/^\theader -Server$/\theader -Server\n\theader X-Test dritter/' server/proxy/Caddyfile)
+third="$(commit_on_current main '# dritter Stand')"
+refused "Neuer Stand ohne Backup" ./malerhub deploy app
 expect "Produktion bleibt" "$(version app)" "$second"
-cp "$work/env" .env
-./malerhub start >/dev/null
+cat "$work/env" >"$MALERHUB_INSTANCES/app/.env"
+at app docker compose up -d
 
 step "Provider, Demo, Wartung"
-sql db "INSERT INTO operator_passkeys (operator_id, public_key, credential_id, counter, device_type, backed_up)
+sql app "INSERT INTO operator_passkeys (operator_id, public_key, credential_id, counter, device_type, backed_up)
   SELECT id, 'x', 'x', 0, 'singleDevice', false FROM operators"
-./malerhub link >"$work/out"
+at app docker compose run --rm -T setup link >"$work/out"
 grep -q "/provider/einladung#" "$work/out" || die "kein neuer Link"
-expect "Altes Gerät gesperrt" "$(sql db 'SELECT count(*) FROM operator_passkeys')" 0
-./malerhub tool provider --list >"$work/out"
+expect "Altes Gerät gesperrt" "$(sql app 'SELECT count(*) FROM operator_passkeys')" 0
+at app docker compose run --rm -T tool operator --list >"$work/out"
 grep -q Provider "$work/out" || die "Provider-Skripte laufen nicht"
-ENTRA_CLIENT_SECRET="test" ./malerhub tool entra --tenant testbetrieb --directory-id 11111111-1111-4111-8111-111111111111 --client-id test >"$work/out" ||
-  { cat "$work/out"; die "Microsoft-Anmeldung einrichten"; }
+ENTRA_CLIENT_SECRET="test" at app docker compose run --rm -T tool configure-entra --tenant testbetrieb \
+  --directory-id 11111111-1111-4111-8111-111111111111 --client-id test >"$work/out" || { cat "$work/out"; die "Microsoft-Anmeldung einrichten"; }
 ok "Provider-Skripte laufen"
-./malerhub demo >/dev/null
-[ "$(sql db-staging 'SELECT count(*) FROM tenants')" -gt 0 ] || die "keine Demo-Daten"
-expect "Demo nicht in der Produktion" "$(sql db 'SELECT count(*) FROM tenants')" 1
+at staging docker compose run --rm -T demo >/dev/null
+for text in 6 7 8 9; do commit_on "alt$text" "# $text" >/dev/null; ./malerhub build "alt$text" >/dev/null; done
+./malerhub deploy staging "$second"
+docker image inspect "malerhub:$(sed -n 's/^MALERHUB_PREVIOUS=//p' "$MALERHUB_INSTANCES/app/.env")" >/dev/null || die "Das Image für den Rückweg ist gelöscht"
+! docker image inspect "malerhub:$trial" >/dev/null 2>&1 || die "Alte Images bleiben liegen"
+ok "Aufräumen behält den Rückweg"
+[ "$(sql staging 'SELECT count(*) FROM tenants')" -gt 0 ] || die "keine Demo-Daten"
+refused "Demo-Daten in der Produktion" at app docker compose run --rm -T demo
+expect "Produktion unverändert" "$(sql app 'SELECT count(*) FROM tenants')" 1
 ./malerhub maintenance
-./malerhub release
+./malerhub deploy app
 expect "Nach der Wartung" "$(version app)" "$third"
+caddy_header() { url "app.$domain" /api/health >/dev/null; grep -qi '^x-test: dritter' "$work/headers"; }
+for _ in $(seq 60); do ! caddy_header || break; sleep 1; done
+caddy_header || die "Caddy übernimmt die neue Fassung nicht"
+ok "Caddy übernimmt die neue Fassung"
 
 step "Neustart des Servers: App ist vor der Datenbank bereit"
-docker compose stop web db
+at app docker compose stop web db
 since="$(date +%s)"
-docker compose start web 2>/dev/null || docker start "$(docker compose ps -aq web)" >/dev/null
+docker start "$(at app docker compose ps -aq web)" >/dev/null
 sleep 6
-docker compose start db
-for _ in $(seq 40); do docker compose logs --since "$since" web >"$work/out" 2>&1; ! grep -q "Jobs: gestartet" "$work/out" || break; sleep 1; done
+at app docker compose start db
+for _ in $(seq 40); do at app docker compose logs --since "$since" web >"$work/out" 2>&1; ! grep -q "Jobs: gestartet" "$work/out" || break; sleep 1; done
 grep -q "Jobs: gestartet" "$work/out" || { cat "$work/out"; die "Hintergrund-Jobs starten nicht"; }
 ok "Hintergrund-Jobs starten, sobald die Datenbank da ist"
 expect "Produktion läuft" "$(version app)" "$third"

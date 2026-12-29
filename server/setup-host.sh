@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Richtet einen frisch installierten Ubuntu-Server ein, wenn der Hoster kein Feld für Cloud-init hat (z. B. OVH VPS).
 # Wendet dieselbe Datei an, die sonst beim ersten Start läuft: cloud-init.yaml. Beliebig oft aufrufbar, als root:
-#   git clone https://github.com/maxx1337/malerhub.git /opt/malerhub && /opt/malerhub/server/setup-host.sh
+#   /opt/malerhub/server/setup-host.sh      (Code vorher klonen: docs/server-installation.md)
 set -euo pipefail
 cd "$(dirname "$(readlink -f "$0")")"
 fail() { echo "FEHLER: $*" >&2; exit 1; }

@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# Verschlüsseltes Backup der Produktions-Datenbank mit restic: stündlich, dazu wöchentlich eine Probe-Wiederherstellung.
-# Läuft im Container "backup". Bedienung über ./malerhub backup | backups | restore.
+# Verschlüsseltes Backup der Datenbank einer Instanz mit restic: stündlich, dazu wöchentlich eine Probe-Wiederherstellung.
+# Läuft im Container "backup" (compose.yaml). Zurückspielen nur über "malerhub restore", es hält vorher die App an.
 # Fotos sind bewusst nicht enthalten (docs/backup.md).
 set -euo pipefail
 export RESTIC_CACHE_DIR=/tmp/restic
@@ -26,16 +26,16 @@ backup_now() {
   local tenants
   tenants="$(psql -Atc 'SELECT count(*) FROM tenants' 2>/dev/null)" || { echo "Datenbank nicht lesbar."; return 1; }
   if [ "$tenants" = 0 ]; then
-    if [ "$(restic snapshots --tag db --json | jq length)" != 0 ]; then
-      echo "Die Datenbank ist leer, im Speicher liegen aber Backups. Zurückspielen: ./malerhub restore"
+    if [ "$(restic snapshots --host "$BACKUP_HOST" --tag db --json | jq length)" != 0 ]; then
+      echo "Die Datenbank ist leer, im Speicher liegen aber Backups. Zurückspielen: malerhub restore"
       return 1
     fi
     echo "Noch kein Betrieb angelegt, nichts zu sichern."
   else
     # Unkomprimiert, damit restic nur Änderungen speichert (es komprimiert selbst).
-    restic backup -q --retry-lock 5m --host malerhub --tag db --stdin-filename malerhub.dump \
+    restic backup -q --retry-lock 5m --host "$BACKUP_HOST" --tag db --stdin-filename malerhub.dump \
       --stdin-from-command -- pg_dump -Fc -Z0
-    restic forget -q --retry-lock 5m --host malerhub --group-by tags --keep-within 48h --keep-within-daily 30d \
+    restic forget -q --retry-lock 5m --host "$BACKUP_HOST" --group-by tags --keep-within 48h --keep-within-daily 30d \
       --prune --max-unused 0 # gelöschte Daten ganz entfernen, sonst bleiben bis zu 5 % liegen (Löschfrist)
     echo "Backup fertig: $(date "+%d.%m.%Y %H:%M %Z")"
   fi
@@ -46,7 +46,7 @@ backup_now() {
   fi
 }
 
-fetch() { restic dump --host malerhub --tag db "$1" /malerhub.dump; }
+fetch() { restic dump --host "$BACKUP_HOST" --tag db "$1" /malerhub.dump; }
 
 # Spielt das neueste Backup in eine Wegwerf-Datenbank in diesem Container ein und vergleicht Tabellen und Policies.
 test_restore() {
@@ -54,7 +54,7 @@ test_restore() {
   local count="SELECT (SELECT count(*) FROM pg_tables WHERE schemaname = 'public' AND rowsecurity) || ' Tabellen, '
     || (SELECT count(*) FROM pg_policies) || ' Zugriffsregeln'"
   local target=(env -u PGPASSWORD PGHOST=/tmp PGDATABASE=postgres)
-  if [ "$(restic snapshots --tag db --json | jq length)" = 0 ]; then
+  if [ "$(restic snapshots --host "$BACKUP_HOST" --tag db --json | jq length)" = 0 ]; then
     echo "Noch kein Backup vorhanden, nichts zu proben."
     return 0
   fi
@@ -137,8 +137,8 @@ case "$command" in
   loop) loop ;;
   now) backup_now ;;
   test) test_restore ;;
-  latest) timeout 60 restic snapshots --tag db --latest 1 --json | jq -r '.[-1].short_id // empty' ;;
-  list) timeout 60 restic snapshots --tag db ;;
+  latest) timeout 60 restic snapshots --host "$BACKUP_HOST" --tag db --latest 1 --json | jq -r '.[-1].short_id // empty' ;;
+  list) timeout 60 restic snapshots --host "$BACKUP_HOST" --tag db ;;
   restore) restore "${2:-latest}" ;;
   *) echo "Aufruf: backup.sh [now|test|list|latest|restore [id]]" >&2; exit 2 ;;
 esac
