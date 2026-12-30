@@ -231,6 +231,7 @@ ok "Abgebrochene Probe blockiert nichts"
 
 step "Aktualisieren"
 second="$(commit_on main '# zweiter Stand')"
+echo 'export MALERHUB_VERSION = von-hand' >>"$MALERHUB_INSTANCES/staging/.env"
 ./malerhub deploy staging
 expect "Staging hat den neuen Stand" "$(version staging)" "$second"
 expect "Produktion bleibt" "$(version app)" "$first"
@@ -245,7 +246,7 @@ for value in "'production'" '"production"' 'production \# Produktivsystem'; do
   refused "Zweite Produktion ($value)" ./malerhub new "zwei.$domain" --production
   in_out "schon eine Produktion" "falscher Grund"
 done
-refused "Umgebung aus der Shell" env MALERHUB_ENVIRONMENT=staging ./malerhub deploy app staging
+refused "Umgebung aus der Shell" env MALERHUB_ENVIRONMENT=staging COMPOSE_ENV_FILES=/dev/null ./malerhub deploy app staging
 in_out "nicht (oder noch nicht) grün" "falscher Grund"
 for value in Production ""; do
   env_set app MALERHUB_ENVIRONMENT "$value"
@@ -257,6 +258,11 @@ echo "KAPUTT='" >>"$MALERHUB_INSTANCES/app/.env"
 refused "Unlesbare .env" ./malerhub deploy app staging
 cat "$work/env" >"$MALERHUB_INSTANCES/app/.env"
 expect "Produktion bleibt" "$(version app)" "$first"
+mkdir "$MALERHUB_INSTANCES/kopie"
+sed "s/^MALERHUB_DOMAIN=.*/MALERHUB_DOMAIN=kopie.$domain/; s/^MALERHUB_ENVIRONMENT=.*/MALERHUB_ENVIRONMENT=staging/" "$work/env" >"$MALERHUB_INSTANCES/kopie/.env"
+refused "Kopie mit der Provider-Adresse der Produktion" ./malerhub new "kopie.$domain"
+in_out "Die Adresse provider.$domain steht auch in" "falscher Grund"
+rm -r "$MALERHUB_INSTANCES/kopie"
 : >"$work/red"
 # Die SSH-Verbindung bricht mitten im Befehl ab.
 setsid ./malerhub deploy app staging >/dev/null 2>&1 &
@@ -398,7 +404,7 @@ echo "services: { backup: { volumes: ['$work/psql:/usr/local/sbin/psql:ro'] } }"
 refused "Fehler beim Wechsel der Datenbank" ./malerhub restore app "$good"
 in_out 'database "postgres" already exists' "falscher Grund"
 rm "$MALERHUB_INSTANCES/app/compose.override.yaml"
-at app docker compose up -d
+at app docker compose up -d --no-deps backup
 expect "Die bisherige Datenbank heißt weiter malerhub" "$(tenant)" beschädigt
 expect "Die App läuft damit" "$(version app)" "$second"
 # Die Schleife sichert inzwischen den Schaden: Das neueste Backup hilft nicht mehr, ein älteres schon.

@@ -20,7 +20,7 @@ instances="${MALERHUB_INSTANCES:-/srv/malerhub}"
 cd "$here"
 # Compose zieht Werte aus der Shell der .env vor. Hier gilt immer die .env der Instanz.
 mapfile -t settings < <(sed -nE 's/^#?([A-Z][A-Z0-9_]*)=.*/\1/p' .env.example)
-unset "${settings[@]}"
+unset "${settings[@]}" COMPOSE_FILE COMPOSE_PROJECT_NAME COMPOSE_ENV_FILES COMPOSE_DISABLE_ENV_FILE
 
 say() { printf '\n==> %s\n' "$*"; }
 warn() { echo "ACHTUNG: $*" >&2; }
@@ -38,7 +38,9 @@ env_value() { # env_value <name> [datei]
     docker compose -p env --env-file "${2:-.env}" -f - config --format json | jq -r .services.env.labels.value
 }
 set_value() { # über die Eingabe von sed, sonst stünden Passwörter in der Prozessliste
-  if grep -q "^$1=" .env; then sed -i -f - .env <<<"s|^$1=.*|$1=$2|"; else printf '\n%s=%s\n' "$1" "$2" >>.env; fi
+  # Alle Schreibweisen, die Compose versteht: Bliebe eine stehen, gälte weiter deren Wert.
+  local line="^[[:space:]]*(export[[:space:]]+)?$1[[:space:]]*[=:].*"
+  if grep -qE "$line" .env; then sed -i -E -f - .env <<<"s|$line|$1=$2|"; else printf '\n%s=%s\n' "$1" "$2" >>.env; fi
 }
 is_production() { # is_production [datei]
   local value
@@ -203,9 +205,13 @@ new() { # new <adresse> [--production | stand]
   [ ! -f "$dir/.env" ] || [ "$(env_value MALERHUB_DOMAIN "$dir/.env")" = "$host" ] || fail "In $dir/.env steht eine andere Adresse (MALERHUB_DOMAIN)."
   [ ! -e "$dir/compose.yaml" ] || fail "Die Instanz $name gibt es schon. Starten: cd $dir && docker compose up -d"
   if [ "${2:-}" = --production ]; then production=1; fi
+  # Ein Name je Ebene, damit ein DNS-Eintrag für *.example.de alle abdeckt.
+  case "$host" in app.*) operator="provider.${host#app.}" ;; *) operator="provider-$host" ;; esac
   if [ -f "$dir/.env" ]; then
     if is_production "$dir/.env"; then value=1; else value=""; fi
     [ "$value" = "$production" ] || fail "MALERHUB_ENVIRONMENT in $dir/.env passt nicht zum Aufruf: --production genau dann, wenn dort production steht."
+    operator="$(env_value MALERHUB_OPERATOR_DOMAIN "$dir/.env")"
+    [ -n "$operator" ] || fail "In $dir/.env fehlt MALERHUB_OPERATOR_DOMAIN."
   fi
   if [ -n "$production" ]; then
     for other in "$instances"/*/.env; do
@@ -213,8 +219,6 @@ new() { # new <adresse> [--production | stand]
       if is_production "$other"; then fail "Auf diesem Server gibt es schon eine Produktion."; fi
     done
   fi
-  # Ein Name je Ebene, damit ein DNS-Eintrag für *.example.de alle abdeckt.
-  case "$host" in app.*) operator="provider.${host#app.}" ;; *) operator="provider-$host" ;; esac
   require_own_addresses "$dir" "$host" "$operator"
   if [ -n "$production" ] || [ -z "${2:-}" ]; then commit="$(repo rev-parse HEAD)"; else commit="$(resolve "$2" "$name")"; fi
   if [ -n "$production" ]; then
