@@ -55,6 +55,7 @@ enter() { # enter <instanz>
   [ -n "${1:-}" ] || fail "Welche Instanz? Vorhanden: $(names)"
   [ -f "$instances/$1/.env" ] || fail "Die Instanz $1 gibt es nicht. Vorhanden: $(names)"
   cd "$instances/$1"
+  env_value MALERHUB_DOMAIN >/dev/null || fail "$PWD/.env ist nicht lesbar, Grund siehe oben. Es wurde nichts geändert."
 }
 names() { find "$instances" -mindepth 2 -maxdepth 2 -name .env -printf '%P\n' 2>/dev/null | sed 's#/.env$##' | sort | xargs; }
 in_git() { [ -n "$1" ] && repo cat-file -e "$1:server/compose.yaml" 2>/dev/null; }
