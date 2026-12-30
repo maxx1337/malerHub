@@ -36,7 +36,7 @@ export const invitations = pgTable(
   (t) => {
     const mayInvite = sql`${t.tenantId} = ${currentTenantId} and (${roleIn("admin")} or (${roleIn("office")} and exists (
       select 1 from users u where u.id = ${t.userId} and u.tenant_id = ${currentTenantId} and u.role_key <> 'admin')))`;
-    // Betreiber: nur Einladungen für Admins (users-Policy des Betreibers zeigt nur Admins).
+    // Provider: nur Einladungen für Admins (users-Policy des Providers zeigt nur Admins).
     const forAdmin = sql`${t.tenantId} = ${currentTenantId} and exists (
       select 1 from users u where u.id = ${t.userId} and u.tenant_id = ${currentTenantId} and u.role_key = 'admin')`;
     return [

@@ -25,11 +25,11 @@ describe("loadLocalEnv", () => {
   it("füllt fehlende Variablen aus der .env im Hauptordner", () => {
     const env: NodeJS.ProcessEnv = {};
     const result = loadLocalEnv(
-      tempRoot({ ".env": "OPERATOR_URL=http://betreiber.localhost:3000\n# AUS=1\n" }),
+      tempRoot({ ".env": "OPERATOR_URL=http://provider.localhost:3000\n# AUS=1\n" }),
       env,
     );
     expect(result).toEqual({ loaded: true, stray: [] });
-    expect(env).toEqual({ OPERATOR_URL: "http://betreiber.localhost:3000" });
+    expect(env).toEqual({ OPERATOR_URL: "http://provider.localhost:3000" });
   });
 
   it("gesetzte Variablen haben Vorrang vor der Datei", () => {

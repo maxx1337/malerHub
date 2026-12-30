@@ -1,5 +1,5 @@
 /**
- * Bewertung für die Betreiber-Übersicht (ADR 0033): reine Funktionen ohne Datenzugriff.
+ * Bewertung für die Provider-Übersicht (ADR 0033): reine Funktionen ohne Datenzugriff.
  * Alles hier bekommt nur Anzahlen, Zustände und Zeitpunkte, nie Inhalte oder Fehlertexte.
  */
 
@@ -276,7 +276,7 @@ export function collectProblems(input: {
     problems.push({
       tone: "error",
       text: "Hintergrund-Jobs: Warteschlange nicht erreichbar",
-      href: "/betreiber/jobs",
+      href: "/provider/jobs",
     });
   } else if (jobs.state === "ok") {
     for (const queue of jobs.queues) {
@@ -285,20 +285,20 @@ export function collectProblems(input: {
         problems.push({
           tone: "error",
           text: `Job ${queue.name}: letzter Lauf fehlgeschlagen`,
-          href: "/betreiber/jobs",
+          href: "/provider/jobs",
         });
       } else if (health === "warning") {
         problems.push({
           tone: "warning",
           text: `Job ${queue.name}: Fehler in letzter Zeit`,
-          href: "/betreiber/jobs",
+          href: "/provider/jobs",
         });
       }
     }
   }
   for (const tenant of input.tenants) {
     if (tenant.status !== "active" || tenant.runs.length === 0) continue;
-    const href = `/betreiber/sync#${tenant.slug}`;
+    const href = `/provider/sync#${tenant.slug}`;
     for (const run of latestPerEntity(tenant.runs)) {
       const { health, label } = syncRunHealth(run, now);
       if (run.status === "held") {
@@ -329,7 +329,7 @@ export function collectProblems(input: {
       problems.push({
         tone: check.health,
         text: `${check.label}: ${check.value}`,
-        href: "/betreiber/system",
+        href: "/provider/system",
       });
     }
   }

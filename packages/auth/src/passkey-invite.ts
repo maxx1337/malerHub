@@ -42,7 +42,7 @@ export const logger = {
 };
 
 export interface InviteStore {
-  /** Offene Einladung zum Token (Person/Betreiber aktiv), sonst `null`. */
+  /** Offene Einladung zum Token (Person/Provider aktiv), sonst `null`. */
   find(token: string | null): Promise<{ userId: string; displayName: string; tenantId?: string } | null>;
   /** Öffentliches Erscheinungsbild des Betriebs der Einladung (Logo und Name auf der Einladungsseite). */
   branding?(tenantId: string): Promise<Record<string, unknown> | null>;
@@ -62,7 +62,7 @@ async function readInviteToken(ctx: CookieCtx): Promise<string | null> {
 }
 
 /**
- * Passkey-Anmeldung mit Einrichtung per Einladungslink (ADR 0014, auch für Betreiber, ADR 0021).
+ * Passkey-Anmeldung mit Einrichtung per Einladungslink (ADR 0014, auch für Provider, ADR 0021).
  *
  * Teil 1 (`POST /invite/start`): Token prüfen und in einem kurzlebigen, signierten httpOnly-Cookie
  * merken – das Token steht nie in einer URL, die der Server sieht.

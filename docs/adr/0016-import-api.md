@@ -12,7 +12,7 @@
 - **Schutz am Endpunkt:** Rate Limit im Speicher (120/min je IP vor der Schlüsselprüfung, 60/min je Schlüssel), Body max. 1 MB, Antworten und Logs ohne Inhalte.
 
 **Folgen:**
-- Die Login-Rolle der App braucht zusätzlich `GRANT import_service TO app_login` (siehe [operations.md](../operations.md)).
+- Die Login-Rolle der App braucht zusätzlich `GRANT import_service TO app_login` (siehe [security.md](../security.md#datenbank-rollen)).
 - Rate Limit gilt pro App-Instanz; bei mehreren Instanzen auf Postgres umstellen.
 - `app_user` hat keinen Zugriff auf Staging-Zeilen (Namen von Mitarbeitenden/Kunden); nur Laufstatus für Admin/Büro.
 - Freigabe von `held`-Läufen: Admin unter „WinWorker-Importe“ (übernehmen ersetzt den alten Stand, verwerfen behält ihn; Audit). Übernahme in Fachtabellen: Kunden und Baustellen per Job, siehe [0024](0024-stammdaten-uebernahme.md).

@@ -1,0 +1,35 @@
+name: Server
+
+# Einfacher Server (server/, ADR 0041): Instanzen anlegen, aktualisieren, scheitern, sichern, zurückspielen.
+# Baut die App, das kostet CI-Minuten. Deshalb nur, wenn sich server/ oder etwas
+# ändert, das nur im Image läuft (Startvorbereitung, Provider-Skripte), und von Hand.
+on:
+  pull_request:
+    paths:
+      - "server/**"
+      - ".dockerignore"
+      - "packages/auth/scripts/**"
+      - "packages/auth/src/server-setup.ts"
+      - "packages/db/scripts/**"
+      - "packages/db/src/admin.ts"
+      - "apps/web/next.config.ts"
+      - ".github/workflows/server.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: server-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  server:
+    name: Ablauf auf dem Server (Docker)
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+      - run: shellcheck -x server/malerhub server/*.sh
+      - run: server/test-host.sh
+      - run: server/test.sh

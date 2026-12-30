@@ -8,23 +8,23 @@ import { DISABLED_PATHS, logger, passkeyWithInvite } from "./passkey-invite";
 import { hashInviteToken, isWellFormedInviteToken } from "./tokens";
 
 /**
- * Anmeldung der Betreiber (ADR 0021): zweite Better-Auth-Instanz, getrennt von der App.
+ * Anmeldung der Provider (ADR 0021): zweite Better-Auth-Instanz, getrennt von der App.
  * Nur Passkey, Einrichtung per Einladungslink (`pnpm auth:operator`), eigene Adresse
  * (`OPERATOR_URL`), eigene Cookies, Sitzung 8 Stunden ohne Verlängerung.
  */
-export const OPERATOR_AUTH_PATH = "/api/betreiber/auth";
+export const OPERATOR_AUTH_PATH = "/api/provider/auth";
 const SESSION_HOURS = 8;
 
 export interface OperatorAuthConfig {
   authDb: AuthDatabase;
-  /** Öffentliche Adresse der Betreiber-Oberfläche, z. B. https://betreiber.example.de. */
+  /** Öffentliche Adresse der Provider-Oberfläche, z. B. https://provider.example.de. */
   baseUrl: string;
   secret: string;
   production: boolean;
   rateLimit?: boolean;
 }
 
-/** Offene Einladung zum Token: Hash passt, nicht abgelaufen, Betreiber aktiv. */
+/** Offene Einladung zum Token: Hash passt, nicht abgelaufen, Provider aktiv. */
 const openInvite = (token: string, now: Date) =>
   and(
     eq(operators.inviteTokenHash, hashInviteToken(token)),
@@ -32,7 +32,7 @@ const openInvite = (token: string, now: Date) =>
     eq(operators.status, "active"),
   );
 
-/** Einladung eines aktiven Betreibers (vor der Anmeldung, Rolle auth_service). */
+/** Einladung eines aktiven Providers (vor der Anmeldung, Rolle auth_service). */
 export async function findOperatorInvite(
   authDb: AuthDatabase,
   token: unknown,
@@ -81,7 +81,7 @@ export function createOperatorAuth(config: OperatorAuthConfig) {
   const origin = new URL(config.baseUrl).origin;
 
   return betterAuth({
-    appName: "MalerHub Betreiber",
+    appName: "MalerHub Provider",
     baseURL: origin,
     basePath: OPERATOR_AUTH_PATH,
     secret: config.secret,
@@ -95,7 +95,7 @@ export function createOperatorAuth(config: OperatorAuthConfig) {
     telemetry: { enabled: false },
     logger,
     disabledPaths: [...DISABLED_PATHS, "/sign-in/social", "/list-accounts", "/account-info"],
-    onAPIError: { errorURL: `${origin}/betreiber/anmelden` },
+    onAPIError: { errorURL: `${origin}/provider/anmelden` },
     emailAndPassword: { enabled: false },
     advanced: {
       cookiePrefix: "malerhub-op",
@@ -133,7 +133,7 @@ export function createOperatorAuth(config: OperatorAuthConfig) {
     plugins: [
       ...passkeyWithInvite({
         origin,
-        rpName: "MalerHub Betreiber",
+        rpName: "MalerHub Provider",
         passkeySchema: { modelName: "operator_passkeys", fields: { userId: "operatorId" } },
         invites: {
           find: (token) => findOperatorInvite(authDb, token),

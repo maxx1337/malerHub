@@ -81,7 +81,7 @@ export const users = pgTable(
       to: jobService,
       using: sql`${t.tenantId} = ${currentTenantId}`,
     }),
-    // Betreiber-Oberfläche: im gewählten Betrieb NUR Admins sehen und anlegen (ADR 0021).
+    // Provider-Oberfläche: im gewählten Betrieb NUR Admins sehen und anlegen (ADR 0021).
     pgPolicy("users_select_operator", {
       for: "select",
       to: operatorService,

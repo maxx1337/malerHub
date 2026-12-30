@@ -1,9 +1,9 @@
 /**
- * Datenbankzugriff der Betreiber-Oberfläche (ADR 0021).
+ * Datenbankzugriff der Provider-Oberfläche (ADR 0021).
  *
  * Jede Methode läuft in einer eigenen Transaktion mit der Rolle `operator_service`
- * (kein BYPASSRLS). `app.user_id` ist die Betreiber-ID, betriebsbezogene Methoden setzen
- * zusätzlich `app.tenant_id`. Vor jeder Arbeit wird geprüft, dass der Betreiber aktiv ist.
+ * (kein BYPASSRLS). `app.user_id` ist die Provider-ID, betriebsbezogene Methoden setzen
+ * zusätzlich `app.tenant_id`. Vor jeder Arbeit wird geprüft, dass der Provider aktiv ist.
  * Jede Änderung schreibt einen Eintrag ins Audit-Log des Betriebs (nur IDs, `by: "operator"`).
  * App-Code bekommt keine rohe Transaktion, nur diese Methoden.
  */
@@ -24,10 +24,10 @@ import type { AnyDatabase, TenantTx } from "./types";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
-/** Betreiber gesperrt oder unbekannt: keine Arbeit. */
+/** Provider gesperrt oder unbekannt: keine Arbeit. */
 export class OperatorAccessError extends Error {
   constructor() {
-    super("Kein Betreiber-Zugriff");
+    super("Kein Provider-Zugriff");
     this.name = "OperatorAccessError";
   }
 }
@@ -51,7 +51,7 @@ export interface OperatorTenantDetails {
     displayName: string;
     email: string | null;
     status: "active" | "disabled";
-    /** Hat einen Einladungslink eingelöst (Passkey eingerichtet). Microsoft-Anmeldung sieht der Betreiber nicht. */
+    /** Hat einen Einladungslink eingelöst (Passkey eingerichtet). Microsoft-Anmeldung sieht der Provider nicht. */
     inviteUsed: boolean;
   }[];
 }
@@ -100,7 +100,7 @@ async function run<T>(
 /** Hostname gehört schon einem anderen Betrieb (bricht die Transaktion ab). */
 class DomainTakenError extends Error {}
 
-/** Audit-Eintrag im aktuellen Betrieb, ohne Personenbezug (Policy prüft die Betreiber-ID). */
+/** Audit-Eintrag im aktuellen Betrieb, ohne Personenbezug (Policy prüft die Provider-ID). */
 async function audit(
   tx: TenantTx,
   operatorId: string,
@@ -121,7 +121,7 @@ async function audit(
 }
 
 export interface OperatorDatabase {
-  /** Name des Betreibers; wirft `OperatorAccessError`, wenn gesperrt/unbekannt. */
+  /** Name des Providers; wirft `OperatorAccessError`, wenn gesperrt/unbekannt. */
   self(operatorId: string): Promise<{ displayName: string }>;
   listTenants(operatorId: string): Promise<OperatorTenant[]>;
   tenantBySlug(operatorId: string, slug: string): Promise<OperatorTenant | null>;

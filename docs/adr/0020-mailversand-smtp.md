@@ -5,7 +5,7 @@
 **Kontext:** Mails (Eskalationen der Führerscheinkontrolle, später Fristen) liefen bisher nur ins Log. Entscheidung des Auftraggebers: ein Standard-SMTP-Server des Betreibers per Konfiguration; später soll ein Betrieb optional einen eigenen SMTP-Server hinterlegen können. Bei vielen Hostern sind ausgehend die Ports 25 und 465 standardmäßig gesperrt, 587 ist offen.
 
 **Entscheidung:**
-- **SMTP über `nodemailer`** hinter dem bestehenden Adapter `apps/web/src/server/mail.ts`. `MAIL_TRANSPORT=smtp` mit `SMTP_HOST`, `SMTP_PORT` (Standard 587), `SMTP_USER`/`SMTP_PASSWORD` (nur zusammen) und `MAIL_FROM`. Zugangsdaten nur in der Umgebung (`infra/app.env`), nie im Repo. Ohne Konfiguration bleibt `log`.
+- **SMTP über `nodemailer`** hinter dem bestehenden Adapter `apps/web/src/server/mail.ts`. `MAIL_TRANSPORT=smtp` mit `SMTP_HOST`, `SMTP_PORT` (Standard 587), `SMTP_USER`/`SMTP_PASSWORD` (nur zusammen) und `MAIL_FROM`. Zugangsdaten nur in der Umgebung (`.env` der Instanz), nie im Repo. Ohne Konfiguration bleibt `log`.
 - **TLS ist Pflicht:** 465 = TLS ab Verbindungsbeginn, sonst STARTTLS mit `requireTLS`, mindestens TLS 1.2. Klartext nur zu `localhost` (lokaler Testserver).
 - **Keine Personendaten im Log:** kein SMTP-Protokoll-Log; Fehler werden als `MailError` nur mit Code (z. B. `EAUTH`, `EENVELOPE`) weitergegeben, nie mit Serverantwort (enthält oft Adressen).
 - **Anbieter:** Verarbeitung in der EU und AV-Vertrag Pflicht (docs/privacy.md). Absender-Domain mit SPF/DKIM/DMARC beim Anbieter einrichten. Mail-Texte bleiben ohne Namen (ADR 0019).

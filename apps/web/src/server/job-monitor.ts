@@ -5,7 +5,7 @@ import { errorName } from "@/lib/error-name";
  * - nach jedem erfolgreichen Lauf ein Ping an den Push-Monitor des Jobs (Uptime Kuma, Healthchecks),
  *   bleibt er aus, alarmiert der Monitor;
  * - scheitert der letzte Versuch eines Jobs (auch durch Zeitüberschreitung) oder scheitern einzelne
- *   Betriebe in einem sonst erfolgreichen Lauf, eine Meldung an `ALERT_WEBHOOK_URL` (wie der Backup-Alarm).
+ *   Betriebe in einem sonst erfolgreichen Lauf, eine Meldung an `ALERT_WEBHOOK_URL`.
  * Ohne Konfiguration passiert nichts. Ping- und Alarmfehler lassen den Job nie scheitern.
  * Weder URLs (enthalten Tokens) noch Fehlertexte (können Inhalte enthalten) landen im Log oder im Alarm.
  */
@@ -88,7 +88,7 @@ export function createJobMonitor(config: JobMonitorConfig): JobMonitor {
     },
     async alert(job, problem = { kind: "failed" }) {
       if (!config.alertUrl) return;
-      // Gleiches Format wie infra/scripts/alert.sh: Klartext per POST, nur Job-Name, Anlass und Zeitpunkt.
+      // Klartext per POST, nur Job-Name, Anlass und Zeitpunkt.
       const message = `MalerHub: Job ${job} ${describeProblem(problem)} (${now().toISOString()}). Details: docker compose logs web`;
       await call("Alarm", job, config.alertUrl, {
         method: "POST",

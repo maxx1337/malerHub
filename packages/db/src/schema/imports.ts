@@ -28,7 +28,7 @@ import { tenants } from "./tenants";
  * Fachtabellen (`customers`, `sites`) macht der Job `winworker-apply` (ADR 0024).
  */
 
-/** API-Schlüssel pro Betrieb. Gespeichert wird nur der SHA-256-Hash; Anlage durch den Betreiber. */
+/** API-Schlüssel pro Betrieb. Gespeichert wird nur der SHA-256-Hash; Anlage durch den Provider. */
 export const importApiKeys = pgTable(
   "import_api_keys",
   {
@@ -60,7 +60,7 @@ export const importApiKeys = pgTable(
     }),
     // Schlüssel-Suche vor dem Mandanten-Kontext: nur gültige Schlüssel (GRANT nur id, tenant_id, key_hash,
     // revoked_at); sobald der Mandant gesetzt ist, nur noch dessen Schlüssel.
-    // Betreiber-Oberfläche: im gewählten Betrieb sehen (ohne Hash), anlegen, widerrufen (ADR 0021).
+    // Provider-Oberfläche: im gewählten Betrieb sehen (ohne Hash), anlegen, widerrufen (ADR 0021).
     pgPolicy("import_api_keys_select_operator", {
       for: "select",
       to: operatorService,
@@ -152,7 +152,7 @@ export const importRuns = pgTable(
       using: sql`${sameTenant(t.tenantId)} and ${t.status} = 'complete'`,
       withCheck: sql`${sameTenant(t.tenantId)} and ${t.status} = 'complete'`,
     }),
-    // Betreiber-Übersicht (ADR 0033): Laufdaten im gewählten Betrieb lesen, nie die Zeilen selbst.
+    // Provider-Übersicht (ADR 0033): Laufdaten im gewählten Betrieb lesen, nie die Zeilen selbst.
     pgPolicy("import_runs_select_operator", {
       for: "select",
       to: operatorService,
