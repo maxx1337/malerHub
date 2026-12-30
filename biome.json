@@ -63,7 +63,7 @@
                   "@malerhub/db/auth": "Anmeldeschicht-Zugriff nur in apps/web/src/server/db.ts. Nutze db().withTenant(ctx, fn).",
                   "@malerhub/db/import": "Import-API-Zugriff nur in apps/web/src/server/db.ts (importDb()).",
                   "@malerhub/db/jobs": "Job-Zugriff nur in apps/web/src/server/db.ts (jobsDb()).",
-                  "@malerhub/db/operator": "Betreiber-Zugriff nur in apps/web/src/server/db.ts (operatorDb())."
+                  "@malerhub/db/operator": "Provider-Zugriff nur in apps/web/src/server/db.ts (operatorDb())."
                 }
               }
             }

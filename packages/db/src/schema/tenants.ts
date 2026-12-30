@@ -47,7 +47,7 @@ export const tenants = pgTable(
     }),
     // Job-Dienst: aktive Betriebe und deren Module finden (GRANT nur auf id, status, settings).
     pgPolicy("tenants_select_job", { for: "select", to: jobService, using: sql`true` }),
-    // Betreiber-Oberfläche (ADR 0021): alle Betriebe sehen, anlegen, Name/Status/Einstellungen ändern.
+    // Provider-Oberfläche (ADR 0021): alle Betriebe sehen, anlegen, Name/Status/Einstellungen ändern.
     // Kein DELETE (Datenverlust). Spalten begrenzt per GRANT (Migration 0019).
     pgPolicy("tenants_select_operator", { for: "select", to: operatorService, using: sql`true` }),
     pgPolicy("tenants_insert_operator", { for: "insert", to: operatorService, withCheck: sql`true` }),

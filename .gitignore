@@ -14,7 +14,6 @@ test-results/
 .pgdata-e2e/
 next-env.d.ts
 .storage/
-infra/app.env
 .codegraph/
 # WinWorker: DDL-Exporte (Hersteller-Schema) und Backups (echte Daten) nie ins Repo
 packages/sync-winworker/sql/winworker_database_ddl/
@@ -22,6 +21,3 @@ WWSQLBackup_*.dat
 
 # Laufordner des Skills codex-imagegen
 output/
-
-# Von infra/proxy/proxy.sh erzeugt (Adressen und Netze je Server)
-infra/proxy/sites/

@@ -19,7 +19,7 @@ const validKeys = (name: string) =>
     .from(importApiKeys)
     .where(and(eq(importApiKeys.tenantId, A), eq(importApiKeys.name, name), isNull(importApiKeys.revokedAt)));
 
-describe("Import-Schlüssel (Betreiber-Werkzeuge)", () => {
+describe("Import-Schlüssel (Provider-Werkzeuge)", () => {
   it("Dev-Schlüssel: gültig für die Import-API, ein neuer widerruft den alten", async () => {
     const first = await createDevImportKey(t.owner, SEED.tenants.a.slug);
     expect(first).toMatch(IMPORT_KEY_RE);

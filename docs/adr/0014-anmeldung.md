@@ -13,7 +13,7 @@
 - **Microsoft Entra** (Büro/Geschäftsführung): optionale Anbindung pro Betrieb, siehe [ADR 0015](0015-entra-pro-betrieb.md). Kein Magic Link.
 
 **Folgen:**
-- Die Login-Rolle der App (z. B. `app_login`) braucht zusätzlich `GRANT auth_service TO app_login` (siehe [operations.md](../operations.md)).
+- Die Login-Rolle der App (z. B. `app_login`) braucht zusätzlich `GRANT auth_service TO app_login` (siehe [security.md](../security.md#datenbank-rollen)).
 - In `apps/*` darf nur `src/server/db.ts` `@malerhub/db/auth` importieren (Biome).
 - Verschachtelte `auth_service`-Zugriffe (Better-Auth-Hooks in Transaktionen) nutzen die laufende Transaktion; `withTenant` darf darin nicht aufgerufen werden.
 - Mehrere Betriebe pro Person bräuchten eine neue Entscheidung.

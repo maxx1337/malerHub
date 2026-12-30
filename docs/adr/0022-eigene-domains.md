@@ -1,6 +1,6 @@
 # 0022 Eigene Adresse pro Betrieb (Custom Domain)
 
-**Status:** angenommen (2026-12-14). Ergänzt [0014](0014-anmeldung.md), [0018](0018-backups-pgbackrest.md) (Caddy), [0021](0021-betreiber-oberflaeche.md).
+**Status:** angenommen (2026-12-14). Ergänzt [0014](0014-anmeldung.md), [0021](0021-betreiber-oberflaeche.md).
 
 **Kontext:** Betriebe sollen die App unter eigener Adresse nutzen können (z. B. `app.betrieb.de` statt der gemeinsamen Adresse). Dafür braucht es: Zuordnung Host → Betrieb, Nachweis, dass der Betrieb die Domain kontrolliert, automatische TLS-Zertifikate und eine Anmeldung, die zur Domain passt. Passkeys (WebAuthn) sind an eine **RP-ID** (Domain) gebunden, Cookies an den Host.
 

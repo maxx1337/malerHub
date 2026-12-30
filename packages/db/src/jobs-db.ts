@@ -1,5 +1,5 @@
 /**
- * Datenbankzugriff der Hintergrund-Jobs (pg-boss, ADR 0018).
+ * Datenbankzugriff der Hintergrund-Jobs (pg-boss, ADR 0019).
  *
  * Jobs kennen keinen angemeldeten Benutzer. Jeder Zugriff läuft deshalb in einer eigenen
  * Transaktion mit der Rolle `job_service` und – für fachliche Daten – mit `app.tenant_id` des

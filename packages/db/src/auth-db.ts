@@ -50,7 +50,7 @@ export function toAuthDatabase(db: AnyDatabase): AuthDatabase {
   return { withAuthService: (fn) => runAsAuthService(db, fn) };
 }
 
-/** App-, Anmelde-, Import-, Job- und Betreiber-Zugriff über einen gemeinsamen Verbindungspool. */
+/** App-, Anmelde-, Import-, Job- und Provider-Zugriff über einen gemeinsamen Verbindungspool. */
 export function createDatabases(
   url: string,
   opts: { max?: number } = {},

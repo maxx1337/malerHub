@@ -6,7 +6,7 @@ import { describe, expect, it } from "vitest";
 const SRC = path.join(path.dirname(fileURLToPath(import.meta.url)), "..");
 
 /** Ohne Eingaben, die verloren gehen könnten: verstecktes Feld bzw. selbst gehaltener Zustand. */
-const EXEMPT = ["app/betreiber/run-now.tsx", "modules/reports/components/status-button.tsx"];
+const EXEMPT = ["app/provider/run-now.tsx", "modules/reports/components/status-button.tsx"];
 
 /** Eigene Prüfung vor dem Absenden, sendet ebenfalls selbst. */
 const OWN_SUBMIT = [

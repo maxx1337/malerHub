@@ -6,7 +6,7 @@ import { trainingModule } from "./training/module";
 
 /**
  * Modul-Registry. Module sind getrennte Feature-Ordner und pro Betrieb aktivierbar über
- * `tenants.settings.modules` (pflegt der Betreiber: `pnpm db:module`).
+ * `tenants.settings.modules` (pflegt der Provider: `pnpm db:module`).
  */
 export interface ModuleDefinition {
   id: string;

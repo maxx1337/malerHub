@@ -37,7 +37,7 @@ Bearbeite Issue #<nr> in maxx1337/malerhub.
 | Schritt | Wo | Kosten |
 |---|---|---|
 | Offene Punkte aus [aufgaben.md](aufgaben.md) als Issues anlegen, 🔒 als `braucht-entscheidung` | GitHub | keine |
-| Branch-Schutz `main`: CI grün und eine Freigabe nötig | GitHub, Settings → Branches | keine |
+| Branch-Schutz `main`: PR und grüne CI Pflicht ([Anleitung](operations.md#github)) | GitHub, Settings → Rules | öffentlich keine, privat bezahlter Tarif |
 | Routine „Issue bearbeiten“: GitHub-Ereignis „Issue mit Label `agent`“, Prompt oben | claude.ai/code/routines | im Claude-Abo |
 | Routine „Musterprüfung“: nachts eine Seite gegen qualitaet.md prüfen, höchstens drei Issues mit Label `qualitaet` | claude.ai/code/routines | im Claude-Abo |
 | Routine „Wochenbericht“: erledigte PRs, offene Rückfragen, CHANGELOG-Entwurf | claude.ai/code/routines | im Claude-Abo |

@@ -26,12 +26,12 @@ describe("parseServerEnv", () => {
     expect(() => parseServerEnv({ DATABASE_URL: url, STORAGE_DRIVER: "s3" })).toThrowError(/S3_BUCKET/);
   });
 
-  it("Betreiber-Oberfläche: optional, eigener Host, in Produktion https", () => {
+  it("Provider-Oberfläche: optional, eigener Host, in Produktion https", () => {
     const url = "postgres://u:p@127.0.0.1:5432/db";
     expect(parseServerEnv({ DATABASE_URL: url }).OPERATOR_URL).toBeUndefined();
     expect(
-      parseServerEnv({ DATABASE_URL: url, OPERATOR_URL: "http://betreiber.localhost:3000" }).OPERATOR_URL,
-    ).toBe("http://betreiber.localhost:3000");
+      parseServerEnv({ DATABASE_URL: url, OPERATOR_URL: "http://provider.localhost:3000" }).OPERATOR_URL,
+    ).toBe("http://provider.localhost:3000");
     expect(() => parseServerEnv({ DATABASE_URL: url, OPERATOR_URL: "http://localhost:3000/x" })).toThrowError(
       /OPERATOR_URL/,
     );
@@ -41,11 +41,11 @@ describe("parseServerEnv", () => {
       APP_URL: "https://app.example.de",
       BETTER_AUTH_SECRET: "x".repeat(32),
     };
-    expect(() => parseServerEnv({ ...prod, OPERATOR_URL: "http://betreiber.example.de" })).toThrowError(
+    expect(() => parseServerEnv({ ...prod, OPERATOR_URL: "http://provider.example.de" })).toThrowError(
       /OPERATOR_URL/,
     );
-    expect(parseServerEnv({ ...prod, OPERATOR_URL: "https://betreiber.example.de" }).OPERATOR_URL).toBe(
-      "https://betreiber.example.de",
+    expect(parseServerEnv({ ...prod, OPERATOR_URL: "https://provider.example.de" }).OPERATOR_URL).toBe(
+      "https://provider.example.de",
     );
   });
 

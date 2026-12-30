@@ -1,9 +1,0 @@
-[Unit]
-Description=Neustart, falls ein Update ihn verlangt und der Tang-Server den Speicher freigibt
-# Laufende Updates erst beenden lassen. Hängen sie, fällt der Neustart heute aus (und wird gemeldet).
-After=apt-daily-upgrade.service
-JobTimeoutSec=1h
-
-[Service]
-Type=oneshot
-ExecStart=/usr/local/sbin/storage-unlock --reboot-if-required
