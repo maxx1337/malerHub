@@ -1,12 +1,18 @@
 name: Server
 
 # Einfacher Server (server/, ADR 0041): Instanzen anlegen, aktualisieren, scheitern, sichern, zurückspielen.
-# Baut die App, das kostet CI-Minuten. Deshalb nur, wenn sich server/ ändert, und von Hand.
+# Baut die App, das kostet CI-Minuten. Deshalb nur, wenn sich server/ oder etwas
+# ändert, das nur im Image läuft (Startvorbereitung, Provider-Skripte), und von Hand.
 on:
   pull_request:
     paths:
       - "server/**"
       - ".dockerignore"
+      - "packages/auth/scripts/**"
+      - "packages/auth/src/server-setup.ts"
+      - "packages/db/scripts/**"
+      - "packages/db/src/admin.ts"
+      - "apps/web/next.config.ts"
       - ".github/workflows/server.yml"
   workflow_dispatch:
 

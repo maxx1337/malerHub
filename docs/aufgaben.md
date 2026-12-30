@@ -41,7 +41,7 @@ Offene Aufgaben (Ursprung: Architektur-Analyse vom 2026-12-15). Grundsatzentsche
 ### A7 · Server fertig erproben
 **Status:** in Arbeit (`server/` ist der einzige Aufbau und läuft auf dem ersten echten Server, [ADR 0041](adr/0041-instanz-je-compose-datei.md))
 **Umfang:**
-- Auf dem echten Server durchspielen: Neustart ohne Eingriff, Zugriff über IPv6 (Rate Limit je Anschluss), ein Auslieferungsschritt samt Rückweg, Wiederherstellung auf einem neuen Server.
+- Auf dem echten Server durchspielen, soweit noch nicht geschehen: Neustart ohne Eingriff, Zugriff über IPv6 (Rate Limit je Anschluss), ein Auslieferungsschritt samt Rückweg, Wiederherstellung auf einem neuen Server.
 - Führerscheinfotos verschlüsseln (Issue #125), vor den ersten echten Fotos.
 - Eigener GitHub-Runner (Bedingungen in [ADR 0041](adr/0041-instanz-je-compose-datei.md)).
 **Fertig, wenn:** eine Wiederherstellung auf einem neuen Server geklappt hat und #125 umgesetzt ist.

@@ -6,7 +6,7 @@
 
 **Hoster und Speicher-Anbieter sind austauschbar.** Im Repo stehen keine Anbieternamen als Voraussetzung, nur Anforderungen:
 - Rechenzentrum in Deutschland, AV-Vertrag.
-- Server: aktuelles Ubuntu LTS oder Debian, root-Zugriff, Notfall-Konsole. Die Firewall liegt auf dem Server selbst (`server/cloud-init.yaml`), eine Firewall des Hosters ist eine zusätzliche Schicht.
+- Server: aktuelles Ubuntu LTS, root-Zugriff, Notfall-Konsole. Die Firewall liegt auf dem Server selbst (`server/cloud-init.yaml`), eine Firewall des Hosters ist eine zusätzliche Schicht.
 - Object Storage: S3-API mit SigV4, Versionierung, Lifecycle-Regeln, Zugang ohne Recht zum Löschen von Versionen.
 
 **Folgen:** Betrieb liegt bei uns (Updates, Backups, Monitoring), beschrieben in [server.md](../server.md), [operations.md](../operations.md) und [backup.md](../backup.md).

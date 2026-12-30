@@ -62,10 +62,10 @@ Betriebe können die App unter einer eigenen Adresse nutzen (z. B. `app.betrieb.
 
 ## Freiwillige Einstellungen
 
-In der `.env` der Instanz, danach `docker compose up -d`. Bedeutung und Format jeder Variable: [`.env.example`](../.env.example) im Hauptordner, geprüft in `packages/shared/src/env.ts`.
+In der `.env` der Instanz, danach `docker compose up -d`. Dort wirken nur die Variablen aus der [Vorlage](../server/.env.example). Alles andere, was die App kennt ([`.env.example`](../.env.example) im Hauptordner, z. B. `S3_*`, `JOBS_ENABLED`, `DATABASE_POOL_MAX`), gehört in eine `compose.override.yaml` unter `services: web: environment:`.
 
 - **E-Mail:** ohne Angaben nur ins Protokoll. Für echten Versand `MAIL_TRANSPORT=smtp`, `SMTP_*` und `MAIL_FROM` setzen. Port 587 mit STARTTLS, viele Hoster sperren ausgehend 25 und 465. Der Anbieter braucht einen AV-Vertrag und Verarbeitung in der EU, die Absender-Domain SPF und DKIM. Prüfen: `docker compose logs web | grep -i "E-Mail"` nach dem nächsten Job-Lauf. Nie echte Zugänge in Testinstanzen eintragen.
-- **Fotos in S3** statt im Volume `fotos`: `server/compose.yaml` reicht `STORAGE_DRIVER` und `S3_*` nicht durch, dafür eine `compose.override.yaml` anlegen. Eigener privater Bucket ohne Versionierung und Object Lock ([backup.md](backup.md#was-nicht-im-backup-ist)).
+- **Fotos in S3** statt im Volume `fotos`: `STORAGE_DRIVER` und `S3_*` in der `compose.override.yaml`. Eigener privater Bucket ohne Versionierung und Object Lock ([backup.md](backup.md#was-nicht-im-backup-ist)).
 
 ## Überwachung und Alarm
 
@@ -104,7 +104,7 @@ So verhält sich die App:
 - **Ping:** `GET` nach jedem erfolgreichen Lauf, auch wenn nichts zu tun war, Timeout 10 s. Ein Fehler beim Ping oder Alarm lässt den Job nicht scheitern. Im Protokoll steht nie die Adresse.
 - **Fehlschlag:** Jeder gescheiterte Versuch steht im Protokoll (`Jobs: <job> fehlgeschlagen (Versuch n von 4, <Fehlerart>)`). pg-boss wiederholt dreimal (Abstand 1 bzw. 5 min). Erst nach dem vierten Versuch geht per `POST` (Klartext) an `ALERT_WEBHOOK_URL`: `MalerHub: Job <job> fehlgeschlagen (<Zeitpunkt UTC>). Details: docker compose logs web`.
 - **Zeitüberschreitung:** Läuft ein Lauf länger als die Ablaufzeit der Queue (Standard 15 min), gilt der Versuch als gescheitert, auch wenn er danach noch normal endet. Kein Ping, nach dem letzten Versuch der Alarm `… fehlgeschlagen, Zeitüberschreitung (…)`. Dasselbe kann beim Herunterfahren der App passieren.
-- **Teilfehler:** Ein Fehler in einem Betrieb hält die anderen nicht auf. `license-check-tick`, `reports-tick`, `reminders-tick`, `announcements-tick`, `training-tick` und `quiet-hours-release` scheitern danach trotzdem als Ganzes. `winworker-apply` endet normal und pingt, zusätzlich kommt bei jedem solchen Lauf `MalerHub: Job winworker-apply für <n> Betrieb(e) fehlgeschlagen (…)`.
+- **Teilfehler:** Ein Fehler in einem Betrieb hält die anderen nicht auf. Der Job scheitert danach trotzdem als Ganzes. Ausnahme: `winworker-apply` endet normal und pingt, zusätzlich kommt bei jedem solchen Lauf `MalerHub: Job winworker-apply für <n> Betrieb(e) fehlgeschlagen (…)`.
 - Ein ungültiger Wert in `ALERT_WEBHOOK_URL` oder `JOB_PING_URLS` verhindert den Start der App. Für beide nur `https://` verwenden.
 
 Der Ping von `winworker-apply` zeigt nur, dass der Job läuft, nicht dass der Sync-Dienst im Büro Daten schickt. Das zeigen die Provider-Übersicht und im Betrieb die Seite „WinWorker-Importe“.
@@ -132,7 +132,7 @@ Befehle jeweils im Ordner der Instanz, also nach `cd /srv/malerhub/app`.
 
 1. Name „main“, Enforcement status „Active“, Target branches: „Include default branch“, Bypass list leer.
 2. Einschalten: „Restrict deletions“, „Block force pushes“, „Require a pull request before merging“ (Required approvals: 0, die eigenen PRs kann niemand selbst freigeben) und „Require status checks to pass“.
-3. Als Status-Checks eintragen: „Lint, Typecheck, Unit/Integration (PGlite)“, „Migrationen + RLS gegen echtes Postgres“, „E2E (Playwright, Android-Viewport, PGlite)“. Die Checks der Workflows „Server“ und „Server-Verschlüsselung“ nicht: Sie laufen nur bei Änderungen an `server/` und blockierten sonst alle anderen PRs.
+3. Als Status-Checks eintragen: „Lint, Typecheck, Unit/Integration (PGlite)“, „Migrationen + RLS gegen echtes Postgres“, „E2E (Playwright, Android-Viewport, PGlite)“. Die Checks der Workflows „Server“ und „Server-Verschlüsselung“ nicht: Sie laufen nur, wenn sich am Serveraufbau etwas ändert, und blockierten sonst alle anderen PRs.
 
 KI-Agenten mergen nie, das bleibt beim Menschen ([arbeitsablauf.md](arbeitsablauf.md)).
 

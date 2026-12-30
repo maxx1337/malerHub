@@ -33,6 +33,7 @@ Snapshots und Backups des Hosters ersetzen das nicht: gleiches Konto, zu selten,
 
 - **Fotos.** Führerscheinfotos müssen nach der Prüfung sofort und endgültig weg, in Backups lebten sie weiter. Nach dem Verlust eines Servers fehlen auch die Fotos zu Meldungen und Aushängen.
 - **Lernpakete** der Unterweisungen: Das Büro lädt sie neu hoch und veröffentlicht. Nachweise und Unterschriften stehen in der Datenbank und sind gesichert.
+- **Logo und App-Symbol** der Betriebe: neu hochladen. Name, Farbe und Kontaktdaten stehen in der Datenbank und sind gesichert.
 - **Testinstanzen.** Sie enthalten nur Demo-Daten.
 
 Liegen Fotos in S3 statt auf dem Server: eigener Bucket **ohne** Object Lock und **ohne** Versionierung. Als Sicherheitsnetz dort alles unter `license-check/` nach 30 Tagen löschen lassen. Normal löscht die App diese Fotos schon bei Bestätigung oder Ablehnung.

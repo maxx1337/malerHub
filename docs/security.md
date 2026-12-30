@@ -10,7 +10,7 @@
 | Rolle | Zweck |
 |---|---|
 | `app_user` | NOLOGIN-Gruppenrolle, Träger der Policies und `GRANT`s der App. Kein Superuser, kein `BYPASSRLS`. Angelegt in Migration 0000. |
-| `app_login` | Login-Rolle der App, kein Superuser, kein `BYPASSRLS`. Steht in `DATABASE_URL`. Mitglied aller Rollen unten **ohne INHERIT**: Rechte gibt es erst nach `SET ROLE` (`withTenant`, `withAuthService`, …). `statement_timeout` 30 s. |
+| `app_login` | Login-Rolle der App, kein Superuser, kein `BYPASSRLS`. Steht in `DATABASE_URL`. Mitglied der NOLOGIN-Rollen dieser Tabelle **ohne INHERIT**, nicht von `postgres`: Rechte gibt es erst nach `SET ROLE` (`withTenant`, `withAuthService`, …). `statement_timeout` 30 s. |
 | `auth_service` | NOLOGIN-Gruppenrolle der Anmeldeschicht (Better Auth, [ADR 0014](adr/0014-anmeldung.md)). Ohne Mandanten-Kontext, aber nur Anmelde-Tabellen und wenige Spalten von `users`/`tenants`. Angelegt in Migration 0003. Die Login-Rolle der App braucht `GRANT auth_service TO app_login`. |
 | `import_service` | NOLOGIN-Gruppenrolle der Import-API ([ADR 0016](adr/0016-import-api.md)). Findet den API-Schlüssel (Hash) ohne Mandanten-Kontext, arbeitet danach nur im Mandanten des Schlüssels auf `import_runs`/`import_staging_rows`. Angelegt in Migration 0009. Die Login-Rolle der App braucht `GRANT import_service TO app_login`. |
 | `job_service` | NOLOGIN-Gruppenrolle der Hintergrund-Jobs ([ADR 0019](adr/0019-hintergrund-jobs.md)). Arbeitet immer pro Mandant (`app.tenant_id`), nur nötige Spalten. Einzige Rolle, die Push-Abos anderer Personen lesen darf und die WinWorker-Tabellen (`customers`, `sites`, `employees`, `site_*`) schreibt (Übernahme aus dem Staging, ADR 0024). Angelegt in Migration 0014. |
@@ -124,7 +124,7 @@ SCORM-Pakete sind fremder Programmcode. Schutz in Schichten:
 Übersicht aller Maßnahmen auf dem Server: [server.md, „Absicherung“](server.md#absicherung). Die Grundsätze:
 
 - **Ganze Platte verschlüsselt** (LUKS, außer `/boot`), Freigabe beim Start nur durch den eigenen Tang-Server ([ADR 0040](adr/0040-ganze-platte-verschluesseln.md)). Das schützt kopierte Snapshots, Backups des Hosters und ausgemusterte Datenträger, **nicht** gegen einen Einbruch in den laufenden Server.
-- **In die Produktion kommt nur der Stand von `main` mit grüner CI.** Der Server holt und baut ihn selbst, GitHub hat keinen Zugang zum Server ([ADR 0039](adr/0039-einfacher-server.md)).
+- **`malerhub deploy` bringt in die Produktion nur Stände von `main` mit grüner CI.** Der Server holt und baut sie selbst, GitHub hat keinen Zugang zum Server ([ADR 0039](adr/0039-einfacher-server.md)). Zwei Ausnahmen: `SKIP_CI=1` überspringt im Notfall die Abfrage der CI, und `malerhub new --production` nimmt bei der Erstinstallation ungeprüft den Stand unter `/opt/malerhub`.
 - **Von außen nur 22, 80 und 443,** für IPv4 und IPv6. Die Firewall greift vor den Regeln von Docker, damit auch versehentlich veröffentlichte Ports zu bleiben. SSH nur mit Schlüssel, fail2ban, Sicherheitsupdates von selbst, Protokolle mit IP-Adressen höchstens 14 Tage (`server/cloud-init.yaml`).
 - **Postgres ohne Port nach außen,** im internen Netz seiner Instanz. Jede Instanz hat eigene Passwörter, Netze und Daten, außerhalb der Produktion nur Demo-Daten ([ADR 0041](adr/0041-instanz-je-compose-datei.md)).
 - **Container** mit `no-new-privileges`, die App ohne Capabilities und mit schreibgeschütztem Dateisystem. Caddy erreicht Docker nur über einen Filter.
@@ -138,6 +138,6 @@ SCORM-Pakete sind fremder Programmcode. Schutz in Schichten:
 ## Provider-Oberfläche ([ADR 0021](adr/0021-betreiber-oberflaeche.md))
 
 - Nur unter `OPERATOR_URL` (eigener Host). `apps/web/src/proxy.ts` liefert `/provider` und `/api/provider` nur dort aus und dort nichts anderes; `getOperator()` prüft den Host zusätzlich.
-- Eigene Konten (`operators`), nur per `pnpm auth:operator` angelegt/gesperrt; Anmeldung nur per Passkey (zweite Better-Auth-Instanz, Cookie-Präfix `malerhub-op`), Sitzung 8 h ohne Verlängerung.
+- Eigene Konten (`operators`), nie über die Oberfläche angelegt oder gesperrt: Das erste legt `malerhub new` an, weitere `docker compose run --rm tool operator` (lokal `pnpm auth:operator`); Anmeldung nur per Passkey (zweite Better-Auth-Instanz, Cookie-Präfix `malerhub-op`), Sitzung 8 h ohne Verlängerung.
 - Datenzugriff nur über `operatorDb()` (`@malerhub/db/operator`, Biome-Sperre außerhalb `server/db.ts`). Jede Änderung schreibt ins Audit-Log des Betriebs (`by: "operator"`, `operatorId`), sichtbar für dessen Admin.
 - Übersicht ([ADR 0033](adr/0033-betreiber-uebersicht.md)): Jobs über pg-boss nur als Anzahlen, Zustand und Zeitpunkte (nie `data`/`output`, dort stehen Fehlertexte); „Ausführen“ nur für Queues der App. Sync-Läufe: `import_runs` lesen je Betrieb ohne `run_id`, Zeilen (`import_staging_rows`) nie. System: Einstellungen nur als Ja/Nein.

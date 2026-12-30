@@ -1,6 +1,6 @@
 # 0033 Betreiber-Übersicht: Jobs, Zeitpläne, Sync-Läufe, System
 
-**Status:** angenommen, umgesetzt (2026-12-21). Ergänzt [0021](0021-betreiber-oberflaeche.md), [0019](0019-hintergrund-jobs.md), [0016](0016-import-api.md).
+**Status:** angenommen, umgesetzt (2026-12-21). Ergänzt [0021](0021-betreiber-oberflaeche.md), [0019](0019-hintergrund-jobs.md), [0016](0016-import-api.md). Seit 2026-12 heißt der Betreiber Provider, die Pfade lauten `/provider` und `/api/provider`.
 
 **Kontext:** Für den Betrieb des Systems fehlte ein Blick auf den Zustand: Laufen die Hintergrund-Jobs, staut sich etwas in den Warteschlangen, kommen die WinWorker-Daten an, ist das System vollständig eingerichtet? Bisher ging das nur über `docker compose logs`, SQL oder den Überwachungsdienst (meldet nur Ausfälle, nicht die Ursache). ADR 0021 gibt `operator_service` bewusst keinen Zugriff auf Import-Daten.
 
@@ -11,7 +11,7 @@
 - **Sync-Läufe:** `operator_service` darf `import_runs` **lesen, nur im gewählten Betrieb** (`app.tenant_id` gesetzt, wie alle Betreiber-Zugriffe) und nur die Spalten für Art, Umfang, Status und Zeitpunkte (nicht `run_id`). `import_staging_rows` bleibt ohne Recht. Freigeben oder Verwerfen zurückgehaltener Läufe bleibt beim Admin des Betriebs.
 - **System:** Datenbank (Antwortzeit) und Dateispeicher (Lesezugriff auf eine nicht vorhandene Datei) werden live geprüft. Einstellungen nur als Ja/Nein (Mail per SMTP, Web Push, Alarm-Webhook, Push-Monitore, Schlüssel für Secrets), nie Werte, URLs oder Schlüssel. In Produktion sind fehlende Zustellung oder fehlender Alarm Warnungen.
 - **Nicht übernommen:** das Web-Dashboard `@pg-boss/dashboard`. Es zeigt immer Nutzdaten und Fehlertexte, erlaubt ohne Read-only-Modus Abbrechen, Löschen und Zeitpläne ändern, bringt eigene Abhängigkeiten (Hono, React Router mit Server-Rendering) mit; ob es mit der Nonce-CSP läuft, ist nicht geprüft. Falls es später für tiefe Fehlersuche gebraucht wird: nur read-only, nur hinter `requireOperator()` auf dem Betreiber-Host, eigene Entscheidung.
-- **Routen:** Neue Seiten der Betreiber-Oberfläche heißen englisch (`/betreiber/tenants`, `/jobs`, `/sync`, `/system`). Der Präfix `/betreiber` mit `/betreiber/anmelden`, `/betreiber/einladung` und `/api/betreiber/auth` bleibt, weil er in verschickten Einladungslinks, im CLI `pnpm auth:operator` und im Proxy steckt.
+- **Routen:** Neue Seiten der Betreiber-Oberfläche heißen englisch (`/betreiber/tenants`, `/jobs`, `/sync`, `/system`).
 - **Eigene Admin-App erwogen, vorerst nicht:** Ein eigener Container (`apps/admin`, eigener Host) würde die Oberfläche aus dem öffentlichen App-Prozess lösen (IP-Sperre/VPN möglich, eigene CSP, Routen ohne Präfix). Kosten: zweiter Build und Container auf dem einen Server, Änderungen in `server/`, Umzug von Seiten und E2E. Wieder aufgreifen, wenn ein weiterer Betrieb dazukommt oder die Oberfläche hinter VPN soll; dann auch Präfix, Anmeldung und Einladung englisch, mit Übergangsweg für alte Einladungslinks.
 - **Bewusst nicht:** Auswertungen pro Person (zurückgehaltene Pushes, fällige Erinnerungen je Person). Das wären Fachtabellen mit Personenbezug; ADR 0021 schließt sie für Betreiber aus.
 

@@ -19,7 +19,7 @@ Die `compose.yaml` ist überall dieselbe Datei ([Inhalt](../server/compose.yaml)
 
 **Voraussetzung:** ein fertig installierter Server nach [server-installation.md](server-installation.md): sauberes Ubuntu, abgesichert, verschlüsselt, mit Docker und dem Code unter `/opt/malerhub`.
 
-1. **DNS:** `*.<domain>` als A-Eintrag auf die IPv4-Adresse, falls vorhanden als AAAA-Eintrag auf die IPv6-Adresse. Damit ist jede weitere Instanz sofort erreichbar.
+1. **DNS:** `*.<domain>` als A-Eintrag auf die IPv4-Adresse, falls vorhanden als AAAA-Eintrag auf die IPv6-Adresse. Damit ist jede weitere Instanz sofort erreichbar. Die Adresse muss vor der ersten Einladung endgültig sein: Passkeys gelten nur für die Adresse, unter der sie angelegt wurden.
 2. **Backup-Speicher:** S3-Bucket bei einem anderen Anbieter in Deutschland, mit AV-Vertrag. Versionierung einschalten, alte Versionen nach 7 Tagen löschen lassen, dem Zugang das Recht zum Löschen von Versionen (`DeleteObjectVersion`) nicht geben.
 3. **Alarm:** Prüfung bei einem Dienst für Cron-Überwachung anlegen (Takt 1 Stunde, Karenz 1 Stunde). Sie bekommt nur „gelungen“ oder „gescheitert“. Am besten im Format von Healthchecks, dann kommt ein Fehler sofort an (Adresse mit `/fail` am Ende). Push-Adressen von Uptime Kuma gehen auch, dort löst erst das Ausbleiben den Alarm aus. Dazu eine Überwachung für `https://app.<domain>/api/health`.
 4. **Instanzen anlegen,** als root auf dem Server (bei anderem Benutzer vorher `sudo -i`). Der erste Aufruf baut die App, das dauert einige Minuten:
@@ -98,7 +98,7 @@ Von überall:
 | Backup scheitert | Alarm, neuer Versuch alle 5 Minuten, kein neuer Stand möglich | `docker compose logs backup`: meist Zugang oder voller Speicher |
 | Server verloren | – | Neuen Server [installieren](server-installation.md), DNS ändern, die gesicherte `.env` nach `/srv/malerhub/app/.env` legen, dann `malerhub new app.<domain> --production` und `malerhub restore app`. Fotos sind nicht im Backup. |
 
-Nach dem Zurückspielen laufen die Lösch-Jobs der App von selbst wieder ([backup.md](backup.md#aufbewahrung-und-löschfristen-dsgvo)). Ändert sich `MALERHUB_DOMAIN`, sieht das Backup die alten Sicherungen nicht mehr: Sie sind nach Adresse getrennt.
+Nach dem Zurückspielen laufen die Lösch-Jobs der App von selbst wieder ([backup.md](backup.md#aufbewahrung-und-löschfristen-dsgvo)). Ändert sich `MALERHUB_DOMAIN`, sieht das Backup die alten Sicherungen nicht mehr (sie sind nach Adresse getrennt), und alle Personen brauchen neue Einladungslinks.
 
 ## Absicherung
 
@@ -125,10 +125,10 @@ Backups: 48 Stunden lang jedes, danach 30 Tage lang eines je Tag. Mit 7 Tagen f�
 
 ## Test
 
-`server/test-host.sh` prüft SSH, fail2ban, Protokolle und Firewall aus `cloud-init.yaml` in einem Ubuntu-Container. `server/test.sh` spielt alles mit Docker durch, auch Branches, kaputte Stände, gescheiterte Backups und die Wiederherstellung. `server/test-encrypt.sh` verschlüsselt virtuelle Maschinen und startet sie mit und ohne Tang-Server (Workflow „Server-Verschlüsselung“). Alle laufen in CI, aber nur bei Änderungen an `server/`. Nie auf einem echten Server starten: Sie löschen Images und Volumes.
+`server/test-host.sh` prüft SSH, fail2ban, Protokolle und Firewall aus `cloud-init.yaml` in einem Ubuntu-Container. `server/test.sh` spielt alles mit Docker durch, auch Branches, kaputte Stände, gescheiterte Backups und die Wiederherstellung. `server/test-encrypt.sh` verschlüsselt virtuelle Maschinen und startet sie mit und ohne Tang-Server (Workflow „Server-Verschlüsselung“). Alle laufen in CI, aber nur, wenn sich am Serveraufbau etwas ändert (auch an den Skripten im Image). Nie auf einem echten Server starten: Sie löschen Images und Volumes.
 
 ## Noch offen
 
-- Auf dem echten Server noch durchspielen: Zugriff über IPv6 und eine Wiederherstellung auf einem neuen Server ([Aufgabe A7](aufgaben.md)).
+- Auf dem echten Server noch durchspielen: siehe [Aufgabe A7](aufgaben.md).
 - Eigener GitHub-Runner, der nach jedem Merge Staging aktualisiert ([ADR 0041](adr/0041-instanz-je-compose-datei.md)).
 - Führerscheinfotos verschlüsseln (Issue #125), Pflicht vor den ersten echten Fotos.
