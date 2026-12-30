@@ -25,7 +25,7 @@ export const authService = pgRole("auth_service").existing();
 export const importService = pgRole("import_service").existing();
 
 /**
- * Rolle der Hintergrund-Jobs (pg-boss, ADR 0018): Erinnerungen, Fotolöschung, Aufräumen.
+ * Rolle der Hintergrund-Jobs (pg-boss, ADR 0019): Erinnerungen, Fotolöschung, Aufräumen.
  * Kein angemeldeter Benutzer; arbeitet je Betrieb mit gesetztem `app.tenant_id` und sieht nur,
  * was Policies `to: jobService` erlauben. Kein Superuser, kein BYPASSRLS. Angelegt in Migration 0014.
  */

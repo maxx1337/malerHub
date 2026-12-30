@@ -3,7 +3,7 @@ import { type AnyDatabase, MigrationOrderError } from "@malerhub/db/admin";
 import { eq, sql } from "drizzle-orm";
 import { hashInviteToken, INVITE_TTL_MS, newInviteToken } from "./tokens";
 
-/** Rollen der App ohne Anmeldung (Bedeutung: docs/operations.md, „Datenbank-Rollen“). */
+/** Rollen der App ohne Anmeldung (Bedeutung: docs/security.md, „Datenbank-Rollen“). */
 export const APP_ROLES = [
   "app_user",
   "auth_service",
@@ -21,7 +21,7 @@ export const isValidLoginPassword = (value: string) => /^[A-Za-z0-9]{24,}$/.test
 
 /**
  * Legt die Datenbank-Rollen an bzw. setzt ihre Rechte zurück. Beliebig oft wiederholbar, braucht einen Superuser.
- * `app_login` hat ohne `SET ROLE` keine Rechte und umgeht RLS nie (wie infra/postgres/bin/mh-db-roles).
+ * `app_login` hat ohne `SET ROLE` keine Rechte und umgeht RLS nie.
  */
 export async function prepareRoles(db: AnyDatabase, loginPassword: string): Promise<void> {
   if (!isValidLoginPassword(loginPassword))

@@ -1,8 +1,8 @@
 # 0040 Ganze Platte verschlüsselt, Freigabe über eigenen Tang-Server
 
-**Status:** angenommen (2026-12-29, Vorgabe des Providers), umgesetzt für den einfachen Server ([0039](0039-einfacher-server.md)) in `server/encrypt.sh`. In virtuellen Maschinen getestet, auf einem echten Server noch nicht. Ersetzt dort die Containerdatei aus [0037](0037-speicher-verschluesseln.md).
+**Status:** angenommen (2026-12-29, Vorgabe des Providers), umgesetzt in `server/encrypt.sh`, in virtuellen Maschinen getestet und auf dem ersten echten Server im Einsatz. Ersetzt die verschlüsselte Containerdatei aus 0037 (entfernt).
 
-**Kontext:** Ein Hoster mit eigener Datenträger-Verschlüsselung ist zu teuer. 0037 verschlüsselt nur einen Bereich für Docker und App-Daten. Protokolle, Auslagerungsdatei und das System selbst müssen dort einzeln umgezogen oder abgeschaltet werden, und jede vergessene Stelle bleibt lesbar. Gewünscht ist die ganze Installation verschlüsselt.
+**Kontext:** Ein Hoster mit eigener Datenträger-Verschlüsselung ist zu teuer. Der erste Aufbau verschlüsselte nur einen Bereich für Docker und App-Daten. Protokolle, Auslagerungsdatei und das System selbst mussten einzeln umgezogen oder abgeschaltet werden, und jede vergessene Stelle blieb lesbar. Gewünscht ist die ganze Installation verschlüsselt.
 
 **Entscheidung:**
 - **Nachträglich an Ort und Stelle:** `malerhub encrypt` läuft auf dem frischen Server, so wie ihn der Hoster liefert. Beim Neustart hängt systemd die Platte aus und startet ein kleines System aus dem Arbeitsspeicher. Es verschlüsselt mit `cryptsetup reencrypt` die ganze Partition, auch den freien Platz.

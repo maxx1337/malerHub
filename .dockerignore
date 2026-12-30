@@ -1,4 +1,4 @@
-# Build-Kontext für infra/web/Dockerfile klein und frei von Secrets halten.
+# Build-Kontext für server/Dockerfile klein und frei von Secrets halten.
 **/node_modules
 **/.next
 **/.turbo
@@ -12,8 +12,6 @@
 .env
 .env.*
 !.env.example
-infra/.env
-infra/app.env
 # Server-Dateien gehören nicht in das Image der App.
 server/*
 !server/backup.sh

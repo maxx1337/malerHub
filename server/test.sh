@@ -69,7 +69,7 @@ commit_on_current() {
     git -c user.name=Test -c user.email=test@example.test commit -qam "Test: $2" && git push -q -f origin "$1" && git fetch -q && git rev-parse HEAD)
 }
 main_to() { (cd "$work/dev" && git push -q -f origin "$1:main" && git fetch -q); }
-url() { "$real_curl" -sk --noproxy '*' -m 5 --connect-to "::127.0.0.1:18443" -D "$work/headers" -o "${3:-/dev/null}" -w '%{http_code}' "https://$1$2" || true; }
+url() { "$real_curl" -sk --noproxy '*' -m 5 --connect-to "::127.0.0.1:18443" -D "$work/headers" -o "${3:-/dev/null}" -w '%{http_code}' "${@:4}" "https://$1$2" || true; }
 health() { rm -f "$work/health"; [ "$(url "$1.$domain" /api/health "$work/health")" != 200 ] || jq -r "$2" "$work/health"; }
 version() { health "$1" .version; }
 wait_version() { for _ in $(seq 60); do [ "$(version "$1")" != "$2" ] || return 0; sleep 1; done; }
@@ -94,11 +94,16 @@ expect "Staging läuft" "$(version staging)" "$first"
 expect "Instanz nennt ihren Namen" "$(health staging .instance)" staging
 expect "Provider-Seite auf ihrer Adresse" "$(url "provider.$domain" /provider/anmelden)" 200
 expect "Provider-Seite nicht auf der App-Adresse" "$(url "app.$domain" /provider/anmelden)" 404
-grep -qi '^strict-transport-security' "$work/headers" || die "HSTS fehlt"
+grep -qi '^strict-transport-security: max-age=63072000' "$work/headers" || die "HSTS fehlt"
+grep -qi '^content-security-policy:' "$work/headers" || die "CSP fehlt"
+! grep -qi '^server:' "$work/headers" || die "Caddy nennt sich im Kopf Server"
 ! grep -qi '^x-robots-tag' "$work/headers" || die "Produktion ist für Suchmaschinen gesperrt"
 url "provider-staging.$domain" /provider/anmelden >/dev/null
 grep -qi '^x-robots-tag: noindex' "$work/headers" || die "Staging darf in Suchmaschinen"
 ok "Kopfzeilen"
+grep -q ' 308 ' <<<"$(printf 'GET / HTTP/1.1\r\nHost: app.%s\r\nConnection: close\r\n\r\n' "$domain" |
+  (cd proxy && docker compose exec -T caddy nc -w 5 127.0.0.1 80) | head -1)" || die "HTTP leitet nicht auf HTTPS um"
+ok "HTTP leitet auf HTTPS um"
 expect "Zertifikatsabfrage nicht von außen" "$(url "app.$domain" '/api/tls/ask?domain=x')" 404
 sql app "INSERT INTO tenants (name, slug) VALUES ('Testbetrieb', 'testbetrieb')"
 expect "Unbekannte Adresse bekommt kein Zertifikat" "$(url kunde.localhost /api/health)" 000
@@ -120,6 +125,7 @@ ok "Push eingerichtet, jede Instanz mit eigenen Schlüsseln"
 step "Trennung"
 expect "app_login ohne Sonderrechte" "$(sql app "SELECT rolsuper OR rolbypassrls FROM pg_roles WHERE rolname='app_login'")" f
 expect "app_login ohne SET ROLE ohne Rechte" "$(sql app "SELECT has_table_privilege('app_login','tenants','SELECT')")" f
+expect "app_user ohne Betrieb sieht nichts" "$(sql app 'SET ROLE app_user; SELECT count(*) FROM tenants')" 0
 connects() { at staging docker compose exec -T web node -e \
   "require('net').connect({port:$2,host:'$1',timeout:3000}).on('connect',()=>process.exit(0)).on('timeout',()=>process.exit(1)).on('error',()=>process.exit(1))"; }
 connects db 5432 || die "Staging erreicht die eigene Datenbank nicht"
@@ -336,6 +342,16 @@ at app docker compose run --rm -T tool operator --list >"$work/out"
 grep -q Provider "$work/out" || die "Provider-Skripte laufen nicht"
 ENTRA_CLIENT_SECRET="test" at app docker compose run --rm -T tool configure-entra --tenant testbetrieb \
   --directory-id 11111111-1111-4111-8111-111111111111 --client-id test >"$work/out" || { cat "$work/out"; die "Microsoft-Anmeldung einrichten"; }
+at app docker compose run --rm -T tool module --tenant testbetrieb --list >/dev/null || die "Module anzeigen"
+link="$(at app docker compose run --rm -T tool create-invite --tenant testbetrieb --new-admin "Erste Admin")"
+[[ "$link" == https://kunde.localhost/einladung#* ]] || die "Der Einladungslink zeigt nicht auf die eigene Adresse des Betriebs"
+url kunde.localhost /api/auth/invite/start "$work/out" -H 'Content-Type: application/json' -H 'Origin: https://kunde.localhost' \
+  --data "{\"token\":\"${link#*#}\"}" >/dev/null
+expect "Einladung gilt" "$(jq -r .displayName "$work/out")" "Erste Admin"
+key="$(at app docker compose run --rm -T tool import-key --tenant testbetrieb --create Test | grep -o 'mh_imp_[A-Za-z0-9_-]*')"
+import() { url "app.$domain" /api/import/winworker/v1 /dev/null -H "Authorization: Bearer $1" -H 'Content-Type: application/json' --data '{}'; }
+expect "Import-Schlüssel gilt, leere Daten nicht" "$(import "$key")" 400
+expect "Falscher Import-Schlüssel" "$(import "${key%????}xxxx")" 401
 ok "Provider-Skripte laufen"
 at staging docker compose run --rm -T demo >/dev/null
 for text in 6 7 8 9; do commit_on "alt$text" "# $text" >/dev/null; ./malerhub build "alt$text" >/dev/null; done

@@ -2,8 +2,6 @@
 
 Vom leeren Server zum fertigen Grundsystem: sauberes Ubuntu, nötige Werkzeuge, abgesichert und ganz verschlüsselt. MalerHub läuft danach noch nicht, das kommt im zweiten Teil: [server.md](server.md#malerhub-installieren).
 
-> **Stand:** in Erprobung, auf einem echten Server noch nicht gelaufen. Zunächst nur mit Demo-Daten.
-
 Gebraucht werden zwei Server: der **App-Server** für MalerHub und ein kleiner **Tang-Server**, der ihm beim Start den Schlüssel für die Platte freigibt. Er darf andere Aufgaben haben.
 
 ## 1. App-Server mit sauberem Ubuntu bestellen
@@ -41,7 +39,7 @@ Das Skript wendet `cloud-init.yaml` an. Es bricht ab, wenn kein SSH-Schlüssel h
 
 ### Besonderheiten bei OVH (VPS)
 
-Aus der Dokumentation und Schnittstelle von OVH, Stand Dezember 2026, noch nicht auf einem echten VPS bestätigt.
+Aus der Dokumentation und Schnittstelle von OVH, Stand Dezember 2026.
 
 - **Standort:** Er lässt sich später nicht ändern, auch nicht durch eine Neuinstallation. „Region“ im Kundenbereich muss Deutschland (Limburg) zeigen.
 - **Neuinstallation:** Ubuntu 26.04 und den SSH-Schlüssel wählen. Der Benutzer heißt `ubuntu`, danach `sudo -i`. Ein Cloud-init-Feld gibt es nicht, also `setup-host.sh`.

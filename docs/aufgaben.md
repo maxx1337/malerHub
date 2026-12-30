@@ -13,7 +13,7 @@ Offene Aufgaben (Ursprung: Architektur-Analyse vom 2026-12-15). Grundsatzentsche
 | Vertragsende | Export, 90 Tage zum Herunterladen, dann löschen, mit Löschnachweis. |
 | Instanzen | Vorerst eine App-Instanz (Rate Limits/Caches im Speicher sind ok). |
 | iPhone | Mindestens iOS 26. |
-| Monitoring | Noch keines vorhanden. |
+| Monitoring | Kein eigener Server. Dienst für Cron-Überwachung und Prüfung von `/api/health` ([operations.md](operations.md#überwachung-und-alarm)). |
 | Schulung | SCORM-Pakete oder eigener Text mit Quiz, kein LMS, kein H5P ([ADR 0035](adr/0035-sicherheitsunterweisung.md)). |
 
 ---
@@ -30,23 +30,21 @@ Offene Aufgaben (Ursprung: Architektur-Analyse vom 2026-12-15). Grundsatzentsche
 - Lernpaket und Unterschrift (G14).
 **Fertig, wenn:** Ergebnisse mit Datum und Geräteversion dokumentiert, gefundene Fehler als eigene Aufgaben eingetragen.
 
-### A6 · Monitoring und Alarm für den Pilot 🔒
-**Status:** in Arbeit (Code erledigt mit PR #24; Monitoring-Server am 2026-12-16 freigegeben, Einrichtung vorbereitet in `infra/monitoring/` und [ADR 0027](adr/0027-monitoring-uptime-kuma.md); offen: Server bestellen und nach [operations.md](operations.md#monitoring-server-einrichten) einrichten)
-**Warum:** Ohne Alarm fällt nicht auf, wenn Löschjobs oder die App ausfallen. Die App meldet Läufe und Fehler schon ([jobs.ts](../apps/web/src/server/jobs.ts)), die Gegenstelle fehlt noch.
-**Umfang:**
-- **Uptime Kuma** selbst betrieben auf einem **eigenen kleinen Server** (nicht dem App-Server), Prüfung von `/api/health`, Alarm per ntfy oder Mail. (Neuer Server = Kosten, am 2026-12-16 freigegeben.)
-- **Job-Pings:** jeder pg-boss-Job meldet nach Erfolg an einen Push-Monitor (Uptime Kuma oder selbst betriebenes Healthchecks); Ausbleiben = Alarm.
-- Fehlgeschlagene Jobs zusätzlich an `ALERT_WEBHOOK_URL` melden (wie Backup-Alarm, [operations.md](operations.md)). Neue Env-Variablen in `packages/shared/src/env.ts` und `.env.example`.
-- Keine Personendaten in Alarmen.
-**Fertig, wenn:** Test für Ping/Alarm-Aufruf (gemockt), [operations.md](operations.md) beschreibt Einrichtung und Reaktion.
+### A6 · Alarm für den Pilot
+**Status:** in Arbeit (App und Backup melden sich schon, der eigene Monitoring-Server ist verworfen, [ADR 0039](adr/0039-einfacher-server.md))
+**Warum:** Ohne Alarm fällt nicht auf, wenn App, Backup oder Lösch-Jobs ausfallen.
+**Umfang:** In der Produktion einrichten und einmal auslösen:
+- `BACKUP_PING_URL` und Überwachung von `/api/health` ([server.md](server.md#malerhub-installieren), Schritt 3).
+- Prüfen, ob ein Alarm je Job (`ALERT_WEBHOOK_URL`, `JOB_PING_URLS`) nötig ist ([operations.md](operations.md#überwachung-und-alarm)). Neuer Dienst mit Kosten: 🔒.
+**Fertig, wenn:** ein absichtlich ausgelöster Alarm auf dem Handy angekommen ist.
 
-### A7 · Einfacher Server 🔒
-**Status:** in Arbeit (`server/` und Test umgesetzt, [ADR 0039](adr/0039-einfacher-server.md); offen: Erprobung)
+### A7 · Server fertig erproben
+**Status:** in Arbeit (`server/` ist der einzige Aufbau und läuft auf dem ersten echten Server, [ADR 0041](adr/0041-instanz-je-compose-datei.md))
 **Umfang:**
-- Auf einem echten Server nach [server-installation.md](server-installation.md) und [server.md](server.md) einrichten, nur mit Demo-Daten: cloud-init, Platte verschlüsseln mit eigenem Tang-Server ([ADR 0040](adr/0040-ganze-platte-verschluesseln.md)), Zertifikate, IPv6 (Rate Limit je Anschluss), Neustart, ein Update, eine Freigabe, Server neu aufsetzen und Backup zurückspielen.
+- Auf dem echten Server durchspielen: Neustart ohne Eingriff, Zugriff über IPv6 (Rate Limit je Anschluss), ein Auslieferungsschritt samt Rückweg, Wiederherstellung auf einem neuen Server.
 - Führerscheinfotos verschlüsseln (Issue #125), vor den ersten echten Fotos.
-- Umstellung: `security.md`, `privacy.md`, `backup.md`, `operations.md` und Skill `release-check` anpassen, ADR 0018, 0036, 0037, 0038 als ersetzt markieren, `infra/` nach Rückfrage entfernen. A6 (eigener Monitoring-Server) dann neu entscheiden.
-**Fertig, wenn:** die Produktion über `malerhub` läuft und eine Wiederherstellung auf einem neuen Server geklappt hat.
+- Eigener GitHub-Runner (Bedingungen in [ADR 0041](adr/0041-instanz-je-compose-datei.md)).
+**Fertig, wenn:** eine Wiederherstellung auf einem neuen Server geklappt hat und #125 umgesetzt ist.
 
 ## Phase 2: vor dem zweiten Betrieb / Lizenzbetrieb
 

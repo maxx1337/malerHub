@@ -14,7 +14,7 @@ export function vapidPublicKey(): string | undefined {
 
 /**
  * Versand mit den VAPID-Schlüsseln der App; `null` = Push nicht eingerichtet.
- * Benachrichtigungen an andere Personen sendet nur der Job-Dienst (liest deren Abos, ADR 0018).
+ * Benachrichtigungen an andere Personen sendet nur der Job-Dienst (liest deren Abos, ADR 0019).
  */
 export function webPushSender(): PushSender | null {
   const env = serverEnv();

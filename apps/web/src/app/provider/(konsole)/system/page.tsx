@@ -36,7 +36,7 @@ export default async function OperatorSystemPage() {
           <SystemList checks={checks} />
           <p className="text-base text-muted">
             Es werden nur Ja/Nein-Angaben gezeigt, nie Werte, Adressen oder Schlüssel. Ändern lässt sich das
-            nur in der <code>.env</code> auf dem Server (docs/operations.md).
+            nur in der <code>.env</code> der Instanz auf dem Server (docs/operations.md).
           </p>
         </Panel>
         <Panel title="Dieser Server">
@@ -52,8 +52,8 @@ export default async function OperatorSystemPage() {
             ))}
           </dl>
           <p className="text-base text-muted">
-            Backups und Wiederherstellung prüft das Backup-Skript selbst und meldet Fehler über denselben
-            Alarm-Webhook (docs/backup.md).
+            Backups und Wiederherstellung prüft der Backup-Container selbst und meldet Fehler über seine
+            eigene Alarm-Adresse (docs/backup.md).
           </p>
         </Panel>
       </div>

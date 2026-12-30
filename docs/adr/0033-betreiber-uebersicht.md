@@ -1,8 +1,8 @@
 # 0033 Betreiber-Übersicht: Jobs, Zeitpläne, Sync-Läufe, System
 
-**Status:** angenommen, umgesetzt (2026-12-21). Ergänzt [0021](0021-betreiber-oberflaeche.md), [0019](0019-hintergrund-jobs.md), [0016](0016-import-api.md), [0027](0027-monitoring-uptime-kuma.md).
+**Status:** angenommen, umgesetzt (2026-12-21). Ergänzt [0021](0021-betreiber-oberflaeche.md), [0019](0019-hintergrund-jobs.md), [0016](0016-import-api.md).
 
-**Kontext:** Für den Betrieb des Systems fehlte ein Blick auf den Zustand: Laufen die Hintergrund-Jobs, staut sich etwas in den Warteschlangen, kommen die WinWorker-Daten an, ist das System vollständig eingerichtet? Bisher ging das nur über `docker compose logs`, SQL oder Uptime Kuma (meldet nur Ausfälle, nicht die Ursache). ADR 0021 gibt `operator_service` bewusst keinen Zugriff auf Import-Daten.
+**Kontext:** Für den Betrieb des Systems fehlte ein Blick auf den Zustand: Laufen die Hintergrund-Jobs, staut sich etwas in den Warteschlangen, kommen die WinWorker-Daten an, ist das System vollständig eingerichtet? Bisher ging das nur über `docker compose logs`, SQL oder den Überwachungsdienst (meldet nur Ausfälle, nicht die Ursache). ADR 0021 gibt `operator_service` bewusst keinen Zugriff auf Import-Daten.
 
 **Entscheidung:**
 - Die Betreiber-Oberfläche bekommt einen Rahmen mit Navigation und die Seiten **Übersicht** (`/betreiber`), **Betriebe** (`/betreiber/tenants`, bisher `/betreiber`), **Jobs und Zeitpläne**, **Sync-Läufe** und **System**. Die Übersicht sammelt alles, was Aufmerksamkeit braucht, oben in einer Liste (Fehler vor Warnungen).
@@ -12,11 +12,11 @@
 - **System:** Datenbank (Antwortzeit) und Dateispeicher (Lesezugriff auf eine nicht vorhandene Datei) werden live geprüft. Einstellungen nur als Ja/Nein (Mail per SMTP, Web Push, Alarm-Webhook, Push-Monitore, Schlüssel für Secrets), nie Werte, URLs oder Schlüssel. In Produktion sind fehlende Zustellung oder fehlender Alarm Warnungen.
 - **Nicht übernommen:** das Web-Dashboard `@pg-boss/dashboard`. Es zeigt immer Nutzdaten und Fehlertexte, erlaubt ohne Read-only-Modus Abbrechen, Löschen und Zeitpläne ändern, bringt eigene Abhängigkeiten (Hono, React Router mit Server-Rendering) mit; ob es mit der Nonce-CSP läuft, ist nicht geprüft. Falls es später für tiefe Fehlersuche gebraucht wird: nur read-only, nur hinter `requireOperator()` auf dem Betreiber-Host, eigene Entscheidung.
 - **Routen:** Neue Seiten der Betreiber-Oberfläche heißen englisch (`/betreiber/tenants`, `/jobs`, `/sync`, `/system`). Der Präfix `/betreiber` mit `/betreiber/anmelden`, `/betreiber/einladung` und `/api/betreiber/auth` bleibt, weil er in verschickten Einladungslinks, im CLI `pnpm auth:operator` und im Proxy steckt.
-- **Eigene Admin-App erwogen, vorerst nicht:** Ein eigener Container (`apps/admin`, eigener Host) würde die Oberfläche aus dem öffentlichen App-Prozess lösen (IP-Sperre/VPN möglich, eigene CSP, Routen ohne Präfix). Kosten: zweiter Build und Container auf dem einen Server, Änderungen in `infra/`, Umzug von Seiten und E2E. Wieder aufgreifen, wenn ein weiterer Betrieb dazukommt oder die Oberfläche hinter VPN soll; dann auch Präfix, Anmeldung und Einladung englisch, mit Übergangsweg für alte Einladungslinks.
+- **Eigene Admin-App erwogen, vorerst nicht:** Ein eigener Container (`apps/admin`, eigener Host) würde die Oberfläche aus dem öffentlichen App-Prozess lösen (IP-Sperre/VPN möglich, eigene CSP, Routen ohne Präfix). Kosten: zweiter Build und Container auf dem einen Server, Änderungen in `server/`, Umzug von Seiten und E2E. Wieder aufgreifen, wenn ein weiterer Betrieb dazukommt oder die Oberfläche hinter VPN soll; dann auch Präfix, Anmeldung und Einladung englisch, mit Übergangsweg für alte Einladungslinks.
 - **Bewusst nicht:** Auswertungen pro Person (zurückgehaltene Pushes, fällige Erinnerungen je Person). Das wären Fachtabellen mit Personenbezug; ADR 0021 schließt sie für Betreiber aus.
 
 **Folgen:**
 - Neue Migration (Policy `import_runs_select_operator`, Spalten-GRANT). RLS-Test in `packages/db/test/operator.rls.test.ts`.
 - Die Übersicht zeigt nur den Stand dieses Servers. Bei mehreren Instanzen bleibt die Warteschlange gemeinsam (pg-boss), die Systemprüfung gilt für die Instanz, die die Seite ausliefert.
 - Zahlen der Warteschlangen aktualisiert pg-boss etwa jede Minute; die Seiten laden jede Minute neu.
-- Alarme kommen weiter über `ALERT_WEBHOOK_URL` und die Push-Monitore (ADR 0027); die Übersicht ersetzt sie nicht.
+- Alarme kommen weiter über `ALERT_WEBHOOK_URL` und die Push-Monitore ([operations.md](../operations.md#überwachung-und-alarm)); die Übersicht ersetzt sie nicht.

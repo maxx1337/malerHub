@@ -1,8 +1,6 @@
-# Einfacher Server
+# MalerHub auf dem Server
 
 Jede Instanz von MalerHub ist ein Ordner mit einer `compose.yaml` und einer `.env`, gestartet mit `docker compose up -d`. Produktion, Staging und ein einzelner Branch unterscheiden sich nur in der `.env`. Davor läuft einmal je Server Caddy als eigener Stack. Zuerst den Server selbst installieren: [server-installation.md](server-installation.md). Warum so: [ADR 0041](adr/0041-instanz-je-compose-datei.md).
-
-> **Stand:** in Erprobung, deshalb zunächst nur mit Demo-Daten. Der bisherige Weg ([operations.md](operations.md), `infra/`) bleibt daneben bestehen. Beide nie auf demselben Server einrichten.
 
 ```
 /opt/malerhub                    Code (Git), daraus wird gebaut
@@ -40,20 +38,6 @@ Die `compose.yaml` ist überall dieselbe Datei ([Inhalt](../server/compose.yaml)
 7. **Provider anmelden:** den Link am Handy öffnen und den Passkey anlegen. Dort den ersten Betrieb und dessen Admin anlegen. Der Link gilt einmal und 24 Stunden. Neuer Link: `docker compose run --rm setup invite`.
 8. **Backup prüfen:** `docker compose exec backup backup.sh now`, danach muss `docker compose exec backup backup.sh test` „Probe-Wiederherstellung erfolgreich“ melden. Vor dem ersten Betrieb gibt es nichts zu sichern.
 9. **Demo-Daten in Staging:** `cd /srv/malerhub/staging && docker compose run --rm demo`. Danach in der Provider-Oberfläche beim Demo-Betrieb einen Einladungslink für einen Admin erzeugen.
-
-### Umzug vom alten Aufbau
-
-Nur für Server, die noch mit `malerhub start` eingerichtet wurden (ein gemeinsamer Stack, `/opt/malerhub/server/.env`). Neu installieren ist nicht nötig, die Verschlüsselung bleibt, wie sie ist. Das Skript baut zuerst den neuen Stand und hält dann den alten Aufbau an, die App ist ein paar Minuten nicht erreichbar:
-
-```bash
-cd /opt/malerhub
-git fetch origin && git checkout --detach origin/main     # vor dem Merge: origin/<branch>
-server/migrate-old-layout.sh
-```
-
-Es übernimmt Passwörter, Schlüssel, Datenbanken, Fotos und Zertifikate von Produktion und Staging. Anmeldungen, Passkeys und Push laufen weiter. Ein Backup allein reicht dafür nicht: Darin fehlen Staging und alle Fotos. Die alten Volumes bleiben liegen, bis du sie löschst, den Befehl nennt das Skript am Ende.
-
-**Zurück zum alten Aufbau,** falls etwas nicht stimmt: in beiden Ordnern unter `/srv/malerhub` und in `server/proxy` jeweils `docker compose --profile backup down`, dann `git checkout --detach <alter commit>` und `malerhub start`. Den alten Commit vorher mit `git rev-parse HEAD` notieren. Was in der Zwischenzeit eingegeben wurde, fehlt dort, und die Backups im Speicher heißen dann schon wie im neuen Aufbau.
 
 ## Neuen Stand ausliefern
 
@@ -145,7 +129,6 @@ Backups: 48 Stunden lang jedes, danach 30 Tage lang eines je Tag. Mit 7 Tagen f�
 
 ## Noch offen
 
-- Einmal auf einem echten Server durchspielen: `malerhub encrypt` mit dem Image und dem Netzwerk des Hosters, IPv6, Neustart.
+- Auf dem echten Server noch durchspielen: Zugriff über IPv6 und eine Wiederherstellung auf einem neuen Server ([Aufgabe A7](aufgaben.md)).
 - Eigener GitHub-Runner, der nach jedem Merge Staging aktualisiert ([ADR 0041](adr/0041-instanz-je-compose-datei.md)).
 - Führerscheinfotos verschlüsseln (Issue #125), Pflicht vor den ersten echten Fotos.
-- Danach `security.md`, `privacy.md`, `backup.md`, `operations.md` und den Skill `release-check` umstellen und `infra/` nach Rückfrage entfernen.

@@ -21,6 +21,6 @@
 
 **Folgen:**
 - Neue Env `OPERATOR_URL` (optional, HTTPS in Produktion, anderer Host als `APP_URL`). DNS + Caddy-Eintrag für den Betreiber-Host.
-- Neue NOLOGIN-Rolle `operator_service` in `infra/postgres/bin/mh-roles.sh`.
+- Neue NOLOGIN-Rolle `operator_service` (`packages/auth/src/server-setup.ts`).
 - Wer `operator_service` missbraucht (Code-Fehler), sieht Betriebsdaten der Stammdaten-Ebene aller Betriebe, aber keine Fachdaten und keine Mitarbeitenden außer Admins.
 - Mehrere Betreiber-Rollen (z. B. nur lesen) bräuchten eine neue Entscheidung.

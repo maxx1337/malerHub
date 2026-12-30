@@ -1,8 +1,8 @@
 # 0041 Eine Compose-Datei je Instanz, Caddy als eigener Stack
 
-**Status:** angenommen (2026-12-29), umgesetzt in `server/` ([server.md](../server.md)). Ersetzt aus [0039](0039-einfacher-server.md) den gemeinsamen Stack und den Ablauf mit `update` und `release`. Backup, Startvorbereitung, Abstriche und Verschlüsselung daraus gelten weiter. In Erprobung, `infra/` bleibt bis dahin unverändert.
+**Status:** angenommen (2026-12-29), umgesetzt in `server/` ([server.md](../server.md)), im Einsatz seit 2026-12-30. Ergänzt [0039](0039-einfacher-server.md).
 
-**Kontext:** In 0039 standen Produktion und Staging in einer Compose-Datei und einer `.env`. Jeder Stand enthielt damit beide Umgebungen, eine dritte (etwa je Branch) war nicht vorgesehen, und ohne den Befehl `malerhub` ließ sich nichts starten. Gewünscht ist das Übliche: Compose-Datei, `.env`, `docker compose up -d`, gleich für welche Umgebung und welchen Stand. Das Repo wird privat, der Bau von Images auf Rechnern von GitHub kostet dann zu viele CI-Minuten.
+**Kontext:** In der ersten Fassung von 0039 standen Produktion und Staging in einer Compose-Datei und einer `.env`. Jeder Stand enthielt damit beide Umgebungen, eine dritte (etwa je Branch) war nicht vorgesehen, und ohne den Befehl `malerhub` ließ sich nichts starten. Gewünscht ist das Übliche: Compose-Datei, `.env`, `docker compose up -d`, gleich für welche Umgebung und welchen Stand. Das Repo wird privat, der Bau von Images auf Rechnern von GitHub kostet dann zu viele CI-Minuten.
 
 **Entscheidung:**
 - **Ein Ordner je Instanz** unter `/srv/malerhub` mit `compose.yaml` und `.env`. Die Dateien sind überall gleich, nur die `.env` unterscheidet Produktion, Staging und Branches. Der Ordnername ist der Projektname, also sind Netze, Volumes und Passwörter von selbst getrennt.

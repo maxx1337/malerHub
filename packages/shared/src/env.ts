@@ -17,7 +17,7 @@ const baseSchema = z.object({
   DATABASE_URL: z.url(),
   /** Pool-Größe. PGlite erlaubt nur 1 Verbindung – das setzen `pnpm dev` und E2E selbst. */
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
-  /** Commit des gebauten Images, setzt `deploy.sh` beim Bauen. `/api/health` nennt ihn, leer = unbekannt. */
+  /** Commit des gebauten Images, setzt server/Dockerfile. `/api/health` nennt ihn, leer = unbekannt. */
   APP_VERSION: z.string().optional(),
   /** Name der Instanz (Compose-Projekt). `/api/health` nennt ihn, leer = unbekannt. */
   APP_INSTANCE: z.string().optional(),
@@ -108,8 +108,8 @@ const baseSchema = z.object({
     })
     .optional(),
   /**
-   * Alarm bei fehlgeschlagenen Jobs (POST, Klartext ohne Personendaten). Dieselbe Variable wie der
-   * Backup-Alarm in infra/.env (infra/scripts/alert.sh), z. B. ntfy-Topic oder Uptime-Kuma-Webhook.
+   * Alarm bei fehlgeschlagenen Jobs (POST, Klartext ohne Personendaten), z. B. ntfy-Topic. Das Backup
+   * meldet sich getrennt davon (BACKUP_PING_URL in server/.env.example).
    */
   ALERT_WEBHOOK_URL: z.url().optional(),
 });

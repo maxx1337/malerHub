@@ -68,7 +68,7 @@ export async function migratePostgresUrl(url: string): Promise<void> {
 }
 
 /** PGlite-Instanz öffnen (Speicher oder Verzeichnis) und Drizzle darüberlegen. */
-// PGlite wird erst bei Bedarf geladen: das migrate-Image (infra/web/Dockerfile) enthält es nicht.
+// PGlite wird erst bei Bedarf geladen: das Image (server/Dockerfile) enthält es nicht.
 export async function openPglite(dataDir?: string) {
   const [{ PGlite }, { drizzle: drizzlePglite }] = await Promise.all([
     import("@electric-sql/pglite"),
