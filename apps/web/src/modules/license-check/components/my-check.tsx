@@ -16,6 +16,8 @@ export interface MyCheckProps {
   check: { id: string; state: CheckState; rejectionReason: string | null; sides: Side[] } | null;
   latestApproved: { checkedOn: string; licenseExpiresOn: string | null } | null;
   expiresSoon: boolean;
+  /** Server ohne Schlüssel: Fotos werden abgelehnt und bleiben auf dem Handy. */
+  uploadsBlocked: boolean;
 }
 
 /** Fotos, die noch in der Outbox auf dem Handy liegen (ohne Netz aufgenommen). */
@@ -31,7 +33,7 @@ async function pendingSides(checkId: string): Promise<{ side: Side; failed: bool
  * Eigene Führerscheinkontrolle: Vorder- und Rückseite mit der Kamera aufnehmen (keine Galerie).
  * Fotos gehen über die Outbox – ohne Netz werden sie später automatisch gesendet.
  */
-export function MyCheck({ ownerId, check, latestApproved, expiresSoon }: MyCheckProps) {
+export function MyCheck({ ownerId, check, latestApproved, expiresSoon, uploadsBlocked }: MyCheckProps) {
   const router = useRouter();
   const [pending, setPending] = useState<{ side: Side; failed: boolean }[]>([]);
   const lastCount = useRef(0);
@@ -86,6 +88,12 @@ export function MyCheck({ ownerId, check, latestApproved, expiresSoon }: MyCheck
 
   return (
     <section className="flex flex-col gap-4" aria-label="Führerschein fotografieren">
+      {uploadsBlocked && (
+        <Notice tone="error">
+          Fotos können gerade nicht angenommen werden. Bitte sagen Sie im Büro Bescheid. Aufgenommene Fotos
+          bleiben auf dem Handy und werden später gesendet.
+        </Notice>
+      )}
       {check.state === "rejected" && check.rejectionReason && (
         <Notice tone="error">
           Die letzten Fotos wurden abgelehnt: „{check.rejectionReason}“. Bitte noch einmal fotografieren.

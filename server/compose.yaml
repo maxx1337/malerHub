@@ -93,6 +93,8 @@ services:
       NODE_ENV: staging
       MALERHUB_ENVIRONMENT: ${MALERHUB_ENVIRONMENT:?}
       MIGRATION_DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db/malerhub
+      # Demo-Führerscheinfotos wie in der App verschlüsseln.
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY}
       STORAGE_LOCAL_DIR: /var/lib/malerhub/fotos
     volumes: ["fotos:/var/lib/malerhub/fotos"]
     networks: [db]

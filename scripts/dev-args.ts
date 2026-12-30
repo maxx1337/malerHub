@@ -1,3 +1,5 @@
+import { DEV_DATA_ENCRYPTION_KEY } from "../packages/shared/src/photo-crypto";
+
 /** Schalter von `pnpm dev`. */
 export interface DevOptions {
   /** WinWorker-Sync mit Mock-Daten mitstarten (und Hintergrund-Jobs einschalten). */
@@ -21,10 +23,15 @@ export function parseDevArgs(argv: string[]): DevOptions | { error: string } {
 }
 
 /** Zusätzliche Umgebung für DB-Server und App je nach Schaltern. */
-export function devEnv(options: DevOptions): { db: NodeJS.ProcessEnv; web: NodeJS.ProcessEnv } {
+export function devEnv(
+  options: DevOptions,
+  current: NodeJS.ProcessEnv = {},
+): { db: NodeJS.ProcessEnv; web: NodeJS.ProcessEnv } {
+  // Führerscheinfotos werden nur verschlüsselt gespeichert, DB (Demo-Fotos) und App brauchen denselben Schlüssel.
+  const key = { DATA_ENCRYPTION_KEY: current.DATA_ENCRYPTION_KEY || DEV_DATA_ENCRYPTION_KEY };
   return {
-    db: options.demo ? { PGLITE_DEMO: "1" } : {},
+    db: options.demo ? { ...key, PGLITE_DEMO: "1" } : key,
     // Ohne Jobs bliebe ein Import im Staging: `winworker-apply` übernimmt ihn in Kunden/Baustellen.
-    web: options.sync ? { JOBS_ENABLED: "true" } : {},
+    web: options.sync ? { ...key, JOBS_ENABLED: "true" } : key,
   };
 }

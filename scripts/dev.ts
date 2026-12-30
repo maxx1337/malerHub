@@ -20,7 +20,6 @@ if ("error" in options) {
   console.error(options.error);
   process.exit(1);
 }
-const env = devEnv(options);
 
 // Vor allem anderen: PGLITE_PORT & Co. können aus der .env kommen. Unterprozesse erben process.env.
 const localEnv = loadLocalEnv(fileURLToPath(new URL("..", import.meta.url)));
@@ -30,6 +29,9 @@ for (const path of localEnv.stray) {
       "Werte dorthin übernehmen und die Datei löschen.",
   );
 }
+
+// Erst nach der .env: ein dort gesetzter DATA_ENCRYPTION_KEY gilt.
+const env = devEnv(options, process.env);
 
 const dbPort = Number(process.env.PGLITE_PORT ?? 54329);
 const databaseUrl = `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`;
