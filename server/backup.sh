@@ -25,6 +25,7 @@ backup_now() {
   # Nach einem Serververlust nie eine leere Datenbank als neuestes Backup ablegen.
   local tenants
   tenants="$(psql -Atc 'SELECT count(*) FROM tenants' 2>/dev/null)" || { echo "Datenbank nicht lesbar."; return 1; }
+  drop_databases malerhub_restore || true
   if [ "$tenants" = 0 ]; then
     if [ "$(restic snapshots --host "$BACKUP_HOST" --tag db --json | jq length)" != 0 ]; then
       echo "Die Datenbank ist leer, im Speicher liegen aber Backups. Zurückspielen: malerhub restore"
@@ -32,7 +33,7 @@ backup_now() {
     fi
     echo "Noch kein Betrieb angelegt, nichts zu sichern."
   else
-    drop_leftovers || true
+    drop_databases malerhub_before || true
     # Unkomprimiert, damit restic nur Änderungen speichert (es komprimiert selbst).
     restic backup -q --retry-lock 5m --host "$BACKUP_HOST" --tag db --stdin-filename malerhub.dump \
       --stdin-from-command -- pg_dump -Fc -Z0
@@ -96,15 +97,18 @@ test_restore() {
 }
 
 # Übrig nach einem abgebrochenen Zurückspielen. Enthält Personendaten und darf nicht liegen bleiben.
-drop_leftovers() {
-  psql -d postgres -v ON_ERROR_STOP=1 -qc "SET client_min_messages = warning" \
-    -c "DROP DATABASE IF EXISTS malerhub_restore WITH (FORCE)" -c "DROP DATABASE IF EXISTS malerhub_before WITH (FORCE)"
+drop_databases() { # drop_databases <name …>
+  local name
+  for name in "$@"; do
+    psql -d postgres -v ON_ERROR_STOP=1 -qc "SET client_min_messages = warning" -c "DROP DATABASE IF EXISTS $name WITH (FORCE)" || return 1
+  done
 }
 
 # Spielt das Backup daneben ein und tauscht dann beide Datenbanken in einer Transaktion. Scheitert vorher etwas oder
 # startet der Server neu, heißt die bisherige weiter malerhub. Gelöscht wird sie erst, wenn die neue antwortet.
 restore() {
   local dump=/tmp/restore.dump tenants
+  drop_databases malerhub_restore # zuerst: Der Platz wird gleich gebraucht
   fetch "$1" >"$dump"
   pg_restore --list "$dump" >/dev/null
   # Neuer Server: Rollen, auf die sich die Rechte im Backup beziehen. setup richtet sie danach fertig ein.
@@ -113,7 +117,7 @@ restore() {
       psql -d postgres -qc "CREATE ROLE $role"
   done
   [ -n "$(psql -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname = 'malerhub'")" ] || createdb malerhub
-  drop_leftovers
+  drop_databases malerhub_before
   createdb malerhub_restore
   pg_restore --exit-on-error -d malerhub_restore "$dump"
   rm "$dump"
@@ -124,7 +128,7 @@ restore() {
     -c "ALTER DATABASE malerhub RENAME TO malerhub_before" \
     -c "ALTER DATABASE malerhub_restore RENAME TO malerhub" >/dev/null
   # Ab hier ist getauscht. Ein Fehler darf nicht mehr als "unverändert" gelten, das Löschen holt das nächste Backup nach.
-  if [ "$(psql -d malerhub -Atc 'SELECT count(*) FROM tenants')" != "$tenants" ] || ! drop_leftovers; then
+  if [ "$(psql -d malerhub -Atc 'SELECT count(*) FROM tenants')" != "$tenants" ] || ! drop_databases malerhub_before; then
     echo "ACHTUNG: Die bisherige Datenbank liegt noch als malerhub_before daneben. Das nächste Backup löscht sie."
   fi
   echo "Wiederhergestellt."

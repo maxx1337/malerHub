@@ -256,6 +256,7 @@ done
 cat "$work/env" >"$MALERHUB_INSTANCES/app/.env"
 echo "KAPUTT='" >>"$MALERHUB_INSTANCES/app/.env"
 refused "Unlesbare .env" ./malerhub deploy app staging
+in_out "ist nicht lesbar" "falscher Grund"
 cat "$work/env" >"$MALERHUB_INSTANCES/app/.env"
 expect "Produktion bleibt" "$(version app)" "$first"
 mkdir "$MALERHUB_INSTANCES/kopie"
@@ -412,6 +413,17 @@ for _ in $(seq 60); do [ "$(newest)" = "$good" ] || break; sleep 1; done
 refused "Neuestes Backup mit demselben Schaden" ./malerhub restore app
 ./malerhub restore app "$good"
 expect "Älteres Backup eingespielt" "$(tenant)" Testbetrieb
+# Abbruch direkt nach dem Tausch: Die Meldung stimmt, und das nächste Backup löscht die bisherige Datenbank.
+damage
+# shellcheck disable=SC2016 # läuft im Container
+printf '#!/bin/bash\n/usr/local/bin/psql "$@" || exit\ncase "$*" in *"malerhub_restore RENAME TO malerhub"*) kill -9 "$PPID" ;; esac\n' >"$work/psql"
+echo "services: { backup: { volumes: ['$work/psql:/usr/local/sbin/psql:ro'] } }" >"$MALERHUB_INSTANCES/app/compose.override.yaml"
+./malerhub restore app "$good" >"$work/out" 2>&1 || { cat "$work/out"; die "Abbruch nach dem Tausch gilt als gescheitert"; }
+rm "$MALERHUB_INSTANCES/app/compose.override.yaml"
+at app docker compose up -d --no-deps backup
+in_out "das Backup war aber schon vollständig eingespielt" "kein Hinweis auf den Abbruch"
+expect "Backup trotz Abbruch eingespielt" "$(tenant)" Testbetrieb
+backup backup.sh now
 expect "Keine Reste neben der Datenbank" "$(sql app "SELECT string_agg(datname, ' ' ORDER BY datname) FROM pg_database WHERE NOT datistemplate")" "malerhub postgres"
 expect "Produktion läuft" "$(version app)" "$second"
 

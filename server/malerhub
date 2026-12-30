@@ -353,15 +353,24 @@ cleanup() {
   docker builder prune -f --filter until=168h >/dev/null || true
 }
 
+database_id() { docker compose exec -T db psql -U postgres -Atc "SELECT oid FROM pg_database WHERE datname = 'malerhub'"; }
 restore() { # restore <instanz> [id]
+  local before now
   enter "${1:-}"
   docker compose up -d --wait db
+  before="$(database_id)" || fail "Die Datenbank antwortet nicht. Es wurde nichts verändert."
   # Erst prüfen, dass der Speicher antwortet, dann die App anhalten.
   docker compose run --rm --no-deps backup list || fail "Der Backup-Speicher ist nicht lesbar. Es wurde nichts verändert."
   docker compose stop web backup
   if ! docker compose run --rm --no-deps backup restore "${2:-latest}"; then
-    docker compose up -d --no-deps web backup || true
-    fail "Nicht zurückgespielt, die Datenbank ist unverändert."
+    # Auch nach dem Tausch kann der Lauf noch abbrechen (etwa Docker neu gestartet). Deshalb nachsehen statt annehmen.
+    now="$(database_id)" || now=unbekannt
+    if [ "$now" = "$before" ]; then
+      docker compose up -d --no-deps web backup || true
+      fail "Nicht zurückgespielt, die Datenbank ist unverändert."
+    fi
+    [[ -n "$before" && "$now" =~ ^[0-9]+$ ]] || fail "Abgebrochen, der Zustand der Datenbank ist unklar. App und Backup sind angehalten. Noch einmal: malerhub restore $1 ${2:-}"
+    warn "Der Lauf brach ab, das Backup war aber schon vollständig eingespielt."
   fi
   # Das neueste Backup kann den Schaden schon enthalten, weil stündlich gesichert wird.
   docker compose up -d --wait web ||
