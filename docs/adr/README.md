@@ -43,3 +43,4 @@ Bis zum ersten Produktivbetrieb dürfen überholte ADRs korrigiert oder entfernt
 | 0036 | [Unabhängige Instanzen: Staging und Produktion auf einem Server](0036-staging-auf-einem-server.md) | angenommen |
 | 0037 | [Speicher des App-Servers mit LUKS verschlüsseln, Freigabe über Tang](0037-speicher-verschluesseln.md) | angenommen |
 | 0038 | [Deployment vom Server aus statt über GitHub Actions](0038-deployment-vom-server-aus.md) | angenommen |
+| 0039 | [Spracheingabe bei Meldungen über ein Speech-to-Text-Modell](0039-spracheingabe.md) | angenommen |

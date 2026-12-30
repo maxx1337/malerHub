@@ -5,8 +5,8 @@ const securityHeaders = [
   { key: "X-Content-Type-Options", value: "nosniff" },
   { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
   { key: "Cross-Origin-Opener-Policy", value: "same-origin" },
-  // Kamera wird später für Führerscheinfotos gebraucht, Standort bewusst aus.
-  { key: "Permissions-Policy", value: "camera=(self), geolocation=(), microphone=()" },
+  // Kamera (Fotos) und Mikrofon (Spracheingabe bei Meldungen) nur für die App selbst, Standort bewusst aus.
+  { key: "Permissions-Policy", value: "camera=(self), geolocation=(), microphone=(self)" },
 ];
 
 // Dev über einen Tunnel (z. B. Cloudflare): Next lässt HMR-WebSocket und interne Dateien sonst nur

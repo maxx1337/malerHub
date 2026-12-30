@@ -73,6 +73,9 @@ export default defineConfig({
         VAPID_PUBLIC_KEY: vapid.publicKey,
         VAPID_PRIVATE_KEY: vapid.privateKey,
         VAPID_SUBJECT: "mailto:e2e@example.test",
+        // Spracheingabe an, Dienst absichtlich unerreichbar (spracheingabe.spec.ts).
+        TRANSCRIPTION_API_KEY: "e2e-kein-echter-schluessel",
+        TRANSCRIPTION_URL: "http://127.0.0.1:9/v1/audio/transcriptions",
       },
       url: `http://localhost:${port}/api/health`,
       reuseExistingServer: false,
