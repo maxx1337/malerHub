@@ -20,7 +20,7 @@ export default async function DevicePage() {
         <InstallGuide platform={platform} brand={await currentBrand()} />
       </SectionCard>
       <SectionCard title="Benachrichtigungen">
-        <PushSettings vapidPublicKey={vapidPublicKey()} />
+        <PushSettings ownerId={user.ctx.userId} vapidPublicKey={vapidPublicKey()} />
       </SectionCard>
       <SectionCard title="Kamera prüfen">
         <CameraCheck />

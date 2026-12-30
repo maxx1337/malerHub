@@ -111,6 +111,8 @@ Die Anmeldeschicht begrenzt z. B. `POST /invite/start` auf 10 Aufrufe je 5 Minut
 
 Die Kamera-Tests (`@kamera`, nur Projekt `android`) nutzen Chromiums simulierte Kamera (`--use-fake-device-for-media-stream`). Unter Windows verträgt sie keine Auflösung über Full HD: Fragt die App 4K an (`camera-capture.tsx`), liefert das Gerät ein 2x2-Bild und ist danach für den ganzen Browser weg (jede weitere Aufnahme: „Keine Kamera gefunden“, auch in späteren Tests). Darum begrenzt `e2e/fixtures.ts` den Auflösungswunsch per Init-Skript (`FAKE_CAMERA_LIMIT`) auf 1920x1080, für `context` und jeden Kontext aus `newContext`. Nicht entfernen; der Strukturtest `e2e-structure.test.ts` und der Test „Kamera: mehrere Aufnahmen hintereinander“ (`pwa.spec.ts`) sichern es ab. Die App selbst bleibt bei 4K.
 
+Die Startseite fragt nach Benachrichtigungen, solange der Browser das nicht entschieden hat. Der Dialog würde fast jeden Test verdecken, darum meldet `e2e/fixtures.ts` (`NO_PUSH_QUESTION`) „nicht entschieden“ als blockiert. Tests für den Dialog erlauben Benachrichtigungen mit `grantPermissions(["notifications"])`.
+
 ## E2E: iPhone (WebKit) und Stolperfallen
 
 - Das Projekt `iphone` ist der WebKit-Lauf (`devices["iPhone 15"]`); ein eigenes Projekt `webkit` gibt es nicht. Lokal unter Windows läuft der Windows-Port von WebKit, in CI WebKit auf macOS.
