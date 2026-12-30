@@ -94,6 +94,7 @@ refused "Neue Produktion ohne grüne CI" ./malerhub new "app.$domain" --producti
 in_out "ist für .* nicht (oder noch nicht) grün" "falscher Grund"
 : >"$work/red"
 branch="$(commit_on feature/start '# nicht gemergt')"
+git fetch -q origin feature/start
 git checkout -q --detach "$branch"
 refused "Neue Produktion aus einem Branch" ./malerhub new "app.$domain" --production
 in_out "gehört nicht zu main" "falscher Grund"
