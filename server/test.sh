@@ -256,8 +256,8 @@ done
 cat "$work/env" >"$MALERHUB_INSTANCES/app/.env"
 echo "KAPUTT='" >>"$MALERHUB_INSTANCES/app/.env"
 refused "Unlesbare .env" ./malerhub deploy app staging
+cat "$work/env" >"$MALERHUB_INSTANCES/app/.env" # sofort zurück, sonst kann der Test nach einem Fehler nicht aufräumen
 in_out "ist nicht lesbar" "falscher Grund"
-cat "$work/env" >"$MALERHUB_INSTANCES/app/.env"
 expect "Produktion bleibt" "$(version app)" "$first"
 mkdir "$MALERHUB_INSTANCES/kopie"
 sed "s/^MALERHUB_DOMAIN=.*/MALERHUB_DOMAIN=kopie.$domain/; s/^MALERHUB_ENVIRONMENT=.*/MALERHUB_ENVIRONMENT=staging/" "$work/env" >"$MALERHUB_INSTANCES/kopie/.env"
