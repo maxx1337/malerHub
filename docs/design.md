@@ -118,7 +118,7 @@ Logos sind Rasterbilder und liegen im Dunkeln auf heller Fläche (`bg-logo`).
 2. Eine Akzentfarbe. Status nie nur über Farbe (immer Text oder Icon mit Text).
 3. Keine Kachel-Startseite: keine Reihe gleich großer Kacheln, keine Kennzahlen ohne Aufgabe, keine Diagramme. Start („Heute“) zeigt je Bereich eine Karte mit echten Einträgen, die direkt zur Aufgabe führen. Bereiche ohne Recht oder ohne Inhalt für die Person fehlen, statt eine 0 zu zeigen. Alles leer: `EmptyState`.
 4. Leer: warum leer, wie es sich füllt, höchstens eine Aktion (`EmptyState`).
-5. Gleiche Absicht, gleiches Wort: Speichern, Senden, Löschen, Abbrechen.
+5. Gleiche Absicht, gleiches Wort: Speichern, Senden, Löschen, Abbrechen. Felder ohne Pflicht heißen „(optional)“, nicht „(freiwillig)“.
 
 ## Bilder
 

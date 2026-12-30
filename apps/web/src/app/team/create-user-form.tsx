@@ -136,7 +136,7 @@ export function CreateUserForm({ roles }: { roles: { key: string; label: string 
       </div>
       <div className="flex flex-col gap-1.5 @tablet:col-span-2 @desktop:col-span-1">
         <label htmlFor="person-email" className="text-base font-semibold">
-          E-Mail (freiwillig)
+          E-Mail (optional)
         </label>
         <input
           id="person-email"

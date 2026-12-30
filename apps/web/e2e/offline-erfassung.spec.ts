@@ -33,6 +33,7 @@ test("Meldung nach Kaltstart ohne Netz erfassen, kommt online genau einmal an", 
   await phone.getByRole("link", { name: "Meldung erfassen" }).click();
   await expect(phone.getByRole("heading", { name: "Neue Meldung", level: 1 })).toBeVisible();
   await expect(phone.getByText("Wird gesendet als Wanda")).toBeVisible();
+  await expect(phone.getByRole("link", { name: "Meine Meldungen", exact: true })).toBeVisible();
 
   const text = `Gerüst fehlt (offline ${Date.now()})`;
   await phone.getByRole("radio", { name: /Material fehlt/ }).check();

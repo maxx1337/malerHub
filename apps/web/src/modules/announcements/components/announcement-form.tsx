@@ -201,7 +201,7 @@ export function AnnouncementForm({
         />
         <PhotoField
           noun="Bild"
-          title="Bild (freiwillig)"
+          title="Bild (optional)"
           alt="Vorschau des neuen Bildes"
           photo={photo}
           existing={
@@ -245,7 +245,7 @@ export function AnnouncementForm({
           <input type="checkbox" name="pinned" defaultChecked={initial?.pinned} className={checkboxClass} />
           Oben anheften
         </label>
-        <Field label="Gilt bis (freiwillig)" hint="Danach verschwindet der Aushang und wird gelöscht.">
+        <Field label="Gilt bis (optional)" hint="Danach verschwindet der Aushang und wird gelöscht.">
           <input
             type="date"
             name="expiresOn"

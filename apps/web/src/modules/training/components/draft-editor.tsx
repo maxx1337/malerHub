@@ -239,7 +239,7 @@ export function DraftEditor({
                   Antwort hinzufügen
                 </Button>
               )}
-              <Field label="Erklärung (freiwillig)" hint="Erscheint, wenn die Antwort falsch war.">
+              <Field label="Erklärung (optional)" hint="Erscheint, wenn die Antwort falsch war.">
                 <input
                   value={q.hint}
                   maxLength={500}

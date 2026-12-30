@@ -56,7 +56,7 @@ export function OfflineReportForm({ voice = false }: { voice?: boolean }) {
       <ReportForm ownerId={state.ownerId} sites={state.sites} refreshOnArrival={false} voice={voice} />
       <PendingReports ownerId={state.ownerId} sites={state.sites} />
       <LinkButton href="/meldungen" variant="secondary">
-        Meine Meldungen (nur mit Netz)
+        Meine Meldungen
       </LinkButton>
     </>
   );

@@ -154,7 +154,7 @@ test("Meldungen ohne Foto: Baustelle meldet (auch offline), Büro sieht jede gen
   const detail = await openReport(office, `Fensterbank beschädigt (${run})`);
   await expect(office).toHaveURL(/[?&]m=[0-9a-f-]{36}/);
   await hydrated(office);
-  await detail.getByLabel("Antwort an die Baustelle (freiwillig)").fill("Tischler kommt Donnerstag.");
+  await detail.getByLabel("Antwort an die Baustelle (optional)").fill("Tischler kommt Donnerstag.");
   await detail.getByRole("button", { name: "Erledigt" }).click();
   await expect(detail).toHaveCount(0);
   await expect(card).toHaveCount(0);

@@ -61,7 +61,7 @@ test("Unterweisung: Thema, Quiz, Rückfrage, Gespräch, Unterschrift, Nachweis",
   await office.getByRole("textbox", { name: "Frage 1, Antwort 1" }).fill("Ja");
   await office.getByRole("textbox", { name: "Frage 1, Antwort 2" }).fill("Nein");
   await office.getByRole("checkbox", { name: "Antwort 2 ist richtig" }).check();
-  await office.getByLabel("Erklärung (freiwillig)").fill("Eine wackelnde Leiter kippt.");
+  await office.getByLabel("Erklärung (optional)").fill("Eine wackelnde Leiter kippt.");
   await office.getByRole("button", { name: "Veröffentlichen", exact: true }).click();
   await office.getByRole("dialog").getByRole("button", { name: "Veröffentlichen" }).click();
   // Erst wenn der Dialog zu ist, gibt es „Veröffentlichen“ wieder nur einmal.
