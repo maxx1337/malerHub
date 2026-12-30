@@ -12,6 +12,7 @@ const row = (name: string) => ({
   shortName: name,
   iconBackground: "#ffffff",
   iconVersion: null,
+  accentColor: null,
   logoVersion: null,
   logoWidth: null,
   logoHeight: null,

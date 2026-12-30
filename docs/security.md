@@ -89,8 +89,9 @@ Regeln:
 ## Öffentliche Adressen für Name und Symbol ([ADR 0034](adr/0034-erscheinungsbild.md))
 
 - Ohne Anmeldung erreichbar, weil Startbildschirm, Anmeldeseite und Manifest (Chrome sendet keine Cookies) sie brauchen: `/api/branding/<publicId>/<version>/<datei>` und `/manifest.webmanifest?b=<publicId>`. Sie geben nur Anzeige- und Kurzname, Symbol und Logo preis, nie Kontaktdaten, Betriebs-ID oder Personendaten.
+- Die Akzentfarbe steht als CSS im Seitenkopf. Sie wird beim Speichern, in der Datenbank (CHECK) und vor der Ausgabe (`accentCss`) auf `#rrggbb` geprüft, freie CSS-Eingaben gibt es nicht.
 - `publicId` ist eine zufällige UUID. Ausgeliefert wird nur die aktuelle Version; die Bilder sind serverseitig neu erzeugte PNGs (kein SVG, keine Metadaten der Vorlage).
-- `POST /invite/start` nennt zusätzlich Name und Bilder des Betriebs, nur mit gültigem Einladungs-Token (Rate Limit wie bisher).
+- `POST /invite/start` nennt zusätzlich Name, Farben und Bilder des Betriebs, nur mit gültigem Einladungs-Token (Rate Limit wie bisher).
 - Benachrichtigungen laden das Symbol nur von der eigenen Adresse (`sw.js` verwirft fremde URLs).
 
 ## Fotos ([ADR 0019](adr/0019-hintergrund-jobs.md))

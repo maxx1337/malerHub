@@ -1,5 +1,7 @@
+import { MousePointerClick } from "lucide-react";
 import Link from "next/link";
 import { cn } from "@/lib/utils";
+import { BackLink } from "./back-link";
 
 /**
  * Bausteine für Tablet quer und Desktop (docs/design.md, Layout-Stufen). Sie reagieren auf die Breite
@@ -18,40 +20,60 @@ export function ContainerQuery({ className, ...props }: React.ComponentProps<"di
  */
 export const cardGrid = "grid grid-cols-1 items-start gap-3 @min-[800px]:grid-cols-2";
 
+/** Nur in der Liste sichtbar: verschwindet unter 800 px, solange ein Detail offen ist (Filter, Reiter). */
+export const hiddenBesideDetail = "@max-[800px]:hidden";
+
 /**
- * Liste mit Detail: links die Auswahl, rechts der gewählte Eintrag. Nur ab 800 px Containerbreite
- * sichtbar. Darunter zeigt die Seite ihre gewöhnliche Liste (`mobile`), ein Tipp öffnet dort die
- * Detailroute. Die Auswahl steht in der Adresse (`?m=…`), damit Neuladen und Zurück funktionieren.
+ * Liste mit Detail in einem `ContainerQuery`: ab 800 px nebeneinander, darunter ist das Detail ein eigener
+ * Bildschirm mit Zurück-Link. Die Auswahl steht in der Adresse (`?m=…`), damit Neuladen, Zurück und
+ * direkte Links funktionieren. Ohne Auswahl steht rechts `placeholder`: nichts automatisch wählen, sonst
+ * wechselt die Ansicht, sobald sich die Liste ändert.
  */
 export function ListDetail({
-  mobile,
-  listLabel,
   list,
-  detailLabel,
   detail,
+  detailLabel,
+  placeholder,
+  back,
 }: {
-  /** Handy und schmales Tablet: gewöhnliche Liste. */
-  mobile: React.ReactNode;
-  listLabel: string;
   list: React.ReactNode;
-  detailLabel: string;
+  /** `null` oder `undefined`: nichts gewählt. */
   detail: React.ReactNode;
+  detailLabel: string;
+  placeholder: string;
+  back: { href: string; label: string };
 }) {
   return (
-    <ContainerQuery>
-      <div className="@min-[800px]:hidden">{mobile}</div>
-      <div className="hidden items-start gap-6 @min-[800px]:grid @min-[800px]:grid-cols-[minmax(16rem,22rem)_minmax(0,1fr)]">
-        <nav
-          aria-label={listLabel}
-          className="sticky top-4 max-h-[calc(100dvh-6.5rem)] overflow-y-auto xl:max-h-[calc(100dvh-2rem)]"
-        >
-          <ul className="flex flex-col gap-2">{list}</ul>
-        </nav>
-        <section aria-label={detailLabel} className="min-w-0">
-          {detail}
-        </section>
+    <div className="grid grid-cols-1 items-start gap-6 @min-[800px]:grid-cols-[minmax(18rem,2fr)_minmax(0,3fr)]">
+      {/* Lange Listen scrollen neben dem Detail für sich, die gewählte Zeile holt `RevealRow` ins Bild. */}
+      <div
+        data-list-scroll=""
+        className={cn(
+          "min-w-0 @min-[800px]:sticky @min-[800px]:top-4 @min-[800px]:max-h-[calc(100dvh-6.5rem)] @min-[800px]:overflow-y-auto xl:@min-[800px]:max-h-[calc(100dvh-2rem)]",
+          detail && hiddenBesideDetail,
+        )}
+      >
+        {list}
       </div>
-    </ContainerQuery>
+      <section
+        aria-label={detailLabel}
+        className={cn("flex min-w-0 flex-col gap-3", !detail && hiddenBesideDetail)}
+      >
+        {detail ? (
+          <>
+            <div className="@min-[800px]:hidden">
+              <BackLink href={back.href}>{back.label}</BackLink>
+            </div>
+            {detail}
+          </>
+        ) : (
+          <p className="flex min-h-40 flex-col items-center justify-center gap-2 rounded-xl border border-dashed border-line-strong p-6 text-center text-base text-muted">
+            <MousePointerClick aria-hidden="true" className="size-6" />
+            {placeholder}
+          </p>
+        )}
+      </section>
+    </div>
   );
 }
 

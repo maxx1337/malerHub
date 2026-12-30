@@ -6,7 +6,22 @@ import { reviewHeldRunAction } from "./actions";
 
 type Decision = "release" | "discard";
 
-export function HeldRunActions({ runId, label }: { runId: string; label: string }) {
+/**
+ * Entscheidung über einen zurückgehaltenen Stand. Übernehmen ersetzt Daten und ist deshalb die gefährliche
+ * Aktion, Behalten der sichere Weg.
+ */
+export function HeldRunActions({
+  runId,
+  label,
+  before,
+  after,
+}: {
+  runId: string;
+  label: string;
+  /** Einträge bisher; `null` ohne bisherigen Stand. */
+  before: number | null;
+  after: number;
+}) {
   const [error, setError] = useState<string | null>(null);
   const [asking, setAsking] = useState<Decision | null>(null);
   const [pending, startTransition] = useTransition();
@@ -18,20 +33,24 @@ export function HeldRunActions({ runId, label }: { runId: string; label: string 
     });
   const release = asking === "release";
   return (
-    <div className="mt-3 flex flex-col gap-3">
-      <Button busy={pending} onClick={() => setAsking("release")}>
-        Neuen Stand übernehmen
-      </Button>
-      <Button variant="danger" busy={pending} onClick={() => setAsking("discard")}>
+    <div className="flex flex-col gap-3">
+      <Button variant="secondary" busy={pending} onClick={() => setAsking("discard")}>
         Verwerfen, bisherigen Stand behalten
+      </Button>
+      <Button variant="danger" busy={pending} onClick={() => setAsking("release")}>
+        Neuen Stand übernehmen
       </Button>
       <ConfirmDialog
         open={asking !== null}
         onOpenChange={(open) => !open && setAsking(null)}
         title={release ? `Neuen Stand für „${label}“ übernehmen?` : `Neuen Stand für „${label}“ verwerfen?`}
-        description={release ? "Der bisherige Stand wird ersetzt." : "Der bisherige Stand bleibt."}
+        description={
+          release
+            ? `Der bisherige Stand wird ersetzt${before === null ? "" : `: ${before} Einträge bisher, ${after} neu`}.`
+            : "Der bisherige Stand bleibt."
+        }
         confirmLabel={release ? "Übernehmen" : "Verwerfen"}
-        danger={!release}
+        danger={release}
         onConfirm={() => asking && decide(asking)}
       />
       {error && <Notice tone="error">{error}</Notice>}

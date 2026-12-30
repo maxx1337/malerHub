@@ -10,6 +10,7 @@ const source: BrandSource = {
   displayName: "Farbkiebitz Malerbetrieb",
   shortName: "Farbkiebitz",
   iconBackground: "#ffffff",
+  accentColor: null,
   iconVersion: "i",
   logoVersion: "l",
   logoWidth: 800,

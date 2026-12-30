@@ -66,6 +66,24 @@ describe("tenant_branding", () => {
     expect(await visible("bAdmin")).toEqual([{ tenantId: B, name: "Betrieb B" }]);
   });
 
+  it("Akzentfarbe: nur Hex-Werte, nur Admin", async () => {
+    const paint = (key: SeedUserKey, accentColor: string | null) =>
+      t.app.withTenant(seedContext(key), (tx) =>
+        tx.update(tenantBranding).set({ accentColor }).returning({ color: tenantBranding.accentColor }),
+      );
+    expect(await paint("aAdmin", "#0033cc")).toEqual([{ color: "#0033cc" }]);
+    for (const key of ["aOffice", "aManagement", "aWorker1"] as const) {
+      expect(await paint(key, "#ff0000")).toEqual([]);
+    }
+    for (const bad of ["red", "#FFF", "#0033cc;}"]) {
+      await expectDbError(paint("aAdmin", bad), /tenant_branding_accent_ck/);
+    }
+    const [other] = await t.app.withTenant(seedContext("bAdmin"), (tx) =>
+      tx.select({ color: tenantBranding.accentColor }).from(tenantBranding),
+    );
+    expect(other?.color).toBeNull();
+  });
+
   it("löschen darf die App nicht", async () => {
     await expectDbError(
       t.app.withTenant(seedContext("aAdmin"), (tx) => tx.delete(tenantBranding)),

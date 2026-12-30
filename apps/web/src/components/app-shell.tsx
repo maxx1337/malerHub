@@ -2,6 +2,7 @@
 import { Drawer } from "@base-ui/react/drawer";
 import { Popover } from "@base-ui/react/popover";
 import {
+  ChevronRight,
   ChevronsUpDown,
   CircleHelp,
   Ellipsis,
@@ -15,11 +16,11 @@ import {
   type LucideIcon,
   Megaphone,
   MessageSquare,
+  Palette,
   PanelLeftClose,
   PanelLeftOpen,
   Search,
   Smartphone,
-  Store,
   UserRound,
   Users,
 } from "lucide-react";
@@ -27,6 +28,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Fragment, useEffect, useState } from "react";
 import type { Brand } from "@/lib/brand";
+import { initials } from "@/lib/initials";
 import { cn } from "@/lib/utils";
 import { SidebarBrand } from "./brand-mark";
 
@@ -38,6 +40,8 @@ export interface ShellItem {
   group: "main" | "admin" | "help" | "profile";
   /** Fester Platz in der Bottom-Navigation. */
   tab?: boolean;
+  /** Offene Vorgänge, nur in der Seitenleiste: Zahl und Wort für Screenreader („5 offen“). */
+  count?: number;
   /** Pfad, unter dem der Eintrag als aktuelle Seite gilt (Standard: `href`). */
   match?: string;
 }
@@ -56,16 +60,16 @@ const META: { prefix: string; icon: LucideIcon; tab: string; wide?: string }[] =
   { prefix: "/verwaltung/importe", icon: FileDown, tab: "Importe" },
   { prefix: "/verwaltung/protokoll", icon: History, tab: "Protokoll" },
   { prefix: "/verwaltung/rechte", icon: KeyRound, tab: "Rechte" },
-  { prefix: "/verwaltung/betrieb", icon: Store, tab: "Betrieb" },
+  { prefix: "/verwaltung/betrieb", icon: Palette, tab: "Design", wide: "Erscheinungsbild" },
   { prefix: "/suche", icon: Search, tab: "Suchen" },
   { prefix: "/hilfe", icon: CircleHelp, tab: "Hilfe" },
   { prefix: "/konto", icon: UserRound, tab: "Konto" },
   { prefix: "/geraet", icon: Smartphone, tab: "Gerät" },
 ];
-const START: ShellItem = { href: "/", label: "Start", match: "/", group: "main", tab: true };
+const START: ShellItem = { href: "/", label: "Heute", match: "/", group: "main", tab: true };
 
 function meta(item: ShellItem): { icon: LucideIcon; tab: string; wide?: string } {
-  if (item.href === "/") return { icon: House, tab: "Start" };
+  if (item.href === "/") return { icon: House, tab: "Heute" };
   const base = item.match ?? item.href;
   return (
     META.find((m) => base === m.prefix || base.startsWith(`${m.prefix}/`)) ?? {
@@ -84,7 +88,7 @@ function isActive(pathname: string, item: ShellItem): boolean {
 /** Abschnitte in Leserichtung; leere fallen weg. Das Profil steht getrennt darunter. */
 function sections(items: ShellItem[]) {
   return [
-    { id: "main", items: items.filter((i) => i.group === "main") },
+    { id: "main", title: "Betrieb", items: items.filter((i) => i.group === "main") },
     { id: "admin", title: "Verwaltung", items: items.filter((i) => i.group === "admin") },
     { id: "help", items: items.filter((i) => i.group === "help") },
   ].filter((s) => s.items.length > 0);
@@ -118,6 +122,8 @@ export function AppShell({
   const all = [START, ...items];
   const tabs = all.filter((i) => i.tab);
   const more = all.filter((i) => !i.tab);
+  // Die Suche steht am Rechner in der Kopfzeile.
+  const side = all.filter((i) => i.href !== SEARCH_HREF);
 
   const toggle = () => {
     const next = !collapsed;
@@ -131,7 +137,7 @@ export function AppShell({
       {/* `--bar-height`: Höhe des Offline- oder Update-Hinweises (`PwaClient`), die Leiste beginnt darunter. */}
       <aside
         className={cn(
-          "sticky top-[var(--bar-height,0px)] hidden h-[calc(100dvh-var(--bar-height,0px))] shrink-0 flex-col gap-2 border-r border-line bg-surface py-4 xl:flex",
+          "sticky top-[var(--bar-height,0px)] hidden h-[calc(100dvh-var(--bar-height,0px))] shrink-0 flex-col gap-2 border-r border-line bg-sidebar py-4 xl:flex",
           "w-26 px-2 pt-[max(1rem,env(safe-area-inset-top))] pl-[max(0.5rem,env(safe-area-inset-left))]",
           !collapsed && "xl:w-58 xl:px-2",
         )}
@@ -159,7 +165,7 @@ export function AppShell({
         </div>
         {/* Nur die Bereiche scrollen, das Profil bleibt unten sichtbar. */}
         <nav aria-label="Bereiche" className="-m-1 min-h-0 flex-1 overflow-y-auto p-1">
-          {sections(all).map((section, index) => (
+          {sections(side).map((section, index) => (
             <Fragment key={section.id}>
               {index > 0 && <hr className="mx-2 my-2 border-line" />}
               {section.title && (
@@ -190,6 +196,7 @@ export function AppShell({
       </aside>
 
       <div className="flex min-w-0 flex-1 flex-col pb-[calc(4.5rem+env(safe-area-inset-bottom))] xl:pb-0">
+        <TopBar items={all} pathname={pathname} />
         {children}
       </div>
 
@@ -225,6 +232,61 @@ export function AppShell({
 
 const SEARCH_HREF = "/suche";
 
+/**
+ * Kopfzeile am Rechner: wo bin ich (Abschnitt und Bereich), Suche und Hilfe. Scrollt mit der Seite, damit
+ * feste Tabellenköpfe oben anliegen können. Der Zurück-Weg von Unterseiten bleibt am Seitentitel.
+ */
+function TopBar({ items, pathname }: { items: ShellItem[]; pathname: string }) {
+  const current = items.find((i) => isActive(pathname, i));
+  const group = current && { main: "Betrieb", admin: "Verwaltung", help: null, profile: null }[current.group];
+  return (
+    <header className="hidden min-h-16 items-center justify-between gap-4 border-b border-line bg-surface px-[clamp(1.5rem,6.25vw-2.5rem,2.5rem)] pt-[env(safe-area-inset-top)] xl:flex">
+      <nav aria-label="Pfad" className="min-w-0">
+        {current && (
+          <ol className="flex items-center gap-2 text-base">
+            {group && (
+              <li className="flex items-center gap-2 text-muted">
+                {group}
+                <ChevronRight aria-hidden="true" className="size-4" />
+              </li>
+            )}
+            <li className="min-w-0">
+              <Link
+                href={current.href}
+                aria-current={pathname === current.href ? "page" : undefined}
+                className="flex min-h-12 items-center rounded-lg px-1 font-semibold hover:underline focus-visible:outline-3 focus-visible:outline-accent"
+              >
+                {current.label}
+              </Link>
+            </li>
+          </ol>
+        )}
+      </nav>
+      <div className="flex shrink-0 items-center gap-2">
+        {/* Link statt Feld: Vorschläge gibt es nicht, gesucht wird auf der eigenen Seite. */}
+        <Link
+          href={SEARCH_HREF}
+          aria-keyshortcuts="Control+K Meta+K"
+          className="flex min-h-12 w-72 items-center gap-2 rounded-xl border border-line-strong bg-bg px-3 text-base text-muted hover:bg-surface-2 focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
+        >
+          <Search aria-hidden="true" className="size-5 shrink-0" />
+          <span className="flex-1">Im Betrieb suchen</span>
+          <span aria-hidden="true" className="rounded-lg border border-line bg-surface px-2 text-sm">
+            Strg K
+          </span>
+        </Link>
+        <Link
+          href="/hilfe"
+          aria-label="Hilfe"
+          className="flex size-12 items-center justify-center rounded-lg text-muted hover:bg-surface-2 focus-visible:outline-3 focus-visible:outline-accent"
+        >
+          <CircleHelp aria-hidden="true" className="size-6" />
+        </Link>
+      </div>
+    </header>
+  );
+}
+
 /** Ziel der Bottom-Navigation (mindestens 64 px hoch). Kein Abschneiden: Die Kurztexte passen ab 320 px. */
 const tabClass =
   "flex min-h-16 flex-col items-center justify-center gap-1 text-[min(0.75rem,3.5vw)] font-semibold focus-visible:outline-3 focus-visible:-outline-offset-3 focus-visible:outline-accent md:text-sm";
@@ -259,9 +321,9 @@ function SidebarLink({
     <Link
       href={item.href}
       aria-current={active ? "page" : undefined}
-      aria-keyshortcuts={item.href === SEARCH_HREF ? "Control+K" : undefined}
       className={cn(
         sidebarRow,
+        "relative",
         collapsed ? sidebarRail : sidebarWide,
         active ? "bg-accent-subtle font-bold text-accent" : "text-fg hover:bg-surface-2",
       )}
@@ -272,6 +334,17 @@ function SidebarLink({
         strokeWidth={active ? 2.5 : 2}
       />
       <span className="min-w-0">{collapsed ? tab : (wide ?? item.label)}</span>
+      {item.count ? (
+        <strong
+          className={cn(
+            "flex h-6 min-w-6 items-center justify-center rounded-full bg-accent px-1.5 text-sm leading-none text-on-accent tabular-nums",
+            collapsed ? "absolute top-1 right-3" : "ml-auto",
+          )}
+        >
+          {item.count > 99 ? "99+" : item.count}
+          <span className="sr-only"> offen</span>
+        </strong>
+      ) : null}
     </Link>
   );
 }
@@ -333,11 +406,11 @@ function ProfileMenu({
         >
           <span
             className={cn(
-              "flex size-8 shrink-0 items-center justify-center rounded-full bg-accent-subtle text-accent",
+              "flex size-9 shrink-0 items-center justify-center rounded-full bg-accent-subtle text-sm font-bold text-accent",
               active && "bg-surface",
             )}
           >
-            <UserRound aria-hidden="true" className="size-5" />
+            <span aria-hidden="true">{initials(displayName)}</span>
           </span>
           {collapsed ? (
             "Profil"

@@ -22,7 +22,7 @@ export const AUDIT_ENTITIES: Record<string, string> = {
   invitation: "Einladungslink",
   tenant: "Betrieb (Name, Status, Module)",
   tenant_domain: "Eigene Adresse",
-  tenant_branding: "Betrieb (Name, Symbol, Logo, Kontaktdaten)",
+  tenant_branding: "Erscheinungsbild (Name, Symbol, Logo, Farbe, Kontaktdaten)",
   customer: "Kunden",
   employee_link: "Zuordnung WinWorker-Mitarbeiter",
   site_contact: "Ansprechpartner der Baustelle",
@@ -53,6 +53,16 @@ export const AUDIT_ENTITIES: Record<string, string> = {
 
 /** Bereiche, bei denen der Name der betroffenen Person mit angezeigt wird. */
 export const AUDIT_PERSON_ENTITIES = ["user", "login", "user_permission"];
+
+/** Zeitraum in Tagen, zurück von jetzt. */
+export const AUDIT_PERIODS = {
+  "1": "Letzte 24 Stunden",
+  "7": "Letzte 7 Tage",
+  "30": "Letzte 30 Tage",
+} as const;
+export type AuditPeriod = keyof typeof AUDIT_PERIODS;
+export const isAuditPeriod = (v: unknown): v is AuditPeriod =>
+  typeof v === "string" && Object.hasOwn(AUDIT_PERIODS, v);
 
 export const AUDIT_SORTS = ["zeit", "wer", "bereich", "aktion"] as const;
 export type AuditSort = (typeof AUDIT_SORTS)[number];
@@ -89,11 +99,18 @@ export interface AuditRow {
 export async function listAuditLog(
   db: AppDatabase,
   ctx: TenantContext,
-  opts: { page?: number; action?: AuditAction; entity?: string; sort?: AuditSort; descending?: boolean },
+  opts: {
+    page?: number;
+    action?: AuditAction;
+    entity?: string;
+    period?: AuditPeriod;
+    sort?: AuditSort;
+    descending?: boolean;
+  },
 ): Promise<{ rows: AuditRow[]; hasMore: boolean }> {
   authorize(ctx, "audit.view");
   const page = Math.max(1, Math.min(1000, opts.page ?? 1));
-  const { action, entity } = opts;
+  const { action, entity, period } = opts;
   const actor = alias(users, "actor");
   const subject = alias(users, "subject");
   // Ohne Wunsch: neueste zuerst.
@@ -113,7 +130,12 @@ export async function listAuditLog(
     await writeAudit(tx, {
       action: "view",
       entityType: "audit_log",
-      details: { page, ...(action && { filterAction: action }), ...(entity && { filterEntity: entity }) },
+      details: {
+        page,
+        ...(action && { filterAction: action }),
+        ...(entity && { filterEntity: entity }),
+        ...(period && { filterDays: Number(period) }),
+      },
     });
     return (
       tx
@@ -136,6 +158,9 @@ export async function listAuditLog(
           and(
             action ? eq(auditLog.action, action) : undefined,
             entity ? eq(auditLog.entityType, entity) : undefined,
+            period
+              ? sql`${auditLog.occurredAt} >= now() - make_interval(days => ${Number(period)}::int)`
+              : undefined,
           ),
         )
         // Zeitpunkt immer als Zweitsortierung (stabil über Seiten hinweg).

@@ -59,7 +59,7 @@ export function LinkButton({
 }
 
 const tones = {
-  info: { box: "bg-accent-subtle text-fg", icon: "text-accent", Icon: Info },
+  info: { box: "bg-info-subtle text-fg", icon: "text-info", Icon: Info },
   warning: { box: "bg-warning-subtle text-fg", icon: "text-warning", Icon: TriangleAlert },
   error: { box: "bg-danger-subtle text-fg", icon: "text-danger", Icon: CircleAlert },
   success: { box: "bg-success-subtle text-fg", icon: "text-success", Icon: CircleCheck },

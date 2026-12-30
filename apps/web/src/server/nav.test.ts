@@ -36,7 +36,7 @@ describe("Navigation", () => {
       "WinWorker-Importe",
       "Protokoll",
       "Rechte",
-      "Betrieb",
+      "Erscheinungsbild",
     ]);
     expect(await labels("aOffice", "admin")).toEqual(["Team"]);
     expect(await labels("aWorker1", "admin")).toEqual([]);

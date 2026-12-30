@@ -37,7 +37,7 @@ Verbindliche Regeln. Bei Zweifel: nachfragen, nicht bauen.
 
 ## Erscheinungsbild des Betriebs
 
-Anzeigename, Symbol, Logo und Kontaktdaten sind Angaben zum Betrieb, keine Personendaten (bei Einzelunternehmen die geschäftlichen Angaben, die der Admin selbst einträgt). Name und Bilder sind ohne Anmeldung abrufbar ([security.md](security.md)), Kontaktdaten stehen nur in PDFs.
+Anzeigename, Symbol, Logo, Akzentfarbe und Kontaktdaten sind Angaben zum Betrieb, keine Personendaten (bei Einzelunternehmen die geschäftlichen Angaben, die der Admin selbst einträgt). Name, Farbe und Bilder sind ohne Anmeldung abrufbar ([security.md](security.md)), Kontaktdaten stehen nur in PDFs.
 
 ## Führerscheinkontrolle
 

@@ -414,6 +414,20 @@
       "when": 1798078659562,
       "tag": "0058_unterweisungen_rechte",
       "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1798468412111,
+      "tag": "0059_real_gambit",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1798468428314,
+      "tag": "0060_akzentfarbe_rechte",
+      "breakpoints": true
     }
   ]
 }

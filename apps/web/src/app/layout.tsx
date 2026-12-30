@@ -3,6 +3,7 @@ import type { Metadata, Viewport } from "next";
 import { Atkinson_Hyperlegible_Next } from "next/font/google";
 import { cookies, headers } from "next/headers";
 import { connection } from "next/server";
+import { AccentStyle } from "@/components/accent-style";
 import { PwaClient } from "@/components/pwa-client";
 import { brandMetadata } from "@/lib/brand-meta";
 import { nonceFromCsp } from "@/lib/csp";
@@ -44,6 +45,7 @@ export default async function RootLayout({ children }: { children: React.ReactNo
   return (
     <html lang="de" className={atkinson.variable} data-theme={theme === "system" ? undefined : theme}>
       <body className="min-h-dvh font-sans antialiased">
+        <AccentStyle color={(await currentBrand()).accentColor} />
         <CSPProvider nonce={nonce}>
           <PwaClient />
           {children}

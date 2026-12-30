@@ -20,6 +20,8 @@ export const tenantBranding = pgTable(
     /** Name unter dem App-Symbol. */
     shortName: text("short_name"),
     iconBackground: text("icon_background").notNull().default("#ffffff"),
+    /** Akzentfarbe des Betriebs (ADR 0034). `null`: MalerHub-Standard. */
+    accentColor: text("accent_color"),
     /** Neue Version je Bild, damit Handys und Browser die neue Adresse laden. */
     iconVersion: text("icon_version"),
     logoVersion: text("logo_version"),
@@ -34,6 +36,7 @@ export const tenantBranding = pgTable(
     check("tenant_branding_name_ck", sql`char_length(${t.displayName}) between 1 and 40`),
     check("tenant_branding_short_ck", sql`char_length(${t.shortName}) between 1 and 12`),
     check("tenant_branding_color_ck", sql`${t.iconBackground} ~ '^#[0-9a-f]{6}$'`),
+    check("tenant_branding_accent_ck", sql`${t.accentColor} ~ '^#[0-9a-f]{6}$'`),
     pgPolicy("tenant_branding_select", {
       for: "select",
       to: appUser,
@@ -50,7 +53,7 @@ export const tenantBranding = pgTable(
       using: sql`${t.tenantId} = ${currentTenantId} and ${roleIn("admin")}`,
       withCheck: sql`${t.tenantId} = ${currentTenantId}`,
     }),
-    // Vor der Anmeldung (eigene Adresse, Manifest, Icons): nur Name und Bilder (GRANT auf Spalten).
+    // Vor der Anmeldung (eigene Adresse, Manifest, Icons): nur Name, Farbe und Bilder (GRANT auf Spalten).
     pgPolicy("tenant_branding_select_auth_service", { for: "select", to: authService, using: sql`true` }),
     // Jobs: Symbol für Benachrichtigungen.
     pgPolicy("tenant_branding_select_job", {

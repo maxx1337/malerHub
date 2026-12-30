@@ -18,10 +18,10 @@ import { STATUS_LABEL } from "../domain";
 
 /**
  * Icon je Art. Farbe mit Bedeutung statt bunt: rot = etwas ist kaputt, gelb = Frist gegenüber dem
- * Auftraggeber (`NOTICE_KINDS`), sonst Akzent. Der Name der Art steht immer als Text daneben.
+ * Auftraggeber (`NOTICE_KINDS`), sonst neutral. Der Name der Art steht immer als Text daneben.
  */
 const KIND_ICON: Record<ReportKind, { icon: LucideIcon; tone: IconTileTone }> = {
-  material: { icon: PaintBucket, tone: "accent" },
+  material: { icon: PaintBucket, tone: "neutral" },
   defect: { icon: TriangleAlert, tone: "danger" },
   damage: { icon: Zap, tone: "danger" },
   concern: { icon: ShieldAlert, tone: "warning" },

@@ -11,11 +11,14 @@ import {
   IMAGE_TYPES,
   SHORT_NAME_MAX,
 } from "./brand";
+import { ACCENT_RE, DEFAULT_ACCENT } from "./brand-accent";
 
 export interface BrandingValues {
   displayName: string;
   shortName: string;
   iconBackground: string;
+  /** Hex-Wert wie eingegeben; leer: MalerHub-Standard. */
+  accentColor: string;
   address: string;
   phone: string;
   email: string;
@@ -37,6 +40,7 @@ export function initialValues(saved: SavedBranding | null, tenantName: string): 
     displayName,
     shortName: saved?.shortName ?? shortNameFrom(displayName),
     iconBackground: saved?.iconBackground ?? DEFAULT_ICON_BACKGROUND,
+    accentColor: saved?.accentColor ?? "",
     address: saved?.address ?? "",
     phone: saved?.phone ?? "",
     email: saved?.email ?? "",
@@ -101,6 +105,7 @@ export interface BrandingDraft {
 export function brandingFormData({ values, icon, logo, reset }: BrandingDraft): FormData {
   const form = new FormData();
   for (const [key, value] of Object.entries(values)) form.set(key, value);
+  form.set("accentColor", savedAccent(values.accentColor));
   if (reset) {
     form.set("reset", "1");
     return form;
@@ -123,16 +128,32 @@ export const FIELD_ERROR_TEXT: Record<keyof BrandingValues, string> = {
   displayName: "Geben Sie einen Anzeigenamen ein.",
   shortName: "Geben Sie einen Kurznamen ein.",
   iconBackground: "Wählen Sie eine Hintergrundfarbe.",
+  accentColor: "Geben Sie die Farbe als # mit 6 Zeichen ein, zum Beispiel #a13e25.",
   address: "Die Anschrift ist zu lang.",
   phone: "Die Telefonnummer ist zu lang.",
   email: "Geben Sie eine gültige E-Mail-Adresse ein.",
 };
 
-/** Pflichtfelder vor dem Senden. Beim Zurücksetzen werden die Namen verworfen. */
+/** Farbwert aus dem Textfeld: `#` ergänzen, klein schreiben. `null`: keine gültige Farbe. */
+export function parseHexColor(value: string): string | null {
+  const hex = value.trim().toLowerCase().replace(/^#?/, "#");
+  return ACCENT_RE.test(hex) ? hex : null;
+}
+
+/** Wert, wie ihn der Server ablegt: Standardfarbe und leeres Feld sind beide „keine eigene Farbe“. */
+export function savedAccent(value: string): string {
+  const hex = parseHexColor(value);
+  return hex === DEFAULT_ACCENT ? "" : (hex ?? "");
+}
+
+/** Pflichtfelder und Farbwert vor dem Senden. Beim Zurücksetzen werden die Namen verworfen. */
 export function requiredErrors(values: BrandingValues, reset: boolean): FieldErrors {
   const errors: FieldErrors = {};
   if (reset) return errors;
   if (!values.displayName.trim()) errors.displayName = FIELD_ERROR_TEXT.displayName;
   if (!values.shortName.trim()) errors.shortName = FIELD_ERROR_TEXT.shortName;
+  if (values.accentColor.trim() && !parseHexColor(values.accentColor)) {
+    errors.accentColor = FIELD_ERROR_TEXT.accentColor;
+  }
   return errors;
 }

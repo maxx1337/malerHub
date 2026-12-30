@@ -5,20 +5,23 @@ const tones = {
   ok: "bg-state-ok-subtle text-state-ok",
   wait: "bg-state-wait-subtle text-state-wait",
   danger: "bg-state-locked-subtle text-state-locked",
-  info: "bg-accent-subtle text-accent",
+  info: "bg-info-subtle text-info",
   neutral: "bg-surface-2 text-fg",
 } as const;
 
 export type StatusTone = keyof typeof tones;
 
-/** Status-Plakette: immer Icon und Text, die Farbe unterstützt nur (docs/design.md). Kein Knopf. */
+/**
+ * Status-Plakette: immer Icon und Text, die Farbe unterstützt nur (docs/design.md). Ohne `icon` ein Punkt,
+ * so sieht „Aktiv“ überall gleich aus. Statusfarben folgen nie der Farbe des Betriebs. Kein Knopf.
+ */
 export function StatusChip({
   tone,
   icon: Icon,
   children,
 }: {
   tone: StatusTone;
-  icon: LucideIcon;
+  icon?: LucideIcon;
   children: React.ReactNode;
 }) {
   return (
@@ -28,7 +31,11 @@ export function StatusChip({
         tones[tone],
       )}
     >
-      <Icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={2.5} />
+      {Icon ? (
+        <Icon aria-hidden="true" className="size-4 shrink-0" strokeWidth={2.5} />
+      ) : (
+        <span aria-hidden="true" className="size-2 shrink-0 rounded-full bg-current" />
+      )}
       <span className="min-w-0">{children}</span>
     </span>
   );

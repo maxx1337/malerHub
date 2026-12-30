@@ -4,26 +4,27 @@ Verbindlich für alle Oberflächen. Was jedes Muster (Tabelle, Formular, PDF, La
 
 ## Tokens
 
-CSS-Variablen in `apps/web/src/app/globals.css`, als Tailwind-Klassen über `@theme inline` (`bg-surface`, `text-muted`, `bg-accent`, …). Dunkel folgt dem System, `data-theme="light|dark"` an `<html>` überschreibt (Wahl unter „Mein Konto“, Cookie `theme` pro Gerät, `lib/theme.ts`; Root-Layout setzt Attribut und Statusleistenfarbe serverseitig, kein Aufblitzen). `bg` steht zusätzlich in `lib/theme.ts` und `lib/brand-meta.ts`: bei Änderungen mitziehen. Keine Tailwind-Palettenklassen (`sky-800`, `neutral-200`) mehr in neuem Code.
+CSS-Variablen in `apps/web/src/app/globals.css`, als Tailwind-Klassen über `@theme inline` (`bg-surface`, `text-muted`, `bg-accent`, …). Dunkel folgt dem System, `data-theme="light|dark"` an `<html>` überschreibt (Wahl unter „Mein Konto“, Cookie `theme` pro Gerät, `lib/theme.ts`; Root-Layout setzt Attribut und Statusleistenfarbe serverseitig, kein Aufblitzen). `bg` steht zusätzlich in `lib/theme.ts`, die Flächen in `lib/brand-accent.ts` (beides geprüft) und beide in `public/offline.html`: bei Änderungen mitziehen und `VERSION` in `sw.js` erhöhen. Keine Tailwind-Palettenklassen (`sky-800`, `neutral-200`) mehr in neuem Code.
 
 | Token | Hell | Dunkel | Einsatz |
 |---|---|---|---|
-| `bg` | `#f5f7f9` | `#10151a` | Seite |
-| `surface` | `#ffffff` | `#181f26` | Fläche, Karte, Eingabe |
-| `surface-2` | `#e9eef2` | `#222b34` | Seitenleiste, Sheet, Hover |
-| `line` | `#d9e0e6` | `#313c47` | Trenner und Kartenrand (dekorativ) |
-| `line-strong` | `#75808c` | `#6f7c89` | Rand von Eingaben und Zweit-Knöpfen (≥ 3:1) |
-| `fg` | `#151b23` | `#eef2f5` | Text (16:1) |
-| `muted` | `#4f5a66` | `#a4afba` | Nebentext (≥ 6:1) |
-| `accent` | `#006579` | `#5dbccd` | **einzige** Akzentfarbe: Hauptaktion, aktiv, Fokus, Fortschritt |
-| `on-accent` | `#ffffff` | `#06191d` | Text auf Akzent |
-| `accent-subtle` | `#e0f1f4` | `#11333b` | Hinweis-Fläche, aktive Zeile |
-| `danger` / `-subtle` | `#b42318` / `#fdecea` | `#f27a6e` / `#3a1a17` | Fehler, Löschen |
-| `success` / `-subtle` | `#1e7a3d` / `#e7f4ec` | `#5cc98a` / `#15291d` | erledigt, gespeichert |
-| `state-ok`, `state-wait`, `state-locked` / `-subtle` | `#126447`, `#814d04`, `#a52b31` / `#def4eb`, `#fff3d9`, `#fde8e8` | siehe `globals.css` | Status-Plaketten (Team: Zugang), immer mit Icon und Text |
+| `bg` | `#faf8f4` | `#171514` | Seite (Kalkweiß) |
+| `surface` | `#ffffff` | `#252220` | Fläche, Karte, Eingabe |
+| `sidebar` | `#f6f1e8` | `#1d1a18` | Seitenleiste |
+| `surface-2` | `#f1ebe1` | `#322d2a` | Tabellenkopf, Hover, ruhige Fläche |
+| `line` | `#e4ded5` | `#403a36` | Trenner und Kartenrand (dekorativ) |
+| `line-strong` | `#887c73` | `#8f8176` | Rand von Eingaben und Zweit-Knöpfen (≥ 3:1) |
+| `fg` / `muted` | `#302823` / `#6b6058` | `#f6f0eb` / `#c7bcb3` | Text / Nebentext |
+| `accent` / `on-accent` | `#a13e25` / `#ffffff` | `#ffaa85` / `#301c14` | **einzige** Akzentfarbe (Oxidrot): Hauptaktion, Links, Auswahl, Fokus, Fortschritt. Je Betrieb ersetzbar, siehe unten |
+| `accent-subtle` | `#f7e2d7` | `#4b3026` | aktive Zeile, aktiver Bereich |
+| `success`, `state-ok` / `-subtle` | `#17633d` / `#def3e5` | `#8fe0aa` / `#193c2c` | grün: aktiv, erledigt, gespeichert |
+| `warning`, `state-wait` / `-subtle` | `#8a4a08` / `#fff0d6` | `#ffc575` / `#493721` | gelb: offen, wartet, bald fällig |
+| `danger`, `state-locked` / `-subtle` | `#ae2f3a` / `#ffe9eb` | `#ff9696` / `#4e2929` | rot: Fehler, überfällig, gesperrt, Löschen |
+| `info` / `-subtle` | `#2f5bab` / `#e9efff` | `#adcbff` / `#263855` | blau: in Bearbeitung, eingereicht, neutraler Hinweis |
 | `avatar-1` bis `-3` / `-subtle` | siehe `globals.css` | siehe `globals.css` | Initialen-Avatar, Farbe ohne Bedeutung |
-| `warning` / `-subtle` | `#8a5a00` / `#fff4db` | `#e8b04b` / `#2b2210` | wartet, Frist |
 
+- **Status und Marke sind getrennt:** Statusfarben ändern sich nie mit der Farbe des Betriebs. „Aktiv“ ist überall grün mit Punkt und Text (`StatusChip tone="ok"` ohne `icon`). Hinweise (`Notice`) sind blau, damit sie neben Oxidrot nicht wie Fehler wirken.
+- **Kontraste** prüft `src/lib/design-tokens.test.ts` für beide Darstellungen (Text 4,5:1, Ränder von Eingaben 3:1).
 - **Schrift:** Atkinson Hyperlegible Next (`next/font/google`, beim Bauen selbst gehostet). Größen 14 / 16 / **18 (Grundschrift)** / 20 / 24 / 30 / 36 px. Seitenüberschrift 30 px, ab Desktop 36 px (setzt `Page`). Fließtext am Handy nie unter 16 px, 14 px nur für Beiwerk am Rechner, 12 px nur für die Beschriftung der Bottom-Navigation. Gewichte 400 / 600 / 700. Zahlen in Tabellen `tabular-nums`.
 - **Abstände:** 8-px-Raster: 8 / 16 / 24 / 32 / 48. Zwischenwerte 4 und 12 nur innerhalb eines Elements (Icon zu Text, Zeile zu Zeile).
 - **Radien:** 8 px (Zeile, kleines Element), 12 px (`rounded-xl`: Knopf, Karte, Hinweis, Sheet oben), voll (Avatar, Zähler, Status-Plakette). 16 px (`rounded-2xl`) nur für die Karten und Flächen der Team-Ansicht. Keine anderen.
@@ -38,7 +39,7 @@ CSS-Variablen in `apps/web/src/app/globals.css`, als Tailwind-Klassen über `@th
 | Baustein | Einsatz |
 |---|---|
 | `FilterTabs` (`components/filter-tabs.tsx`) | Statusnavigation über einer Liste. Links, aktiver Eintrag mit `aria-current="page"`, Anzahl optional (weglassen, solange unbekannt) |
-| `StatusChip` (`components/status-chip.tsx`) | Status-Plakette, immer Icon und Text. Töne `ok`, `wait`, `danger`, `info`, `neutral` |
+| `StatusChip` (`components/status-chip.tsx`) | Status-Plakette, immer Icon (ohne Angabe ein Punkt) und Text. Töne `ok`, `wait`, `danger`, `info`, `neutral` |
 | `IconTile` (`components/icon-tile.tsx`) | Icon auf getönter Fläche (48 px) am Zeilenanfang. Dekorativ (`aria-hidden`), die Bedeutung steht als Text daneben. Töne `accent`, `danger`, `warning`, `success`, `neutral` |
 
 Weitere Bausteine je Muster: [qualitaet.md](qualitaet.md).
@@ -60,8 +61,7 @@ Umgesetzt (Stand Dezember 2026):
 |---|---|---|---|---|
 | Tabelle | `DataTable` | Karten | Karten | Tabelle |
 | Baustellenliste | `app/baustellen/site-list.tsx`, `SortSelect`, `RememberList` | eine Liste mit Trennlinien, Sortierauswahl | ab 640 px Platz zwei Bereiche je Eintrag | ab 920 px Platz (Fenster ca. 1280 px) Tabelle mit festem Kopf, darunter Liste (auch bei 1024 px) |
-| Aufklappbare Liste (Meldungen im Büro) | `ReportEntry`, `EntryDetails` (`modules/reports/components`) | eine Spalte, Eintrag klappt auf | gleich | gleich, dazu umschaltbare Tafel |
-| Liste mit Detail (derzeit ohne Seite) | `ListDetail`, `ListRow` (`components/list-detail.tsx`) | Karten, Tipp öffnet Route | ab 800 px Containerbreite Auswahl und Detail, Auswahl in `?m=` | gleiche Regel: bei 1024 px neben der Sidebar eine Spalte, spätestens ab 1280 px zwei |
+| Liste mit Detail (Meldungen im Büro, Rechte je Person) | `ListDetail` (`components/list-detail.tsx`) | Liste, Tipp öffnet das Detail als eigenen Bildschirm mit Zurück-Link | ab 800 px Containerbreite Liste neben Detail, Auswahl in der Adresse (`?m=`, `?person=`) | gleiche Regel: bei 1024 px neben der Sidebar eine Spalte. Meldungen dazu umschaltbare Tafel |
 | Personen mit Zustand und Aktionen (Team) | `app/team/list-layout.ts`, `MemberRow` | Karte, Bereiche untereinander | ab 640 px Platz Karte mit zwei Bereichen, ab 960 px Zeile mit Spalten | Zeile mit Spalten |
 | Karten mit eigenen Aktionen | `ContainerQuery` + `cardGrid` | eine Spalte | ab 800 px Platz zwei Spalten | ab 800 px Platz zwei Spalten |
 | Aktionen zu einem Eintrag | `ActionMenu` (`components/action-menu.tsx`) | Bottom-Sheet | Menü | Menü |
@@ -71,7 +71,7 @@ Umgesetzt (Stand Dezember 2026):
 
 Die Teamliste ist in allen Stufen dasselbe DOM (eine Liste, nur CSS-Grid wechselt), damit Eingaben und offene Einladungen beim Drehen bleiben und Screenreader nichts doppelt lesen. Ihre Stufen sind Container-Tokens (`@tablet:` 640 px, `@desktop:` 960 px in `globals.css`), die Seite nutzt `wide="full"` (ganzer Platz, Rand 16/24 px, Hauptaktion über `action` neben der Überschrift).
 
-Seiten mit Tabelle, Raster oder Liste mit Detail setzen `wide` am `Page` (Rand am Rechner 24 px bei 1024 px, 40 px ab 1280 px). Bei 1024 px bleiben neben der Sidebar rund 740 px für den Inhalt: Tabellen dort auf wenige, kurze Spalten auslegen; passt es nicht, scrollt nur die Tabelle, nie die Seite. Meldungen klappen in der Liste auf (natives `<details>`, der offene Eintrag steht als `?m=` in der Adresse und übersteht Neuladen und Zurück); Aushänge zeigen ihren Text schon in der Karte und bekommen deshalb ein Raster. Nur `md:` und `xl:` für Seitenstufen, kein `lg:` (Strukturtest `layout-stufen.test.ts`); E2E: `ansichten.spec.ts` prüft Handy, Tablet hoch, Tablet quer und Desktop. Die Meldungen haben zusätzlich eine umschaltbare Tafel (Kanban, nur ab `xl:`, Statuswechsel per Knopf, kein Ziehen wegen WCAG 2.5.7); unter `xl` gilt immer die Liste.
+Seiten mit Tabelle, Raster oder Liste mit Detail setzen `wide` am `Page` (Rand am Rechner 24 px bei 1024 px, 40 px ab 1280 px). Bei 1024 px bleiben neben der Sidebar rund 740 px für den Inhalt: Tabellen dort auf wenige, kurze Spalten auslegen; passt es nicht, scrollt nur die Tabelle, nie die Seite. `ListDetail` wählt nie selbst einen Eintrag: Neue Meldungen würden sonst die Ansicht wechseln, während jemand eine Antwort schreibt. Filter bleiben beim Wechsel zwischen Reitern, Liste, Tafel und Detail; Aushänge zeigen ihren Text schon in der Karte und bekommen deshalb ein Raster. Nur `md:` und `xl:` für Seitenstufen, kein `lg:` (Strukturtest `layout-stufen.test.ts`); E2E: `ansichten.spec.ts` prüft Handy, Tablet hoch, Tablet quer und Desktop. Die Meldungen haben zusätzlich eine umschaltbare Tafel (Kanban, nur ab `xl:`, Statuswechsel per Knopf, kein Ziehen wegen WCAG 2.5.7); unter `xl` gilt immer die Liste.
 
 Komponenten reagieren per Container-Query (`@container`), nicht per Bildschirmbreite. Keine Weichen nach User-Agent für das Layout. Feste Leisten halten Abstand mit `env(safe-area-inset-*)`.
 
@@ -79,9 +79,10 @@ Komponenten reagieren per Container-Query (`@container`), nicht per Bildschirmbr
 
 Genau eine Hauptnavigation je Breite, Bereiche aus `server/nav.ts` (nur berechtigte und eingeschaltete), Icon und Kurztext je Bereich in `META` (`components/app-shell.tsx`). Neue Bereiche brauchen dort einen Eintrag, sonst erscheinen sie mit Punkte-Icon.
 
-- **Unter 1024 px:** Bottom-Navigation mit Start, Baustellen, Meldungen, Aushänge und „Mehr“. Unter „Mehr“ stehen alle weiteren Bereiche der Person (Führerscheinkontrolle, Unterweisungen, Verwaltung, Suche, Hilfe, Konto, Gerät) und Abmelden. Keine obere Leiste, keine Menü-Schublade: Seiten beginnen mit der Überschrift (16 px Rand, oben 16 px plus Safe Area). Der Inhalt hält unten Abstand zur Leiste (Höhe plus Safe Area). Beschriftungen werden nicht abgeschnitten.
-- **Ab 1024 px:** Sidebar mit Wortmarke, 232 px, eingeklappt 104 px (Cookie `sidebar`). Hauptbereiche (Start, Baustellen, Meldungen, Aushänge, Führerscheinkontrolle, Unterweisungen), Gruppe „Verwaltung“ (Team, WinWorker-Importe, Protokoll, Rechte), darunter Suchen und Hilfe, unten das Benutzerprofil mit Mein Konto, Dieses Gerät und Abmelden. Bei wenig Höhe scrollen nur die Bereiche, das Profil bleibt sichtbar.
-- Der Zurück-Link nach „Start“ entfällt auf jeder Breite, Unterseiten behalten ihren Zurück-Link.
+- **Unter 1024 px:** Bottom-Navigation mit Heute, Baustellen, Meldungen, Aushänge und „Mehr“. Unter „Mehr“ stehen alle weiteren Bereiche der Person (Führerscheinkontrolle, Unterweisungen, Verwaltung, Suche, Hilfe, Konto, Gerät) und Abmelden. Keine obere Leiste, keine Menü-Schublade: Seiten beginnen mit der Überschrift (16 px Rand, oben 16 px plus Safe Area). Der Inhalt hält unten Abstand zur Leiste (Höhe plus Safe Area). Beschriftungen werden nicht abgeschnitten.
+- **Ab 1024 px:** Sidebar mit Wortmarke, 232 px, eingeklappt 104 px (Cookie `sidebar`). Gruppe „Betrieb“ (Heute, Baustellen, Meldungen mit Zahl der offenen, Aushänge, Führerscheinkontrolle, Unterweisungen), Gruppe „Verwaltung“ (Team, WinWorker-Importe, Protokoll, Rechte, Erscheinungsbild), darunter Hilfe, unten das Benutzerprofil mit Mein Konto, Dieses Gerät und Abmelden. Bei wenig Höhe scrollen nur die Bereiche, das Profil bleibt sichtbar.
+- **Kopfzeile ab 1024 px:** Abschnitt und Bereich („Verwaltung › Team“), Suche und Hilfe. Sie scrollt mit, damit feste Tabellenköpfe oben anliegen. Hauptaktion der Seite immer rechts neben der Überschrift (`action` am `Page`), am Handy darunter in voller Breite.
+- Der Zurück-Link nach „Heute“ entfällt auf jeder Breite, Unterseiten behalten ihren Zurück-Link.
 - Tastatur: Strg+K (Mac: Cmd+K) oder „/“ öffnet überall die Suche `/suche` (auf der Suchseite: Feld fokussieren).
 
 ### Heute (Startseite)
@@ -108,6 +109,8 @@ Ohne eigene Angaben sieht alles nach MalerHub aus. Bausteine `SidebarBrand` und 
 | PDF, erste Seite | Logo links, Name und Kontaktdaten rechts, Linie | Name und Kontaktdaten | Name |
 
 Logos sind Rasterbilder und liegen im Dunkeln auf heller Fläche (`bg-logo`).
+
+**Akzentfarbe je Betrieb** (`lib/brand-accent.ts`, `AccentStyle`): Der Admin wählt eine Farbe, daraus entsteht je Darstellung ein lesbarer Akzent (hell abgedunkelt, dunkel aufgehellt, bis 4,5:1 auf allen Flächen erreicht ist). Ersetzt werden nur `accent`, `accent-hover`, `on-accent` und `accent-subtle`. Neue Flächen, auf denen Akzent als Text steht, in `ACCENT_SURFACES` ergänzen. Eine Darstellung unabhängig von der Seite zeigen `.theme-light` und `.theme-dark` (Farbvorschau).
 
 ## Regeln gegen den Einheitslook
 

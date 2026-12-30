@@ -41,6 +41,7 @@ export async function POST(request: Request) {
     displayName: reset ? "-" : text(form, "displayName"),
     shortName: reset ? "-" : text(form, "shortName"),
     iconBackground: text(form, "iconBackground"),
+    accentColor: text(form, "accentColor"),
     address: text(form, "address"),
     phone: text(form, "phone"),
     email: text(form, "email"),

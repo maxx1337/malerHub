@@ -1,4 +1,5 @@
 "use client";
+import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
 import { Notice } from "@/components/ui";
 import { initials } from "@/lib/initials";
@@ -41,8 +42,10 @@ function MemberIdentity({
   role,
   index,
   status,
+  href,
 }: {
   name: string;
+  href?: string;
   role: string;
   index: number;
   status: React.ReactNode;
@@ -62,7 +65,19 @@ function MemberIdentity({
       <div className="min-w-0 flex-1 hyphens-auto [overflow-wrap:anywhere]">
         {/* Platz für den Menüknopf in der Ecke der Karte. */}
         <div className="pr-12 @desktop:pr-0">
-          <h2 className="text-lg leading-snug font-bold @tablet:font-semibold">{name}</h2>
+          <h2 className="text-lg leading-snug font-bold @tablet:font-semibold">
+            {href ? (
+              <Link
+                href={href}
+                prefetch={false}
+                className="underline-offset-4 hover:underline focus-visible:outline-3 focus-visible:outline-offset-2 focus-visible:outline-accent"
+              >
+                {name}
+              </Link>
+            ) : (
+              name
+            )}
+          </h2>
           <p className="text-base leading-snug text-muted @tablet:text-base">{role}</p>
         </div>
         {status && <div className="mt-2 @tablet:hidden">{status}</div>}
@@ -79,11 +94,14 @@ export function MemberRow({
   index,
   columns,
   height,
+  href,
 }: {
   member: MemberRowData;
   index: number;
   columns: keyof typeof rowColumns;
   height: keyof typeof rowHeight;
+  /** Seite der Person; dort selbst weggelassen. */
+  href?: string;
 }) {
   const [invite, setInvite] = useState<InviteResult | null>(null);
   const [message, setMessage] = useState<{ tone: "error" | "success"; text: string } | null>(null);
@@ -144,6 +162,7 @@ export function MemberRow({
           name={m.displayName}
           role={m.roleLabel}
           index={index}
+          href={href}
           status={showAccess && <AccessStatus disabled={m.disabled} hasLogin={m.hasLogin} />}
         />
       </div>

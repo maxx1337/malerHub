@@ -28,6 +28,8 @@ export interface Brand {
   /** Nur mit eigenem Erscheinungsbild: Kennung in öffentlichen Adressen. */
   publicId: string | null;
   iconBackground: string;
+  /** Eigene Akzentfarbe, `null`: MalerHub-Standard (`lib/brand-accent.ts`). */
+  accentColor: string | null;
   /** `null`: MalerHub-Symbol, falls auch kein eigener Name gesetzt ist, sonst Initialen. */
   icons: Record<IconFile, string> | null;
   logo: { src: string; width: number; height: number } | null;
@@ -40,6 +42,7 @@ export interface BrandSource {
   displayName: string | null;
   shortName: string | null;
   iconBackground: string;
+  accentColor: string | null;
   iconVersion: string | null;
   logoVersion: string | null;
   logoWidth: number | null;
@@ -57,6 +60,7 @@ export function toBrand(row: BrandSource | null | undefined): Brand {
     shortName: row?.shortName ?? DEFAULT_BRAND_NAME,
     publicId: row?.publicId ?? null,
     iconBackground: row?.iconBackground ?? DEFAULT_ICON_BACKGROUND,
+    accentColor: row?.accentColor ?? null,
     icons:
       row && version
         ? (Object.fromEntries(

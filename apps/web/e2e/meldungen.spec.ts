@@ -1,6 +1,6 @@
 import sharp from "sharp";
 import { currentPhone, expect, type NewContext, type Page, test } from "./fixtures";
-import { hydrated, signIn } from "./helpers";
+import { hydrated, openReport, reportDetail, signIn } from "./helpers";
 
 /**
  * Meldungen auf Android und iPhone (simuliert): Baustelle meldet mit Foto und ohne Netz (Outbox) →
@@ -82,16 +82,17 @@ test("Meldungen: Baustelle meldet (mit Foto, auch offline), Büro sieht und erle
     .getByRole("list", { name: "Offene Meldungen" })
     .getByRole("listitem")
     .filter({ hasText: "Wand im 2. OG" });
-  await expect(card).toContainText("Gemeldet von: Wanda Werkerin");
-  await card.locator("summary").click();
-  const img = card.getByRole("img", { name: "Foto zur Meldung: Mangel" });
+  const detail = await openReport(office, "Wand im 2. OG");
+  await expect(detail).toContainText("Gemeldet von: Wanda Werkerin");
+  const img = detail.getByRole("img", { name: "Foto zur Meldung: Mangel" });
   await expect.poll(() => img.evaluate((el: HTMLImageElement) => el.naturalWidth)).toBeGreaterThan(0);
   const photoUrl = (await img.getAttribute("src")) ?? "";
   expect(photoUrl).toMatch(/^\/api\/meldungen\/fotos\/[0-9a-f-]{36}\/vorschau\?exp=\d+&sig=/);
   expect((await office.request.get(photoUrl.split("?")[0] ?? "")).status()).toBe(403);
 
   // 4. Büro erledigt die Meldung; die Baustelle sieht den Stand.
-  await card.getByRole("button", { name: "Erledigt" }).click();
+  await detail.getByRole("button", { name: "Erledigt" }).click();
+  await expect(detail).toHaveCount(0);
   await expect(card).toHaveCount(0);
   await office.getByRole("link", { name: "Erledigt" }).click();
   await expect(
@@ -150,10 +151,12 @@ test("Meldungen ohne Foto: Baustelle meldet (auch offline), Büro sieht jede gen
 
   // 4. Büro erledigt mit Antwort; die Baustelle sieht die Antwort bei ihrer Meldung.
   const card = open.filter({ hasText: `Fensterbank beschädigt (${run})` });
-  await card.locator("summary").click();
+  const detail = await openReport(office, `Fensterbank beschädigt (${run})`);
   await expect(office).toHaveURL(/[?&]m=[0-9a-f-]{36}/);
-  await card.getByLabel("Antwort an die Baustelle (freiwillig)").fill("Tischler kommt Donnerstag.");
-  await card.getByRole("button", { name: "Erledigt" }).click();
+  await hydrated(office);
+  await detail.getByLabel("Antwort an die Baustelle (freiwillig)").fill("Tischler kommt Donnerstag.");
+  await detail.getByRole("button", { name: "Erledigt" }).click();
+  await expect(detail).toHaveCount(0);
   await expect(card).toHaveCount(0);
   await worker.reload();
   await expect(
@@ -274,23 +277,37 @@ test("Meldungen Büro: neue Art Bedenken, Filter, In Arbeit, Erinnerung", async 
 
   // Erinnerung setzen und entfernen.
   await office.goto(`/meldungen/alle?q=${encodeURIComponent(run)}`);
+  const detail = await openReport(office, text);
   await hydrated(office);
-  await card.getByText("Erinnern", { exact: true }).click();
+  await detail.getByText("Erinnern", { exact: true }).click();
   // Ab 23 Uhr (Berlin) liegt „in 1 Stunde“ schon am nächsten Tag.
   const berlinDay = (d: Date) => d.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin" });
   const now = new Date();
   const day = berlinDay(new Date(now.getTime() + 60 * 60 * 1000)) === berlinDay(now) ? "heute" : "morgen";
   await office.getByText("In 1 Stunde").click();
-  await expect(card).toContainText(`Erinnerung: ${day}`, { timeout: 15_000 });
-  await card.getByRole("button", { name: "Entfernen" }).click();
-  await expect(card).not.toContainText("Erinnerung:", { timeout: 15_000 });
+  await expect(detail).toContainText(`Erinnerung: ${day}`, { timeout: 15_000 });
+  await detail.getByRole("button", { name: "Entfernen" }).click();
+  await expect(detail).not.toContainText("Erinnerung:", { timeout: 15_000 });
 
   // In Arbeit nehmen: wandert in den Reiter „In Arbeit“.
-  await card.getByRole("button", { name: "In Arbeit nehmen" }).click();
+  await detail.getByRole("button", { name: "In Arbeit nehmen" }).click();
+  await expect(detail).toHaveCount(0);
   await expect(card).toHaveCount(0);
-  await office.goto(`/meldungen/alle?status=in_progress&q=${encodeURIComponent(run)}`);
-  await expect(card).toContainText("In Arbeit");
-  await card.getByRole("button", { name: "Erledigt" }).click();
+  // Der Filter bleibt beim Wechsel des Reiters.
+  await office.getByRole("navigation", { name: "Status" }).getByRole("link", { name: "In Arbeit" }).click();
+  await expect(office).toHaveURL(/status=in_progress/);
+  await expect(office.getByLabel("Suche")).toHaveValue(run);
+  await openReport(office, text);
+  await expect(detail).toContainText("In Arbeit");
+  // Zurück am Handy: dieselbe gefilterte Liste.
+  await office.getByRole("link", { name: "Alle Meldungen" }).click();
+  await expect(detail).toHaveCount(0);
+  await expect(office).toHaveURL(/status=in_progress/);
+  await expect(office.getByLabel("Suche")).toHaveValue(run);
+  await openReport(office, text);
+  await hydrated(office);
+  await detail.getByRole("button", { name: "Erledigt" }).click();
+  await expect(detail).toHaveCount(0);
   await expect(card).toHaveCount(0);
 });
 
@@ -356,11 +373,9 @@ test("Meldungen Büro: Tafel ab Desktop-Breite, Filter bleiben, Statuswechsel pe
   await expect(page).toHaveURL(/[?&]m=/);
   await expect(page).not.toHaveURL(/ansicht=tafel/);
   await expect(page).toHaveURL(/art=obstruction/);
-  const eintrag = page
-    .getByRole("list", { name: "Offene Meldungen" })
-    .getByRole("listitem")
-    .filter({ hasText: text });
-  await expect(eintrag.getByText("Gemeldet von:")).toBeVisible();
+  await expect(reportDetail(page, text).getByText("Gemeldet von:")).toBeVisible();
+  // Am Rechner steht die Liste daneben.
+  await expect(page.getByRole("list", { name: "Offene Meldungen" })).toContainText(text);
 
   // Unter Desktop-Breite gibt es keinen Umschalter; der Parameter wird ignoriert.
   // Nach dem Statuswechsel kann LiveRefresh die Seite noch neu laden; das unterbricht in WebKit das goto.
@@ -438,7 +453,7 @@ test("Büro öffnet eine Meldung von Heute, nimmt sie in Arbeit, alles stimmt na
   await hydrated(page);
   await page.getByRole("list", { name: "Meldungen (Vorschau)" }).getByRole("link").first().click();
   await expect(page).toHaveURL(/[?&]m=[0-9a-f-]{36}/);
-  const entry = page.getByRole("listitem").filter({ hasText: text });
+  const entry = reportDetail(page, text);
   await expect(entry.getByText("Gemeldet von:")).toBeVisible();
   const link = page.url();
 
@@ -449,8 +464,10 @@ test("Büro öffnet eine Meldung von Heute, nimmt sie in Arbeit, alles stimmt na
 
   // Alter Link nur mit der Meldung: öffnet den Reiter, in dem sie jetzt steht.
   await page.goto(`/meldungen/alle?m=${new URL(link).searchParams.get("m")}`);
-  const status = page.getByRole("navigation", { name: "Status" });
-  await expect(status.getByRole("link", { name: "In Arbeit" })).toHaveAttribute("aria-current", "page");
+  await expect(page.getByRole("link", { name: "Alle Meldungen" })).toHaveAttribute(
+    "href",
+    /status=in_progress/,
+  );
   await expect(entry.getByText("Gemeldet von:")).toBeVisible();
   await entry.getByRole("button", { name: "Erledigt" }).click();
   await expect(entry).toHaveCount(0);

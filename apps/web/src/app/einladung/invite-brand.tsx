@@ -1,5 +1,6 @@
 "use client";
 import { createContext, useContext, useState } from "react";
+import { AccentStyle } from "@/components/accent-style";
 import { BrandHeader } from "@/components/brand-mark";
 import type { Brand } from "@/lib/brand";
 
@@ -11,7 +12,12 @@ const InviteBrandContext = createContext<{ brand: Brand; setBrand: (brand: Brand
 
 export function InviteBrandProvider({ initial, children }: { initial: Brand; children: React.ReactNode }) {
   const [brand, setBrand] = useState(initial);
-  return <InviteBrandContext value={{ brand, setBrand }}>{children}</InviteBrandContext>;
+  return (
+    <InviteBrandContext value={{ brand, setBrand }}>
+      <AccentStyle color={brand.accentColor} />
+      {children}
+    </InviteBrandContext>
+  );
 }
 
 export function useInviteBrand() {
