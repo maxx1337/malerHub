@@ -1,5 +1,5 @@
 /**
- * Betreiber-Werkzeug: Module eines Betriebs ein-/ausschalten (`tenants.settings.modules`).
+ * Provider-Werkzeug: Module eines Betriebs ein-/ausschalten (`tenants.settings.modules`).
  * Läuft mit der Owner-Verbindung (MIGRATION_DATABASE_URL).
  *
  *   pnpm db:module --tenant muster-maler --list

@@ -14,7 +14,7 @@ export function runPnpm(args: string[], env: NodeJS.ProcessEnv): Buffer {
   return execFileSync(cmd.command, cmd.args, { env, shell: cmd.shell });
 }
 
-/** Einladungslink über das Betreiber-Skript erzeugen (wie beim ersten Admin eines Betriebs). */
+/** Einladungslink über das Provider-Skript erzeugen (wie beim ersten Admin eines Betriebs). */
 export function operatorInvite(email: string, baseURL: string): string {
   const out = runPnpm(
     ["--silent", "--filter", "@malerhub/auth", "invite", "--tenant", "muster-maler", "--email", email],
@@ -159,7 +159,7 @@ export async function waitForOfflineData(page: Page) {
     .toBe(true);
 }
 
-/** API-Schlüssel über das Betreiber-Skript erzeugen (wie bei der Einrichtung eines Betriebs). */
+/** API-Schlüssel über das Provider-Skript erzeugen (wie bei der Einrichtung eines Betriebs). */
 export function operatorImportKey(): string {
   const out = runPnpm(
     ["--silent", "--filter", "@malerhub/db", "import-key", "--tenant", "muster-maler", "--create", "E2E"],

@@ -14,7 +14,7 @@ beforeAll(async () => {
   t = await createTestDatabase();
   const [op] = await t.owner
     .insert(operators)
-    .values({ displayName: "Otto Betreiber" })
+    .values({ displayName: "Otto Provider" })
     .returning({ id: operators.id });
   operatorId = op?.id ?? "";
 });
@@ -22,7 +22,7 @@ afterAll(async () => {
   await t?.close();
 });
 
-describe("Eigene Adresse (Betreiber)", () => {
+describe("Eigene Adresse (Provider)", () => {
   it("eintragen, bestätigen, ändern setzt Bestätigung zurück, mit Audit", async () => {
     expect(
       await t.operator.setDomain(operatorId, A, { hostname: "app.a.test", verificationToken: "t1" }),
@@ -58,7 +58,7 @@ describe("Eigene Adresse (Betreiber)", () => {
     expect((await t.operator.tenantDetails(operatorId, A)).domain?.hostname).toBe("neu.a.test");
   });
 
-  it("Betreiber sieht und ändert nur im gewählten Betrieb", async () => {
+  it("Provider sieht und ändert nur im gewählten Betrieb", async () => {
     await t.operator.setDomain(operatorId, B, { hostname: "app.b.test", verificationToken: "b" });
     await t.owner.transaction(async (tx) => {
       await tx.execute(

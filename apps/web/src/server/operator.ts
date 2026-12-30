@@ -8,13 +8,13 @@ import { authDb, type OperatorDatabase, operatorDb } from "./db";
 import { serverEnv } from "./env";
 
 /*
- * Betreiber-Oberfläche (ADR 0021). Nur unter OPERATOR_URL erreichbar (siehe proxy.ts),
+ * Provider-Oberfläche (ADR 0021). Nur unter OPERATOR_URL erreichbar (siehe proxy.ts),
  * eigene Anmeldung, Datenzugriff nur über operatorDb() (Rolle operator_service).
  */
 
 const globalForOperator = globalThis as unknown as { __malerhubOperatorAuth?: OperatorAuth };
 
-/** Better-Auth-Instanz der Betreiber; `null`, wenn die Oberfläche abgeschaltet ist. */
+/** Better-Auth-Instanz der Provider; `null`, wenn die Oberfläche abgeschaltet ist. */
 export function operatorAuth(): OperatorAuth | null {
   const env = serverEnv();
   if (!env.OPERATOR_URL) return null;
@@ -33,7 +33,7 @@ export interface CurrentOperator {
   db: OperatorDatabase;
 }
 
-/** Angemeldeter, aktiver Betreiber auf dem Betreiber-Host; sonst `null`. 404, wenn abgeschaltet/falscher Host. */
+/** Angemeldeter, aktiver Provider auf dem Provider-Host; sonst `null`. 404, wenn abgeschaltet/falscher Host. */
 export const getOperator = cache(async (): Promise<CurrentOperator | null> => {
   const requestHeaders = await headers();
   const auth = operatorAuth();
@@ -50,9 +50,9 @@ export const getOperator = cache(async (): Promise<CurrentOperator | null> => {
   }
 });
 
-/** Für Seiten und Server Actions der Betreiber-Oberfläche: ohne Anmeldung zur Anmeldeseite. */
+/** Für Seiten und Server Actions der Provider-Oberfläche: ohne Anmeldung zur Anmeldeseite. */
 export async function requireOperator(): Promise<CurrentOperator> {
   const operator = await getOperator();
-  if (!operator) redirect("/betreiber/anmelden");
+  if (!operator) redirect("/provider/anmelden");
   return operator;
 }

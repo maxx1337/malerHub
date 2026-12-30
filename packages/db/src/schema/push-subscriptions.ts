@@ -8,7 +8,7 @@ import { users } from "./users";
  * Web-Push-Abos (ein Eintrag pro Gerät und Person). Bewusst minimal: nur, was zum
  * Senden nötig ist (Endpunkt des Push-Dienstes und Schlüssel), keine Gerätekennung.
  * Jede Person sieht und verwaltet nur ihre eigenen Abos – auch Admins sehen keine fremden.
- * Benachrichtigungen an andere Personen sendet nur der Job-Dienst (`job_service`, ADR 0018).
+ * Benachrichtigungen an andere Personen sendet nur der Job-Dienst (`job_service`, ADR 0019).
  * Gelöscht beim Ausschalten/Abmelden, wenn der Push-Dienst das Abo ablehnt (404/410)
  * und mit der Person.
  */

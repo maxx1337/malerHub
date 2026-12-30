@@ -36,7 +36,7 @@ export const auditLog = pgTable(
       to: appUser,
       withCheck: sql`${t.tenantId} = ${currentTenantId} and ${t.actorUserId} = ${currentUserId}`,
     }),
-    // Betreiber: nur anhängen, ohne Personen-Bezug, mit eigener Betreiber-ID (ADR 0021). Kein Lesen.
+    // Provider: nur anhängen, ohne Personen-Bezug, mit eigener Provider-ID (ADR 0021). Kein Lesen.
     pgPolicy("audit_log_insert_operator", {
       for: "insert",
       to: operatorService,

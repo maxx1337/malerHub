@@ -5,7 +5,7 @@ import { describe, expect, it } from "vitest";
 const dir = join(import.meta.dirname, "../.github/workflows");
 
 // Ein Tag wie @v4 lässt sich nachträglich auf anderen Code setzen. Das Deployment verlässt sich auf das Ergebnis der
-// CI (infra/scripts/release.sh), deshalb zählt nur eine feste Commit-SHA. Renovate aktualisiert sie samt Kommentar.
+// CI (server/malerhub), deshalb zählt nur eine feste Commit-SHA. Renovate aktualisiert sie samt Kommentar.
 describe("GitHub-Workflows", () => {
   it.each(readdirSync(dir))("%s nutzt Actions nur mit fester Commit-SHA und Version", (file) => {
     const uses = readFileSync(join(dir, file), "utf8").match(/^.*\buses:.*$/gm) ?? [];

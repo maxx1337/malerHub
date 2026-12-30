@@ -190,7 +190,7 @@ export default async function AuditPage({
                   <li key={r.id} className="flex flex-col gap-1 p-4">
                     <p className="flex flex-wrap items-baseline justify-between gap-x-3">
                       <strong className="min-w-0 break-words text-lg">
-                        {r.actorName ?? (r.byOperator ? "Betreiber" : "Gelöschte Person oder System")}
+                        {r.actorName ?? (r.byOperator ? "Provider" : "Gelöschte Person oder System")}
                       </strong>
                       <span className="text-base text-muted">
                         {group.day ? formatClock(r.occurredAt) : formatTime(r.occurredAt)}
@@ -223,7 +223,7 @@ export default async function AuditPage({
               <tr key={r.id}>
                 <Td className="whitespace-nowrap">{formatTime(r.occurredAt)}</Td>
                 <Td className="font-semibold">
-                  {r.actorName ?? (r.byOperator ? "Betreiber" : "Gelöschte Person oder System")}
+                  {r.actorName ?? (r.byOperator ? "Provider" : "Gelöschte Person oder System")}
                 </Td>
                 <Td>
                   {ENTITIES[r.entityType] ?? r.entityType}

@@ -13,7 +13,7 @@ import type { PushMessage } from "@/lib/push/subscription";
 import type { JobsDatabase } from "@/server/db";
 import type { PushSender, StoredSubscription } from "@/server/push-delivery";
 
-/** Gemeinsame Schritte der Jobs beim Push an andere Personen (ADR 0018). */
+/** Gemeinsame Schritte der Jobs beim Push an andere Personen (ADR 0019). */
 export interface Recipient {
   id: string;
   role: RoleKey;

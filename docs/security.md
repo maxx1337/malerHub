@@ -10,13 +10,15 @@
 | Rolle | Zweck |
 |---|---|
 | `app_user` | NOLOGIN-Gruppenrolle, Träger der Policies und `GRANT`s der App. Kein Superuser, kein `BYPASSRLS`. Angelegt in Migration 0000. |
-| Login-Rolle der App (z. B. `app_login`) | `LOGIN`, Mitglied von `app_user` (`GRANT app_user TO app_login`), sonst keine Rechte. Steht in `DATABASE_URL`. Anlage mit Passwort durch `infra/postgres/bin/mh-db-roles`, nicht per Migration ([operations.md](operations.md)). |
+| `app_login` | Login-Rolle der App, kein Superuser, kein `BYPASSRLS`. Steht in `DATABASE_URL`. Mitglied der NOLOGIN-Rollen dieser Tabelle **ohne INHERIT**, nicht von `postgres`: Rechte gibt es erst nach `SET ROLE` (`withTenant`, `withAuthService`, …). `statement_timeout` 30 s. |
 | `auth_service` | NOLOGIN-Gruppenrolle der Anmeldeschicht (Better Auth, [ADR 0014](adr/0014-anmeldung.md)). Ohne Mandanten-Kontext, aber nur Anmelde-Tabellen und wenige Spalten von `users`/`tenants`. Angelegt in Migration 0003. Die Login-Rolle der App braucht `GRANT auth_service TO app_login`. |
 | `import_service` | NOLOGIN-Gruppenrolle der Import-API ([ADR 0016](adr/0016-import-api.md)). Findet den API-Schlüssel (Hash) ohne Mandanten-Kontext, arbeitet danach nur im Mandanten des Schlüssels auf `import_runs`/`import_staging_rows`. Angelegt in Migration 0009. Die Login-Rolle der App braucht `GRANT import_service TO app_login`. |
 | `job_service` | NOLOGIN-Gruppenrolle der Hintergrund-Jobs ([ADR 0019](adr/0019-hintergrund-jobs.md)). Arbeitet immer pro Mandant (`app.tenant_id`), nur nötige Spalten. Einzige Rolle, die Push-Abos anderer Personen lesen darf und die WinWorker-Tabellen (`customers`, `sites`, `employees`, `site_*`) schreibt (Übernahme aus dem Staging, ADR 0024). Angelegt in Migration 0014. |
 | `job_queue` | NOLOGIN-Rolle, besitzt die pg-boss-Tabellen (Schema `pgboss`), kein Zugriff auf Fachdaten. Angelegt in Migration 0014. Die Login-Rolle braucht `job_service` und `job_queue`. |
-| `operator_service` | NOLOGIN-Gruppenrolle der Betreiber-Oberfläche ([ADR 0021](adr/0021-betreiber-oberflaeche.md)). Mandantenübergreifend nur Stammdaten: Betriebe (ohne Löschen), Module, Import-Schlüssel (ohne Hash), Entra (Secret nur schreiben), **nur Admins** eines Betriebs, Einladungen für Admins, Audit nur anhängen. Keine Fachdaten, keine Anmeldedaten der Betriebe. `app.user_id` = Betreiber-ID. Angelegt in Migration 0020. |
-| Owner-/Migrationsrolle (`app_owner`) | Besitzt Datenbank und Tabellen, führt Migrationen und `pg_dump` aus (`MIGRATION_DATABASE_URL`). In Produktion `BYPASSRLS`, kein Superuser ([ADR 0018](adr/0018-backups-pgbackrest.md)). |
+| `operator_service` | NOLOGIN-Gruppenrolle der Provider-Oberfläche ([ADR 0021](adr/0021-betreiber-oberflaeche.md)). Mandantenübergreifend nur Stammdaten: Betriebe (ohne Löschen), Module, Import-Schlüssel (ohne Hash), Entra (Secret nur schreiben), **nur Admins** eines Betriebs, Einladungen für Admins, Audit nur anhängen. Keine Fachdaten, keine Anmeldedaten der Betriebe. `app.user_id` = Provider-ID. Angelegt in Migration 0020. |
+| `postgres` | Superuser, besitzt Datenbank und Tabellen. Nur für Rollen, Migrationen, Provider-Skripte und `pg_dump` (`MIGRATION_DATABASE_URL`), nie in der App ([ADR 0039](adr/0039-einfacher-server.md)). |
+
+Auf dem Server legt der Dienst `setup` (`packages/auth/src/server-setup.ts`) vor jedem Start der App die Rollen an und setzt ihre Rechte zurück, danach laufen die Migrationen. `server/test.sh` prüft, dass `app_login` ohne `SET ROLE` keine Rechte und keine Sonderrechte hat.
 
 Der Postgres-CI-Job verbindet die App-Sicht der Tests über eine solche Login-Rolle (`app_login`) – wie in Produktion.
 
@@ -72,7 +74,7 @@ Regeln:
 ## HTTP
 
 - Sicherheits-Header in `apps/web/next.config.ts`, CSP im Proxy (CSP, `nosniff`, `frame-ancestors 'none'`, Referrer-Policy, Permissions-Policy: Kamera ja, Standort nein). E2E prüft die Header. Ausnahme `/lernpaket` (unten).
-- HSTS (2 Jahre, `includeSubDomains`, ohne `preload`) setzt Caddy (`infra/proxy/caddy/Caddyfile`); der Smoke-Test prüft HSTS, CSP und HTTP→HTTPS.
+- HSTS (2 Jahre, ohne `includeSubDomains` und `preload`) setzt Caddy (`server/proxy/Caddyfile`). `server/test.sh` prüft HSTS, CSP und die Umleitung von HTTP auf HTTPS.
 - CSP mit Nonce pro Anfrage (`apps/web/src/proxy.ts`, `lib/csp.ts`): Skripte ohne `'unsafe-inline'`. Alle Seiten werden pro Anfrage gerendert (`connection()` im Root-Layout). `style-src` behält `'unsafe-inline'` (React-`style`-Attribute, `offline.html`). Die gespeicherte Offline-Erfassungsseite behält ihren Nonce samt Header.
 - Rate Limiting auf Auth-Endpunkten: Better Auth (Speicher, in Produktion an; Einladung starten: 10 pro 5 min). Import-API (`/api/import/winworker/v1`): 120/min je IP (IPv6 je /64), 60/min je Schlüssel, Body max. 1 MB (Speicher, pro Instanz). Foto-Uploads (`/api/meldungen`, `/api/fuehrerschein/fotos`, `/api/aushaenge`): 60 je Person in 10 Minuten zusammen (nur Uploads mit Foto, keine Wiederholungen), danach 429 mit `Retry-After`; die Outbox pausiert und wiederholt später (Speicher, pro Instanz).
 - Service Worker (`/sw.js`): `Cache-Control: no-cache`, speichert keine Seiten/API-Antworten; einzige Ausnahme ist die Erfassungsseite `/meldungen/neu` ohne Serverdaten ([ADR 0026](adr/0026-offline-erfassung.md)). Push-Klicks öffnen nur Pfade der eigenen App.
@@ -120,20 +122,23 @@ SCORM-Pakete sind fremder Programmcode. Schutz in Schichten:
 
 ## Betrieb
 
-Daten und Secrets des App-Servers liegen in einem mit LUKS verschlüsselten Speicher, den beim Start nur der Monitoring-Server (anderer Hoster) freigibt ([ADR 0037](adr/0037-speicher-verschluesseln.md)). Das schützt kopierte Snapshots, Backups des Hosters und ausgemusterte Datenträger, **nicht** gegen einen Einbruch in den laufenden Server.
+Übersicht aller Maßnahmen auf dem Server: [server.md, „Absicherung“](server.md#absicherung). Die Grundsätze:
 
-In die Produktion kommt nur der Stand von `main` mit grüner CI. Der Server holt ihn selbst, GitHub hat keinen Zugang zum Server ([ADR 0038](adr/0038-deployment-vom-server-aus.md)).
-
-Postgres nie öffentlich (kein veröffentlichter Port, App-Netz `internal`); Firewall auf dem Server für IPv4 und IPv6 nur 80/443 und SSH mit Schlüssel (`infra/server/setup.sh`, nftables über `/etc/nftables.conf`, vor den Docker-Regeln, damit auch versehentlich veröffentlichte Container-Ports zu bleiben), fail2ban, automatische Sicherheitsupdates, Protokolle mit IP-Adressen (journald, `/var/log`) nur 14 Tage; jede Instanz (z. B. Staging) mit eigenen Secrets, Netzen und eigener Datenbank, außerhalb der Produktion nur Demo-Daten ([ADR 0036](adr/0036-staging-auf-einem-server.md)); Caddy mit automatischem HTTPS/HSTS; `web` und `caddy` ohne Capabilities (Caddy behält `NET_BIND_SERVICE`), `no-new-privileges` für `caddy`, `web` und `postgres`, App-Dateisystem schreibgeschützt. Details: [operations.md](operations.md), Backups: [backup.md](backup.md).
+- **Ganze Platte verschlüsselt** (LUKS, außer `/boot`), Freigabe beim Start nur durch den eigenen Tang-Server ([ADR 0040](adr/0040-ganze-platte-verschluesseln.md)). Das schützt kopierte Snapshots, Backups des Hosters und ausgemusterte Datenträger, **nicht** gegen einen Einbruch in den laufenden Server.
+- **In die Produktion kommen nur Stände von `main` mit grüner CI,** auch bei der Erstinstallation. Der Server holt und baut sie selbst, GitHub hat keinen Zugang zum Server ([ADR 0039](adr/0039-einfacher-server.md)). Einzige Ausnahme: `SKIP_CI=1` überspringt im Notfall die Abfrage der CI, nicht die Prüfung auf `main`.
+- **Von außen nur 22, 80 und 443,** für IPv4 und IPv6. Die Firewall greift vor den Regeln von Docker, damit auch versehentlich veröffentlichte Ports zu bleiben. SSH nur mit Schlüssel, fail2ban, Sicherheitsupdates von selbst, Protokolle mit IP-Adressen höchstens 14 Tage (`server/cloud-init.yaml`).
+- **Postgres ohne Port nach außen,** im internen Netz seiner Instanz. Jede Instanz hat eigene Passwörter, Netze und Daten, außerhalb der Produktion nur Demo-Daten ([ADR 0041](adr/0041-instanz-je-compose-datei.md)).
+- **Container** mit `no-new-privileges`, die App ohne Capabilities und mit schreibgeschütztem Dateisystem. Caddy erreicht Docker nur über einen Filter.
+- **Backups** verschlüsselt der Server, bevor sie ihn verlassen ([backup.md](backup.md)).
 
 ## Eigene Adressen der Betriebe ([ADR 0022](adr/0022-eigene-domains.md))
 
 - Gilt erst nach DNS-TXT-Nachweis; Caddy holt Zertifikate nur für bestätigte Domains (Ask-Endpunkt, von außen gesperrt).
 - Eigene Anmeldung je Domain: Passkeys (RP-ID) und Cookies gelten nur dort; Sitzungen nur für Personen des Betriebs, dem die Domain gehört.
 
-## Betreiber-Oberfläche ([ADR 0021](adr/0021-betreiber-oberflaeche.md))
+## Provider-Oberfläche ([ADR 0021](adr/0021-betreiber-oberflaeche.md))
 
-- Nur unter `OPERATOR_URL` (eigener Host). `apps/web/src/proxy.ts` liefert `/betreiber` und `/api/betreiber` nur dort aus und dort nichts anderes; `getOperator()` prüft den Host zusätzlich.
-- Eigene Konten (`operators`), nur per `pnpm auth:operator` angelegt/gesperrt; Anmeldung nur per Passkey (zweite Better-Auth-Instanz, Cookie-Präfix `malerhub-op`), Sitzung 8 h ohne Verlängerung.
+- Nur unter `OPERATOR_URL` (eigener Host). `apps/web/src/proxy.ts` liefert `/provider` und `/api/provider` nur dort aus und dort nichts anderes; `getOperator()` prüft den Host zusätzlich.
+- Eigene Konten (`operators`), nie über die Oberfläche angelegt oder gesperrt: Das erste legt `malerhub new` an, weitere `docker compose run --rm tool operator` (lokal `pnpm auth:operator`); Anmeldung nur per Passkey (zweite Better-Auth-Instanz, Cookie-Präfix `malerhub-op`), Sitzung 8 h ohne Verlängerung.
 - Datenzugriff nur über `operatorDb()` (`@malerhub/db/operator`, Biome-Sperre außerhalb `server/db.ts`). Jede Änderung schreibt ins Audit-Log des Betriebs (`by: "operator"`, `operatorId`), sichtbar für dessen Admin.
 - Übersicht ([ADR 0033](adr/0033-betreiber-uebersicht.md)): Jobs über pg-boss nur als Anzahlen, Zustand und Zeitpunkte (nie `data`/`output`, dort stehen Fehlertexte); „Ausführen“ nur für Queues der App. Sync-Läufe: `import_runs` lesen je Betrieb ohne `run_id`, Zeilen (`import_staging_rows`) nie. System: Einstellungen nur als Ja/Nein.

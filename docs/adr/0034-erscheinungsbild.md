@@ -11,7 +11,7 @@
 - **Manifest:** Route `/manifest.webmanifest`. Chrome holt es ohne Cookies, deshalb steht die öffentliche Kennung in der Adresse (`?b=<publicId>`), auf eigener Adresse kommt der Betrieb aus dem Host. `id` (`/`) und `start_url` bleiben, damit bestehende Installationen dieselbe App bleiben.
 - **Push:** Der Versand ergänzt das Symbol (Jobs lesen dafür nur Kennung und Version); `sw.js` nimmt sonst den Standard.
 - **Akzentfarbe (2026-12-28):** Der Admin kann eine Farbe festlegen (`accent_color`, nur `#rrggbb`, in App und Datenbank geprüft). Ohne Wert gilt Oxidrot. Die App leitet je Darstellung einen Akzent mit mindestens 4,5:1 ab (`lib/brand-accent.ts`) und ersetzt damit im Seitenkopf nur die vier Akzent-Tokens. Statusfarben bleiben für alle Betriebe gleich. Die frühere Festlegung auf eine globale Akzentfarbe entfällt.
-- **Bleibt MalerHub:** Passkey-`rpName`, E-Mail-Absender und -Texte, Betreiber-Oberfläche.
+- **Bleibt MalerHub:** Passkey-`rpName`, E-Mail-Absender und -Texte, Provider-Oberfläche.
 
 **Folgen:**
 - Name, Symbol, Logo und Akzentfarbe eines Betriebs sind für jeden abrufbar, der die zufällige Kennung oder die eigene Adresse kennt ([security.md](../security.md)).

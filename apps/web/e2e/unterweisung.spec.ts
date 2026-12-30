@@ -53,7 +53,7 @@ test("Unterweisung: Thema, Quiz, Rückfrage, Gespräch, Unterschrift, Nachweis",
 
   // 1. Büro: Thema mit einer Frage. Ohne Text lässt es sich nicht veröffentlichen, die Eingaben bleiben.
   await (await openMore(office)).getByRole("link", { name: "Unterweisungen" }).click();
-  // Das Büro landet in der Übersicht. „Unterweisungen“ stand nur kurz im Skelett der Elternseite.
+  // Das Büro landet auf der Übersicht („Unterweisungen“ steht dort nur kurz im Ladegerüst).
   await expect(office.getByRole("heading", { name: "Übersicht", level: 1 })).toBeVisible();
   await createTopic(office, title);
   await office.getByRole("button", { name: "Frage hinzufügen" }).click();
@@ -64,6 +64,8 @@ test("Unterweisung: Thema, Quiz, Rückfrage, Gespräch, Unterschrift, Nachweis",
   await office.getByLabel("Erklärung (freiwillig)").fill("Eine wackelnde Leiter kippt.");
   await office.getByRole("button", { name: "Veröffentlichen", exact: true }).click();
   await office.getByRole("dialog").getByRole("button", { name: "Veröffentlichen" }).click();
+  // Erst wenn der Dialog zu ist, gibt es „Veröffentlichen“ wieder nur einmal.
+  await expect(office.getByRole("dialog")).toHaveCount(0);
   await expect(office.getByText(/Lerntext/).last()).toBeVisible();
   await expect(office.getByLabel("Frage", { exact: true })).toHaveValue("Darf eine Leiter wackeln?");
   await office.getByRole("textbox", { name: "Lerntext" }).fill("Leiter vor jeder Benutzung prüfen.");
