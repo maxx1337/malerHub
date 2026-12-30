@@ -16,18 +16,17 @@ export function detectPlatform(userAgent: string): Platform {
  *   Adressleiste, darin „Teilen“.
  * - `classic`: bis iOS 18 (und ab iOS 26 mit Tab-Layout „Unten“/„Oben“): Teilen-Symbol direkt in der Leiste.
  * Safari meldet ab iOS 26 die Systemversion eingefroren (`OS 18_6`), die echte steht in `Version/26`.
- * Ohne `Version/` (z. B. Chrome auf dem iPhone) zählt nur eine eindeutig alte Systemversion.
+ * Ohne `Version/` (z. B. Chrome auf dem iPhone, der die echte Systemversion meldet) zählt die
+ * Systemversion. `OS 18` allein ist mehrdeutig (echt oder eingefroren): `null`, nicht erkennbar.
  */
 export type IosLayout = "menu" | "compact" | "classic";
 
-export function iosLayout(userAgent: string): IosLayout {
+export function iosLayout(userAgent: string): IosLayout | null {
   const safari = /Version\/(\d+)/.exec(userAgent);
-  if (safari) {
-    const version = Number(safari[1]);
-    return version >= 27 ? "menu" : version >= 26 ? "compact" : "classic";
-  }
   const os = /OS (\d+)_/.exec(userAgent);
-  return os && Number(os[1]) < 18 ? "classic" : "compact";
+  const version = Number((safari ?? os)?.[1] ?? 0);
+  if (!version || (!safari && version === 18)) return null;
+  return version >= 27 ? "menu" : version >= 26 ? "compact" : "classic";
 }
 
 /** Meldet Browser-Fehler von WebAuthn in einfacher Sprache. */

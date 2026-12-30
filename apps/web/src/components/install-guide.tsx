@@ -33,6 +33,10 @@ const openFromIcon = (app: AppLabel): Step => ({
   art: <HomeScreen app={app} />,
 });
 
+/** Tab-Layout „Unten“/„Oben“ (Safari-Einstellung) verrät der Browser nicht, daher als Satz im ersten Schritt. */
+const shareInBar =
+  "Ist das Teilen-Symbol (Quadrat mit Pfeil) schon zu sehen, gleich darauf tippen, weiter mit Schritt 3.";
+
 /** Ab iOS 27: „Seitenmenü“ (drei Striche) in der Adressleiste, laut Apple-Anleitung für iOS 27. */
 const iosStepsMenu = (app: AppLabel): Step[] => [
   {
@@ -40,7 +44,7 @@ const iosStepsMenu = (app: AppLabel): Step[] => [
     text: (
       <>
         Öffnen Sie {app.name} in <strong>Safari</strong>. Tippen Sie unten in der Adressleiste auf das Symbol
-        mit den <strong>drei Strichen</strong> (Seitenmenü).
+        mit den <strong>drei Strichen</strong> (Seitenmenü). {shareInBar}
       </>
     ),
     art: <IosPageMenuButton />,
@@ -84,7 +88,7 @@ const iosStepsCompact = (app: AppLabel): Step[] => [
     text: (
       <>
         Öffnen Sie {app.name} in <strong>Safari</strong>. Tippen Sie unten rechts neben der Adressleiste auf
-        den runden Knopf mit den <strong>drei Punkten (•••)</strong>.
+        den runden Knopf mit den <strong>drei Punkten (•••)</strong>. {shareInBar}
       </>
     ),
     art: <IosMoreButton />,
@@ -162,7 +166,7 @@ const IOS_STEPS: Record<IosLayout, (app: AppLabel) => Step[]> = {
 
 const IOS_LAYOUTS: IosLayout[] = ["menu", "compact", "classic"];
 
-/** Frage zu einer anderen Safari-Ansicht (aufklappbar), falls die Erkennung danebenliegt. */
+/** Frage zur Safari-Ansicht (aufklappbar), nur wenn die Version nicht erkennbar ist. */
 const IOS_OTHER: Record<IosLayout, string> = {
   menu: "Sehen Sie in der Adressleiste drei Striche? Dann diese Schritte (ab iOS 27)",
   compact: "Sehen Sie neben der Adressleiste drei Punkte (•••)? Dann diese Schritte (iOS 26)",
@@ -219,9 +223,10 @@ export function InstallGuide({ platform, brand }: { platform: Platform; brand: B
   const app: AppLabel = { name: brand.shortName, icon: brand.icons?.["icon-192.png"] ?? null };
   // null: Prüfung im Browser läuft noch (nichts zeigen, sonst blitzt die Anleitung in der installierten App auf).
   const [installed, setInstalled] = useState<boolean | null>(null);
-  const [layout, setLayout] = useState<IosLayout>("compact");
+  // null: Safari-Version nicht erkennbar, dann die Ansichten zur Auswahl stellen.
+  const [detected, setDetected] = useState<IosLayout | null>(null);
   useEffect(() => {
-    setLayout(iosLayout(navigator.userAgent));
+    setDetected(iosLayout(navigator.userAgent));
     setInstalled(isStandalone());
   }, []);
 
@@ -233,6 +238,7 @@ export function InstallGuide({ platform, brand }: { platform: Platform; brand: B
     return <p>Im Browser-Menü „App installieren“ wählen. Am besten auf dem Handy öffnen.</p>;
   }
 
+  const layout = detected ?? "compact";
   const steps = platform === "ios" ? IOS_STEPS[layout](app) : androidSteps(app);
   return (
     <div className="flex flex-col gap-5">
@@ -247,6 +253,7 @@ export function InstallGuide({ platform, brand }: { platform: Platform; brand: B
       </Notice>
       <StepList steps={steps} />
       {platform === "ios" &&
+        detected === null &&
         IOS_LAYOUTS.filter((other) => other !== layout).map((other) => (
           <details key={other} className="rounded-xl border border-line bg-surface p-4">
             <summary className="min-h-12 cursor-pointer py-2 text-lg font-semibold">

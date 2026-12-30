@@ -161,9 +161,8 @@ test("Installationsanleitung: Hinweis auf der Startseite, Schritte je nach Handy
   await expect(
     iphonePage.getByText("Auf dem iPhone gehen Benachrichtigungen sonst gar nicht."),
   ).toBeVisible();
-  // Die andere Safari-Ansicht lässt sich aufklappen.
-  await iphonePage.getByText(/direkt ein Teilen-Symbol/).click();
-  await expect(iphonePage.getByRole("heading", { name: /Schritt 1: Teilen antippen/ })).toBeVisible();
+  // Version erkannt: keine Auswahl anderer Safari-Ansichten.
+  await expect(iphonePage.getByText(/Dann diese Schritte/)).toHaveCount(0);
   await iphone.close();
 
   // iPhone ab iOS 27: „Seitenmenü“ (drei Striche) in der Adressleiste.
@@ -175,9 +174,7 @@ test("Installationsanleitung: Hinweis auf der Startseite, Schritte je nach Handy
   await expect(
     ios27Page.getByRole("heading", { name: /Schritt 3: .*Zu Home-Bildschirm hinzufügen/ }),
   ).toBeVisible();
-  // Die beiden anderen Ansichten sind aufklappbar.
-  await expect(ios27Page.getByText(/drei Punkte \(•••\)\? Dann diese Schritte/)).toBeVisible();
-  await expect(ios27Page.getByText(/direkt ein Teilen-Symbol/)).toBeVisible();
+  await expect(ios27Page.getByText(/Dann diese Schritte/)).toHaveCount(0);
   await ios27.close();
 
   // iPhone bis iOS 18: Teilen-Symbol direkt in der Leiste.
@@ -187,7 +184,18 @@ test("Installationsanleitung: Hinweis auf der Startseite, Schritte je nach Handy
   await oldPage.goto("/geraet");
   await expect(oldPage.getByRole("heading", { name: /Schritt 1: Teilen antippen/ })).toBeVisible();
   await expect(oldPage.getByRole("heading", { name: /Schritt 2: .*Zum Home-Bildschirm/ })).toBeVisible();
+  await expect(oldPage.getByText(/Dann diese Schritte/)).toHaveCount(0);
   await old.close();
+
+  // Version nicht erkennbar (OS 18 ohne Version/): die anderen Ansichten sind aufklappbar.
+  const unknown = await newContext({ userAgent: ios("18_6", "26.0").replace(" Version/26.0", "") });
+  const unknownPage = await unknown.newPage();
+  await signInWithSession(unknown, unknownPage, "aworker2@example.test", baseURL ?? "");
+  await unknownPage.goto("/geraet");
+  await expect(unknownPage.getByText(/Dann diese Schritte/)).toHaveCount(2);
+  await unknownPage.getByText(/direkt ein Teilen-Symbol/).click();
+  await expect(unknownPage.getByRole("heading", { name: /Schritt 1: Teilen antippen/ })).toBeVisible();
+  await unknown.close();
 });
 
 test.describe("Neue Version (Build-Abgleich)", () => {
