@@ -25,6 +25,7 @@ import {
 } from "@/modules/license-check/overview-view";
 import { myCheck, type OverviewRow, overview } from "@/modules/license-check/service";
 import { db } from "@/server/db";
+import { serverEnv } from "@/server/env";
 import { requireModule } from "@/server/modules";
 import { requireUser } from "@/server/session";
 
@@ -55,6 +56,7 @@ export default async function LicenseCheckPage({ searchParams }: { searchParams:
       check={mine.check}
       latestApproved={mine.latestApproved}
       expiresSoon={mine.expiresSoon}
+      uploadsBlocked={!serverEnv().DATA_ENCRYPTION_KEY}
     />
   );
 

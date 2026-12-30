@@ -98,6 +98,8 @@ Regeln:
 - Bilder der Aushänge werden auf dem Server ganz dekodiert und ohne Metadaten neu erzeugt (`server/jpeg-upload.ts`).
 - Upload nur JPEG (Magic Bytes), max. 10 MB, Speicherschlüssel serverseitig erzeugt (keine Dateinamen vom Client).
 - Lokaler Speicher: Dateien 0600, Ordner 0700. S3: Zugangsdaten nur per Env.
+- **Führerscheinfotos liegen nur verschlüsselt im Speicher** (lokal und S3): AES-256-GCM, Schlüssel per HKDF (eigener Zweck) aus `DATA_ENCRYPTION_KEY`, Betriebs-ID und Speicherschlüssel als AAD (`packages/shared/src/photo-crypto.ts`, Zugriff nur über `modules/license-check/photo-store.ts`). Ohne Schlüssel nimmt die App keine Fotos an (503, das Foto bleibt in der Outbox) und eine Instanz ohne `DATA_ENCRYPTION_KEY` startet nicht (`server/compose.yaml`). Schützt vor Zugriff auf Datenträger, Bucket und Bucket-Zugangsdaten, **nicht** vor einem Einbruch in den laufenden App-Server (dort liegt der Schlüssel). Meldungsfotos, Aushänge und Lernpakete sind nicht verschlüsselt; bei einem Wechsel auf S3 Meldungsfotos mitverschlüsseln.
+- **Schlüsselwechsel** ohne zweiten Schlüssel: vorher offene Führerscheinfotos prüfen, nicht lesbare danach ablehnen (die Person fotografiert neu), Microsoft-Secrets neu eintragen.
 
 ## Lernpakete ([ADR 0035](adr/0035-sicherheitsunterweisung.md))
 
@@ -113,7 +115,7 @@ SCORM-Pakete sind fremder Programmcode. Schutz in Schichten:
 ## Secrets
 
 - Nie im Repo. `.env.example` pflegen. Umgebungsvariablen zentral geprüft (`packages/shared/src/env.ts`); Fehlermeldungen nennen nur Namen, nie Werte.
-- Sensible Felder AES-256-GCM-verschlüsselt (`packages/auth/src/secret-box.ts`), Schlüssel `DATA_ENCRYPTION_KEY` nur aus Env, Betriebs-ID als AAD. Bisher: Entra-Client-Secrets.
+- Sensible Felder AES-256-GCM-verschlüsselt (`packages/auth/src/secret-box.ts`), Schlüssel `DATA_ENCRYPTION_KEY` nur aus Env, Betriebs-ID als AAD. Bisher: Entra-Client-Secrets. Aus demselben Schlüssel abgeleitet: Führerscheinfotos (oben, „Fotos“).
 
 ## Abhängigkeiten
 
