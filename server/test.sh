@@ -93,9 +93,9 @@ expect "Produktion läuft" "$(version app)" "$first"
 expect "Staging läuft" "$(version staging)" "$first"
 expect "Instanz nennt ihren Namen" "$(health staging .instance)" staging
 expect "Provider-Seite auf ihrer Adresse" "$(url "provider.$domain" /provider/anmelden)" 200
+grep -qi '^content-security-policy:' "$work/headers" || die "CSP fehlt"
 expect "Provider-Seite nicht auf der App-Adresse" "$(url "app.$domain" /provider/anmelden)" 404
 grep -qi '^strict-transport-security: max-age=63072000' "$work/headers" || die "HSTS fehlt"
-grep -qi '^content-security-policy:' "$work/headers" || die "CSP fehlt"
 ! grep -qi '^server:' "$work/headers" || die "Caddy nennt sich im Kopf Server"
 ! grep -qi '^x-robots-tag' "$work/headers" || die "Produktion ist für Suchmaschinen gesperrt"
 url "provider-staging.$domain" /provider/anmelden >/dev/null
@@ -109,6 +109,16 @@ sql app "INSERT INTO tenants (name, slug) VALUES ('Testbetrieb', 'testbetrieb')"
 expect "Unbekannte Adresse bekommt kein Zertifikat" "$(url kunde.localhost /api/health)" 000
 sql app "INSERT INTO tenant_domains (tenant_id, hostname, verification_token, verified_at) SELECT id, 'kunde.localhost', 'x', now() FROM tenants"
 expect "Eigene Adresse eines Betriebs" "$(url kunde.localhost /api/health)" 200
+at app docker compose run --rm -T tool module --tenant testbetrieb --list >/dev/null || die "Module anzeigen"
+link="$(at app docker compose run --rm -T tool create-invite --tenant testbetrieb --new-admin "Erste Admin")"
+[[ "$link" == https://kunde.localhost/einladung#* ]] || die "Der Einladungslink zeigt nicht auf die eigene Adresse des Betriebs"
+url kunde.localhost /api/auth/invite/start "$work/out" -H 'Content-Type: application/json' -H 'Origin: https://kunde.localhost' \
+  --data "{\"token\":\"${link#*#}\"}" >/dev/null
+expect "Einladung gilt" "$(jq -r .displayName "$work/out")" "Erste Admin"
+key="$(at app docker compose run --rm -T tool import-key --tenant testbetrieb --create Test | grep -o 'mh_imp_[A-Za-z0-9_-]*')"
+import() { url "app.$domain" /api/import/winworker/v1 /dev/null -H "Authorization: Bearer $1" -H 'Content-Type: application/json' --data '{}'; }
+expect "Import-Schlüssel gilt, leere Daten nicht" "$(import "$key")" 400
+expect "Falscher Import-Schlüssel" "$(import "${key%????}xxxx")" 401
 for name in app staging; do at "$name" docker compose logs setup; done >"$work/out"
 ! grep -q einladung "$work/out" || die "Anmeldelink steht im Protokoll eines Containers"
 ok "Anmeldelink steht in keinem Protokoll"
@@ -342,16 +352,6 @@ at app docker compose run --rm -T tool operator --list >"$work/out"
 grep -q Provider "$work/out" || die "Provider-Skripte laufen nicht"
 ENTRA_CLIENT_SECRET="test" at app docker compose run --rm -T tool configure-entra --tenant testbetrieb \
   --directory-id 11111111-1111-4111-8111-111111111111 --client-id test >"$work/out" || { cat "$work/out"; die "Microsoft-Anmeldung einrichten"; }
-at app docker compose run --rm -T tool module --tenant testbetrieb --list >/dev/null || die "Module anzeigen"
-link="$(at app docker compose run --rm -T tool create-invite --tenant testbetrieb --new-admin "Erste Admin")"
-[[ "$link" == https://kunde.localhost/einladung#* ]] || die "Der Einladungslink zeigt nicht auf die eigene Adresse des Betriebs"
-url kunde.localhost /api/auth/invite/start "$work/out" -H 'Content-Type: application/json' -H 'Origin: https://kunde.localhost' \
-  --data "{\"token\":\"${link#*#}\"}" >/dev/null
-expect "Einladung gilt" "$(jq -r .displayName "$work/out")" "Erste Admin"
-key="$(at app docker compose run --rm -T tool import-key --tenant testbetrieb --create Test | grep -o 'mh_imp_[A-Za-z0-9_-]*')"
-import() { url "app.$domain" /api/import/winworker/v1 /dev/null -H "Authorization: Bearer $1" -H 'Content-Type: application/json' --data '{}'; }
-expect "Import-Schlüssel gilt, leere Daten nicht" "$(import "$key")" 400
-expect "Falscher Import-Schlüssel" "$(import "${key%????}xxxx")" 401
 ok "Provider-Skripte laufen"
 at staging docker compose run --rm -T demo >/dev/null
 for text in 6 7 8 9; do commit_on "alt$text" "# $text" >/dev/null; ./malerhub build "alt$text" >/dev/null; done
