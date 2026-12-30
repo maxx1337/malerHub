@@ -85,7 +85,7 @@ export async function readPhotoUpload(
 }
 
 /** Body lesen, höchstens `max` Bytes; `null`, wenn er größer ist (Lesen wird abgebrochen). */
-async function readCapped(request: Request, max: number): Promise<Uint8Array | null> {
+export async function readCapped(request: Request, max: number): Promise<Uint8Array | null> {
   if (!request.body) return new Uint8Array();
   const reader = request.body.getReader();
   const chunks: Uint8Array[] = [];

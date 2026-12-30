@@ -41,3 +41,4 @@ Bis zum ersten Produktivbetrieb dürfen überholte ADRs korrigiert oder entfernt
 | 0039 | [Einfacher Server: ein Image, Bau und Backup auf dem Server](0039-einfacher-server.md) | angenommen |
 | 0040 | [Ganze Platte verschlüsselt, Freigabe über eigenen Tang-Server](0040-ganze-platte-verschluesseln.md) | angenommen |
 | 0041 | [Eine Compose-Datei je Instanz, Caddy als eigener Stack](0041-instanz-je-compose-datei.md) | angenommen |
+| 0042 | [Spracheingabe bei Meldungen über ein Speech-to-Text-Modell](0042-spracheingabe.md) | angenommen |

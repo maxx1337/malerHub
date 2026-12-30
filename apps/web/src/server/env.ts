@@ -7,3 +7,8 @@ export function serverEnv() {
   cached ??= parseServerEnv(process.env);
   return cached;
 }
+
+/** Spracheingabe bei Meldungen eingerichtet (ADR 0042)? */
+export function voiceInputEnabled(): boolean {
+  return Boolean(serverEnv().TRANSCRIPTION_API_KEY);
+}

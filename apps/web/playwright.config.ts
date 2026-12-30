@@ -1,5 +1,6 @@
 import { defineConfig, type Project } from "@playwright/test";
 import { generateVAPIDKeys } from "web-push";
+import { DEV_DATA_ENCRYPTION_KEY } from "../../packages/shared/src/photo-crypto";
 import { E2E_AUTH_SECRET, EMULATOR_PROJECT, PHONES } from "./e2e/phones";
 
 const port = Number(process.env.E2E_PORT ?? 3100);
@@ -70,9 +71,13 @@ export default defineConfig({
         OPERATOR_URL: `http://provider.localhost:${port}`,
         // Nur für E2E (erfundene Daten), niemals in Produktion verwenden.
         BETTER_AUTH_SECRET: E2E_AUTH_SECRET,
+        DATA_ENCRYPTION_KEY: DEV_DATA_ENCRYPTION_KEY,
         VAPID_PUBLIC_KEY: vapid.publicKey,
         VAPID_PRIVATE_KEY: vapid.privateKey,
         VAPID_SUBJECT: "mailto:e2e@example.test",
+        // Spracheingabe an, Dienst absichtlich unerreichbar (spracheingabe.spec.ts).
+        TRANSCRIPTION_API_KEY: "e2e-kein-echter-schluessel",
+        TRANSCRIPTION_URL: "http://127.0.0.1:9/v1/audio/transcriptions",
       },
       url: `http://localhost:${port}/api/health`,
       reuseExistingServer: false,

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { Page } from "@/components/page";
 import { OfflineReportForm } from "@/modules/reports/components/offline-report-form";
+import { voiceInputEnabled } from "@/server/env";
 
 export const metadata: Metadata = { title: "Neue Meldung" };
 
@@ -15,7 +16,7 @@ export const metadata: Metadata = { title: "Neue Meldung" };
 export default function NewReportPage() {
   return (
     <Page title="Neue Meldung" back={{ href: "/", label: "Heute" }} shell={false}>
-      <OfflineReportForm />
+      <OfflineReportForm voice={voiceInputEnabled()} />
     </Page>
   );
 }

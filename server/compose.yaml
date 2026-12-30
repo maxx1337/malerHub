@@ -33,6 +33,9 @@ services:
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_PUBLIC_KEY:+https://${MALERHUB_DOMAIN}}
       # Freiwillig, nur wirksam wenn in der .env gesetzt:
+      TRANSCRIPTION_API_KEY:
+      TRANSCRIPTION_URL:
+      TRANSCRIPTION_MODEL:
       MAIL_TRANSPORT:
       SMTP_HOST:
       SMTP_PORT:
@@ -90,6 +93,8 @@ services:
       NODE_ENV: staging
       MALERHUB_ENVIRONMENT: ${MALERHUB_ENVIRONMENT:?}
       MIGRATION_DATABASE_URL: postgres://postgres:${DB_PASSWORD}@db/malerhub
+      # Demo-Führerscheinfotos wie in der App verschlüsseln.
+      DATA_ENCRYPTION_KEY: ${DATA_ENCRYPTION_KEY}
       STORAGE_LOCAL_DIR: /var/lib/malerhub/fotos
     volumes: ["fotos:/var/lib/malerhub/fotos"]
     networks: [db]

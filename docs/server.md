@@ -81,6 +81,7 @@ Von überall:
 | Caddy starten, neu starten, Protokoll | `cd /opt/malerhub/server/proxy`, dann `docker compose up -d`, `docker compose restart caddy`, `docker compose logs caddy` |
 
 - **Push-Nachrichten** brauchen keine Einrichtung: `malerhub new` erzeugt die Schlüssel (`VAPID_…`) je Instanz. Nicht ändern, sonst müssen alle Geräte Push neu einschalten.
+- **Spracheingabe bei Meldungen** (freiwillig): in der `.env` `TRANSCRIPTION_API_KEY` mit dem API-Token des IONOS AI Model Hub eintragen, dann `docker compose up -d`. Ohne Schlüssel bleibt sie aus ([ADR 0042](adr/0042-spracheingabe.md)).
 - **Dateien unter `/opt/malerhub` nicht von Hand ändern.** Sie wechseln mit `malerhub deploy app` auf den Stand der Produktion, damit ein ungeprüfter Stand nie auf Caddy und den Befehl wirkt.
 - `deploy`, `restore` und `maintenance` laufen weiter, wenn die SSH-Verbindung abbricht. Ausgabe: `/srv/malerhub/.last-<befehl>.log`.
 - Sonntags um 02:30 aktualisiert `malerhub maintenance` Caddy, Postgres (nur kleine Versionen) und das Backup-Werkzeug aller laufenden Instanzen. Das Betriebssystem aktualisiert sich selbst und startet nur bei Bedarf um 22:00 neu, und nur, wenn der Tang-Server antwortet (`malerhub reboot-if-needed`).

@@ -73,10 +73,11 @@ Regeln:
 
 ## HTTP
 
-- Sicherheits-Header in `apps/web/next.config.ts`, CSP im Proxy (CSP, `nosniff`, `frame-ancestors 'none'`, Referrer-Policy, Permissions-Policy: Kamera ja, Standort nein). E2E prüft die Header. Ausnahme `/lernpaket` (unten).
+- Sicherheits-Header in `apps/web/next.config.ts`, CSP im Proxy (CSP, `nosniff`, `frame-ancestors 'none'`, Referrer-Policy, Permissions-Policy: Kamera und Mikrofon nur für die App selbst, Standort nein). E2E prüft die Header. Ausnahme `/lernpaket` (unten).
 - HSTS (2 Jahre, ohne `includeSubDomains` und `preload`) setzt Caddy (`server/proxy/Caddyfile`). `server/test.sh` prüft HSTS, CSP und die Umleitung von HTTP auf HTTPS.
 - CSP mit Nonce pro Anfrage (`apps/web/src/proxy.ts`, `lib/csp.ts`): Skripte ohne `'unsafe-inline'`. Alle Seiten werden pro Anfrage gerendert (`connection()` im Root-Layout). `style-src` behält `'unsafe-inline'` (React-`style`-Attribute, `offline.html`). Die gespeicherte Offline-Erfassungsseite behält ihren Nonce samt Header.
 - Rate Limiting auf Auth-Endpunkten: Better Auth (Speicher, in Produktion an; Einladung starten: 10 pro 5 min). Import-API (`/api/import/winworker/v1`): 120/min je IP (IPv6 je /64), 60/min je Schlüssel, Body max. 1 MB (Speicher, pro Instanz). Foto-Uploads (`/api/meldungen`, `/api/fuehrerschein/fotos`, `/api/aushaenge`): 60 je Person in 10 Minuten zusammen (nur Uploads mit Foto, keine Wiederholungen), danach 429 mit `Retry-After`; die Outbox pausiert und wiederholt später (Speicher, pro Instanz).
+- Spracheingabe (`/api/meldungen/sprache`, ADR 0042): nur angemeldet und mit Modul Meldungen, nur `audio/webm|mp4|ogg`, höchstens 8 MB, 30 Aufnahmen je Person in 10 Minuten (Speicher, pro Instanz). `TRANSCRIPTION_API_KEY` bleibt auf dem Server, ins Log kommt nur die Fehlerart.
 - Service Worker (`/sw.js`): `Cache-Control: no-cache`, speichert keine Seiten/API-Antworten; einzige Ausnahme ist die Erfassungsseite `/meldungen/neu` ohne Serverdaten ([ADR 0026](adr/0026-offline-erfassung.md)). Push-Klicks öffnen nur Pfade der eigenen App.
 
 ## PWA und Push ([ADR 0017](adr/0017-pwa-offline-push.md))
@@ -99,6 +100,8 @@ Regeln:
 - Bilder der Aushänge werden auf dem Server ganz dekodiert und ohne Metadaten neu erzeugt (`server/jpeg-upload.ts`).
 - Upload nur JPEG (Magic Bytes), max. 10 MB, Speicherschlüssel serverseitig erzeugt (keine Dateinamen vom Client).
 - Lokaler Speicher: Dateien 0600, Ordner 0700. S3: Zugangsdaten nur per Env.
+- **Führerscheinfotos liegen nur verschlüsselt im Speicher** (lokal und S3): AES-256-GCM, Schlüssel per HKDF (eigener Zweck) aus `DATA_ENCRYPTION_KEY`, Betriebs-ID und Speicherschlüssel als AAD (`packages/shared/src/photo-crypto.ts`, Zugriff nur über `modules/license-check/photo-store.ts`). Ohne Schlüssel nimmt die App keine Fotos an (503, das Foto bleibt in der Outbox) und eine Instanz ohne `DATA_ENCRYPTION_KEY` startet nicht (`server/compose.yaml`). Schützt vor Zugriff auf Datenträger, Bucket und Bucket-Zugangsdaten, **nicht** vor einem Einbruch in den laufenden App-Server (dort liegt der Schlüssel). Meldungsfotos, Aushänge und Lernpakete sind nicht verschlüsselt; bei einem Wechsel auf S3 Meldungsfotos mitverschlüsseln.
+- **Schlüsselwechsel** ohne zweiten Schlüssel: vorher offene Führerscheinfotos prüfen, nicht lesbare danach ablehnen (die Person fotografiert neu), Microsoft-Secrets neu eintragen.
 
 ## Lernpakete ([ADR 0035](adr/0035-sicherheitsunterweisung.md))
 
@@ -114,7 +117,7 @@ SCORM-Pakete sind fremder Programmcode. Schutz in Schichten:
 ## Secrets
 
 - Nie im Repo. `.env.example` pflegen. Umgebungsvariablen zentral geprüft (`packages/shared/src/env.ts`); Fehlermeldungen nennen nur Namen, nie Werte.
-- Sensible Felder AES-256-GCM-verschlüsselt (`packages/auth/src/secret-box.ts`), Schlüssel `DATA_ENCRYPTION_KEY` nur aus Env, Betriebs-ID als AAD. Bisher: Entra-Client-Secrets.
+- Sensible Felder AES-256-GCM-verschlüsselt (`packages/auth/src/secret-box.ts`), Schlüssel `DATA_ENCRYPTION_KEY` nur aus Env, Betriebs-ID als AAD. Bisher: Entra-Client-Secrets. Aus demselben Schlüssel abgeleitet: Führerscheinfotos (oben, „Fotos“).
 
 ## Abhängigkeiten
 
