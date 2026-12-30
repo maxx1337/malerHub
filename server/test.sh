@@ -78,9 +78,27 @@ env_set() { sed -i "s#^$2=.*#$2=$3#" "$MALERHUB_INSTANCES/$1/.env"; }
 expect() { [ "$2" = "$3" ] || die "$1: erwartet '$3', war '$2'"; ok "$1"; }
 refused() { local what="$1"; shift; if "$@" >"$work/out" 2>&1; then cat "$work/out"; die "$what hätte scheitern müssen"; fi; ok "$what wird abgelehnt: $(grep -m1 FEHLER "$work/out" || tail -1 "$work/out")"; }
 backup() { at app docker compose exec -T backup "$@"; }
+# Ein Durchlauf der Schleife im Backup-Container. Statt zu warten, nennt er die Pause ("Pause 3600") und endet.
+loop_once() { # loop_once [VARIABLE=wert …]
+  # shellcheck disable=SC2016 # läuft im Container
+  backup env "$@" bash -c 'sleep() { if [ "$1" -lt 60 ]; then command sleep "$1"; else echo "Pause $1"; kill $$; fi; }
+    export -f sleep; exec backup.sh loop' >"$work/out" 2>&1 || true
+}
+in_out() { grep -q -- "$1" "$work/out" || { cat "$work/out"; die "$2"; }; }
 
 step "Instanzen anlegen"
 refused "Ungültige Adresse" ./malerhub new https://Falsch --production
+# Auch die erste Produktion nimmt nur main mit grüner CI.
+git rev-parse HEAD >"$work/red"
+refused "Neue Produktion ohne grüne CI" ./malerhub new "app.$domain" --production
+in_out "ist für .* nicht (oder noch nicht) grün" "falscher Grund"
+: >"$work/red"
+branch="$(commit_on feature/start '# nicht gemergt')"
+git checkout -q --detach "$branch"
+refused "Neue Produktion aus einem Branch" ./malerhub new "app.$domain" --production
+in_out "gehört nicht zu main" "falscher Grund"
+git checkout -q -
+[ ! -e "$MALERHUB_INSTANCES/app" ] || die "Abgelehnte Produktion hinterlässt einen Ordner"
 ./malerhub new "app.$domain" --production | tee "$work/start.log" | grep -v '^https://provider.*#'
 first="$(git rev-parse HEAD)"
 grep -q "^https://provider.$domain/provider/einladung#" "$work/start.log" || die "kein Anmeldelink"
@@ -172,17 +190,37 @@ refused "Probe mit unvollständigem Backup" backup backup.sh test
 grep -q "PROBE-WIEDERHERSTELLUNG GESCHEITERT" "$work/out" || { cat "$work/out"; die "Die Probe nennt den Unterschied nicht"; }
 sql app "DROP POLICY neuer_als_das_backup ON tenants"
 expect "Andere Instanz am selben Speicher sieht diese Backups nicht" "$(backup env BACKUP_HOST=andere backup.sh latest)" ""
-backup env DISK_LIMIT=0 timeout 20 backup.sh loop >"$work/out" 2>&1 || true
-grep -q "PLATTE ZU" "$work/out" || { cat "$work/out"; die "keine Warnung bei voller Platte"; }
+backup env BACKUP_HOST=andere backup.sh now
+foreign="$(backup env BACKUP_HOST=andere backup.sh latest)"
+[ -n "$foreign" ] || die "Die andere Instanz hat kein Backup"
+loop_once
+in_out "Pause 3600" "kein Stundentakt nach einem Erfolg"
+if grep -q "Probe-Wiederherstellung" "$work/out"; then die "Probe läuft bei jedem Backup"; fi
+wait_ping /ping
+# Ohne externen Speicher: Alarm, sonst alles wie immer, auch die Probe.
+loop_once RESTIC_REPOSITORY=/local
+in_out "Es liegt nur auf diesem Server" "kein Hinweis auf den fehlenden Speicher"
+in_out "Probe-Wiederherstellung erfolgreich" "keine Probe des lokalen Backups"
+in_out "Pause 3600" "kein Stundentakt ohne externen Speicher"
+wait_ping /ping/fail
+loop_once
+in_out "Probe-Wiederherstellung erfolgreich" "keine neue Probe nach dem Wechsel des Speichers"
+wait_ping /ping
+loop_once PGHOST=nirgends
+in_out "Pause 300" "kein schneller neuer Versuch nach einem Fehler"
+ok "Takt der Backups"
+loop_once DISK_LIMIT=0
+in_out "PLATTE ZU" "keine Warnung bei voller Platte"
 wait_ping /ping/fail
 # Tang-Server weg: kein Neustart, dafür Alarm, bis er wieder antwortet.
 printf '#!/bin/sh\necho "Tang fehlt."\nexit 1\n' >encrypt.sh
 refused "Neustart ohne Tang-Server" ./malerhub reboot-if-needed
-backup timeout 20 backup.sh loop >"$work/out" 2>&1 || true
-grep -q "NEUSTART NICHT MÖGLICH: Tang fehlt" "$work/out" || { cat "$work/out"; die "kein Alarm ohne Tang-Server"; }
+loop_once
+in_out "NEUSTART NICHT MÖGLICH: Tang fehlt" "kein Alarm ohne Tang-Server"
 printf '#!/bin/sh\nexit 0\n' >encrypt.sh
 ./malerhub reboot-if-needed >/dev/null
-backup timeout 20 backup.sh loop >"$work/out" 2>&1 || true
+loop_once
+in_out "Backup fertig" "kein Backup"
 if grep -q "NEUSTART" "$work/out"; then die "Alarm bleibt nach Rückkehr des Tang-Servers"; fi
 git checkout -q encrypt.sh
 ok "Alarm bei fehlendem Tang-Server"
@@ -197,6 +235,27 @@ expect "Staging hat den neuen Stand" "$(version staging)" "$second"
 expect "Produktion bleibt" "$(version app)" "$first"
 echo "$second" >"$work/red"
 refused "Produktion ohne grüne CI" ./malerhub deploy app staging
+# Andere Schreibweisen, die Compose genauso versteht, dürfen die Prüfungen nicht abschalten.
+cp "$MALERHUB_INSTANCES/app/.env" "$work/env"
+for value in "'production'" '"production"' 'production \# Produktivsystem'; do
+  env_set app MALERHUB_ENVIRONMENT "$value"
+  refused "Produktion ohne grüne CI ($value)" ./malerhub deploy app staging
+  in_out "nicht (oder noch nicht) grün" "falscher Grund"
+  refused "Zweite Produktion ($value)" ./malerhub new "zwei.$domain" --production
+  in_out "schon eine Produktion" "falscher Grund"
+done
+refused "Umgebung aus der Shell" env MALERHUB_ENVIRONMENT=staging ./malerhub deploy app staging
+in_out "nicht (oder noch nicht) grün" "falscher Grund"
+for value in Production ""; do
+  env_set app MALERHUB_ENVIRONMENT "$value"
+  refused "Unbekannte Umgebung ($value)" ./malerhub deploy app staging
+  in_out "muss production oder staging sein" "falscher Grund"
+done
+cat "$work/env" >"$MALERHUB_INSTANCES/app/.env"
+echo "KAPUTT='" >>"$MALERHUB_INSTANCES/app/.env"
+refused "Unlesbare .env" ./malerhub deploy app staging
+cat "$work/env" >"$MALERHUB_INSTANCES/app/.env"
+expect "Produktion bleibt" "$(version app)" "$first"
 : >"$work/red"
 # Die SSH-Verbindung bricht mitten im Befehl ab.
 setsid ./malerhub deploy app staging >/dev/null 2>&1 &
@@ -266,6 +325,9 @@ expect "Produktion war durchgehend erreichbar" "$(cat "$work/ausfall")" ""
 cp "$MALERHUB_INSTANCES/feature-x/.env" "$work/env"
 env_set feature-x MALERHUB_DOMAIN "app.$domain"
 refused "Doppelte Adresse" ./malerhub deploy app
+env_set feature-x MALERHUB_DOMAIN "'app.$domain'"
+refused "Doppelte Adresse in Anführungszeichen" ./malerhub deploy app
+in_out "Jede Adresse darf nur in einer Instanz stehen" "falscher Grund"
 cat "$work/env" >"$MALERHUB_INSTANCES/feature-x/.env"
 # Abgebrochen: eingetragen ist ein anderer Stand, als läuft. Die Wartung liefert ihn nicht nebenbei aus.
 env_set feature-x MALERHUB_VERSION "$first"
@@ -324,17 +386,34 @@ good="$(newest)"
 damage
 refused "Unbekanntes Backup" ./malerhub restore app deadbeef
 expect "Datenbank unverändert" "$(tenant)" beschädigt
+refused "Backup einer anderen Instanz" ./malerhub restore app "$foreign"
+in_out "Das Backup $foreign gibt es für" "falscher Grund"
+expect "Datenbank unverändert" "$(tenant)" beschädigt
+# Das zweite Umbenennen scheitert in der echten Datenbank, weil es den Namen schon gibt.
+# shellcheck disable=SC2016 # läuft im Container
+printf '#!/bin/bash\nexec /usr/local/bin/psql "${@/%%malerhub_restore RENAME TO malerhub/malerhub_restore RENAME TO postgres}"\n' >"$work/psql"
+chmod 755 "$work/psql"
+echo "services: { backup: { volumes: ['$work/psql:/usr/local/sbin/psql:ro'] } }" >"$MALERHUB_INSTANCES/app/compose.override.yaml"
+refused "Fehler beim Wechsel der Datenbank" ./malerhub restore app "$good"
+in_out 'database "postgres" already exists' "falscher Grund"
+rm "$MALERHUB_INSTANCES/app/compose.override.yaml"
+at app docker compose up -d
+expect "Die bisherige Datenbank heißt weiter malerhub" "$(tenant)" beschädigt
+expect "Die App läuft damit" "$(version app)" "$second"
 # Die Schleife sichert inzwischen den Schaden: Das neueste Backup hilft nicht mehr, ein älteres schon.
 for _ in $(seq 60); do [ "$(newest)" = "$good" ] || break; sleep 1; done
 refused "Neuestes Backup mit demselben Schaden" ./malerhub restore app
 ./malerhub restore app "$good"
 expect "Älteres Backup eingespielt" "$(tenant)" Testbetrieb
+expect "Keine Reste neben der Datenbank" "$(sql app "SELECT string_agg(datname, ' ' ORDER BY datname) FROM pg_database WHERE NOT datistemplate")" "malerhub postgres"
 expect "Produktion läuft" "$(version app)" "$second"
 
 step "Server verloren: gesicherte .env, sonst nichts"
 at app docker compose down 2>/dev/null
 docker volume rm app_db app_fotos >/dev/null # app_backup steht hier für den Speicher beim anderen Anbieter
 find "$MALERHUB_INSTANCES/app" -type f ! -name .env -delete
+refused "Gesicherte .env der Produktion ohne --production" ./malerhub new "app.$domain"
+in_out "passt nicht zum Aufruf" "falscher Grund"
 refused "Gesicherte .env mit anderer Adresse" ./malerhub new "app.anders.$domain" --production
 ./malerhub new "app.$domain" --production >/dev/null
 expect "Neue, leere Datenbank" "$(sql app 'SELECT count(*) FROM tenants')" 0

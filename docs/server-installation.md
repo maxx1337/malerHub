@@ -27,7 +27,7 @@ cloud-init status --wait
 git clone -c credential.helper=store https://github.com/maxx1337/malerhub.git /opt/malerhub
 ```
 
-Git fragt nach Benutzer (GitHub-Name) und Passwort (**das Token**, nicht das Kennwort) und merkt sich beides in `/root/.git-credentials`, nur für root lesbar. Läuft das Token ab, scheitert `malerhub deploy` mit einem Hinweis: neues anlegen, die Datei löschen, `git -C /opt/malerhub fetch` aufrufen und neu eingeben. Solange der Ordner `server/` noch nicht auf `main` ist, beim Klonen `-b <branch>` ergänzen.
+Git fragt nach Benutzer (GitHub-Name) und Passwort (**das Token**, nicht das Kennwort) und merkt sich beides in `/root/.git-credentials`, nur für root lesbar. Läuft das Token ab, scheitert `malerhub deploy` mit einem Hinweis: neues anlegen, die Datei löschen, `git -C /opt/malerhub fetch` aufrufen und neu eingeben. Solange der Ordner `server/` noch nicht auf `main` ist, beim Klonen `-b <branch>` ergänzen (damit gehen nur Testinstanzen).
 
 **Ohne Cloud-init-Feld** danach:
 

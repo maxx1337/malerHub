@@ -14,7 +14,8 @@ Einrichten: [server.md, „MalerHub installieren“](server.md#malerhub-installi
 | Verschlüsselung | auf dem Server, bevor etwas hinausgeht (restic, `BACKUP_PASSWORD`). Der Anbieter sieht keine Inhalte |
 | Aufbewahrung | 48 Stunden lang jedes, danach 30 Tage lang eines je Tag |
 | Probe-Wiederherstellung | wöchentlich in eine Wegwerf-Datenbank, Tabellen und Zugriffsregeln werden verglichen |
-| Alarm | bleibt ein Backup aus oder scheitert die Probe: `BACKUP_PING_URL` |
+| Alarm | bleibt ein Backup aus, scheitert die Probe oder fehlt der externe Speicher: `BACKUP_PING_URL` |
+| Zurückspielen | in eine zweite Datenbank daneben, dann Tausch in einem Schritt. Bis dahin bleibt die bisherige unverändert. Braucht kurz doppelt so viel Platz |
 | Möglicher Datenverlust (RPO) | rund eine Stunde |
 
 **Ohne die `.env` der Instanz ist kein Backup lesbar.** Sie liegt deshalb zusätzlich im Passwort-Manager.

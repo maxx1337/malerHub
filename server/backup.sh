@@ -32,6 +32,7 @@ backup_now() {
     fi
     echo "Noch kein Betrieb angelegt, nichts zu sichern."
   else
+    drop_leftovers || true
     # Unkomprimiert, damit restic nur Änderungen speichert (es komprimiert selbst).
     restic backup -q --retry-lock 5m --host "$BACKUP_HOST" --tag db --stdin-filename malerhub.dump \
       --stdin-from-command -- pg_dump -Fc -Z0
@@ -46,7 +47,24 @@ backup_now() {
   fi
 }
 
-fetch() { restic dump --host "$BACKUP_HOST" --tag db "$1" /malerhub.dump; }
+# Vollständige ID eines Backups dieser Instanz. Bei einer ausdrücklichen ID beachtet restic selbst weder Host noch Tag:
+# Am gemeinsamen Speicher käme sonst auch das Backup einer anderen Instanz.
+snapshot_id() { # snapshot_id <id|latest>
+  local filter=() ids
+  if [ "$1" = latest ]; then filter=(--latest 1); fi
+  ids="$(timeout 60 restic snapshots --host "$BACKUP_HOST" --tag db "${filter[@]}" --json |
+    jq -r --arg id "${1#latest}" '.[].id | select(startswith($id))')" || return 1
+  if ! [[ "$1" =~ ^(latest|[0-9a-f]+)$ && "$ids" =~ ^[0-9a-f]{64}$ ]]; then
+    echo "Das Backup $1 gibt es für $BACKUP_HOST nicht, oder die ID ist nicht eindeutig." >&2
+    return 1
+  fi
+  echo "$ids"
+}
+fetch() { # fetch <id|latest>
+  local id
+  id="$(snapshot_id "$1")" || return 1
+  restic dump "$id" /malerhub.dump
+}
 
 # Spielt das neueste Backup in eine Wegwerf-Datenbank in diesem Container ein und vergleicht Tabellen und Policies.
 test_restore() {
@@ -73,13 +91,20 @@ test_restore() {
     echo "PROBE-WIEDERHERSTELLUNG GESCHEITERT ($restored statt $live)"
     return 1
   fi
-  touch "$LOCAL/last-test"
+  echo "$RESTIC_REPOSITORY" >"$LOCAL/last-test"
   echo "Probe-Wiederherstellung erfolgreich: $restored."
 }
 
-# Ersetzt die Datenbank erst, wenn das Backup vollständig eingespielt ist. Ein Abbruch lässt die alte stehen.
+# Übrig nach einem abgebrochenen Zurückspielen. Enthält Personendaten und darf nicht liegen bleiben.
+drop_leftovers() {
+  psql -d postgres -v ON_ERROR_STOP=1 -qc "SET client_min_messages = warning" \
+    -c "DROP DATABASE IF EXISTS malerhub_restore WITH (FORCE)" -c "DROP DATABASE IF EXISTS malerhub_before WITH (FORCE)"
+}
+
+# Spielt das Backup daneben ein und tauscht dann beide Datenbanken in einer Transaktion. Scheitert vorher etwas oder
+# startet der Server neu, heißt die bisherige weiter malerhub. Gelöscht wird sie erst, wenn die neue antwortet.
 restore() {
-  local dump=/tmp/restore.dump
+  local dump=/tmp/restore.dump tenants
   fetch "$1" >"$dump"
   pg_restore --list "$dump" >/dev/null
   # Neuer Server: Rollen, auf die sich die Rechte im Backup beziehen. setup richtet sie danach fertig ein.
@@ -87,12 +112,21 @@ restore() {
     [ -n "$(psql -d postgres -Atc "SELECT 1 FROM pg_roles WHERE rolname = '$role'")" ] ||
       psql -d postgres -qc "CREATE ROLE $role"
   done
-  psql -d postgres -qc "SET client_min_messages = warning" -c "DROP DATABASE IF EXISTS malerhub_restore WITH (FORCE)"
+  [ -n "$(psql -d postgres -Atc "SELECT 1 FROM pg_database WHERE datname = 'malerhub'")" ] || createdb malerhub
+  drop_leftovers
   createdb malerhub_restore
   pg_restore --exit-on-error -d malerhub_restore "$dump"
-  dropdb --if-exists --force malerhub
-  psql -d postgres -qc "ALTER DATABASE malerhub_restore RENAME TO malerhub"
   rm "$dump"
+  tenants="$(psql -d malerhub_restore -Atc 'SELECT count(*) FROM tenants')"
+  [ "$tenants" -gt 0 ] || { echo "Das Backup enthält keinen Betrieb."; return 1; }
+  psql -d postgres -q -v ON_ERROR_STOP=1 --single-transaction \
+    -c "SELECT pg_terminate_backend(pid, 5000) FROM pg_stat_activity WHERE datname IN ('malerhub', 'malerhub_restore')" \
+    -c "ALTER DATABASE malerhub RENAME TO malerhub_before" \
+    -c "ALTER DATABASE malerhub_restore RENAME TO malerhub" >/dev/null
+  # Ab hier ist getauscht. Ein Fehler darf nicht mehr als "unverändert" gelten, das Löschen holt das nächste Backup nach.
+  if [ "$(psql -d malerhub -Atc 'SELECT count(*) FROM tenants')" != "$tenants" ] || ! drop_leftovers; then
+    echo "ACHTUNG: Die bisherige Datenbank liegt noch als malerhub_before daneben. Das nächste Backup löscht sie."
+  fi
   echo "Wiederhergestellt."
 }
 
@@ -100,8 +134,9 @@ loop() {
   local wait_s
   while true; do
     # Eigene Prozesse: In einer if-Bedingung gilt "set -e" sonst nicht, und ein Fehler sähe wie ein Erfolg aus.
-    if bash "$0" now && [ "$RESTIC_REPOSITORY" != "$LOCAL" ] && { recently_tested || bash "$0" test; }; then
-      if disk_ok && reboot_ok; then ping ""; else ping_fail; fi
+    if bash "$0" now && { recently_tested || bash "$0" test; }; then
+      # Ohne externen Speicher gelingt das Backup, ein Alarm muss trotzdem kommen (Hinweis dazu: backup_now).
+      if [ "$RESTIC_REPOSITORY" != "$LOCAL" ] && disk_ok && reboot_ok; then ping ""; else ping_fail; fi
       wait_s=3600
     else
       ping_fail
@@ -122,7 +157,10 @@ reboot_ok() {
   echo "NEUSTART NICHT MÖGLICH: $(cat "$LOCAL/reboot-problem") Das Backup selbst ist gelungen."
   return 1
 }
-recently_tested() { [ -n "$(find "$LOCAL/last-test" -mtime -7 2>/dev/null)" ]; }
+# Gilt nur für denselben Speicher: Nach einem Wechsel wird sofort neu geprobt.
+recently_tested() {
+  [ -n "$(find "$LOCAL/last-test" -mtime -7 2>/dev/null)" ] && [ "$(cat "$LOCAL/last-test")" = "$RESTIC_REPOSITORY" ]
+}
 
 command="${1:-loop}"
 # Immer nur ein Lauf gleichzeitig, auch über Container hinweg (gemeinsames Volume). Legen zwei erste Läufe den

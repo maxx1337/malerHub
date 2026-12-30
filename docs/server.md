@@ -46,8 +46,8 @@ malerhub deploy staging          # main auf Staging bringen
 malerhub deploy app staging      # nach dem Prüfen: genau diesen Stand in die Produktion
 ```
 
-- **Produktion:** nimmt nur Stände aus `main`, für die der Workflow „CI“ grün ist, und sichert vorher. Ohne Backup kein neuer Stand. Startet er nicht, läuft wieder der alte. Fällt nur die Abfrage bei GitHub aus: `SKIP_CI=1 malerhub deploy app staging`.
-- **Solange `server/` noch nicht auf `main` ist:** `malerhub deploy staging <branch>`. Die Produktion lässt sich erst nach dem Merge aktualisieren.
+- **Produktion:** nimmt nur Stände aus `main`, für die der Workflow „CI“ grün ist, und sichert vorher. Das gilt auch für `malerhub new --production`, das den Stand unter `/opt/malerhub` nimmt. Ohne Backup kein neuer Stand. Startet er nicht, läuft wieder der alte. Fällt nur die Abfrage bei GitHub aus, `SKIP_CI=1` vor den Befehl setzen: `SKIP_CI=1 malerhub deploy app staging`.
+- **Solange `server/` noch nicht auf `main` ist:** `malerhub deploy staging <branch>`. Die Produktion lässt sich erst nach dem Merge anlegen und aktualisieren.
 - **Zurück zum vorherigen Stand:** derselbe Befehl mit dem alten Commit, `malerhub deploy app <commit>`. `deploy` nennt ihn am Ende, er steht auch als `MALERHUB_PREVIOUS` in der `.env`. Sein Image bleibt liegen, deshalb dauert das nur Sekunden und geht auch, wenn GitHub oder der Backup-Speicher ausfällt. Die Datenbank bleibt, wie sie ist.
 - **Ein Branch:** `malerhub deploy staging feature/x`, oder mit eigener Instanz:
   ```bash
@@ -96,7 +96,7 @@ Von überall:
 | Daten beschädigt oder gelöscht | Der Schaden kann schon im neuesten Backup stecken, weil stündlich gesichert wird | Backups auflisten, dann eines von vor dem Schaden: `malerhub restore app <id>` |
 | Server mitten in einem Befehl neu gestartet | App oder Backup können stehen | `docker compose up -d` in der Instanz, dann den Befehl wiederholen |
 | Backup scheitert | Alarm, neuer Versuch alle 5 Minuten, kein neuer Stand möglich | `docker compose logs backup`: meist Zugang oder voller Speicher |
-| Server verloren | – | Neuen Server [installieren](server-installation.md), DNS ändern, die gesicherte `.env` nach `/srv/malerhub/app/.env` legen, dann `malerhub new app.<domain> --production` und `malerhub restore app`. Fotos sind nicht im Backup. |
+| Server verloren | – | Neuen Server [installieren](server-installation.md), DNS ändern, die gesicherte `.env` nach `/srv/malerhub/app/.env` legen, dann `malerhub new app.<domain> --production` und `malerhub restore app`. Fotos sind nicht im Backup. `new` nimmt den neuesten Stand von `main`. Ist dessen CI noch nicht grün, warten oder `SKIP_CI=1` davor setzen. |
 
 Nach dem Zurückspielen laufen die Lösch-Jobs der App von selbst wieder ([backup.md](backup.md#aufbewahrung-und-löschfristen-dsgvo)). Ändert sich `MALERHUB_DOMAIN`, sieht das Backup die alten Sicherungen nicht mehr (sie sind nach Adresse getrennt), und alle Personen brauchen neue Einladungslinks.
 

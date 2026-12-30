@@ -13,11 +13,14 @@
 #
 # <instanz>: Name des Ordners, z. B. app. <stand>: Branch, Tag, Commit oder Name einer Instanz (deren Stand). Ohne Angabe
 # nimmt deploy main und new den Stand, der unter /opt/malerhub liegt.
-# In die Produktion kommen nur Stände aus main mit grüner CI. Fällt nur diese Abfrage aus: SKIP_CI=1 malerhub deploy …
+# In die Produktion kommen nur Stände aus main mit grüner CI, auch mit new. Fällt nur diese Abfrage aus: SKIP_CI=1 davor.
 set -euo pipefail
 here="$(dirname "$(readlink -f "$0")")"
 instances="${MALERHUB_INSTANCES:-/srv/malerhub}"
 cd "$here"
+# Compose zieht Werte aus der Shell der .env vor. Hier gilt immer die .env der Instanz.
+mapfile -t settings < <(sed -nE 's/^#?([A-Z][A-Z0-9_]*)=.*/\1/p' .env.example)
+unset "${settings[@]}"
 
 say() { printf '\n==> %s\n' "$*"; }
 warn() { echo "ACHTUNG: $*" >&2; }
@@ -28,9 +31,24 @@ image_exists() { docker image inspect "$1" >/dev/null 2>&1; }
 image_commit() { docker image inspect -f '{{range .Config.Env}}{{println .}}{{end}}' "$1" 2>/dev/null | sed -n 's/^APP_VERSION=//p' || true; }
 
 # --- Einstellungen der Instanz im aktuellen Ordner ---
-env_value() { sed -n "s/^$1=//p" .env; }
-set_value() { sed -i -f - .env <<<"s|^$1=.*|$1=$2|"; } # über die Eingabe, sonst stünden Passwörter in der Prozessliste
-is_production() { [ "$(env_value MALERHUB_ENVIRONMENT)" = production ]; }
+# Wert, wie Compose ihn liest: ohne Anführungszeichen und Kommentar, bei doppelten Zeilen der letzte.
+env_value() { # env_value <name> [datei]
+  # shellcheck disable=SC2016 # ${…} setzt Compose ein
+  printf 'services: { env: { image: env, labels: { value: "${%s:-}" } } }' "$1" |
+    docker compose -p env --env-file "${2:-.env}" -f - config --format json | jq -r .services.env.labels.value
+}
+set_value() { # über die Eingabe von sed, sonst stünden Passwörter in der Prozessliste
+  if grep -q "^$1=" .env; then sed -i -f - .env <<<"s|^$1=.*|$1=$2|"; else printf '\n%s=%s\n' "$1" "$2" >>.env; fi
+}
+is_production() { # is_production [datei]
+  local value
+  value="$(env_value MALERHUB_ENVIRONMENT "${1:-.env}")" || fail "${1:-$PWD/.env} ist nicht lesbar. Es wurde nichts geändert."
+  case "$value" in
+    production) ;;
+    staging) return 1 ;;
+    *) fail "MALERHUB_ENVIRONMENT in ${1:-$PWD/.env} muss production oder staging sein, nicht \"$value\". Es wurde nichts geändert." ;;
+  esac
+}
 enter() { # enter <instanz>
   [ -n "${1:-}" ] || fail "Welche Instanz? Vorhanden: $(names)"
   [ -f "$instances/$1/.env" ] || fail "Die Instanz $1 gibt es nicht. Vorhanden: $(names)"
@@ -85,11 +103,12 @@ remember_healthy() { # remember_healthy <neuer commit>
 
 # Zwei Instanzen mit derselben Adresse: Caddy verteilte die Besucher oder verlöre die Produktion ganz.
 require_own_addresses() { # require_own_addresses <eigener ordner> <adresse …>
-  local own="$1" other address
+  local own="$1" other address used
   for other in "$instances"/*/.env; do
     if [ ! -f "$other" ] || [ "$other" = "$own/.env" ]; then continue; fi
+    used="$(env_value MALERHUB_DOMAIN "$other" && env_value MALERHUB_OPERATOR_DOMAIN "$other")" || fail "$other ist nicht lesbar."
     for address in "${@:2}"; do
-      ! grep -qxE "MALERHUB_(OPERATOR_)?DOMAIN=${address//./\\.}" "$other" ||
+      ! grep -qxF -- "$address" <<<"$used" ||
         fail "Die Adresse $address steht auch in $other. Jede Adresse darf nur in einer Instanz stehen."
     done
   done
@@ -121,9 +140,18 @@ require_green_ci() { # require_green_ci <commit>
   # Token über die Standardeingabe, damit es nicht in der Prozessliste steht.
   answer="$(printf '%s' "${token:+header = \"Authorization: Bearer $token\"}" |
     curl -fsS -m 30 -K - "https://api.github.com/repos/$name/actions/workflows/ci.yml/runs?head_sha=$1&branch=main&event=push")" ||
-    fail "GitHub beantwortet die Abfrage der CI nicht (Zugang abgelaufen oder ohne das Recht \"Actions: read\"?). Im Notfall: SKIP_CI=1 malerhub deploy …"
+    fail "GitHub beantwortet die Abfrage der CI nicht (Zugang abgelaufen oder ohne das Recht \"Actions: read\"?). Im Notfall denselben Befehl mit SKIP_CI=1 davor."
   jq -e '.workflow_runs[0].conclusion == "success"' <<<"$answer" >/dev/null ||
     fail "Die CI ist für ${1:0:8} auf main nicht (oder noch nicht) grün. Es läuft alles weiter wie bisher."
+}
+
+require_released() { # require_released <commit>: nur main mit grüner CI
+  repo fetch -q origin main || true # GitHub nicht erreichbar: der zuletzt geholte Stand von main zählt
+  repo merge-base --is-ancestor "$1" origin/main || fail "${1:0:8} gehört nicht zu main. Erst mergen."
+  require_green_ci "$1"
+}
+require_clean() { # Proxy und dieser Befehl laufen aus dem Ordner selbst
+  [ -z "$(repo status --porcelain --untracked-files=no)" ] || fail "Die Dateien in ${here%/server} sind von Hand geändert (git status)."
 }
 
 # Gebaut wird aus einem sauberen Abzug des Commits, nie aus dem Ordner auf dem Server.
@@ -167,22 +195,32 @@ push_keys() {
 
 # Liegt im Ordner schon eine gesicherte .env (neuer Server), gelten deren Werte.
 new() { # new <adresse> [--production | stand]
-  local host="${1:-}" production="" name dir commit operator others key value
+  local host="${1:-}" production="" name dir commit operator other key value
   [[ "$host" =~ ^[a-z0-9][a-z0-9-]*(\.[a-z0-9-]+)+$ ]] || fail "Aufruf: malerhub new <adresse> [--production | stand], die Adresse ohne https:// und ohne Großbuchstaben."
   name="${host%%.*}"
   [ "$name" != main ] || fail "main ist der Name des Branches, bitte eine andere Adresse."
   dir="$instances/$name"
-  [ ! -f "$dir/.env" ] || grep -qxF "MALERHUB_DOMAIN=$host" "$dir/.env" || fail "In $dir/.env steht eine andere Adresse (MALERHUB_DOMAIN)."
+  [ ! -f "$dir/.env" ] || [ "$(env_value MALERHUB_DOMAIN "$dir/.env")" = "$host" ] || fail "In $dir/.env steht eine andere Adresse (MALERHUB_DOMAIN)."
   [ ! -e "$dir/compose.yaml" ] || fail "Die Instanz $name gibt es schon. Starten: cd $dir && docker compose up -d"
-  if [ "${2:-}" = --production ]; then
-    production=1
-    others="$(grep -ls '^MALERHUB_ENVIRONMENT=production$' "$instances"/*/.env | grep -vxF "$dir/.env" || true)"
-    [ -z "$others" ] || fail "Auf diesem Server gibt es schon eine Produktion."
+  if [ "${2:-}" = --production ]; then production=1; fi
+  if [ -f "$dir/.env" ]; then
+    if is_production "$dir/.env"; then value=1; else value=""; fi
+    [ "$value" = "$production" ] || fail "MALERHUB_ENVIRONMENT in $dir/.env passt nicht zum Aufruf: --production genau dann, wenn dort production steht."
+  fi
+  if [ -n "$production" ]; then
+    for other in "$instances"/*/.env; do
+      if [ ! -f "$other" ] || [ "$other" = "$dir/.env" ]; then continue; fi
+      if is_production "$other"; then fail "Auf diesem Server gibt es schon eine Produktion."; fi
+    done
   fi
   # Ein Name je Ebene, damit ein DNS-Eintrag für *.example.de alle abdeckt.
   case "$host" in app.*) operator="provider.${host#app.}" ;; *) operator="provider-$host" ;; esac
   require_own_addresses "$dir" "$host" "$operator"
   if [ -n "$production" ] || [ -z "${2:-}" ]; then commit="$(repo rev-parse HEAD)"; else commit="$(resolve "$2" "$name")"; fi
+  if [ -n "$production" ]; then
+    require_clean
+    require_released "$commit"
+  fi
   build_image "$commit"
   proxy up -d
 
@@ -245,12 +283,8 @@ deploy() { # deploy <instanz> [stand]
   # Der Rückweg lief hier schon einmal. Er muss auch gehen, wenn GitHub oder der Backup-Speicher ausfällt.
   if [ -n "$before" ] && [ "$commit" = "$(image_commit "malerhub:$before")" ]; then back=1; fi
   if is_production; then
-    [ -z "$(repo status --porcelain --untracked-files=no)" ] || fail "Die Dateien in ${here%/server} sind von Hand geändert (git status)."
-  fi
-  if is_production && [ -z "$back" ]; then
-    repo fetch -q origin main || true # GitHub nicht erreichbar: der zuletzt geholte Stand von main zählt
-    repo merge-base --is-ancestor "$commit" origin/main || fail "${commit:0:8} gehört nicht zu main. Erst mergen."
-    require_green_ci "$commit"
+    require_clean
+    [ -n "$back" ] || require_released "$commit"
   fi
   build_image "$commit"
   if is_production; then
@@ -299,10 +333,14 @@ Zeigt die App jetzt Fehler, war die Datenbank schon angepasst. Dann das Backup v
 # Behält eingetragene Stände, den jeweils vorherigen und die drei zuletzt gebauten. Nicht nach dem Alter der Images
 # sortieren: Kommen alle Schichten aus dem Cache, ist es bei mehreren Ständen gleich.
 cleanup() {
-  local used tag
-  used="$(cat "$instances"/*/.env | sed -nE 's/^MALERHUB_(VERSION|PREVIOUS)=(.+)/\2/p' |
-    while read -r tag; do echo "$tag"; image_commit "malerhub:$tag"; done)"
-  docker images malerhub --format '{{.Tag}}' | { grep -vxF -- "$used" || true; } | while read -r tag; do
+  local used="" tag name file
+  for file in "$instances"/*/.env; do
+    for name in MALERHUB_VERSION MALERHUB_PREVIOUS; do
+      tag="$(env_value "$name" "$file")" || { warn "$file ist nicht lesbar, alte Images bleiben liegen."; return 0; }
+      [ -z "$tag" ] || used+="$tag"$'\n'"$(image_commit "malerhub:$tag")"$'\n'
+    done
+  done
+  docker images malerhub --format '{{.Tag}}' | { grep -vxF -- "${used%$'\n'}" || true; } | while read -r tag; do
     docker image inspect -f "{{json .Metadata.LastTagTime}} {{.Id}} $tag" "malerhub:$tag" 2>/dev/null || true
   done | sort -r | awk '!seen[$2]++ { count++ } count > 3 { print $3 }' | while read -r tag; do # ein Stand kann mehrere Namen haben
     docker rmi "malerhub:$tag" "malerhub-backup:$tag" >/dev/null 2>&1 || true
