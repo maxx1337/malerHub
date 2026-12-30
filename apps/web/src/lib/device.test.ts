@@ -32,9 +32,12 @@ describe("iosLayout", () => {
     expect(iosLayout(ua("17_4", "17.4"))).toBe("classic");
   });
 
-  it("ohne Safari-Version: nur eindeutig alte Systeme gelten als klassisch", () => {
+  it("ohne Safari-Version (z. B. Chrome): die Systemversion zählt, außer beim mehrdeutigen OS 18", () => {
     expect(iosLayout(ua("17_4"))).toBe("classic");
-    expect(iosLayout(ua("18_6"))).toBe("compact");
+    expect(iosLayout(ua("26_1"))).toBe("compact");
+    expect(iosLayout(ua("27_0"))).toBe("menu");
+    expect(iosLayout(ua("18_6"))).toBeNull();
+    expect(iosLayout("Mozilla/5.0 (iPhone) Mobile/15E148")).toBeNull();
   });
 });
 

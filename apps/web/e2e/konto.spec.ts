@@ -60,6 +60,9 @@ test("Mein Konto: Darstellung wählen, eigene Daten sehen, andere Geräte abmeld
   // Ruhezeit: Standard 20 bis 6 Uhr; ändern bleibt gespeichert.
   await expect(page.getByLabel("Von")).toHaveValue("20:00");
   await expect(page.getByLabel("Bis")).toHaveValue("06:00");
+  // Safari auf dem iPhone verbreitert native Zeitfelder über die Karte hinaus (WebKit-Fehler 301648, in
+  // Playwright nicht nachstellbar): Die native Darstellung muss aus sein.
+  await expect(page.getByLabel("Von")).toHaveCSS("appearance", "none");
   await page.getByLabel("Von").fill("21:30");
   await page.getByLabel("Auch am Wochenende ganztags").uncheck();
   await page.getByRole("button", { name: "Ruhezeit speichern" }).click();
