@@ -1,5 +1,5 @@
 /**
- * Spracheingabe (ADR 0039): schickt eine kurze Aufnahme an das Speech-to-Text-Modell (OpenAI-kompatible
+ * Spracheingabe (ADR 0042): schickt eine kurze Aufnahme an das Speech-to-Text-Modell (OpenAI-kompatible
  * Schnittstelle, Standard IONOS in Deutschland) und gibt nur den Text zurück. Aufnahme und Text werden
  * weder gespeichert noch geloggt. Ohne `TRANSCRIPTION_API_KEY` ist die Funktion aus.
  */

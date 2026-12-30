@@ -35,7 +35,7 @@ beforeAll(async () => {
   t = await createTestDatabase();
   const [op, disabled] = await t.owner
     .insert(operators)
-    .values([{ displayName: "Otto Betreiber" }, { displayName: "Gesperrt", status: "disabled" }])
+    .values([{ displayName: "Otto Provider" }, { displayName: "Gesperrt", status: "disabled" }])
     .returning({ id: operators.id });
   operatorId = op?.id ?? "";
   disabledOperatorId = disabled?.id ?? "";
@@ -51,8 +51,8 @@ afterAll(async () => {
   await t?.close();
 });
 
-describe("Betreiber-Zugang", () => {
-  it("gesperrte oder unbekannte Betreiber dürfen nichts", async () => {
+describe("Provider-Zugang", () => {
+  it("gesperrte oder unbekannte Provider dürfen nichts", async () => {
     await expect(t.operator.listTenants(disabledOperatorId)).rejects.toBeInstanceOf(OperatorAccessError);
     await expect(t.operator.listTenants("00000000-0000-4000-8000-000000000999")).rejects.toBeInstanceOf(
       OperatorAccessError,
@@ -69,11 +69,11 @@ describe("Betreiber-Zugang", () => {
       "announcements",
       "training",
     ]);
-    expect(await t.operator.self(operatorId)).toEqual({ displayName: "Otto Betreiber" });
+    expect(await t.operator.self(operatorId)).toEqual({ displayName: "Otto Provider" });
     expect(await asOperator(null, sql`select id from operators`)).toHaveLength(1);
   });
 
-  it("App und Import-Dienst sehen keine Betreiber", async () => {
+  it("App und Import-Dienst sehen keine Provider", async () => {
     await expectDbError(
       t.app.withTenant({ tenantId: A, userId: SEED.users.aAdmin.id, role: "admin" }, (tx) =>
         tx.select().from(operators),
@@ -162,7 +162,7 @@ describe("Betriebsdaten nur im gewählten Betrieb, ohne Geheimnisse", () => {
     );
   });
 
-  it("Audit nur mit eigener Betreiber-ID und ohne Person", async () => {
+  it("Audit nur mit eigener Provider-ID und ohne Person", async () => {
     await expectDbError(
       asOperator(
         A,
@@ -238,7 +238,7 @@ describe("Sync-Läufe (ADR 0033)", () => {
     await expectDbError(asOperator(A, sql`delete from import_runs`), /permission denied/);
   });
 
-  it("gesperrter Betreiber sieht keine Läufe", async () => {
+  it("gesperrter Provider sieht keine Läufe", async () => {
     await expect(t.operator.syncRuns(disabledOperatorId, A, 10)).rejects.toBeInstanceOf(OperatorAccessError);
   });
 });

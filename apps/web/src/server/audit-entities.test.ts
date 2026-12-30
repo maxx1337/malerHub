@@ -9,7 +9,7 @@ import { AUDIT_ENTITIES } from "./audit-view";
  * braucht eine deutsche Bezeichnung in `AUDIT_ENTITIES`. Sonst zeigt `/verwaltung/protokoll` den
  * technischen Namen. Grenze: Der Test liest den Quelltext per Muster, nicht per Syntaxbaum; erkannt
  * werden `entityType: "…"` und die Hilfsfunktion `audit(tx, …, aktion, "bereich", …)` der
- * Betreiber-Oberfläche.
+ * Provider-Oberfläche.
  */
 const root = fileURLToPath(new URL("../../../../", import.meta.url));
 

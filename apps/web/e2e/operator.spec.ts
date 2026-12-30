@@ -4,40 +4,40 @@ import { addVirtualAuthenticator, expectSignedIn, ownerSql, runPnpm } from "./he
 
 const dbPort = Number(process.env.E2E_DB_PORT ?? 54330);
 
-/** Betreiber per Kommandozeile anlegen (wie in Produktion), Einladungslink zurück. */
+/** Provider per Kommandozeile anlegen (wie in Produktion), Einladungslink zurück. */
 function newOperator(operatorUrl: string): string {
-  const out = runPnpm(["--silent", "--filter", "@malerhub/auth", "operator", "--new", "E2E Betreiber"], {
+  const out = runPnpm(["--silent", "--filter", "@malerhub/auth", "operator", "--new", "E2E Provider"], {
     ...process.env,
     MIGRATION_DATABASE_URL: `postgres://postgres:postgres@127.0.0.1:${dbPort}/postgres`,
     OPERATOR_URL: operatorUrl,
   });
   const link = out.toString().trim().split("\n").pop() ?? "";
-  expect(link).toMatch(/\/betreiber\/einladung#[A-Za-z0-9_-]{43}$/);
+  expect(link).toMatch(/\/provider\/einladung#[A-Za-z0-9_-]{43}$/);
   return link;
 }
 
-test("Betreiber-Oberfläche nur auf eigenem Host; App-Seiten dort nicht", async ({ page, baseURL }) => {
-  const operatorUrl = (baseURL ?? "").replace("//localhost", "//betreiber.localhost");
-  expect((await page.request.get("/betreiber")).status()).toBe(404);
-  expect((await page.request.post("/api/betreiber/auth/invite/start", { data: {} })).status()).toBe(404);
+test("Provider-Oberfläche nur auf eigenem Host; App-Seiten dort nicht", async ({ page, baseURL }) => {
+  const operatorUrl = (baseURL ?? "").replace("//localhost", "//provider.localhost");
+  expect((await page.request.get("/provider")).status()).toBe(404);
+  expect((await page.request.post("/api/provider/auth/invite/start", { data: {} })).status()).toBe(404);
   // Node löst *.localhost nicht auf: Host-Header setzen (der Browser unten nutzt den echten Namen).
   const operatorHost = { host: new URL(operatorUrl).host };
   expect((await page.request.get("/team", { headers: operatorHost })).status()).toBe(404);
   expect((await page.request.get("/api/health", { headers: operatorHost })).status()).toBe(404);
   await page.goto(`${operatorUrl}/`);
-  await expect(page).toHaveURL(/\/betreiber\/anmelden$/);
+  await expect(page).toHaveURL(/\/provider\/anmelden$/);
 });
 
-test("Betreiber: Einladung → Passkey → Betrieb anlegen → Modul, Schlüssel, Admin → ab-/anmelden", async ({
+test("Provider: Einladung → Passkey → Betrieb anlegen → Modul, Schlüssel, Admin → ab-/anmelden", async ({
   page,
   context,
   baseURL,
 }) => {
-  const operatorUrl = (baseURL ?? "").replace("//localhost", "//betreiber.localhost");
+  const operatorUrl = (baseURL ?? "").replace("//localhost", "//provider.localhost");
   await addVirtualAuthenticator(context, page);
   await page.goto(newOperator(operatorUrl));
-  await expect(page.getByText("Hallo")).toContainText("E2E Betreiber");
-  await expect(page).toHaveURL(/\/betreiber\/einladung$/);
+  await expect(page.getByText("Hallo")).toContainText("E2E Provider");
+  await expect(page).toHaveURL(/\/provider\/einladung$/);
   await page.getByRole("button", { name: "Passkey einrichten" }).click();
   await page.getByRole("link", { name: "Zur Übersicht" }).click();
   await expect(page.getByRole("heading", { name: "Übersicht" })).toBeVisible();
@@ -49,7 +49,7 @@ test("Betreiber: Einladung → Passkey → Betrieb anlegen → Modul, Schlüssel
   await page.getByLabel("Name").fill("E2E Testbetrieb");
   await page.getByLabel("Kürzel").fill(slug);
   await page.getByRole("button", { name: "Betrieb anlegen" }).click();
-  await expect(page).toHaveURL(new RegExp(`/betreiber/tenants/${slug}$`));
+  await expect(page).toHaveURL(new RegExp(`/provider/tenants/${slug}$`));
   await expect(page.getByRole("heading", { name: "E2E Testbetrieb" })).toBeVisible();
 
   await page.getByLabel("Führerscheinkontrolle").check();
@@ -72,21 +72,21 @@ test("Betreiber: Einladung → Passkey → Betrieb anlegen → Modul, Schlüssel
     "noch nicht eingelöst",
   );
 
-  await page.goto(`${operatorUrl}/betreiber`);
+  await page.goto(`${operatorUrl}/provider`);
   await page.getByRole("button", { name: "Abmelden" }).click();
-  await expect(page).toHaveURL(/\/betreiber\/anmelden$/);
+  await expect(page).toHaveURL(/\/provider\/anmelden$/);
   await page.getByRole("button", { name: "Mit Passkey anmelden" }).click();
   await expect(page.getByRole("heading", { name: "Übersicht" })).toBeVisible();
   await page.getByRole("link", { name: "Betriebe", exact: true }).click();
   await expect(page.getByRole("link", { name: /E2E Testbetrieb/ })).toBeVisible();
 });
 
-test("Betreiber-Übersicht: Jobs, Zeitpläne, Sync und System ohne Inhalte", async ({
+test("Provider-Übersicht: Jobs, Zeitpläne, Sync und System ohne Inhalte", async ({
   page,
   context,
   baseURL,
 }) => {
-  const operatorUrl = (baseURL ?? "").replace("//localhost", "//betreiber.localhost");
+  const operatorUrl = (baseURL ?? "").replace("//localhost", "//provider.localhost");
   await addVirtualAuthenticator(context, page);
   await page.goto(newOperator(operatorUrl));
   await page.getByRole("button", { name: "Passkey einrichten" }).click();
@@ -114,7 +114,7 @@ test("Betreiber-Übersicht: Jobs, Zeitpläne, Sync und System ohne Inhalte", asy
   await expect(page.getByText(/erreichbar, \d+ ms/)).toBeVisible();
 
   // Kein seitliches Scrollen, auch nicht am Handy und bei 1024 px neben der Seitenleiste.
-  for (const path of ["/betreiber", "/betreiber/system"]) {
+  for (const path of ["/provider", "/provider/system"]) {
     for (const width of [390, 1024, 1440]) {
       await page.setViewportSize({ width, height: 844 });
       await page.goto(`${operatorUrl}${path}`);
@@ -130,7 +130,7 @@ test("Eigene Adresse: eintragen, bestätigen, Einladung und Passkey auf der Doma
   context,
   baseURL,
 }) => {
-  const operatorUrl = (baseURL ?? "").replace("//localhost", "//betreiber.localhost");
+  const operatorUrl = (baseURL ?? "").replace("//localhost", "//provider.localhost");
   const port = new URL(baseURL ?? "").port;
   // *.localhost löst der Browser auf; frühere Läufe (bleibende E2E-DB) aufräumen.
   ownerSql("delete from tenant_domains where hostname = 'kunde.localhost'");

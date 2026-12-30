@@ -4,7 +4,7 @@ import { createTransport } from "nodemailer";
 /**
  * E-Mail-Versand hinter einer Schnittstelle (ADR 0020):
  * - `log`: schreibt Betreff und Empfängerzahl ins Log (nie Adressen oder Text), kein Versand.
- * - `smtp`: Standard-SMTP-Server des Betreibers (Env `SMTP_*`, Anbieter mit EU-Verarbeitung und AV-Vertrag).
+ * - `smtp`: Standard-SMTP-Server des Providers (Env `SMTP_*`, Anbieter mit EU-Verarbeitung und AV-Vertrag).
  * Ein eigener SMTP-Server pro Betrieb ist als Erweiterung vorgesehen (ADR 0020), noch nicht umgesetzt.
  */
 export interface MailMessage {

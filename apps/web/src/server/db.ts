@@ -42,7 +42,7 @@ export function jobsDb(): JobsDatabase {
   return databases().jobs;
 }
 
-/** Nur für server/operator.ts (Betreiber-Oberfläche, Rolle operator_service, ADR 0021). */
+/** Nur für server/operator.ts (Provider-Oberfläche, Rolle operator_service, ADR 0021). */
 export function operatorDb(): OperatorDatabase {
   return databases().operator;
 }

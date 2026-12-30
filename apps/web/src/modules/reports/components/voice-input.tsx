@@ -91,7 +91,7 @@ function StatusBox({
 }
 
 /**
- * Spracheingabe zum Textfeld der Meldung (ADR 0039): aufnehmen, vom Server umwandeln lassen, anhängen.
+ * Spracheingabe zum Textfeld der Meldung (ADR 0042): aufnehmen, vom Server umwandeln lassen, anhängen.
  * Die Aufnahme bleibt nur im Speicher der Seite. `onBlocking` sperrt so lange das Abschicken.
  */
 export function VoiceInput({

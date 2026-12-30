@@ -1,5 +1,5 @@
 /**
- * Betreiber-Werkzeug: Betreiber-Konten für die Betreiber-Oberfläche verwalten (ADR 0021).
+ * Provider-Werkzeug: Provider-Konten für die Provider-Oberfläche verwalten (ADR 0021).
  * Läuft mit der Owner-Verbindung (MIGRATION_DATABASE_URL). Bewusst nicht über die Oberfläche.
  *
  *   pnpm auth:operator --new "Vorname Nachname"   # legt an und gibt den Einladungslink aus
@@ -34,13 +34,13 @@ function fail(message: string): never {
 
 const idArg = (value: string | undefined) => {
   const id = z.uuid().safeParse(value);
-  if (!id.success) fail("Betreiber-ID (UUID) angeben, siehe --list.");
+  if (!id.success) fail("Provider-ID (UUID) angeben, siehe --list.");
   return id.data;
 };
 
 const operatorUrl = process.env.OPERATOR_URL ?? "";
 if ((values.new || values.invite) && !operatorUrl)
-  fail("OPERATOR_URL setzen (Adresse der Betreiber-Oberfläche).");
+  fail("OPERATOR_URL setzen (Adresse der Provider-Oberfläche).");
 const { db, close } = connectPostgres(requireOwnerUrl(), { max: 1 });
 
 /** Neuer Einladungslink; ersetzt einen offenen. */
@@ -55,8 +55,8 @@ async function invite(operatorId: string): Promise<void> {
     })
     .where(eq(operators.id, operatorId))
     .returning({ id: operators.id });
-  if (rows.length === 0) fail("Betreiber nicht gefunden.");
-  console.log(inviteUrl(operatorUrl, token, "/betreiber/einladung"));
+  if (rows.length === 0) fail("Provider nicht gefunden.");
+  console.log(inviteUrl(operatorUrl, token, "/provider/einladung"));
 }
 
 try {
@@ -65,8 +65,8 @@ try {
       .insert(operators)
       .values({ displayName: values.new.trim() })
       .returning({ id: operators.id });
-    if (!created) fail("Betreiber konnte nicht angelegt werden.");
-    console.log(`Betreiber angelegt: ${created.id}`);
+    if (!created) fail("Provider konnte nicht angelegt werden.");
+    console.log(`Provider angelegt: ${created.id}`);
     await invite(created.id);
   } else if (values.invite) {
     await invite(idArg(values.invite));
@@ -79,7 +79,7 @@ try {
         .set({ status, inviteTokenHash: null, inviteExpiresAt: null, updatedAt: new Date() })
         .where(eq(operators.id, id))
         .returning({ id: operators.id });
-      if (rows.length === 0) fail("Betreiber nicht gefunden.");
+      if (rows.length === 0) fail("Provider nicht gefunden.");
       if (status === "disabled") await tx.delete(operatorSessions).where(eq(operatorSessions.operatorId, id));
     });
     console.log(status === "disabled" ? "Gesperrt, Sitzungen beendet." : "Entsperrt.");

@@ -1,0 +1,48 @@
+# HTTPS für alle Instanzen dieses Servers, einmal je Server. Caddy findet sie über ihre Labels (../compose.yaml): Eine neue
+# Instanz ist nach "docker compose up -d" erreichbar, hier ändert sich dafür nichts.
+name: malerhub-proxy
+
+x-base: &base
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  logging: { driver: json-file, options: { max-size: 10m, max-file: "5" } }
+
+services:
+  caddy:
+    <<: *base
+    image: malerhub-caddy
+    build: .
+    cap_add: [NET_BIND_SERVICE]
+    ports: ["80:80", "443:443", "443:443/udp"]
+    environment:
+      DOCKER_HOST: tcp://docker:2375
+      CADDY_INGRESS_NETWORKS: proxy-production,proxy-staging
+      CADDY_DOCKER_CADDYFILE_PATH: /etc/caddy/Caddyfile
+    volumes: [".:/etc/caddy:ro", "caddy:/data"]
+    tmpfs: [/config]
+    networks: [production, staging, docker]
+    depends_on: [docker]
+
+  # Caddy darf nur die Liste der Container und Netze lesen: nichts starten, keine Passwörter aus Umgebungsvariablen.
+  docker:
+    <<: *base
+    image: wollomatic/socket-proxy:1
+    user: "0:0"
+    command:
+      - -listenip=0.0.0.0
+      - -allowfrom=0.0.0.0/0 # erreichbar ist er nur im eigenen Netz
+      - -allowGET=(/v1\.[0-9]+)?/(_ping|version|info|events|containers/json|networks|networks/[a-z0-9-]+)
+      - -allowHEAD=/_ping
+    volumes: ["/var/run/docker.sock:/var/run/docker.sock:ro"]
+    networks: [docker]
+
+networks:
+  # Getrennt, damit eine Testinstanz die Produktion nicht an Caddy vorbei erreicht. IPv6, sonst zählen alle Handys im
+  # Mobilfunk beim Rate Limit als eine Adresse.
+  production: { name: proxy-production, enable_ipv6: true }
+  staging: { name: proxy-staging, enable_ipv6: true }
+  docker: { internal: true }
+
+volumes: { caddy: {} }

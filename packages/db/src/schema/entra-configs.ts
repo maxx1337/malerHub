@@ -7,7 +7,7 @@ import { tenants } from "./tenants";
  * Microsoft-Entra-Anmeldung pro Betrieb (optional, ADR 0015).
  * Eine App-Registrierung im Verzeichnis des Betriebs (single-tenant).
  * Das Client-Secret liegt nur AES-256-GCM-verschlüsselt vor (Schlüssel aus Env).
- * Pflege durch den Betreiber (Skript `pnpm auth:entra`), lesen nur `auth_service`;
+ * Pflege durch den Provider (Skript `pnpm auth:entra`), lesen nur `auth_service`;
  * Admins sehen, ob und wie es eingerichtet ist (ohne Secret).
  */
 export const entraConfigs = pgTable(
@@ -31,7 +31,7 @@ export const entraConfigs = pgTable(
       to: appUser,
       using: sql`${t.tenantId} = ${currentTenantId} and ${roleIn("admin")}`,
     }),
-    // Betreiber-Oberfläche: im gewählten Betrieb einrichten/abschalten (Secret nur schreiben, ADR 0021).
+    // Provider-Oberfläche: im gewählten Betrieb einrichten/abschalten (Secret nur schreiben, ADR 0021).
     ...(["select", "insert", "update"] as const).map((op) =>
       pgPolicy(`entra_configs_${op}_operator`, {
         for: op,

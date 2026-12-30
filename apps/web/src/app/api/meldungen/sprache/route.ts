@@ -5,7 +5,7 @@ import { getCurrentUser } from "@/server/session";
 import { handleTranscription } from "@/server/transcription-request";
 
 /**
- * Spracheingabe (ADR 0039): Aufnahme rein, Text raus. Gespeichert wird nichts, die Meldung selbst geht
+ * Spracheingabe (ADR 0042): Aufnahme rein, Text raus. Gespeichert wird nichts, die Meldung selbst geht
  * wie immer über die Outbox.
  */
 export async function POST(request: Request) {

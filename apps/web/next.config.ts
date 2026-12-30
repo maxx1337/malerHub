@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
   poweredByHeader: false,
   env: { NEXT_PUBLIC_BUILD_ID: process.env.MALERHUB_BUILD_ID },
   ...(isDev && appUrlHost ? { allowedDevOrigins: [appUrlHost] } : {}),
-  // Docker-Image (infra/web/Dockerfile) enthält nur den Server und die verfolgten Dateien.
+  // Docker-Image (server/Dockerfile) enthält nur den Server und die verfolgten Dateien.
   // `next start` (E2E) funktioniert weiter, warnt aber; im Image läuft `node server.js`.
   output: "standalone",
   // Schrift für die PDFs (wird zur Laufzeit gelesen).

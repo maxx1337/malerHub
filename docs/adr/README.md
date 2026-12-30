@@ -2,7 +2,7 @@
 
 Kurz, eine Datei pro Entscheidung: `NNNN-titel.md` mit Status, Kontext, Entscheidung, Folgen.
 Neue Entscheidung = neue Datei; alte nicht umschreiben, sondern als „ersetzt durch NNNN“ markieren.
-Bis zum ersten Produktivbetrieb dürfen überholte ADRs korrigiert oder entfernt werden (Nummern werden nicht neu vergeben; 0004 ist in 0014 und 0015 aufgegangen).
+Bis zum ersten Produktivbetrieb dürfen überholte ADRs korrigiert oder entfernt werden (Nummern werden nicht neu vergeben; 0004 ist in 0014 und 0015 aufgegangen, 0018, 0027 und 0036 bis 0038 in 0039 bis 0041).
 
 | Nr. | Entscheidung | Status |
 |---|---|---|
@@ -22,7 +22,6 @@ Bis zum ersten Produktivbetrieb dürfen überholte ADRs korrigiert oder entfernt
 | 0015 | [Microsoft-Anmeldung (Entra) pro Betrieb](0015-entra-pro-betrieb.md) | angenommen |
 | 0016 | [Import-API: API-Schlüssel, Rolle import_service, Staging](0016-import-api.md) | angenommen |
 | 0017 | [PWA: eigener Service Worker, Upload-Outbox, Web Push](0017-pwa-offline-push.md) | angenommen |
-| 0018 | [Backups mit pgBackRest, pg_dump und Restore-Test](0018-backups-pgbackrest.md) | angenommen |
 | 0019 | [Hintergrund-Jobs, Fotospeicher und Mail-Adapter](0019-hintergrund-jobs.md) | angenommen |
 | 0020 | [Mailversand per SMTP](0020-mailversand-smtp.md) | angenommen |
 | 0021 | [Betreiber-Oberfläche: eigene Konten, eigene Adresse, Rolle operator_service](0021-betreiber-oberflaeche.md) | angenommen |
@@ -31,7 +30,6 @@ Bis zum ersten Produktivbetrieb dürfen überholte ADRs korrigiert oder entfernt
 | 0024 | [Übernahme der WinWorker-Stammdaten: Kunden und Baustellen](0024-stammdaten-uebernahme.md) | angenommen |
 | 0025 | [Modul Meldungen (Mangel, Schaden, Material)](0025-meldungen.md) | angenommen |
 | 0026 | [Offline-Erfassung von Meldungen](0026-offline-erfassung.md) | angenommen |
-| 0027 | [Monitoring mit Uptime Kuma und ntfy auf eigenem Server](0027-monitoring-uptime-kuma.md) | angenommen |
 | 0028 | [Modul Aushänge (Infos vom Büro an alle)](0028-aushaenge.md) | angenommen |
 | 0029 | [Ruhezeiten für Benachrichtigungen](0029-ruhezeiten.md) | angenommen |
 | 0030 | [Base UI für Bedienmuster, shadcn/ui als Vorlage](0030-base-ui-und-shadcn.md) | angenommen |
@@ -40,7 +38,7 @@ Bis zum ersten Produktivbetrieb dürfen überholte ADRs korrigiert oder entfernt
 | 0033 | [Betreiber-Übersicht: Jobs, Zeitpläne, Sync-Läufe, System](0033-betreiber-uebersicht.md) | angenommen |
 | 0034 | [Erscheinungsbild je Betrieb](0034-erscheinungsbild.md) | angenommen |
 | 0035 | [Sicherheitsunterweisung: Nachweis je Person, SCORM-Pakete im abgeschotteten Rahmen](0035-sicherheitsunterweisung.md) | angenommen |
-| 0036 | [Unabhängige Instanzen: Staging und Produktion auf einem Server](0036-staging-auf-einem-server.md) | angenommen |
-| 0037 | [Speicher des App-Servers mit LUKS verschlüsseln, Freigabe über Tang](0037-speicher-verschluesseln.md) | angenommen |
-| 0038 | [Deployment vom Server aus statt über GitHub Actions](0038-deployment-vom-server-aus.md) | angenommen |
-| 0039 | [Spracheingabe bei Meldungen über ein Speech-to-Text-Modell](0039-spracheingabe.md) | angenommen |
+| 0039 | [Einfacher Server: ein Image, Bau und Backup auf dem Server](0039-einfacher-server.md) | angenommen |
+| 0040 | [Ganze Platte verschlüsselt, Freigabe über eigenen Tang-Server](0040-ganze-platte-verschluesseln.md) | angenommen |
+| 0041 | [Eine Compose-Datei je Instanz, Caddy als eigener Stack](0041-instanz-je-compose-datei.md) | angenommen |
+| 0042 | [Spracheingabe bei Meldungen über ein Speech-to-Text-Modell](0042-spracheingabe.md) | angenommen |

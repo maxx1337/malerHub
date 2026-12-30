@@ -2,7 +2,7 @@ import { currentPhone, expect, test } from "./fixtures";
 import { hydrated, signIn } from "./helpers";
 
 /**
- * Spracheingabe (ADR 0039) mit simuliertem Mikrofon (nur Chromium). Der Server hat im E2E einen
+ * Spracheingabe (ADR 0042) mit simuliertem Mikrofon (nur Chromium). Der Server hat im E2E einen
  * unerreichbaren Dienst: Erst kommt der Fehlerfall, dann beantwortet der Browser-Test die Anfrage selbst.
  */
 test("Spracheingabe: aufnehmen, Fehler, erneut senden, Text steht im Feld", { tag: "@kamera" }, async ({

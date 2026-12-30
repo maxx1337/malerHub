@@ -13,7 +13,7 @@ Offene Aufgaben (Ursprung: Architektur-Analyse vom 2026-12-15). Grundsatzentsche
 | Vertragsende | Export, 90 Tage zum Herunterladen, dann löschen, mit Löschnachweis. |
 | Instanzen | Vorerst eine App-Instanz (Rate Limits/Caches im Speicher sind ok). |
 | iPhone | Mindestens iOS 26. |
-| Monitoring | Noch keines vorhanden. |
+| Monitoring | Kein eigener Server. Dienst für Cron-Überwachung und Prüfung von `/api/health` ([operations.md](operations.md#überwachung-und-alarm)). |
 | Schulung | SCORM-Pakete oder eigener Text mit Quiz, kein LMS, kein H5P ([ADR 0035](adr/0035-sicherheitsunterweisung.md)). |
 
 ---
@@ -30,15 +30,21 @@ Offene Aufgaben (Ursprung: Architektur-Analyse vom 2026-12-15). Grundsatzentsche
 - Lernpaket und Unterschrift (G14).
 **Fertig, wenn:** Ergebnisse mit Datum und Geräteversion dokumentiert, gefundene Fehler als eigene Aufgaben eingetragen.
 
-### A6 · Monitoring und Alarm für den Pilot 🔒
-**Status:** in Arbeit (Code erledigt mit PR #24; Monitoring-Server am 2026-12-16 freigegeben, Einrichtung vorbereitet in `infra/monitoring/` und [ADR 0027](adr/0027-monitoring-uptime-kuma.md); offen: Server bestellen und nach [operations.md](operations.md#monitoring-server-einrichten) einrichten)
-**Warum:** Ohne Alarm fällt nicht auf, wenn Löschjobs oder die App ausfallen. Die App meldet Läufe und Fehler schon ([jobs.ts](../apps/web/src/server/jobs.ts)), die Gegenstelle fehlt noch.
+### A6 · Alarm für den Pilot
+**Status:** in Arbeit (App und Backup melden sich schon, der eigene Monitoring-Server ist verworfen, [ADR 0039](adr/0039-einfacher-server.md))
+**Warum:** Ohne Alarm fällt nicht auf, wenn App, Backup oder Lösch-Jobs ausfallen.
+**Umfang:** In der Produktion einrichten und einmal auslösen:
+- `BACKUP_PING_URL` und Überwachung von `/api/health` ([server.md](server.md#malerhub-installieren), Schritt 3).
+- Prüfen, ob ein Alarm je Job (`ALERT_WEBHOOK_URL`, `JOB_PING_URLS`) nötig ist ([operations.md](operations.md#überwachung-und-alarm)). Neuer Dienst mit Kosten: 🔒.
+**Fertig, wenn:** ein absichtlich ausgelöster Alarm auf dem Handy angekommen ist.
+
+### A7 · Server fertig erproben
+**Status:** in Arbeit (`server/` ist der einzige Aufbau und läuft auf dem ersten echten Server, [ADR 0041](adr/0041-instanz-je-compose-datei.md))
 **Umfang:**
-- **Uptime Kuma** selbst betrieben auf einem **eigenen kleinen Server** (nicht dem App-Server), Prüfung von `/api/health`, Alarm per ntfy oder Mail. (Neuer Server = Kosten, am 2026-12-16 freigegeben.)
-- **Job-Pings:** jeder pg-boss-Job meldet nach Erfolg an einen Push-Monitor (Uptime Kuma oder selbst betriebenes Healthchecks); Ausbleiben = Alarm.
-- Fehlgeschlagene Jobs zusätzlich an `ALERT_WEBHOOK_URL` melden (wie Backup-Alarm, [operations.md](operations.md)). Neue Env-Variablen in `packages/shared/src/env.ts` und `.env.example`.
-- Keine Personendaten in Alarmen.
-**Fertig, wenn:** Test für Ping/Alarm-Aufruf (gemockt), [operations.md](operations.md) beschreibt Einrichtung und Reaktion.
+- Auf dem echten Server durchspielen, soweit noch nicht geschehen: Neustart ohne Eingriff, Zugriff über IPv6 (Rate Limit je Anschluss), ein Auslieferungsschritt samt Rückweg, Wiederherstellung auf einem neuen Server.
+- Führerscheinfotos verschlüsseln (Issue #125), vor den ersten echten Fotos.
+- Eigener GitHub-Runner (Bedingungen in [ADR 0041](adr/0041-instanz-je-compose-datei.md)).
+**Fertig, wenn:** eine Wiederherstellung auf einem neuen Server geklappt hat und #125 umgesetzt ist.
 
 ## Phase 2: vor dem zweiten Betrieb / Lizenzbetrieb
 
@@ -49,9 +55,9 @@ Offene Aufgaben (Ursprung: Architektur-Analyse vom 2026-12-15). Grundsatzentsche
 - ADR: Status `terminated` (nur Admins können sich anmelden, nur Export-Seite), Export-Format (JSON/CSV + Fotos als ZIP), 90 Tage Download über signierte URL, danach Löschung.
 - Export-Job (pg-boss) schreibt ZIP in den Object Storage; Download im Audit-Log.
 - Lösch-Job: Betrieb in der DB (Kaskade), alle Storage-Präfixe, Domain/Zertifikat.
-- Löschnachweis beim Betreiber ohne Personendaten (Betriebs-ID, Datum, Anzahlen) + Hinweis, bis wann die Daten noch in Backups liegen ([backup.md](backup.md)).
+- Löschnachweis beim Provider ohne Personendaten (Betriebs-ID, Datum, Anzahlen) + Hinweis, bis wann die Daten noch in Backups liegen ([backup.md](backup.md)).
 - Führerschein-Nachweise (3 Jahre Aufbewahrung) müssen im Export enthalten sein.
-- Betreiber-Oberfläche: Kündigen, Status, Nachweis abrufen.
+- Provider-Oberfläche: Kündigen, Status, Nachweis abrufen.
 **Fertig, wenn:** RLS-Tests, Job-Tests (Export vollständig, Löschung restlos inkl. Storage), Doku in [operations.md](operations.md) und [privacy.md](privacy.md).
 
 ### B10 · WinWorker-Daten weiter nutzen

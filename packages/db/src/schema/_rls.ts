@@ -25,16 +25,16 @@ export const authService = pgRole("auth_service").existing();
 export const importService = pgRole("import_service").existing();
 
 /**
- * Rolle der Hintergrund-Jobs (pg-boss, ADR 0018): Erinnerungen, Fotolöschung, Aufräumen.
+ * Rolle der Hintergrund-Jobs (pg-boss, ADR 0019): Erinnerungen, Fotolöschung, Aufräumen.
  * Kein angemeldeter Benutzer; arbeitet je Betrieb mit gesetztem `app.tenant_id` und sieht nur,
  * was Policies `to: jobService` erlauben. Kein Superuser, kein BYPASSRLS. Angelegt in Migration 0014.
  */
 export const jobService = pgRole("job_service").existing();
 
 /**
- * Rolle der Betreiber-Oberfläche (ADR 0021). Mandantenübergreifend nur auf Stammdaten-Ebene
+ * Rolle der Provider-Oberfläche (ADR 0021). Mandantenübergreifend nur auf Stammdaten-Ebene
  * (Betriebe, Module, Import-Schlüssel, Entra, Admins). Betriebsbezogen immer mit gesetztem
- * `app.tenant_id`; `app.user_id` ist die Betreiber-ID. Keine Fachdaten. Angelegt in Migration 0020.
+ * `app.tenant_id`; `app.user_id` ist die Provider-ID. Keine Fachdaten. Angelegt in Migration 0020.
  */
 export const operatorService = pgRole("operator_service").existing();
 

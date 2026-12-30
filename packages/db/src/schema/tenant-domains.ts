@@ -7,7 +7,7 @@ import { tenants } from "./tenants";
  * Eigene Adresse eines Betriebs (ADR 0022), z. B. `app.betrieb.de` per CNAME auf die App.
  * Eine pro Betrieb. Gilt erst nach Bestätigung per TXT-Eintrag (`verified_at`); erst dann
  * bekommt sie ein TLS-Zertifikat und eine eigene Anmeldung (Passkeys gelten pro Domain).
- * Pflege durch den Betreiber; Anmeldeschicht liest, um den Host einem Betrieb zuzuordnen.
+ * Pflege durch den Provider; Anmeldeschicht liest, um den Host einem Betrieb zuzuordnen.
  */
 export const tenantDomains = pgTable(
   "tenant_domains",

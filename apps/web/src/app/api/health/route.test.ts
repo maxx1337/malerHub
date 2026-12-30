@@ -16,7 +16,7 @@ afterEach(() => {
 });
 
 describe("GET /api/health", () => {
-  it("nennt Commit und Instanz, damit deploy.sh beides prüfen kann", async () => {
+  it("nennt Commit und Instanz", async () => {
     env.APP_VERSION = "abc123";
     env.APP_INSTANCE = "malerhub-staging";
     expect(await (await GET()).json()).toEqual({

@@ -7,7 +7,7 @@ import { consumeOperatorInvite, createOperatorAuth, findOperatorInvite } from ".
 import { createAuth } from "../src/server";
 import { hashInviteToken, INVITE_TTL_MS, newInviteToken } from "../src/tokens";
 
-const BASE = "http://betreiber.localhost:3000";
+const BASE = "http://provider.localhost:3000";
 const SECRET = "test-secret-nur-fuer-tests-mindestens-32-zeichen";
 let t: TestDatabase;
 let auth: ReturnType<typeof createOperatorAuth>;
@@ -25,25 +25,25 @@ async function newInvite(expiresInMs = INVITE_TTL_MS): Promise<string> {
 
 const request = (path: string, init: RequestInit = {}) =>
   auth.handler(
-    new Request(`${BASE}/api/betreiber/auth${path}`, { ...init, headers: { origin: BASE, ...init.headers } }),
+    new Request(`${BASE}/api/provider/auth${path}`, { ...init, headers: { origin: BASE, ...init.headers } }),
   );
 
 beforeAll(async () => {
   t = await createTestDatabase();
   auth = createOperatorAuth({ authDb: t.auth, baseUrl: BASE, secret: SECRET, production: false });
-  const [op] = await t.owner.insert(operators).values({ displayName: "Otto Betreiber" }).returning();
+  const [op] = await t.owner.insert(operators).values({ displayName: "Otto Provider" }).returning();
   operatorId = op?.id ?? "";
 });
 afterAll(async () => {
   await t?.close();
 });
 
-describe("Betreiber-Einladung", () => {
-  it("einmalig, nur für diesen Betreiber, abgelaufen ungültig", async () => {
+describe("Provider-Einladung", () => {
+  it("einmalig, nur für diesen Provider, abgelaufen ungültig", async () => {
     const token = await newInvite();
     expect(await findOperatorInvite(t.auth, token)).toEqual({
       userId: operatorId,
-      displayName: "Otto Betreiber",
+      displayName: "Otto Provider",
     });
     expect(await consumeOperatorInvite(t.auth, token, SEED.users.aAdmin.id)).toBe(false);
     expect(await consumeOperatorInvite(t.auth, token, operatorId)).toBe(true);
@@ -51,7 +51,7 @@ describe("Betreiber-Einladung", () => {
     expect(await findOperatorInvite(t.auth, await newInvite(-1000))).toBeNull();
   });
 
-  it("gesperrter Betreiber: keine Einladung, keine Sitzung", async () => {
+  it("gesperrter Provider: keine Einladung, keine Sitzung", async () => {
     const token = await newInvite();
     await t.owner.update(operators).set({ status: "disabled" }).where(eq(operators.id, operatorId));
     try {
@@ -63,7 +63,7 @@ describe("Betreiber-Einladung", () => {
     }
   });
 
-  it("Einladung starten → eigenes Cookie, Passkey-Optionen für den Betreiber-Host", async () => {
+  it("Einladung starten → eigenes Cookie, Passkey-Optionen für den Provider-Host", async () => {
     const token = await newInvite();
     const res = await request("/invite/start", {
       method: "POST",
@@ -77,8 +77,8 @@ describe("Betreiber-Einladung", () => {
     const opts = await request("/passkey/generate-register-options", { headers: { cookie } });
     expect(opts.status).toBe(200);
     const body = (await opts.json()) as { user: { name: string }; rp: { id: string } };
-    expect(body.rp.id).toBe("betreiber.localhost");
-    expect(body.user.name).toBe("Otto Betreiber");
+    expect(body.rp.id).toBe("provider.localhost");
+    expect(body.user.name).toBe("Otto Provider");
   });
 
   it("Einladungen von Mitarbeitenden gelten hier nicht (und umgekehrt)", async () => {
@@ -100,7 +100,7 @@ describe("Betreiber-Einladung", () => {
   });
 });
 
-describe("Betreiber-Sitzung", () => {
+describe("Provider-Sitzung", () => {
   it("8 Stunden, ohne IP/Browserkennung, App-Cookie gilt nicht", async () => {
     const ctx = await auth.$context;
     const created = await ctx.internalAdapter.createSession(operatorId);

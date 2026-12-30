@@ -1,5 +1,5 @@
 /**
- * Betreiber-Werkzeug: Einladungslink für eine Person erzeugen, z. B. den ersten
+ * Provider-Werkzeug: Einladungslink für eine Person erzeugen, z. B. den ersten
  * Admin eines neuen Betriebs. Läuft mit der Owner-Verbindung (MIGRATION_DATABASE_URL).
  *
  *   pnpm auth:invite --tenant muster-maler --email aadmin@example.test

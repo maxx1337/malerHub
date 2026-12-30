@@ -42,7 +42,7 @@ async function outboxState(ownerId: string): Promise<{ pending: number; failed: 
  * Outbox statisch importiert: Die Offline-Erfassungsseite (ADR 0026) braucht den Code ohne Netz,
  * nachgeladene Teile lägen nicht sicher im Cache des Service Workers.
  * `refreshOnArrival`: nach dem Senden die Seite vom Server neu laden (Liste „Meine Meldungen“).
- * `voice`: Spracheingabe ist eingerichtet (ADR 0039).
+ * `voice`: Spracheingabe ist eingerichtet (ADR 0042).
  */
 export function ReportForm({
   ownerId,

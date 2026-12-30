@@ -8,7 +8,7 @@ export function serverEnv() {
   return cached;
 }
 
-/** Spracheingabe bei Meldungen eingerichtet (ADR 0039)? */
+/** Spracheingabe bei Meldungen eingerichtet (ADR 0042)? */
 export function voiceInputEnabled(): boolean {
   return Boolean(serverEnv().TRANSCRIPTION_API_KEY);
 }

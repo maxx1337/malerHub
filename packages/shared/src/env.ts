@@ -17,15 +17,15 @@ const baseSchema = z.object({
   DATABASE_URL: z.url(),
   /** Pool-Größe. PGlite erlaubt nur 1 Verbindung – das setzen `pnpm dev` und E2E selbst. */
   DATABASE_POOL_MAX: z.coerce.number().int().min(1).max(100).default(10),
-  /** Commit des gebauten Images, setzt `deploy.sh` beim Bauen. `/api/health` nennt ihn, leer = unbekannt. */
+  /** Commit des gebauten Images, setzt server/Dockerfile. `/api/health` nennt ihn, leer = unbekannt. */
   APP_VERSION: z.string().optional(),
   /** Name der Instanz (Compose-Projekt). `/api/health` nennt ihn, leer = unbekannt. */
   APP_INSTANCE: z.string().optional(),
   /** Öffentliche Adresse der App (Basis für Einladungslinks, Passkey-Domain, Cookies). */
   APP_URL: z.url().optional(),
   /**
-   * Adresse der Betreiber-Oberfläche (ADR 0021), z. B. `https://betreiber.example.de`. Eigener Host,
-   * nicht der von APP_URL. Ohne Wert ist die Betreiber-Oberfläche abgeschaltet.
+   * Adresse der Provider-Oberfläche (ADR 0021), z. B. `https://provider.example.de`. Eigener Host,
+   * nicht der von APP_URL. Ohne Wert ist die Provider-Oberfläche abgeschaltet.
    */
   OPERATOR_URL: z.url().optional(),
   /** Signiert Sitzungs-Cookies. Mindestens 32 Zeichen, z. B. `openssl rand -base64 32`. */
@@ -42,7 +42,7 @@ const baseSchema = z.object({
     .string()
     .regex(/^[A-Za-z0-9_-]{43}$/)
     .optional(),
-  /** Kontakt für die Push-Dienste: `mailto:` oder `https:`-Adresse des Betreibers (nicht des Kunden). */
+  /** Kontakt für die Push-Dienste: `mailto:` oder `https:`-Adresse des Providers (nicht des Kunden). */
   VAPID_SUBJECT: z
     .string()
     .regex(/^(mailto:|https:\/\/)\S+$/)
@@ -68,7 +68,7 @@ const baseSchema = z.object({
   S3_ACCESS_KEY_ID: z.string().min(1).optional(),
   S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   /**
-   * Spracheingabe bei Meldungen (ADR 0039). Ohne Schlüssel ist sie aus. Schlüssel nie loggen.
+   * Spracheingabe bei Meldungen (ADR 0042). Ohne Schlüssel ist sie aus. Schlüssel nie loggen.
    * Standard: IONOS AI Model Hub (Deutschland), OpenAI-kompatible Schnittstelle.
    */
   TRANSCRIPTION_API_KEY: z.string().min(1).optional(),
@@ -79,7 +79,7 @@ const baseSchema = z.object({
   TRANSCRIPTION_MODEL: z.string().min(1).default("openai/whisper-large-v3"),
   /**
    * E-Mail: `log` schreibt nur Betreff + Empfängerzahl ins Log (Standard, kein Versand),
-   * `smtp` versendet über den Standard-SMTP-Server des Betreibers (ADR 0020).
+   * `smtp` versendet über den Standard-SMTP-Server des Providers (ADR 0020).
    */
   MAIL_TRANSPORT: z.enum(["log", "smtp"]).default("log"),
   SMTP_HOST: z.string().min(1).optional(),
@@ -118,8 +118,8 @@ const baseSchema = z.object({
     })
     .optional(),
   /**
-   * Alarm bei fehlgeschlagenen Jobs (POST, Klartext ohne Personendaten). Dieselbe Variable wie der
-   * Backup-Alarm in infra/.env (infra/scripts/alert.sh), z. B. ntfy-Topic oder Uptime-Kuma-Webhook.
+   * Alarm bei fehlgeschlagenen Jobs (POST, Klartext ohne Personendaten), z. B. ntfy-Topic. Das Backup
+   * meldet sich getrennt davon (BACKUP_PING_URL in server/.env.example).
    */
   ALERT_WEBHOOK_URL: z.url().optional(),
 });
