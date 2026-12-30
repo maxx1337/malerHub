@@ -123,7 +123,7 @@ export function AssignForm({
         />
       </Field>
       <Field
-        label="Eigener Abstand in Monaten (freiwillig)"
+        label="Eigener Abstand in Monaten (optional)"
         hint={`Leer: wie beim Thema (${intervalMonths}), bei schon zugewiesenen Personen unverändert. Unter 18 höchstens 6.`}
       >
         <input

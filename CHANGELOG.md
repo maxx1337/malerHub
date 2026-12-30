@@ -2,6 +2,7 @@
 
 ## Unveröffentlicht
 
+- Formulare: Felder ohne Pflicht heißen einheitlich „(optional)“ statt „(freiwillig)“. Auf der Erfassung ohne Netz heißt der Knopf nur noch „Meine Meldungen“ (ohne „(nur mit Netz)“). Keine Migration, keine Env-Variablen, kein Service-Worker-Change.
 - Fehler behoben (iPhone): Die Zeitfelder der Ruhezeit ragten aus der Karte und überlappten sich, Datums- und Zeitfelder halten jetzt überall Breite und Höhe ein. Die Installationsanleitung zeigt nur noch die Schritte zur erkannten Safari-Version, die Auswahl anderer Ansichten erscheint nur, wenn die Version nicht erkennbar ist. Keine Migration, keine Env-Variablen, kein Service-Worker-Change.
 - Spracheingabe bei „Neue Meldung“ (ADR 0042): aufnehmen, in Text umwandeln, anhängen, mit Zeichenzähler. Die Aufnahme wird nicht gespeichert. Aus, solange `TRANSCRIPTION_API_KEY` fehlt (neue optionale Env-Variablen `TRANSCRIPTION_API_KEY`, `TRANSCRIPTION_URL`, `TRANSCRIPTION_MODEL`; Standard IONOS, Deutschland). `Permissions-Policy` erlaubt das Mikrofon für die App selbst. Keine Migration, kein Service-Worker-Change.
 - Führerscheinfotos liegen nur noch verschlüsselt im Speicher (AES-256-GCM, lokal und S3, #125), Schlüssel aus `DATA_ENCRYPTION_KEY` (in `server/` schon Pflicht, keine neue Variable). Ohne Schlüssel nimmt die App keine Fotos an, sie bleiben auf dem Handy. **Beim Update beachten:** vorher offene Führerscheinfotos prüfen, ältere unverschlüsselte sind nicht mehr lesbar (lokale Demo-Fotos: `.storage` löschen und Demo neu laden). Keine Migration.

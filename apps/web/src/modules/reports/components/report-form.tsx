@@ -259,7 +259,7 @@ export function ReportForm({
       </div>
 
       <PhotoField
-        title="Foto (freiwillig)"
+        title="Foto (optional)"
         alt="Foto zur Meldung"
         photo={photo}
         onChange={setPhoto}

@@ -44,7 +44,7 @@ function StatusForm({
       <input type="hidden" name="status" value={target} />
       {withReply && (
         <label className="flex flex-col gap-1">
-          <span className="font-semibold">Antwort an die Baustelle (freiwillig)</span>
+          <span className="font-semibold">Antwort an die Baustelle (optional)</span>
           <textarea
             name="reply"
             value={reply}

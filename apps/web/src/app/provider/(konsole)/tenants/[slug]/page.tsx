@@ -123,7 +123,7 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
           <OperatorForm action={createAdminAction.bind(null, slug)} submitLabel="Admin anlegen und einladen">
             <TextField label="Name" name="displayName" required minLength={2} maxLength={100} />
             <TextField
-              label="E-Mail (freiwillig)"
+              label="E-Mail (optional)"
               name="email"
               type="email"
               hint="Nur für Microsoft-Anmeldung nötig."

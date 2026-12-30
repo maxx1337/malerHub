@@ -207,7 +207,7 @@ test("Team: Person hinzufügen mit Fehlern am Feld, Eingaben bleiben", async ({ 
 
   await page.getByRole("button", { name: "Person hinzufügen" }).click();
   const name = page.getByRole("textbox", { name: "Name" });
-  const email = page.getByRole("textbox", { name: "E-Mail (freiwillig)" });
+  const email = page.getByRole("textbox", { name: "E-Mail (optional)" });
   const role = page.getByRole("combobox", { name: "Rolle" });
   await expect(name).toBeFocused();
   await expect(name).toBeInViewport();

@@ -82,7 +82,7 @@ export function TopicForm({ topic }: { topic?: TopicRules }) {
         />
       </fieldset>
       <Field
-        label="Video im Internet (freiwillig)"
+        label="Video im Internet (optional)"
         hint="Öffnet sich außerhalb von MalerHub. Der Anbieter sieht dann die Internetadresse des Geräts."
       >
         <input
