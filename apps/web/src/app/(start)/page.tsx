@@ -4,6 +4,7 @@ import { InstallBanner } from "@/components/install-guide";
 import { LiveRefresh } from "@/components/live-refresh";
 import { TodaySites } from "@/components/my-assignments";
 import { Page } from "@/components/page";
+import { PushPrompt } from "@/components/push-prompt";
 import { TodayList } from "@/components/today-list";
 import { LinkButton } from "@/components/ui";
 import { OfflineSnapshot } from "@/modules/reports/components/offline-snapshot";
@@ -14,6 +15,7 @@ import { todayLabel } from "@/modules/today";
 import { db } from "@/server/db";
 import { tenantModules } from "@/server/modules";
 import { loadMyWeek } from "@/server/my-sites";
+import { vapidPublicKey } from "@/server/push";
 import { requireUser } from "@/server/session";
 import { todayTasks } from "@/server/today";
 
@@ -47,6 +49,7 @@ export default async function Home() {
     >
       <LiveRefresh topics={["reports", "license-check", "training"]} />
       <InstallBanner />
+      <PushPrompt ownerId={ctx.userId} vapidPublicKey={vapidPublicKey()} />
       {siteList && (
         <OfflineSnapshot ownerId={ctx.userId} firstName={firstNameOf(displayName)} sites={siteList} />
       )}

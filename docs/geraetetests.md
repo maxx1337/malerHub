@@ -73,8 +73,8 @@ Diese Abläufe prüft die CI bei jedem Pull Request auf simuliertem Android (Chr
 
 ### G4 · Push
 **Schritte:**
-1. Als `aoffice` auf dem Android-Handy: „Dieses Handy“ → „Benachrichtigungen einschalten“, Erlaubnis geben.
-2. „Testnachricht senden“.
+1. Als `aoffice` auf dem Android-Handy die Startseite öffnen. Im Dialog „Sollen wir Ihnen Bescheid geben?“ auf „Benachrichtigungen einschalten“ tippen, Erlaubnis geben.
+2. „Dieses Handy“ → „Testnachricht senden“.
 3. App schließen. Von einem anderen Gerät als `aworker1` eine Meldung abschicken.
 4. Auf die Benachrichtigung tippen.
 
@@ -102,13 +102,13 @@ Diese Abläufe prüft die CI bei jedem Pull Request auf simuliertem Android (Chr
 
 ### G6 · Push
 **Schritte:**
-1. In der Home-Bildschirm-App: „Dieses Handy“ → „Benachrichtigungen einschalten“, Erlaubnis geben.
-2. „Testnachricht senden“.
+1. Home-Bildschirm-App zum ersten Mal öffnen und anmelden. Im Dialog „Sollen wir Ihnen Bescheid geben?“ auf „Benachrichtigungen einschalten“ tippen, Erlaubnis geben.
+2. „Dieses Handy“ → „Testnachricht senden“.
 3. App schließen, iPhone sperren. Von einem anderen Gerät als `aworker1` eine Meldung abschicken.
 4. Auf die Benachrichtigung tippen.
 5. Zum Vergleich: dieselbe Seite in Safari (nicht Home-Bildschirm) öffnen.
 
-**Erwartet:** Wie G4. In Safari ohne Home-Bildschirm erscheint der Hinweis „Auf dem iPhone gehen Benachrichtigungen nur, wenn MalerHub auf dem Home-Bildschirm liegt: …“ statt des Knopfs.
+**Erwartet:** Wie G4. In Safari fragt die Startseite nicht. In Safari ohne Home-Bildschirm erscheint der Hinweis „Auf dem iPhone gehen Benachrichtigungen nur, wenn MalerHub auf dem Home-Bildschirm liegt: …“ statt des Knopfs.
 
 | Datum | Gerät | iOS | Ergebnis | Bemerkung |
 |---|---|---|---|---|

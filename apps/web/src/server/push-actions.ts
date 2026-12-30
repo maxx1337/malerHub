@@ -30,7 +30,7 @@ export async function sendTestPush(): Promise<number> {
   return sendPushToSelf(ctx, {
     title: brand.name,
     icon: brand.icons?.["icon-192.png"],
-    body: "Benachrichtigungen funktionieren auf diesem Handy.",
+    body: "Benachrichtigungen funktionieren auf diesem Gerät.",
     url: "/geraet",
   });
 }

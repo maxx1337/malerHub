@@ -176,7 +176,7 @@ const TOPICS: HelpTopic[] = [
     id: "benachrichtigungen",
     title: "Benachrichtigungen kommen nicht an",
     lines: [
-      "MalerHub muss auf dem Startbildschirm installiert sein. Unter „Dieses Gerät“ (am Handy unter „Mehr“) steht, wie das geht, und dort schalten Sie Benachrichtigungen ein.",
+      "MalerHub muss auf dem Startbildschirm installiert sein. Unter „Dieses Gerät“ (am Handy unter „Mehr“) steht, wie das geht, und dort schalten Sie Benachrichtigungen ein. Beim ersten Öffnen fragt auch die Startseite danach.",
       "Unter „Mein Konto“ (am Handy unter „Mehr“) können Sie einzelne Themen abschalten.",
     ],
     link: { href: "/geraet", label: "Zu „Dieses Gerät“" },

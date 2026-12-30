@@ -292,18 +292,21 @@ function StepList({ steps }: { steps: Step[] }) {
 
 /** Kleiner Hinweis auf der Startseite, solange die App nicht installiert ist (nur Handy). */
 export function InstallBanner() {
-  const [show, setShow] = useState(false);
+  const [platform, setPlatform] = useState<Platform>("other");
   useEffect(() => {
-    setShow(detectPlatform(navigator.userAgent) !== "other" && !isStandalone());
+    if (!isStandalone()) setPlatform(detectPlatform(navigator.userAgent));
   }, []);
-  if (!show) return null;
+  if (platform === "other") return null;
   return (
     <Link
       href="/geraet"
       className="block rounded-xl border border-warning/50 bg-warning-subtle p-4 text-fg underline-offset-2 hover:underline"
     >
-      <strong>Noch nicht als App installiert?</strong> Ohne App keine Benachrichtigungen. Hier tippen für die
-      Anleitung.
+      <strong>Noch nicht als App installiert?</strong>{" "}
+      {platform === "ios"
+        ? "Ohne App keine Benachrichtigungen."
+        : "Als App läuft alles zuverlässiger, auch bei schlechtem Netz."}{" "}
+      Hier tippen für die Anleitung.
     </Link>
   );
 }

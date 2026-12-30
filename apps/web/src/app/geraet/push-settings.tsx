@@ -1,10 +1,10 @@
 "use client";
 import { useEffect, useState } from "react";
 import { Button, Notice } from "@/components/ui";
-import { detectPlatform } from "@/lib/device";
-import { base64UrlToBytes } from "@/lib/push/subscription";
-import { isStandalone, swRegistration, unsubscribeThisDevice } from "@/lib/pwa";
-import { isPushRegistered, savePushSubscription, sendTestPush } from "@/server/push-actions";
+import { enablePush, pushSupport } from "@/lib/push/device";
+import { savePushHintAnswer } from "@/lib/push/hint";
+import { unsubscribeThisDevice } from "@/lib/pwa";
+import { isPushRegistered, sendTestPush } from "@/server/push-actions";
 
 type State = "loading" | "not-configured" | "ios-install-first" | "unsupported" | "denied" | "off" | "on";
 
@@ -12,7 +12,7 @@ type State = "loading" | "not-configured" | "ios-install-first" | "unsupported" 
  * Benachrichtigungen ein-/ausschalten. Die Erlaubnis wird erst nach einem Tipp auf den Knopf
  * abgefragt (nie automatisch). iPhone: nur als App vom Home-Bildschirm (ab iOS 16.4).
  */
-export function PushSettings({ vapidPublicKey }: { vapidPublicKey?: string }) {
+export function PushSettings({ ownerId, vapidPublicKey }: { ownerId: string; vapidPublicKey?: string }) {
   const [state, setState] = useState<State>("loading");
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<{ tone: "success" | "error"; text: string } | null>(null);
@@ -35,22 +35,13 @@ export function PushSettings({ vapidPublicKey }: { vapidPublicKey?: string }) {
 
   const enable = () =>
     run(async () => {
-      if ((await Notification.requestPermission()) !== "granted") {
-        setState("denied");
+      if (!vapidPublicKey) return;
+      const outcome = await enablePush(vapidPublicKey);
+      if (outcome !== "on") {
+        setState(outcome === "denied" ? "denied" : "off");
         return;
       }
-      const reg = await swRegistration(5_000);
-      if (!reg || !vapidPublicKey) throw new Error("Kein Service Worker");
-      // Altes Abo (z. B. von einer früheren Anmeldung auf diesem Handy) ersetzen.
-      await (await reg.pushManager.getSubscription())?.unsubscribe();
-      const sub = await reg.pushManager.subscribe({
-        userVisibleOnly: true,
-        applicationServerKey: base64UrlToBytes(vapidPublicKey),
-      });
-      if (!(await savePushSubscription(sub.toJSON())).ok) {
-        await sub.unsubscribe();
-        throw new Error("Abo abgelehnt");
-      }
+      savePushHintAnswer(ownerId, null);
       setState("on");
       setMessage({ tone: "success", text: "Benachrichtigungen sind eingeschaltet." });
     });
@@ -58,6 +49,8 @@ export function PushSettings({ vapidPublicKey }: { vapidPublicKey?: string }) {
   const disable = () =>
     run(async () => {
       await unsubscribeThisDevice();
+      // Bewusst aus: auf der Startseite nicht gleich wieder fragen.
+      savePushHintAnswer(ownerId, "hidden");
       setState("off");
     });
 
@@ -95,19 +88,10 @@ export function PushSettings({ vapidPublicKey }: { vapidPublicKey?: string }) {
 }
 
 async function detectState(vapidPublicKey: string | undefined): Promise<State> {
-  if (!vapidPublicKey) return "not-configured";
-  // Beim ersten Besuch kann die Registrierung noch laufen: kurz warten.
-  const reg = "Notification" in window && "PushManager" in window ? await swRegistration(5_000) : undefined;
-  if (!reg) {
-    return detectPlatform(navigator.userAgent) === "ios" && !isStandalone()
-      ? "ios-install-first"
-      : "unsupported";
-  }
-  if (Notification.permission === "denied") return "denied";
-  const sub = await reg.pushManager.getSubscription();
-  return sub && Notification.permission === "granted" && (await isPushRegistered(sub.endpoint))
-    ? "on"
-    : "off";
+  const support = await pushSupport(vapidPublicKey);
+  if (support.state !== "ready") return support.state;
+  const { subscription } = support;
+  return subscription && (await isPushRegistered(subscription.endpoint)) ? "on" : "off";
 }
 
 function StateText({ state }: { state: State }) {
@@ -138,8 +122,8 @@ function StateText({ state }: { state: State }) {
         </Notice>
       );
     case "off":
-      return <p>Bekommen Sie eine Nachricht aufs Handy, wenn es etwas Neues für Sie gibt.</p>;
+      return <p>Bekommen Sie auf diesem Gerät eine Nachricht, wenn es etwas Neues für Sie gibt.</p>;
     case "on":
-      return <p>Benachrichtigungen sind auf diesem Handy eingeschaltet.</p>;
+      return <p>Benachrichtigungen sind auf diesem Gerät eingeschaltet.</p>;
   }
 }

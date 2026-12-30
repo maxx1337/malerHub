@@ -31,6 +31,11 @@ test("Chrome im Emulator: Meldung nach Kaltstart ohne Netz kommt online genau ei
   // 1. Online anmelden und „Meldungen“ öffnen: Seite und Daten für die Erfassung ohne Netz liegen ab.
   const online = await phone.launchBrowser({ baseURL: base });
   const first = await online.newPage();
+  // Echtes Chrome kann Push: Ohne `PushManager` erscheint die Frage nach Benachrichtigungen nicht und
+  // verdeckt die Startseite nicht (geprüft in pwa.spec.ts).
+  await first.addInitScript(() => {
+    Reflect.deleteProperty(window, "PushManager");
+  });
   await signInWithSession(online, first, "aworker1@example.test", base);
   await first.goto("/meldungen");
   await expect(first.getByRole("heading", { name: "Neue Meldung", exact: true })).toBeVisible();

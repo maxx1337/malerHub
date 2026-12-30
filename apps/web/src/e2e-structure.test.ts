@@ -45,6 +45,7 @@ describe("E2E-Struktur (Test-IP je Test)", () => {
   it("Fixtures begrenzen die Kamera-Auflösung für den Standard-Kontext und jeden weiteren Kontext", () => {
     const fixtures = readFileSync(join(e2eDir, "fixtures.ts"), "utf8");
     expect(fixtures.match(/addInitScript\(FAKE_CAMERA_LIMIT\)/g)?.length).toBe(2);
+    expect(fixtures.match(/addInitScript\(NO_PUSH_QUESTION\)/g)?.length).toBe(2);
     expect(fixtures).toMatch(/auto:\s*true/);
   });
 });

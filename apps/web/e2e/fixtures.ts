@@ -43,6 +43,24 @@ const FAKE_CAMERA_LIMIT = `(() => {
   };
 })();`;
 
+/**
+ * Die Startseite fragt per Dialog nach Benachrichtigungen (`push-prompt.tsx`), sobald der Browser sie noch
+ * nicht entschieden hat, und verdeckt damit die Seite. Im Test gilt „nicht entschieden“ daher als blockiert.
+ * Wer den Dialog braucht, erlaubt ihn mit `grantPermissions(["notifications"])` (`pwa.spec.ts`).
+ */
+const NO_PUSH_QUESTION = `(() => {
+  if (!("Notification" in window)) return;
+  const permission = Object.getOwnPropertyDescriptor(Notification, "permission");
+  if (!permission?.get) return;
+  Object.defineProperty(Notification, "permission", {
+    ...permission,
+    get() {
+      const value = permission.get.call(Notification);
+      return value === "default" ? "denied" : value;
+    },
+  });
+})();`;
+
 export type NewContext = (options?: BrowserContextOptions) => Promise<BrowserContext>;
 
 export const test = base.extend<{ newContext: NewContext; fakeCameraLimit: undefined }>({
@@ -50,6 +68,7 @@ export const test = base.extend<{ newContext: NewContext; fakeCameraLimit: undef
   fakeCameraLimit: [
     async ({ context }, use) => {
       await context.addInitScript(FAKE_CAMERA_LIMIT);
+      await context.addInitScript(NO_PUSH_QUESTION);
       await use(undefined);
     },
     { auto: true },
@@ -72,6 +91,7 @@ export const test = base.extend<{ newContext: NewContext; fakeCameraLimit: undef
         extraHTTPHeaders: { ...options.extraHTTPHeaders, "x-forwarded-for": ip },
       });
       await context.addInitScript(FAKE_CAMERA_LIMIT);
+      await context.addInitScript(NO_PUSH_QUESTION);
       created.push(context);
       return context;
     });

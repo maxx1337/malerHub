@@ -39,9 +39,12 @@ test("Dieses Handy: Kamera prüfen und Benachrichtigungen anbieten", { tag: "@ka
   context,
   baseURL,
 }) => {
-  // Headless-Chromium meldet Benachrichtigungen sonst als „blockiert“ (wie nach Ablehnen).
-  await context.grantPermissions(["camera", "notifications"]);
   await signInWithInvite(context, page, "aworker2@example.test", baseURL ?? "");
+  // Ohne Erlaubnis gelten Benachrichtigungen im Test als blockiert (fixtures.ts). Erlaubt fragt die
+  // Startseite danach (eigener Test unten): hier „Später“.
+  await context.grantPermissions(["camera", "notifications"]);
+  await page.goto("/");
+  await page.getByRole("dialog").getByRole("button", { name: "Später" }).click();
   await (await openMore(page)).getByRole("link", { name: "Dieses Gerät" }).click();
   await expect(page.getByRole("heading", { name: "Dieses Handy" })).toBeVisible();
 
@@ -56,6 +59,65 @@ test("Dieses Handy: Kamera prüfen und Benachrichtigungen anbieten", { tag: "@ka
   // Push: Erlaubnis wird erst nach Tipp abgefragt – hier nur das Angebot prüfen.
   await expect(page.getByRole("button", { name: "Benachrichtigungen einschalten" })).toBeVisible();
   await expect(page.getByText("Alle Fotos sind hochgeladen.")).toBeVisible();
+});
+
+// Push-Dienst simuliert (Abo wie von Chrome, Zustellung prüft docs/geraetetests.md), nur Projekt android.
+test("Startseite fragt einmal nach Benachrichtigungen, danach bleibt eine Karte", { tag: "@kamera" }, async ({
+  page,
+  context,
+  baseURL,
+}) => {
+  await context.grantPermissions(["notifications"]);
+  await context.addInitScript(() => {
+    const active = () => localStorage.getItem("test-push") === "1";
+    const sub = {
+      endpoint: "https://fcm.googleapis.com/fcm/send/e2e-push-hinweis",
+      toJSON: () => ({ endpoint: sub.endpoint, keys: { p256dh: "B".repeat(87), auth: "A".repeat(22) } }),
+      unsubscribe: async () => {
+        localStorage.removeItem("test-push");
+        return true;
+      },
+    };
+    Object.assign(PushManager.prototype, {
+      getSubscription: async () => (active() ? sub : null),
+      subscribe: async () => {
+        localStorage.setItem("test-push", "1");
+        return sub;
+      },
+    });
+  });
+  const dialog = page.getByRole("dialog", { name: "Sollen wir Ihnen Bescheid geben?" });
+  const card = page.getByRole("region", { name: "Benachrichtigungen sind aus" });
+  const heading = page.getByRole("heading", { name: "Heute", level: 1 });
+  // Anmelden ohne Startseite: Der Dialog würde die Prüfung der Überschrift im Helfer verdecken.
+  await page.route("/", (route) => route.fulfill({ contentType: "text/html", body: "<h1>Heute</h1>" }));
+  await signInWithSession(context, page, "aworker2@example.test", baseURL ?? "");
+  await page.unroute("/");
+
+  // Erstes Öffnen: Dialog. „Später“ lässt die Karte stehen, auch beim nächsten Öffnen.
+  await page.goto("/");
+  await dialog.getByRole("button", { name: "Später" }).click();
+  await expect(card).toBeVisible();
+  await page.reload();
+  await expect(card).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+
+  // Einschalten auf der Karte: Abo ist beim Server gespeichert, danach kein Hinweis mehr.
+  await card.getByRole("button", { name: "Benachrichtigungen einschalten" }).click();
+  await expect(page.getByText("Benachrichtigungen sind eingeschaltet.")).toBeVisible();
+  await expect(card).toHaveCount(0);
+  await page.goto("/geraet");
+  await expect(page.getByText("Benachrichtigungen sind auf diesem Gerät eingeschaltet.")).toBeVisible();
+
+  // Bewusst ausgeschaltet: Die Startseite fragt nicht gleich wieder.
+  await page.getByRole("button", { name: "Benachrichtigungen ausschalten" }).click();
+  await expect(page.getByRole("button", { name: "Benachrichtigungen einschalten" })).toBeVisible();
+  await page.goto("/");
+  await expect(heading).toBeVisible();
+  await page.evaluate(() => navigator.serviceWorker.ready);
+  await page.waitForTimeout(1_000);
+  await expect(dialog).toHaveCount(0);
+  await expect(card).toHaveCount(0);
 });
 
 // Regression: Die App fragt 4K an. Das simulierte Gerät (Windows) fiel dabei aus und blieb danach für

@@ -86,7 +86,7 @@ Genau eine Hauptnavigation je Breite, Bereiche aus `server/nav.ts` (nur berechti
 
 ### Heute (Startseite)
 
-Reihenfolge: Datum, Hauptaktion „Meldung erfassen“ (am Handy volle Breite direkt darunter), Installationshinweis, heutige Baustellen, dann die Bereiche mit Aufgaben (`TodayList`, Daten aus `server/today.ts`). Keine Begrüßung, keine Liste aller Bereiche: dafür ist die Navigation da.
+Reihenfolge: Datum, Hauptaktion „Meldung erfassen“ (am Handy volle Breite direkt darunter), Installationshinweis, Hinweis auf Benachrichtigungen (`PushPrompt`: beim ersten Öffnen Dialog, danach Karte), heutige Baustellen, dann die Bereiche mit Aufgaben (`TodayList`, Daten aus `server/today.ts`). Keine Begrüßung, keine Liste aller Bereiche: dafür ist die Navigation da.
 
 - Handy: alles untereinander. Tablet: Meldungen über die ganze Breite, darunter Führerscheinkontrolle und Aushänge nebeneinander. Desktop: Meldungen neben Führerscheinkontrolle, Aushänge darunter. Fehlt ein Bereich, füllen die übrigen die Lücke.
 - Vorschau: höchstens drei echte Einträge. Meldungen nur mit Art und Baustelle, nie mit Text oder Namen; Aushänge mit Titel, angeheftete mit Nadel und dem Wort „Angeheftet“. Die Überschrift öffnet die Übersicht, der Eintrag die Meldung.
