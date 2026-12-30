@@ -11,6 +11,7 @@ import { OUTBOX_CHANGED, REPORT_UPLOAD_URL } from "@/lib/outbox/protocol";
 import { cn } from "@/lib/utils";
 import { KIND_HINT, KIND_LABEL, MAX_TEXT_LENGTH, REPORT_KINDS } from "../domain";
 import { KindTile } from "./kind-tile";
+import { useCanRecord, VoiceInput } from "./voice-input";
 
 const ARRIVED_TEXT = "Danke! Die Meldung ist angekommen.";
 
@@ -41,15 +42,18 @@ async function outboxState(ownerId: string): Promise<{ pending: number; failed: 
  * Outbox statisch importiert: Die Offline-Erfassungsseite (ADR 0026) braucht den Code ohne Netz,
  * nachgeladene Teile lägen nicht sicher im Cache des Service Workers.
  * `refreshOnArrival`: nach dem Senden die Seite vom Server neu laden (Liste „Meine Meldungen“).
+ * `voice`: Spracheingabe ist eingerichtet (ADR 0042).
  */
 export function ReportForm({
   ownerId,
   sites,
   refreshOnArrival = true,
+  voice = false,
 }: {
   ownerId: string;
   sites: { id: string; label: string }[];
   refreshOnArrival?: boolean;
+  voice?: boolean;
 }) {
   const router = useRouter();
   const [kind, setKind] = useState<ReportKind | null>(null);
@@ -67,6 +71,12 @@ export function ReportForm({
   const [failed, setFailed] = useState(0);
   const lastPending = useRef(0);
   const lastFailed = useRef(0);
+  const canRecord = useCanRecord();
+  const speech = voice && canRecord;
+  // Aufnahme läuft oder ihr Text steht noch nicht im Feld.
+  const [recording, setRecording] = useState(false);
+  // Nach dem Abschicken beginnt die Spracheingabe von vorn.
+  const [sentCount, setSentCount] = useState(0);
 
   // Baustellenseite: `?baustelle=<id>` wählt die Baustelle vor, `art` und `text` füllen Art und Text vor
   // (z. B. „Material fehlt“ aus der Materialliste). Clientseitig gelesen, weil die Seite offline ohne
@@ -103,7 +113,7 @@ export function ReportForm({
 
   async function submit(event: React.FormEvent) {
     event.preventDefault();
-    if (locked.current) return;
+    if (locked.current || recording) return;
     if (!kind || text.trim() === "") {
       setMessage(null);
       setErrors({
@@ -126,6 +136,7 @@ export function ReportForm({
       setSiteId("");
       setText("");
       setPhoto(null);
+      setSentCount((n) => n + 1);
       setMessage({
         // Noch nicht im Büro: kein Erfolg, erst „angekommen“ ist grün.
         tone: "info",
@@ -197,9 +208,14 @@ export function ReportForm({
       </label>
 
       <div className="flex flex-col gap-1">
-        <label htmlFor="meldung-text" className="text-lg font-semibold">
-          Was ist los?
-        </label>
+        <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+          <label htmlFor="meldung-text" className="text-lg font-semibold">
+            Was ist los?
+          </label>
+          <span id="text-anzahl" className="text-base text-muted tabular-nums">
+            {text.length} / {MAX_TEXT_LENGTH}
+          </span>
+        </div>
         <textarea
           id="meldung-text"
           ref={textRef}
@@ -210,9 +226,10 @@ export function ReportForm({
           }}
           maxLength={MAX_TEXT_LENGTH}
           rows={4}
+          placeholder={speech ? "Hier tippen oder auf „Sprechen“ drücken" : undefined}
           aria-required="true"
           aria-invalid={errors.text ? true : undefined}
-          aria-describedby={errors.text ? "text-fehler text-hinweis" : "text-hinweis"}
+          aria-describedby={cn(errors.text && "text-fehler", "text-hinweis text-anzahl")}
           className={cn(inputClass, "py-3", errors.text && "border-danger ring-1 ring-danger")}
         />
         {errors.text && (
@@ -223,6 +240,19 @@ export function ReportForm({
         <span id="text-hinweis" className="text-base text-muted">
           Bitte keine Namen von Kunden oder Kollegen.
         </span>
+        {speech && (
+          <div className="mt-2">
+            <VoiceInput
+              key={sentCount}
+              text={text}
+              onText={(next) => {
+                setText(next);
+                setErrors((prev) => ({ ...prev, text: undefined }));
+              }}
+              onBlocking={setRecording}
+            />
+          </div>
+        )}
       </div>
 
       <PhotoField
@@ -234,7 +264,7 @@ export function ReportForm({
       />
 
       {message && <Notice tone={message.tone}>{message.text}</Notice>}
-      <Button type="submit" busy={sending} disabled={preparing}>
+      <Button type="submit" busy={sending} disabled={preparing || recording}>
         <Send aria-hidden="true" className="size-5" />
         {sending ? "Wird gespeichert …" : "Meldung abschicken"}
       </Button>

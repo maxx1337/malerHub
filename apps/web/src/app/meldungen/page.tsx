@@ -14,6 +14,7 @@ import { firstNameOf } from "@/modules/reports/offline-store";
 import { formatRemindAt } from "@/modules/reports/reminders";
 import { myReminders, myReports, siteOptions } from "@/modules/reports/service";
 import { db } from "@/server/db";
+import { voiceInputEnabled } from "@/server/env";
 import { requireModule } from "@/server/modules";
 import { requireUser } from "@/server/session";
 import { signedUrlKey } from "@/server/storage";
@@ -56,7 +57,7 @@ export default async function ReportsPage() {
             >
               Meine Meldungen
             </a>
-            <ReportForm ownerId={ctx.userId} sites={sites} />
+            <ReportForm ownerId={ctx.userId} sites={sites} voice={voiceInputEnabled()} />
           </div>
           <section
             className="flex w-full max-w-[40rem] flex-col gap-3 border-t border-line pt-6 @min-[800px]:border-t-0 @min-[800px]:pt-0"

@@ -20,7 +20,7 @@ type State =
  * Erfassung ohne Netz (ADR 0026): liest nur die lokal gespeicherten Daten, nie den Server.
  * Gesendet wird über die Outbox unter der Person, die zuletzt online die Meldungen geöffnet hat.
  */
-export function OfflineReportForm() {
+export function OfflineReportForm({ voice = false }: { voice?: boolean }) {
   const [state, setState] = useState<State>({ kind: "loading" });
 
   useEffect(() => {
@@ -53,7 +53,7 @@ export function OfflineReportForm() {
           Netz öffnen.
         </Notice>
       )}
-      <ReportForm ownerId={state.ownerId} sites={state.sites} refreshOnArrival={false} />
+      <ReportForm ownerId={state.ownerId} sites={state.sites} refreshOnArrival={false} voice={voice} />
       <PendingReports ownerId={state.ownerId} sites={state.sites} />
       <LinkButton href="/meldungen" variant="secondary">
         Meine Meldungen (nur mit Netz)

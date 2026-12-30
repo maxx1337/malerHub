@@ -69,6 +69,16 @@ const baseSchema = z.object({
   S3_ACCESS_KEY_ID: z.string().min(1).optional(),
   S3_SECRET_ACCESS_KEY: z.string().min(1).optional(),
   /**
+   * Spracheingabe bei Meldungen (ADR 0042). Ohne Schlüssel ist sie aus. Schlüssel nie loggen.
+   * Standard: IONOS AI Model Hub (Deutschland), OpenAI-kompatible Schnittstelle.
+   */
+  TRANSCRIPTION_API_KEY: z.string().min(1).optional(),
+  TRANSCRIPTION_URL: z
+    .url()
+    .refine((value) => isHttpsOrLocal(value), "Nur HTTPS erlaubt (HTTP nur für localhost)")
+    .default("https://openai.inference.de-txl.ionos.com/v1/audio/transcriptions"),
+  TRANSCRIPTION_MODEL: z.string().min(1).default("openai/whisper-large-v3"),
+  /**
    * E-Mail: `log` schreibt nur Betreff + Empfängerzahl ins Log (Standard, kein Versand),
    * `smtp` versendet über den Standard-SMTP-Server des Providers (ADR 0020).
    */

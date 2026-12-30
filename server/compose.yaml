@@ -33,6 +33,9 @@ services:
       VAPID_PRIVATE_KEY: ${VAPID_PRIVATE_KEY:-}
       VAPID_SUBJECT: ${VAPID_PUBLIC_KEY:+https://${MALERHUB_DOMAIN}}
       # Freiwillig, nur wirksam wenn in der .env gesetzt:
+      TRANSCRIPTION_API_KEY:
+      TRANSCRIPTION_URL:
+      TRANSCRIPTION_MODEL:
       MAIL_TRANSPORT:
       SMTP_HOST:
       SMTP_PORT:
