@@ -101,6 +101,8 @@ grep -qi '^strict-transport-security: max-age=63072000' "$work/headers" || die "
 url "provider-staging.$domain" /provider/anmelden >/dev/null
 grep -qi '^x-robots-tag: noindex' "$work/headers" || die "Staging darf in Suchmaschinen"
 ok "Kopfzeilen"
+expect "Caddy veröffentlicht genau die drei Ports" "$(cd proxy && docker compose -f compose.yaml config --format json |
+  jq -r '[.services.caddy.ports[] | "\(.published):\(.target)/\(.protocol)"] | sort | join(" ")')" "443:443/tcp 443:443/udp 80:80/tcp"
 grep -q ' 308 ' <<<"$(printf 'GET / HTTP/1.1\r\nHost: app.%s\r\nConnection: close\r\n\r\n' "$domain" |
   (cd proxy && docker compose exec -T caddy nc -w 5 127.0.0.1 80) | head -1)" || die "HTTP leitet nicht auf HTTPS um"
 ok "HTTP leitet auf HTTPS um"
@@ -165,6 +167,10 @@ wait_ping /ping
 backup backup.sh now
 backup backup.sh test | tee "$work/out"
 grep -q "Probe-Wiederherstellung erfolgreich" "$work/out" || die "Probe fehlt"
+sql app "CREATE POLICY neuer_als_das_backup ON tenants USING (false)"
+refused "Probe mit unvollständigem Backup" backup backup.sh test
+grep -q "PROBE-WIEDERHERSTELLUNG GESCHEITERT" "$work/out" || { cat "$work/out"; die "Die Probe nennt den Unterschied nicht"; }
+sql app "DROP POLICY neuer_als_das_backup ON tenants"
 expect "Andere Instanz am selben Speicher sieht diese Backups nicht" "$(backup env BACKUP_HOST=andere backup.sh latest)" ""
 backup env DISK_LIMIT=0 timeout 20 backup.sh loop >"$work/out" 2>&1 || true
 grep -q "PLATTE ZU" "$work/out" || { cat "$work/out"; die "keine Warnung bei voller Platte"; }
@@ -227,6 +233,9 @@ expect "Wieder der neue Stand" "$(version app)" "$second"
 
 step "Testinstanz je Branch"
 trial="$(commit_on feature/x 'x-versuch: true' compose.yaml)"
+# Neue und geänderte Instanzen dürfen die Produktion nicht unterbrechen.
+(while [ -d "$work" ] && [ ! -e "$work/genug" ]; do code="$(url "app.$domain" /api/health)"; [ "$code" = 200 ] || echo "$code"; sleep 0.2; done) >"$work/ausfall" &
+watch=$!
 ./malerhub new "feature-x.$domain" feature/x >/dev/null
 expect "Eigene Instanz für den Branch" "$(version feature-x)" "$trial"
 grep -q x-versuch "$MALERHUB_INSTANCES/feature-x/compose.yaml" || die "Die Compose-Datei stammt nicht aus dem Branch"
@@ -250,6 +259,9 @@ expect "Selbst gebaut" "$(version feature-x)" eigenbau
 commit_on kaputt 'CMD ["node", "-e", "process.exit(1)"]' >/dev/null
 refused "Kaputter Stand nach selbst gebautem" ./malerhub deploy feature-x kaputt
 expect "Der selbst gebaute läuft wieder" "$(version feature-x)" eigenbau
+touch "$work/genug"
+wait "$watch"
+expect "Produktion war durchgehend erreichbar" "$(cat "$work/ausfall")" ""
 # Von Hand kopierte .env: Die Adresse der Produktion darf nicht zweimal vorkommen.
 cp "$MALERHUB_INSTANCES/feature-x/.env" "$work/env"
 env_set feature-x MALERHUB_DOMAIN "app.$domain"
