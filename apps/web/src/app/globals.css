@@ -213,6 +213,22 @@ h3 {
   font-variant-numeric: tabular-nums;
 }
 
+/*
+ * iPhone: Safari zeichnet Datums- und Zeitfelder als eigenen Knopf und rechnet Innenabstand und Rahmen zur
+ * Breite dazu, das Feld ragt aus der Karte (WebKit-Fehler 301648). Ohne `appearance` gelten unsere Maße,
+ * die Auswahl beim Antippen bleibt.
+ */
+@layer base {
+  input:is([type="date"], [type="time"], [type="datetime-local"], [type="month"], [type="week"]) {
+    appearance: none;
+  }
+
+  /* Ältere iOS-Versionen zentrieren den Wert. */
+  ::-webkit-date-and-time-value {
+    text-align: start;
+  }
+}
+
 /* Installationsanleitung (components/install-guide*.tsx): reines CSS, bei „weniger Bewegung“ aus. */
 .guide-pulse {
   transform-box: fill-box;
