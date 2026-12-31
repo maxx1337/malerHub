@@ -124,6 +124,23 @@ describe("customers und sites", () => {
     const runs = await t.jobs.withTenant(A, (tx) =>
       tx.select({ status: importRuns.status }).from(importRuns),
     );
-    expect(runs.map((r) => r.status)).toEqual(["complete"]);
+    // Zurückgehaltene sieht der Job nur für den Hinweis an Admins, Freigeben und Übernehmen bleiben gesperrt.
+    expect(runs.map((r) => r.status).sort()).toEqual(["complete", "held"]);
+    const held = eq(importRuns.status, "held");
+    const marked = await t.jobs.withTenant(A, (tx) =>
+      tx.update(importRuns).set({ heldNotifiedAt: new Date() }).where(held).returning({ id: importRuns.id }),
+    );
+    expect(marked).toHaveLength(1);
+    await expectDbError(
+      t.jobs.withTenant(A, (tx) => tx.update(importRuns).set({ appliedAt: new Date() }).where(held)),
+      /row-level security/,
+    );
+    await expectDbError(
+      t.jobs.withTenant(A, (tx) => tx.update(importRuns).set({ status: "complete" }).where(held)),
+      /permission denied/,
+    );
+    expect(
+      await t.jobs.withTenant(B, (tx) => tx.select({ id: importRuns.id }).from(importRuns).where(held)),
+    ).toEqual([]);
   });
 });

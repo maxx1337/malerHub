@@ -61,8 +61,9 @@ export default async function AccountPage() {
         <SectionCard title="Benachrichtigungen">
           <PushTopics options={topics} muted={[...muted]} />
           <p className="text-base text-muted">
-            Gilt für alle Ihre Geräte. Hinweise zur Führerscheinkontrolle kommen immer. Ob dieses Gerät
-            überhaupt Benachrichtigungen bekommt, stellen Sie unter{" "}
+            Gilt für alle Ihre Geräte. Hinweise zu Ihrer eigenen Führerscheinkontrolle und zu Ihren
+            Unterweisungen kommen immer. Ob dieses Gerät überhaupt Benachrichtigungen bekommt, stellen Sie
+            unter{" "}
             <Link href="/geraet" className="font-semibold text-accent underline">
               Dieses Gerät
             </Link>{" "}

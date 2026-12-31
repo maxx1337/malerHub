@@ -81,6 +81,12 @@ export const employeeLinks = pgTable(
         to: appUser,
         using: sql`${sameTenant(t.tenantId)} and (${officeAdmin} or ${t.userId} = ${currentUserId})`,
       }),
+      // Für den Hinweis „Einsatzplan geändert“: welches Konto gehört zu welchem Mitarbeiter.
+      pgPolicy("employee_links_select_job", {
+        for: "select",
+        to: jobService,
+        using: sameTenant(t.tenantId),
+      }),
       pgPolicy("employee_links_insert", {
         for: "insert",
         to: appUser,

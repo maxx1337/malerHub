@@ -118,6 +118,8 @@ export const importRuns = pgTable(
     completedAt: timestamp("completed_at", { withTimezone: true }),
     /** Vom Übernahme-Job in die Fachtabellen übernommen (nur `complete`). */
     appliedAt: timestamp("applied_at", { withTimezone: true }),
+    /** Admins über den zurückgehaltenen Lauf informiert (Job). Geht auf den nächsten zurückgehaltenen über. */
+    heldNotifiedAt: timestamp("held_notified_at", { withTimezone: true }),
   },
   (t) => [
     uniqueIndex("import_runs_tenant_run_entity_idx").on(t.tenantId, t.runId, t.entity),
@@ -151,6 +153,19 @@ export const importRuns = pgTable(
       to: jobService,
       using: sql`${sameTenant(t.tenantId)} and ${t.status} = 'complete'`,
       withCheck: sql`${sameTenant(t.tenantId)} and ${t.status} = 'complete'`,
+    }),
+    // Hinweis an Admins: zurückgehaltene Läufe sehen und „informiert“ vermerken (GRANT nur auf held_notified_at).
+    // Die Zeilen eines zurückgehaltenen Laufs bleiben für den Job unsichtbar.
+    pgPolicy("import_runs_select_held_job", {
+      for: "select",
+      to: jobService,
+      using: sql`${sameTenant(t.tenantId)} and ${t.status} = 'held'`,
+    }),
+    pgPolicy("import_runs_update_held_job", {
+      for: "update",
+      to: jobService,
+      using: sql`${sameTenant(t.tenantId)} and ${t.status} = 'held'`,
+      withCheck: sql`${sameTenant(t.tenantId)} and ${t.status} = 'held' and ${t.appliedAt} is null`,
     }),
     // Provider-Übersicht (ADR 0033): Laufdaten im gewählten Betrieb lesen, nie die Zeilen selbst.
     pgPolicy("import_runs_select_operator", {

@@ -10,7 +10,7 @@ import {
 } from "@malerhub/db";
 import { and, desc, eq, sql } from "drizzle-orm";
 import { withModule } from "@/server/module-guard";
-import { markAnnouncementsSeen, seenAtOf } from "./badge";
+import { announcedAt, markAnnouncementsSeen, seenAtOf } from "./badge";
 import {
   type AnnouncementInput,
   announcementInput,
@@ -30,6 +30,8 @@ export interface AnnouncementItem {
   expiresOn: string | null;
   createdAt: Date;
   photo: { id: string; alt: string } | null;
+  /** Zählt jede Änderung. */
+  revision: number;
   /** Nach dem letzten Ansehen der Liste durch diese Person erschienen. */
   isNew: boolean;
 }
@@ -53,7 +55,8 @@ export async function listAnnouncements(
         createdAt: announcements.createdAt,
         photoId: announcements.photoId,
         photoAlt: announcements.photoAlt,
-        isNew: sql<boolean>`${announcements.createdAt} > ${seenAtOf(ctx.userId)}`,
+        revision: announcements.revision,
+        isNew: sql<boolean>`${announcedAt} > ${seenAtOf(ctx.userId)}`,
       })
       .from(announcements)
       .orderBy(desc(announcements.pinned), desc(announcements.createdAt));
@@ -240,14 +243,15 @@ const fileColumns = { photoKey: announcements.photoKey, thumbKey: announcements.
 
 /**
  * Aushang ändern. `revision` ist der geladene Stand; hat inzwischen jemand gespeichert, wird nichts
- * überschrieben. `removedFiles`: nicht mehr verwendete Dateien, die der Aufrufer gleich löschen kann.
+ * überschrieben. `reannounce`: gilt wieder für alle als neu, der Job benachrichtigt erneut (ohne die ändernde
+ * Person). `removedFiles`: nicht mehr verwendete Dateien, die der Aufrufer gleich löschen kann.
  */
 export async function updateAnnouncement(
   db: AppDatabase,
   ctx: TenantContext,
   id: string,
   input: unknown,
-  { revision, photo }: { revision: number; photo: PhotoChange },
+  { revision, photo, reannounce = false }: { revision: number; photo: PhotoChange; reannounce?: boolean },
   now = new Date(),
 ): Promise<SaveResult<{ stored: boolean; removedFiles: string[] }>> {
   authorize(ctx, "announcements.manage");
@@ -279,8 +283,15 @@ export async function updateAnnouncement(
         .values({ tenantId: ctx.tenantId, idempotencyKey: photo.idempotencyKey });
     await tx
       .update(announcements)
-      .set({ ...valid.data, ...columns, revision: revision + 1, updatedAt: sql`now()` })
+      .set({
+        ...valid.data,
+        ...columns,
+        ...(reannounce && { reannouncedAt: sql`now()` }),
+        revision: revision + 1,
+        updatedAt: sql`now()`,
+      })
       .where(and(eq(announcements.id, id), eq(announcements.revision, revision)));
+    if (reannounce) await markAnnouncementsSeen(tx, ctx, sql`now()`);
     const removedFiles = photo.action === "keep" ? [] : await queueFileDeletion(tx, ctx.tenantId, [current]);
     await writeAudit(tx, { action: "update", entityType: "announcement", entityId: id });
     return { ok: true, data: { stored: true, removedFiles } };

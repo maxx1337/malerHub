@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
-import { reports } from "@malerhub/db";
-import { and, eq, gt, isNotNull, isNull, lt, or } from "drizzle-orm";
+import { reports, type TenantTx } from "@malerhub/db";
+import { and, eq, gt, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { errorName } from "@/lib/error-name";
 import type { PushMessage } from "@/lib/push/subscription";
 import type { JobsDatabase } from "@/server/db";
@@ -11,6 +12,7 @@ import { MODULE_ID as ANNOUNCEMENTS_MODULE } from "../announcements/domain";
 import { badgeCounts } from "../badge-counts";
 import { dailyDue, forgetDaily, markDailyDone } from "../daily";
 import { activePeople, pushToSubscriptions, type Recipient, subscriptionsFor } from "../job-push";
+import { NOTIFY_WINDOW_MS, notifyPeople, OFFICE } from "../notify";
 import { withoutMuted } from "../push-mutes";
 import { holdQuiet } from "../quiet-hours";
 import { deleteDoneBefore, MODULE_ID } from "./domain";
@@ -22,6 +24,8 @@ import { storagePrefix } from "./service";
  *    jede Meldung höchstens einmal (vorher vermerken über bedingtes UPDATE … WHERE notified_at IS NULL;
  *    schlägt das Senden fehl, wird nicht wiederholt – lieber ein Hinweis zu wenig als doppelte).
  *    Text ohne Personendaten und ohne Inhalt der Meldung.
+ *    Ebenso die meldende Person, wenn ihre Meldung in Arbeit oder erledigt ist, und einmal das Büro, wenn eine
+ *    Meldung seit 3 Tagen offen ist.
  * 2. Alle Betriebe: Vorschaubild (480 px) für neue Fotos erzeugen; Listen laden das Vorschaubild.
  * 3. Alle Betriebe (auch gesperrte oder mit ausgeschaltetem Modul – die Löschfrist gilt trotzdem):
  *    erledigte Meldungen nach Ablauf der Frist löschen, danach Foto und Vorschaubild.
@@ -38,6 +42,10 @@ export interface ReportsTickSummary {
   tenants: number;
   /** Erledigte Meldungen, deren meldende Person informiert wurde. */
   doneNotified: number;
+  /** Meldungen „In Arbeit“, deren meldende Person informiert wurde. */
+  progressNotified: number;
+  /** Lange offene Meldungen, an die das Büro erinnert wurde. */
+  staleNotified: number;
   notified: number;
   pushed: number;
   deleted: number;
@@ -66,8 +74,30 @@ export const REPORT_DONE_MESSAGE = (count: number, badge?: number): PushMessage 
   ...(badge === undefined ? {} : { badge }),
 });
 
-/** Ältere Erledigungen (z. B. vor dieser Funktion) lösen keinen Push mehr aus. */
-const DONE_NOTIFY_WINDOW_MS = 24 * 60 * 60 * 1000;
+/** Push an die meldende Person, wenn das Büro die Meldung in Arbeit nimmt. */
+export const REPORT_PROGRESS_MESSAGE = (count: number, badge?: number): PushMessage => ({
+  title: "Meldung in Arbeit",
+  body:
+    count === 1
+      ? "Das Büro kümmert sich um Ihre Meldung."
+      : `Das Büro kümmert sich um ${count} Ihrer Meldungen.`,
+  url: "/meldungen",
+  tag: "reports-progress",
+  ...(badge === undefined ? {} : { badge }),
+});
+
+/** Nach so vielen Tagen ohne Bearbeitung wird das Büro einmal erinnert. */
+export const STALE_AFTER_DAYS = 3;
+
+export const STALE_REPORTS_MESSAGE = (count: number): PushMessage => ({
+  title: "Meldung noch offen",
+  body:
+    count === 1
+      ? `Eine Meldung ist seit ${STALE_AFTER_DAYS} Tagen oder länger offen.`
+      : `${count} Meldungen sind seit ${STALE_AFTER_DAYS} Tagen oder länger offen.`,
+  url: "/meldungen/alle",
+  tag: "reports-stale",
+});
 
 /** Uploads laufen nie so lange; jüngere Dateien ohne Zeile können gerade gespeichert werden. */
 const ORPHAN_AFTER_MS = 60 * 60 * 1000;
@@ -76,6 +106,8 @@ export async function runReportsTick(deps: ReportsJobDeps): Promise<ReportsTickS
   const summary: ReportsTickSummary = {
     tenants: 0,
     doneNotified: 0,
+    progressNotified: 0,
+    staleNotified: 0,
     notified: 0,
     pushed: 0,
     deleted: 0,
@@ -92,7 +124,8 @@ export async function runReportsTick(deps: ReportsJobDeps): Promise<ReportsTickS
       if (withModule.has(tenantId)) {
         const modules = withAnnouncements.has(tenantId) ? [MODULE_ID, ANNOUNCEMENTS_MODULE] : [MODULE_ID];
         await notifyTenant(deps, tenantId, modules, now, summary);
-        await notifyDone(deps, tenantId, modules, now, summary);
+        await notifyStatus(deps, tenantId, modules, now, summary);
+        await notifyStale(deps, tenantId, now, summary);
       }
       await thumbnailTenant(deps, tenantId, summary);
       await purgeTenant(deps, tenantId, now, summary);
@@ -276,31 +309,23 @@ async function purgeTenant(
 }
 
 /**
- * Meldende Person informieren, sobald ihre Meldung erledigt ist: jede Erledigung höchstens einmal
- * (vorher vermerken; nach Wieder öffnen und erneutem Erledigen wieder). Wer erledigt hat, steht nur im
- * Audit-Log; erledigt Büro/Admin die eigene Meldung, kommt der Push also auch an sie selbst (harmlos).
+ * Zeitpunkt für den Vermerk: `now` stammt vom Beginn des Laufs. Hat sich der Stand erst währenddessen geändert,
+ * läge der Vermerk davor, und der nächste Lauf würde noch einmal benachrichtigen.
  */
-async function notifyDone(
+const notBefore = (now: Date, changedAt: AnyPgColumn) =>
+  sql`greatest(${now.toISOString()}::timestamptz, ${changedAt})`;
+
+/** Neue Hinweise an meldende Personen: jede Erledigung bzw. jeder Wechsel höchstens einmal. */
+async function notifyReporters(
   deps: ReportsJobDeps,
   tenantId: string,
   modules: readonly string[],
   now: Date,
-  summary: ReportsTickSummary,
-): Promise<void> {
-  const since = new Date(now.getTime() - DONE_NOTIFY_WINDOW_MS);
+  claim: (tx: TenantTx) => Promise<{ createdBy: string | null }[]>,
+  message: (count: number, badge?: number) => PushMessage,
+): Promise<{ claimed: number; pushed: number }> {
   const { claimed, subs, badges } = await deps.jobs.withTenant(tenantId, async (tx) => {
-    const claimed = await tx
-      .update(reports)
-      .set({ doneNotifiedAt: now })
-      .where(
-        and(
-          eq(reports.status, "done"),
-          isNotNull(reports.createdBy),
-          gt(reports.doneAt, since),
-          or(isNull(reports.doneNotifiedAt), lt(reports.doneNotifiedAt, reports.doneAt)),
-        ),
-      )
-      .returning({ createdBy: reports.createdBy });
+    const claimed = await claim(tx);
     const ids = [...new Set(claimed.flatMap((r) => (r.createdBy ? [r.createdBy] : [])))];
     if (ids.length === 0 || !deps.push) return { claimed, subs: [], badges: new Map<string, number>() };
     const active = await activePeople(tx, { ids });
@@ -312,14 +337,106 @@ async function notifyDone(
     );
     return { claimed, subs, badges: await badgeCounts(tx, people, modules) };
   });
-  summary.doneNotified += claimed.length;
-  if (!deps.push || subs.length === 0) return;
+  if (!deps.push || subs.length === 0) return { claimed: claimed.length, pushed: 0 };
   try {
     const countFor = (userId: string) => claimed.filter((r) => r.createdBy === userId).length;
-    summary.pushed += await pushToSubscriptions(deps.push, deps.jobs, tenantId, subs, (userId) =>
-      REPORT_DONE_MESSAGE(countFor(userId), badges.get(userId) ?? 0),
+    const pushed = await pushToSubscriptions(deps.push, deps.jobs, tenantId, subs, (userId) =>
+      message(countFor(userId), badges.get(userId) ?? 0),
     );
+    return { claimed: claimed.length, pushed };
   } catch (error) {
-    console.warn(`Meldungen: Push „erledigt“ für Betrieb ${tenantId} fehlgeschlagen (${errorName(error)})`);
+    // Vermerkt ist schon: nicht erneut senden.
+    console.warn(
+      `Meldungen: Push an meldende Personen für Betrieb ${tenantId} fehlgeschlagen (${errorName(error)})`,
+    );
+    return { claimed: claimed.length, pushed: 0 };
   }
+}
+
+/**
+ * Meldende Person informieren, sobald ihre Meldung erledigt oder in Arbeit ist (vorher vermerken; nach
+ * erneutem Wechsel wieder). Wer den Stand geändert hat, steht nur im Audit-Log; ändert Büro/Admin die eigene
+ * Meldung, kommt der Push also auch an sie selbst (harmlos).
+ */
+async function notifyStatus(
+  deps: ReportsJobDeps,
+  tenantId: string,
+  modules: readonly string[],
+  now: Date,
+  summary: ReportsTickSummary,
+): Promise<void> {
+  const since = new Date(now.getTime() - NOTIFY_WINDOW_MS);
+  const done = await notifyReporters(
+    deps,
+    tenantId,
+    modules,
+    now,
+    (tx) =>
+      tx
+        .update(reports)
+        .set({ doneNotifiedAt: notBefore(now, reports.doneAt) })
+        .where(
+          and(
+            eq(reports.status, "done"),
+            isNotNull(reports.createdBy),
+            gt(reports.doneAt, since),
+            or(isNull(reports.doneNotifiedAt), lt(reports.doneNotifiedAt, reports.doneAt)),
+          ),
+        )
+        .returning({ createdBy: reports.createdBy }),
+    REPORT_DONE_MESSAGE,
+  );
+  // `updated_at` ändert sich nur mit dem Status (`setReportStatus`), ist hier also „in Arbeit seit“.
+  const progress = await notifyReporters(
+    deps,
+    tenantId,
+    modules,
+    now,
+    (tx) =>
+      tx
+        .update(reports)
+        .set({ progressNotifiedAt: notBefore(now, reports.updatedAt) })
+        .where(
+          and(
+            eq(reports.status, "in_progress"),
+            isNotNull(reports.createdBy),
+            gt(reports.updatedAt, since),
+            or(isNull(reports.progressNotifiedAt), lt(reports.progressNotifiedAt, reports.updatedAt)),
+          ),
+        )
+        .returning({ createdBy: reports.createdBy }),
+    REPORT_PROGRESS_MESSAGE,
+  );
+  summary.doneNotified += done.claimed;
+  summary.progressNotified += progress.claimed;
+  summary.pushed += done.pushed + progress.pushed;
+}
+
+/** Büro einmal an Meldungen erinnern, die seit `STALE_AFTER_DAYS` Tagen offen sind („In Arbeit“ zählt nicht). */
+async function notifyStale(
+  deps: ReportsJobDeps,
+  tenantId: string,
+  now: Date,
+  summary: ReportsTickSummary,
+): Promise<void> {
+  const claimed = await deps.jobs.withTenant(tenantId, (tx) =>
+    tx
+      .update(reports)
+      .set({ staleNotifiedAt: now })
+      .where(
+        and(
+          eq(reports.status, "open"),
+          isNull(reports.staleNotifiedAt),
+          lte(reports.updatedAt, new Date(now.getTime() - STALE_AFTER_DAYS * 24 * 60 * 60 * 1000)),
+        ),
+      )
+      .returning({ id: reports.id }),
+  );
+  summary.staleNotified += claimed.length;
+  if (claimed.length === 0) return;
+  summary.pushed += await notifyPeople(deps, tenantId, OFFICE, {
+    topic: "reports-stale",
+    now,
+    messageFor: () => STALE_REPORTS_MESSAGE(claimed.length),
+  });
 }

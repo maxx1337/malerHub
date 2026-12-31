@@ -8,6 +8,7 @@ import { InboxSeen } from "@/components/inbox-seen";
 import { ContainerQuery, cardGrid } from "@/components/list-detail";
 import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
+import { ReadReceipt } from "@/components/read-receipt";
 import { StatusChip } from "@/components/status-chip";
 import { EmptyState, LinkButton } from "@/components/ui";
 import { actionLink, card } from "@/lib/card";
@@ -15,8 +16,9 @@ import { cn } from "@/lib/utils";
 import { AnnouncementPhoto } from "@/modules/announcements/components/announcement-photo";
 import { MODULE_ID, photoPath } from "@/modules/announcements/domain";
 import { listAnnouncements } from "@/modules/announcements/service";
-import { db } from "@/server/db";
+import { db, jobsDb } from "@/server/db";
 import { requireModule } from "@/server/modules";
+import { type AnnouncementReads, announcementReads } from "@/server/read-receipts";
 import { requireUser } from "@/server/session";
 import { signedUrlKey } from "@/server/storage";
 import { signPath } from "@/server/storage/signed-url";
@@ -31,8 +33,11 @@ const isoDay = (d: string) => day.format(new Date(`${d}T12:00:00Z`));
 export default async function AnnouncementsPage() {
   const { ctx } = await requireUser();
   await requireModule(ctx, MODULE_ID);
-  const list = await listAnnouncements(db(), ctx);
   const mayManage = can(ctx, "announcements.manage");
+  const [list, reads] = await Promise.all([
+    listAnnouncements(db(), ctx),
+    mayManage ? announcementReads(jobsDb(), ctx) : null,
+  ]);
   const pinned = list.filter((a) => a.pinned);
   const others = list.filter((a) => !a.pinned);
   return (
@@ -50,7 +55,11 @@ export default async function AnnouncementsPage() {
       }
     >
       <LiveRefresh topics={["announcements"]} />
-      <InboxSeen inbox="announcements" path="/aushaenge" />
+      <InboxSeen
+        inbox="announcements"
+        path="/aushaenge"
+        shown={list.map((a) => `${a.id}:${a.revision}`).join()}
+      />
       {list.length === 0 ? (
         <EmptyState title="Keine Aushänge">
           {mayManage
@@ -60,13 +69,20 @@ export default async function AnnouncementsPage() {
       ) : (
         <ContainerQuery className="flex flex-col gap-8">
           {pinned.length === 0 ? (
-            <AnnouncementList label="Aushänge" items={others} mayManage={mayManage} heading="h2" />
+            <AnnouncementList
+              label="Aushänge"
+              items={others}
+              reads={reads}
+              mayManage={mayManage}
+              heading="h2"
+            />
           ) : (
             <>
               <Group id="angeheftet" title="Angeheftet">
                 <AnnouncementList
                   label="Angeheftete Aushänge"
                   items={pinned}
+                  reads={reads}
                   mayManage={mayManage}
                   heading="h3"
                 />
@@ -76,6 +92,7 @@ export default async function AnnouncementsPage() {
                   <AnnouncementList
                     label="Weitere Aushänge"
                     items={others}
+                    reads={reads}
                     mayManage={mayManage}
                     heading="h3"
                   />
@@ -100,15 +117,29 @@ function Group({ id, title, children }: { id: string; title: string; children: R
   );
 }
 
+function Seen({ seen, total }: { seen: number; total: number }) {
+  return (
+    <ReadReceipt
+      state={seen === 0 ? "sent" : seen < total ? "partly" : "seen"}
+      label={`Von ${seen} von ${total} Personen gesehen`}
+    >
+      {seen}/{total}
+    </ReadReceipt>
+  );
+}
+
 /** Karten einer Zeile sind gleich hoch, damit bei unterschiedlich langen Texten keine Lücken bleiben. */
 function AnnouncementList({
   label,
   items,
+  reads,
   mayManage,
   heading: Title,
 }: {
   label: string;
   items: Awaited<ReturnType<typeof listAnnouncements>>;
+  /** Nur für Personen, die Aushänge schreiben: wie viele sie gesehen haben (keine Namen). */
+  reads: AnnouncementReads | null;
   mayManage: boolean;
   heading: "h2" | "h3";
 }) {
@@ -133,6 +164,7 @@ function AnnouncementList({
                     <Users aria-hidden="true" className="size-4" />
                     Alle im Betrieb
                   </span>
+                  {reads && <Seen seen={reads.seen.get(a.id) ?? 0} total={reads.total} />}
                 </p>
               </div>
             </div>

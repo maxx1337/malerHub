@@ -39,6 +39,8 @@ export const announcements = pgTable(
     expiresOn: date("expires_on"),
     /** Alle per Push informiert (vom Job gesetzt, genau einmal). */
     notifiedAt: timestamp("notified_at", { withTimezone: true }),
+    /** Nach einer Änderung auf Wunsch erneut angekündigt: gilt wieder für alle als neu. Ohne: nie. */
+    reannouncedAt: timestamp("reannounced_at", { withTimezone: true }),
     /** Bild (optional, höchstens eins): neue ID je Bildversion, damit ein alter Link nie das neue Bild zeigt. */
     photoId: uuid("photo_id").unique(),
     photoKey: text("photo_key").unique(),

@@ -254,6 +254,17 @@ export function AnnouncementForm({
             className={inputClass}
           />
         </Field>
+        {initial && (
+          <label className="flex min-h-14 items-center gap-3 text-lg">
+            <input type="checkbox" name="reannounce" className={checkboxClass} />
+            <span>
+              Alle erneut benachrichtigen
+              <span className="block text-base text-muted">
+                Der Aushang ist dann für alle wieder „neu“. Für kleine Korrekturen nicht nötig.
+              </span>
+            </span>
+          </label>
+        )}
       </fieldset>
       <Button type="submit" busy={pending} disabled={preparing}>
         {queued && message?.tone === "info"

@@ -97,7 +97,8 @@ async function handle(req: Request): Promise<Response> {
   });
   if (result === null) return json(401, { error: "unauthorized" });
   if (result.kind === "conflict") return json(409, { error: "chunk_total_mismatch" });
-  if (result.status === "complete") await triggerWinworkerApply();
+  // Zurückgehalten: Der Job übernimmt nichts, sagt aber den Admins Bescheid.
+  if (result.status !== "receiving") await triggerWinworkerApply();
   const answer: ImportResponse = {
     status: result.status,
     receivedChunks: result.receivedChunks,

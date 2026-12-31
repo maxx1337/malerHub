@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { ReadReceipt } from "@/components/read-receipt";
 import { Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
 import { formatDateTime, KIND_LABEL, NOTICE_HINT, STATUS_LABEL } from "../domain";
@@ -43,6 +44,7 @@ export function ReportCard({
   report,
   thumbUrl,
   reporterName,
+  seen,
   anchorId = `meldung-${report.id}`,
   children,
 }: {
@@ -50,6 +52,8 @@ export function ReportCard({
   thumbUrl: string | null;
   /** Nur in der Büro-Ansicht; `null` = Person gelöscht. */
   reporterName?: string | null;
+  /** Nur bei eigenen Meldungen: Hat das Büro sie gesehen? */
+  seen?: boolean;
   /** Eindeutig je Seite: bei doppelt gezeigter Karte (Liste und Detail) für eine davon ändern. */
   anchorId?: string;
   children?: React.ReactNode;
@@ -91,11 +95,21 @@ export function ReportCard({
       {reporterName !== undefined && (
         <p className="text-base text-muted">Gemeldet von: {reporterName ?? "(gelöscht)"}</p>
       )}
-      <ReportStatusChip status={report.status}>
-        {report.status === "done" && report.doneAt
-          ? `${STATUS_LABEL.done} am ${formatDateTime(report.doneAt)}`
-          : undefined}
-      </ReportStatusChip>
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <ReportStatusChip status={report.status}>
+          {report.status === "done" && report.doneAt
+            ? `${STATUS_LABEL.done} am ${formatDateTime(report.doneAt)}`
+            : undefined}
+        </ReportStatusChip>
+        {seen !== undefined && (
+          <ReadReceipt
+            state={seen ? "seen" : "sent"}
+            label={seen ? "Das Büro hat die Meldung gesehen." : "Gesendet, vom Büro noch nicht gesehen."}
+          >
+            {seen ? "Gesehen" : "Gesendet"}
+          </ReadReceipt>
+        )}
+      </div>
       {report.reply && <ReportReply text={report.reply} />}
       {children}
     </li>

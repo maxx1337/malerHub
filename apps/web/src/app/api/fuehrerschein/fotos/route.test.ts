@@ -11,10 +11,12 @@ const state = vi.hoisted(() => ({
   dataEncryptionKey: undefined as string | undefined,
   storage: undefined as unknown,
   recordPhoto: vi.fn(),
+  trigger: vi.fn(async () => {}),
 }));
 vi.mock("@/server/env", () => ({ serverEnv: () => ({ DATA_ENCRYPTION_KEY: state.dataEncryptionKey }) }));
 vi.mock("@/server/storage", () => ({ fileStorage: () => state.storage }));
 vi.mock("@/server/db", () => ({ db: () => ({}) }));
+vi.mock("@/server/jobs", () => ({ triggerLicenseCheckRun: state.trigger }));
 vi.mock("@/server/live", () => ({ publishAfterResponse: () => {} }));
 vi.mock("@/server/modules", () => ({ tenantModules: async () => ["license-check"] }));
 vi.mock("@/server/session", () => ({
@@ -54,6 +56,16 @@ describe("POST /api/fuehrerschein/fotos", () => {
     expect(storage.files.size).toBe(0);
     expect(state.recordPhoto).not.toHaveBeenCalled();
     log.mockRestore();
+  });
+
+  it("stößt den Job erst an, wenn die Fotos vollständig sind", async () => {
+    state.dataEncryptionKey = Buffer.alloc(32, 3).toString("base64");
+    state.trigger.mockClear();
+    expect((await upload()).status).toBe(201);
+    expect(state.trigger).not.toHaveBeenCalled();
+    state.recordPhoto.mockResolvedValue({ target: "ok", discardedKeys: [], submitted: true });
+    expect((await upload()).status).toBe(201);
+    expect(state.trigger).toHaveBeenCalledOnce();
   });
 
   it("speichert das Foto nur verschlüsselt", async () => {

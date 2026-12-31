@@ -16,7 +16,7 @@ import { createMemoryStorage } from "@/server/storage/types";
 import { badgeCounts } from "../badge-counts";
 import { markAnnouncementsSeen, unseenAnnouncementCounts } from "./badge";
 import { berlinDay, isCurrent } from "./domain";
-import { NEW_ANNOUNCEMENT_MESSAGE, runAnnouncementsTick } from "./jobs";
+import { CHANGED_ANNOUNCEMENT_MESSAGE, NEW_ANNOUNCEMENT_MESSAGE, runAnnouncementsTick } from "./jobs";
 import {
   createAnnouncement,
   deleteAnnouncement,
@@ -197,6 +197,39 @@ describe("Job", () => {
       (await runAnnouncementsTick({ jobs: t.jobs, storage: createMemoryStorage(), push })).notified,
     ).toBe(0);
     expect(sent).toHaveLength(2);
+  });
+
+  it("Änderung: Push und „neu“ nur mit „erneut benachrichtigen“, einmal, nicht an die ändernde Person", async () => {
+    for (const key of ["aAdmin", "aOffice", "aWorker1", "bWorker1"] as const) await subscribe(key);
+    const id = await post("aOffice", "Betriebsurlaub Willi");
+    const { sent, push } = pushFake();
+    const tick = () => runAnnouncementsTick({ jobs: t.jobs, storage: createMemoryStorage(), push });
+    await tick();
+    for (const key of ["aAdmin", "aOffice", "aWorker1"] as const)
+      await t.app.withTenant(ctx(key), (tx) => markAnnouncementsSeen(tx, ctx(key)));
+    sent.length = 0;
+
+    const change = (revision: number, reannounce?: boolean) =>
+      updateAnnouncement(t.app, ctx("aAdmin"), id, input("Betriebsurlaub Willi 2"), {
+        ...KEEP,
+        revision,
+        reannounce,
+      });
+    expect((await change(0)).ok).toBe(true);
+    expect((await tick()).notified).toBe(0);
+    expect(await unseen("aWorker1")).toBe(0);
+
+    expect((await change(1, true)).ok).toBe(true);
+    expect(await unseen("aWorker1")).toBe(1);
+    expect(await unseen("aAdmin")).toBe(0);
+    expect((await listAnnouncements(t.app, ctx("aWorker1")))[0]?.isNew).toBe(true);
+    await Promise.all([tick(), tick()]);
+    await tick();
+    expect(sent.map((s) => [s.endpoint, s.message]).sort()).toEqual([
+      ["https://push.example.test/aOffice", CHANGED_ANNOUNCEMENT_MESSAGE(1)],
+      ["https://push.example.test/aWorker1", CHANGED_ANNOUNCEMENT_MESSAGE(1)],
+    ]);
+    expect(JSON.stringify(sent)).not.toMatch(/Betriebsurlaub|Willi/);
   });
 
   it("löscht abgelaufene Aushänge, gültige bleiben", async () => {

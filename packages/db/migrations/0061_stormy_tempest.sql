@@ -1,0 +1,16 @@
+ALTER TABLE "push_mutes" DROP CONSTRAINT "push_mutes_topic_ck";--> statement-breakpoint
+ALTER TABLE "announcements" ADD COLUMN "reannounced_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "import_runs" ADD COLUMN "held_notified_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "license_checks" ADD COLUMN "submission_notified_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "reports" ADD COLUMN "progress_notified_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "reports" ADD COLUMN "stale_notified_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "training_questions" ADD COLUMN "office_notified_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "training_records" ADD COLUMN "talk_notified_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "training_talks" ADD COLUMN "notified_at" timestamp with time zone;--> statement-breakpoint
+ALTER TABLE "push_mutes" ADD CONSTRAINT "push_mutes_topic_ck" CHECK ("push_mutes"."topic" in ('reports-new', 'reports-stale', 'reports-done', 'announcements', 'site-plan', 'license-submitted', 'training-instruct', 'imports-held'));--> statement-breakpoint
+CREATE POLICY "employee_links_select_job" ON "employee_links" AS PERMISSIVE FOR SELECT TO "job_service" USING ("employee_links"."tenant_id" = app_current_tenant_id());--> statement-breakpoint
+CREATE POLICY "import_runs_select_held_job" ON "import_runs" AS PERMISSIVE FOR SELECT TO "job_service" USING ("import_runs"."tenant_id" = app_current_tenant_id() and "import_runs"."status" = 'held');--> statement-breakpoint
+CREATE POLICY "import_runs_update_held_job" ON "import_runs" AS PERMISSIVE FOR UPDATE TO "job_service" USING ("import_runs"."tenant_id" = app_current_tenant_id() and "import_runs"."status" = 'held') WITH CHECK ("import_runs"."tenant_id" = app_current_tenant_id() and "import_runs"."status" = 'held' and "import_runs"."applied_at" is null);--> statement-breakpoint
+CREATE POLICY "training_records_update_job" ON "training_records" AS PERMISSIVE FOR UPDATE TO "job_service" USING ("training_records"."tenant_id" = app_current_tenant_id() and "training_records"."signed_at" is null and "training_records"."cancelled_at" is null) WITH CHECK ("training_records"."tenant_id" = app_current_tenant_id() and "training_records"."signed_at" is null and "training_records"."cancelled_at" is null);--> statement-breakpoint
+CREATE POLICY "training_talks_update_job" ON "training_talks" AS PERMISSIVE FOR UPDATE TO "job_service" USING ("training_talks"."tenant_id" = app_current_tenant_id()) WITH CHECK ("training_talks"."tenant_id" = app_current_tenant_id());--> statement-breakpoint
+ALTER POLICY "reports_insert_own" ON "reports" TO app_user WITH CHECK ("reports"."tenant_id" = app_current_tenant_id() and "reports"."created_by" = app_current_user_id() and "reports"."status" = 'open' and "reports"."notified_at" is null and "reports"."reply" is null and "reports"."done_notified_at" is null and "reports"."progress_notified_at" is null and "reports"."stale_notified_at" is null and ("reports"."site_id" is null or exists (select 1 from sites s where s.id = "reports"."site_id")));

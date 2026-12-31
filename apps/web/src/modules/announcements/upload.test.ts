@@ -142,6 +142,7 @@ describe("POST /api/aushaenge/<id>", () => {
     expect(after.photoId).not.toBe(before.photoId);
     expect([...storage.files.keys()].sort()).toEqual([after.photoKey, after.thumbKey].sort());
     expect(triggerAnnouncementsRun).not.toHaveBeenCalled();
+    expect(after.reannouncedAt).toBeNull();
     for (const stale of ["0", ""]) {
       const conflict = await send(stale);
       expect(conflict.status).toBe(412);
@@ -151,6 +152,11 @@ describe("POST /api/aushaenge/<id>", () => {
     expect((await update(request(), params("x"))).status).toBe(404);
     expect(await onlyRow()).toEqual(after);
     expect(storage.files.size).toBe(2);
+    // „Alle erneut benachrichtigen“ stößt den Job an.
+    const again = request({ fields: { revision: "1", reannounce: "on" } });
+    expect((await update(again, params(before.id))).status).toBe(201);
+    expect((await onlyRow()).reannouncedAt).toBeInstanceOf(Date);
+    expect(triggerAnnouncementsRun).toHaveBeenCalledOnce();
   });
 });
 

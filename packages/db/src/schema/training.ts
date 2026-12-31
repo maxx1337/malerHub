@@ -322,6 +322,8 @@ export const trainingTalks = pgTable(
     instructorUserId: uuid("instructor_user_id").references(() => users.id, { onDelete: "set null" }),
     /** Name zum Zeitpunkt des Gesprächs (Nachweis, auch wenn die Person später gelöscht wird). */
     instructorName: text("instructor_name").notNull(),
+    /** Person informiert, dass sie unterschreiben kann (Job, genau einmal). */
+    notifiedAt: timestamp("notified_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [
@@ -345,6 +347,12 @@ export const trainingTalks = pgTable(
       using: sql`${sameTenant(t.tenantId)} and ${instructor} and ${t.instructorUserId} = ${currentUserId}`,
     }),
     pgPolicy("training_talks_select_job", { for: "select", to: jobService, using: sameTenant(t.tenantId) }),
+    pgPolicy("training_talks_update_job", {
+      for: "update",
+      to: jobService,
+      using: sameTenant(t.tenantId),
+      withCheck: sameTenant(t.tenantId),
+    }),
     pgPolicy("training_talks_delete_job", {
       for: "delete",
       to: jobService,
@@ -378,6 +386,8 @@ export const trainingRecords = pgTable(
     talkRequired: boolean("talk_required").notNull(),
     paperRequired: boolean("paper_required").notNull(),
     talkId: uuid("talk_id").references(() => trainingTalks.id),
+    /** Unterweisende über das offene Gespräch informiert (Job, genau einmal). */
+    talkNotifiedAt: timestamp("talk_notified_at", { withTimezone: true }),
     signedAt: timestamp("signed_at", { withTimezone: true }),
     /** Mit dem Finger gezeichnet oder per Knopf bestätigt (Barrierefreiheit). */
     signatureKind: text("signature_kind", { enum: ["drawn", "confirmed"] }),
@@ -437,6 +447,13 @@ export const trainingRecords = pgTable(
       withCheck: sql`${sameTenant(t.tenantId)} and ${manager} and ${t.signedAt} is not null`,
     }),
     pgPolicy("training_records_select_job", { for: "select", to: jobService, using: sameTenant(t.tenantId) }),
+    // Nur „über das Gespräch informiert“ vermerken (GRANT nur auf diese Spalte), nie an unterschriebenen Nachweisen.
+    pgPolicy("training_records_update_job", {
+      for: "update",
+      to: jobService,
+      using: sql`${sameTenant(t.tenantId)} and ${t.signedAt} is null and ${t.cancelledAt} is null`,
+      withCheck: sql`${sameTenant(t.tenantId)} and ${t.signedAt} is null and ${t.cancelledAt} is null`,
+    }),
     // Aufbewahrung (docs/privacy.md): Nachweise nie vor drei Jahren, nicht abgeschlossene nach einem Jahr.
     pgPolicy("training_records_delete_job", {
       for: "delete",
@@ -466,6 +483,8 @@ export const trainingQuestions = pgTable(
     resolvedAt: timestamp("resolved_at", { withTimezone: true }),
     /** Person über die Antwort informiert (Job, genau einmal). */
     answerNotifiedAt: timestamp("answer_notified_at", { withTimezone: true }),
+    /** Unterweisende über die neue Rückfrage informiert (Job, genau einmal). */
+    officeNotifiedAt: timestamp("office_notified_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [

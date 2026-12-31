@@ -23,3 +23,5 @@
 - Beim Erledigen kann das Büro eine kurze **Antwort** (`reply`, max. 500 Zeichen, freiwillig) mitgeben. Die meldende Person sieht sie bei „Meine Meldungen“, das Büro in der Liste. Wieder öffnen löscht die Antwort. Die Antwort wird mit der Meldung gelöscht (90 Tage nach dem Erledigen). Recht: `reports.manage`, Spalte `reply` (Grant), beim Anlegen muss sie leer sein (Policy).
 - Die meldende Person bekommt per Job `reports-tick` einen Push „Das Büro hat Ihre Meldung erledigt.“ (bzw. „N Ihrer Meldungen“), **ohne Inhalt und ohne Antworttext**, einmal je Erledigung (`done_notified_at`, nur `job_service` darf es setzen), nur für Erledigungen der letzten 24 h, nur an aktive Personen.
 - Wer erledigt hat, steht weiterhin nur im Audit-Log. Migrationen 0035/0036.
+
+**Ergänzung (2026-12-31):** Push auch bei „In Arbeit“ (meldende Person) und einmal nach 3 Tagen offen (Admin/Büro), Lesehäkchen an der eigenen Meldung ([ADR 0043](0043-weitere-pushes-und-lesehaekchen.md)).

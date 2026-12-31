@@ -213,7 +213,10 @@ export async function confirmTalkAction(topicId: string, _: CountState, form: Fo
   });
   if (!parsed.success) return invalid(parsed.error);
   const result = await confirmTalk(db(), ctx, parsed.data);
-  if (result.ok) changed(ctx);
+  if (result.ok) {
+    changed(ctx);
+    await triggerTrainingRun();
+  }
   return result;
 }
 
@@ -245,7 +248,10 @@ export async function submitQuizAction(input: {
   const parsed = quizInput.safeParse(input);
   if (!parsed.success) return INVALID;
   const result = await submitQuiz(db(), ctx, parsed.data);
-  if (result.ok && result.data.mistakes.length === 0) changed(ctx);
+  if (result.ok && result.data.mistakes.length === 0) {
+    changed(ctx);
+    await triggerTrainingRun();
+  }
   return result;
 }
 
@@ -254,7 +260,10 @@ export async function completePackageAction(input: { topicId: string; versionId:
   const parsed = learnInput.safeParse(input);
   if (!parsed.success) return INVALID;
   const result = await completePackage(db(), ctx, parsed.data);
-  if (result.ok) changed(ctx);
+  if (result.ok) {
+    changed(ctx);
+    await triggerTrainingRun();
+  }
   return result;
 }
 
@@ -282,6 +291,9 @@ export async function askQuestionAction(
   const parsed = inquiryInput.safeParse({ topicId, body: form.get("body") });
   if (!parsed.success) return invalid(parsed.error);
   const result = await askQuestion(db(), ctx, parsed.data);
-  if (result.ok) changed(ctx);
+  if (result.ok) {
+    changed(ctx);
+    await triggerTrainingRun();
+  }
   return result;
 }

@@ -1,5 +1,5 @@
 import { announcementFileDeletions, announcements } from "@malerhub/db";
-import { eq, isNotNull, isNull, sql } from "drizzle-orm";
+import { eq, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { errorName } from "@/lib/error-name";
 import type { PushMessage } from "@/lib/push/subscription";
 import type { JobsDatabase } from "@/server/db";
@@ -18,6 +18,7 @@ import { queueFileDeletion, storagePrefix } from "./files";
  * Job „Aushänge“ (pg-boss, sofort nach einem neuen Aushang und alle 15 Minuten):
  * 1. Nur Betriebe mit eingeschaltetem Modul: alle aktiven Personen, für die der Aushang neu ist (nicht
  *    die schreibende Person), per Push informieren; jeder Aushang höchstens einmal (vorher vermerken).
+ *    Nach einer Änderung nur, wenn das Büro „erneut benachrichtigen“ gewählt hat.
  *    Text ohne Inhalt des Aushangs (kann Personendaten enthalten).
  * 2. Alle Betriebe (auch gesperrte oder ohne Modul): abgelaufene Aushänge löschen (Policy erlaubt nur
  *    diese), danach die Dateien aller offenen Löschaufträge und Dateien ohne Aushang.
@@ -46,6 +47,14 @@ export const NEW_ANNOUNCEMENT_MESSAGE = (badge?: number): PushMessage => ({
   body: "Es gibt einen neuen Aushang vom Büro.",
   url: "/aushaenge",
   ...(badge === undefined ? {} : { badge }),
+});
+
+/** Geänderter Aushang mit „erneut benachrichtigen“. */
+export const CHANGED_ANNOUNCEMENT_MESSAGE = (badge?: number): PushMessage => ({
+  ...NEW_ANNOUNCEMENT_MESSAGE(badge),
+  title: "Aushang geändert",
+  body: "Das Büro hat einen Aushang geändert.",
+  tag: "announcements-changed",
 });
 
 export async function runAnnouncementsTick(deps: AnnouncementsJobDeps): Promise<AnnouncementsTickSummary> {
@@ -149,9 +158,10 @@ async function notifyTenant(
   const { claimed, subs, badges } = await deps.jobs.withTenant(tenantId, async (tx) => {
     const claimed = await tx
       .update(announcements)
-      .set({ notifiedAt: sql`now()` })
-      .where(isNull(announcements.notifiedAt))
-      .returning({ id: announcements.id });
+      // Nie vor der Ankündigung, sonst meldet der nächste Lauf dieselbe Änderung noch einmal.
+      .set({ notifiedAt: sql`greatest(now(), ${announcements.reannouncedAt})` })
+      .where(or(isNull(announcements.notifiedAt), lt(announcements.notifiedAt, announcements.reannouncedAt)))
+      .returning({ id: announcements.id, reannouncedAt: announcements.reannouncedAt });
     if (claimed.length === 0 || !deps.push) return { claimed, subs: [], badges: new Map<string, number>() };
     const people = await activePeople(tx);
     const unseen = await unseenAnnouncementCounts(
@@ -177,9 +187,12 @@ async function notifyTenant(
   });
   summary.notified += claimed.length;
   if (!deps.push || subs.length === 0) return;
+  const message = claimed.every((a) => a.reannouncedAt)
+    ? CHANGED_ANNOUNCEMENT_MESSAGE
+    : NEW_ANNOUNCEMENT_MESSAGE;
   try {
     summary.pushed += await pushToSubscriptions(deps.push, deps.jobs, tenantId, subs, (userId) =>
-      NEW_ANNOUNCEMENT_MESSAGE(badges.get(userId) ?? 0),
+      message(badges.get(userId) ?? 0),
     );
   } catch (error) {
     // Vermerkt ist schon: nicht erneut senden.

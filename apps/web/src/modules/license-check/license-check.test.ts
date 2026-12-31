@@ -32,7 +32,7 @@ import {
   retainUntil,
   today,
 } from "./domain";
-import { MESSAGES, runLicenseCheckTick, storagePrefix } from "./jobs";
+import { MESSAGES, OVERDUE_MESSAGE, runLicenseCheckTick, SUBMITTED_MESSAGE, storagePrefix } from "./jobs";
 import {
   approveCheck,
   exportOverview,
@@ -421,6 +421,10 @@ describe("Job (pg-boss-Handler, direkt aufgerufen)", () => {
       .set({ responsibleUserId: SEED.users.bOffice.id })
       .where(eq(licenseCheckSettings.tenantId, bTenant));
     await tick(11);
+    // Zusätzlich zur Mail ein Push an die zuständige Person, ohne Namen.
+    expect(
+      pushed.filter((p) => p.userIds.includes(SEED.users.aOffice.id)).map((p) => p.message),
+    ).toContainEqual(OVERDUE_MESSAGE(1));
     // je Betrieb eine Mail (A: aOffice-Kontrolle, B: bWorker1), keine weiteren
     expect(mailer.sent.length).toBe(2);
     expect(mailer.sent.map((m) => m.to[0]).sort()).toEqual(["aoffice@example.test", "boffice@example.test"]);
@@ -469,6 +473,44 @@ describe("Job (pg-boss-Handler, direkt aufgerufen)", () => {
     await tick(12);
     await tick(12);
     expect(messagesFor("bWorker1")).toEqual([MESSAGES.rejected.title]);
+  });
+
+  it("Fotos eingereicht: Admin und Büro einmal je Einreichung, erst mit beiden Seiten, nicht zur eigenen", async () => {
+    const boffice = ctx("bOffice");
+    await t.owner.insert(pushSubscriptions).values({
+      tenantId: boffice.tenantId,
+      userId: boffice.userId,
+      endpoint: `https://push.example.test/${boffice.userId}`,
+      p256dh: "p",
+      auth: "a",
+    });
+    const checkId = await openCheckId("bWorker1");
+    pushed.length = 0;
+    await upload("bWorker1", checkId, "front");
+    await tick();
+    expect(messagesFor("bOffice")).toEqual([]);
+    await upload("bWorker1", checkId, "back");
+    await Promise.all([tick(), tick()]);
+    await tick();
+    expect(pushed.filter((p) => p.userIds.includes(boffice.userId)).map((p) => p.message)).toEqual([
+      SUBMITTED_MESSAGE(1),
+    ]);
+    expect(messagesFor("aOffice")).toEqual([]);
+
+    // Nach einer Ablehnung zählt die nächste Einreichung wieder.
+    pushed.length = 0;
+    await rejectCheck(t.app, boffice, { checkId, reason: "unscharf" });
+    for (const side of ["front", "back"] as const) await upload("bWorker1", checkId, side);
+    await tick();
+    await tick();
+    expect(messagesFor("bOffice")).toEqual([SUBMITTED_MESSAGE(1).title]);
+
+    // Eigene Fotos prüft immer jemand anderes: kein Hinweis an sich selbst.
+    pushed.length = 0;
+    const own = await openCheckId("aOffice");
+    for (const side of ["front", "back"] as const) await upload("aOffice", own, side);
+    await tick();
+    expect(messagesFor("aOffice")).not.toContain(SUBMITTED_MESSAGE(1).title);
   });
 
   it("löscht verworfene Fotos und verwaiste Dateien", async () => {

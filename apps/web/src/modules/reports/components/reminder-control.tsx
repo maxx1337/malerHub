@@ -1,4 +1,5 @@
 "use client";
+import { AlarmClock } from "lucide-react";
 import { useState, useTransition } from "react";
 import { clearReminderAction, setReminderAction } from "@/app/meldungen/actions";
 import { ActionMenu } from "@/components/action-menu";
@@ -39,6 +40,7 @@ export function ReminderControl({ reportId, current }: { reportId: string; curre
         <ActionMenu
           label={current ? "Erinnerung ändern" : "Erinnern"}
           title="Erinnere mich in …"
+          icon={AlarmClock}
           items={REMINDER_PRESETS.map((preset) => ({
             label: REMINDER_LABEL[preset],
             disabled: pending,

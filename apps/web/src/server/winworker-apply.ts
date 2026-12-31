@@ -19,8 +19,9 @@ import {
   importSiteMaterialSchema,
   importSiteSchema,
 } from "@malerhub/shared/winworker-import";
-import { and, desc, eq, isNull, notInArray, sql } from "drizzle-orm";
+import { and, desc, eq, gte, isNull, lte, notInArray, sql } from "drizzle-orm";
 import { errorName } from "@/lib/error-name";
+import { addDays, berlinToday } from "@/modules/site-plan";
 import type { JobsDatabase } from "./db";
 
 /** Nur Anzahlen (fürs Log), keine Inhalte. */
@@ -91,8 +92,39 @@ async function markApplied(tx: TenantTx, runId: string) {
 export type ApplyEntity =
   "customers" | "sites" | "employees" | "assignments" | "siteContacts" | "siteItems" | "siteMaterials";
 
-/** Nur für Tests: wird nach dem Einspielen und vor „Fehlendes entfernen“ aufgerufen. */
-export type ApplyHooks = { beforeRemoveMissing?: (entity: ApplyEntity) => Promise<void> };
+export type ApplyHooks = {
+  /** Nur für Tests: wird nach dem Einspielen und vor „Fehlendes entfernen“ aufgerufen. */
+  beforeRemoveMissing?: (entity: ApplyEntity) => Promise<void>;
+  /**
+   * Nach dem Commit: Mitarbeitende (WinWorker-IDs), deren Einteilung für heute oder morgen sich geändert hat.
+   * Nicht beim ersten Stand eines Betriebs, da wäre alles neu.
+   */
+  onPlanChanged?: (tenantId: string, employeeExternalIds: string[]) => Promise<void>;
+};
+
+/** Baustellen je Mitarbeiter für heute und morgen als vergleichbarer Text; `null` ohne jede Einteilung. */
+async function nearPlan(tx: TenantTx, now: Date): Promise<Map<string, string> | null> {
+  const [any] = await tx.select({ id: siteAssignments.id }).from(siteAssignments).limit(1);
+  if (!any) return null;
+  const today = berlinToday(now);
+  const days = [today, addDays(today, 1)];
+  const rows = await tx
+    .select({
+      employee: siteAssignments.employeeExternalId,
+      site: siteAssignments.siteExternalId,
+      start: siteAssignments.startDate,
+      end: siteAssignments.endDate,
+    })
+    .from(siteAssignments)
+    .where(and(lte(siteAssignments.startDate, days[1] ?? today), gte(siteAssignments.endDate, today)));
+  const plan = new Map<string, Set<string>>();
+  for (const r of rows) {
+    const entries = plan.get(r.employee) ?? new Set<string>();
+    for (const day of days) if (r.start <= day && r.end >= day) entries.add(`${day} ${r.site}`);
+    plan.set(r.employee, entries);
+  }
+  return new Map([...plan].map(([employee, entries]) => [employee, JSON.stringify([...entries].sort())]));
+}
 
 async function applyCustomers(
   tx: TenantTx,
@@ -461,11 +493,20 @@ export async function runWinworkerApply(jobs: JobsDatabase, hooks: ApplyHooks = 
         failed: [],
         failedTenants: 0,
       };
+      let planChanged: string[] = [];
       try {
         await jobs.withTenant(tenantId, async (tx) => {
           const runId = await pendingRun(tx, entity);
           if (!runId) return;
+          const now = new Date();
+          const before = entity === "assignments" ? await nearPlan(tx, now) : null;
           await apply(tx, tenantId, runId, part, hooks);
+          if (before) {
+            const after = (await nearPlan(tx, now)) ?? new Map<string, string>();
+            planChanged = [...new Set([...before.keys(), ...after.keys()])].filter(
+              (id) => before.get(id) !== after.get(id),
+            );
+          }
           await markApplied(tx, runId);
           part.runs = 1;
         });
@@ -474,6 +515,7 @@ export async function runWinworkerApply(jobs: JobsDatabase, hooks: ApplyHooks = 
         summary.deactivated += part.deactivated;
         summary.deleted += part.deleted;
         summary.invalid += part.invalid;
+        if (planChanged.length > 0) await hooks.onPlanChanged?.(tenantId, planChanged);
       } catch (error) {
         summary.failed.push(errorName(error));
         tenantFailed = true;

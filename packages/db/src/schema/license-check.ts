@@ -146,6 +146,8 @@ export const licenseChecks = pgTable(
     rejectedAt: timestamp("rejected_at", { withTimezone: true }),
     /** Hinweis „bitte neu fotografieren“ gesendet (Job). */
     rejectionNotifiedAt: timestamp("rejection_notified_at", { withTimezone: true }),
+    /** Büro über eingereichte Fotos informiert (Job; nach einer Ablehnung erneut). */
+    submissionNotifiedAt: timestamp("submission_notified_at", { withTimezone: true }),
     // Ergebnis der Prüfung (bleibt als Nachweis).
     checkedOn: date("checked_on"),
     reviewerUserId: uuid("reviewer_user_id").references(() => users.id, { onDelete: "set null" }),

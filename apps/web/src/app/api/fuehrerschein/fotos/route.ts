@@ -5,6 +5,7 @@ import { licensePhotoStore } from "@/modules/license-check/photo-store";
 import { photoUploadTarget, purgeDiscardedPhotos, recordPhoto } from "@/modules/license-check/service";
 import { db } from "@/server/db";
 import { serverEnv } from "@/server/env";
+import { triggerLicenseCheckRun } from "@/server/jobs";
 import { publishAfterResponse } from "@/server/live";
 import { tenantModules } from "@/server/modules";
 import { getCurrentUser } from "@/server/session";
@@ -61,5 +62,6 @@ export async function POST(request: Request) {
   }
   await purgeDiscardedPhotos(db(), ctx, storage, result.discardedKeys);
   publishAfterResponse(ctx.tenantId, "license-check");
+  if (result.submitted) await triggerLicenseCheckRun();
   return Response.json({ stored: true }, { status: 201 });
 }

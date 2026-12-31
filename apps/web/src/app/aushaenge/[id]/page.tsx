@@ -27,7 +27,6 @@ export default async function EditAnnouncementPage({ params }: { params: Promise
   const { photo } = announcement;
   return (
     <Page title="Aushang bearbeiten" back={{ href: "/aushaenge", label: "Aushänge" }}>
-      <p className="text-base text-muted">Änderungen lösen keine neue Benachrichtigung aus.</p>
       <AnnouncementForm
         action={updateAnnouncementAction.bind(null, id)}
         initial={{

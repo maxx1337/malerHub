@@ -52,9 +52,11 @@ export async function updateAnnouncementAction(id: string, _: FormState, form: F
     revision: Number(form.get("revision")),
     // Ein neues Bild kommt über `/api/aushaenge/<id>`.
     photo: { action: form.get("photo") === "remove" ? "remove" : "keep" },
+    reannounce: form.get("reannounce") === "on",
   });
   if (!result.ok) return result;
   await deleteFiles(fileStorage(), result.data.removedFiles);
+  if (form.get("reannounce") === "on") await triggerAnnouncementsRun();
   publishAfterResponse(ctx.tenantId, "announcements");
   revalidatePath("/aushaenge");
   redirect("/aushaenge");

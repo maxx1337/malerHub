@@ -241,6 +241,16 @@ describe("receiveChunk", () => {
       sql`select count(*)::int as n from import_staging_rows where tenant_id = ${SEED.tenants.a.id}`,
     );
     expect(staged[0]?.n).toBeGreaterThan(0);
+
+    // Kommt derselbe zu kleine Stand mit jedem Sync wieder, bleibt der Hinweis an Admins vermerkt.
+    const at = new Date("2026-12-01T08:00:00Z");
+    await t.owner.update(importRuns).set({ heldNotifiedAt: at }).where(eq(importRuns.status, "held"));
+    await send(keyA.keyHash, chunk({ entity: "customers", rows: rows(5, "K") }));
+    const held = await t.owner
+      .select({ at: importRuns.heldNotifiedAt })
+      .from(importRuns)
+      .where(eq(importRuns.status, "held"));
+    expect(held).toEqual([{ at }]);
   });
 
   it("neuer vollständiger Stand verwirft einen zurückgehaltenen (keine veraltete Freigabe möglich)", async () => {

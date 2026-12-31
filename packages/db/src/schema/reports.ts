@@ -59,6 +59,10 @@ export const reports = pgTable(
     reply: text("reply"),
     /** Meldende Person per Push über das Erledigen informiert (Job; neu nach erneutem Erledigen). */
     doneNotifiedAt: timestamp("done_notified_at", { withTimezone: true }),
+    /** Meldende Person über „In Arbeit“ informiert (Job; neu nach erneutem Wechsel). */
+    progressNotifiedAt: timestamp("progress_notified_at", { withTimezone: true }),
+    /** Büro an die lange offene Meldung erinnert (Job, genau einmal). */
+    staleNotifiedAt: timestamp("stale_notified_at", { withTimezone: true }),
     createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
   },
@@ -82,7 +86,7 @@ export const reports = pgTable(
     pgPolicy("reports_insert_own", {
       for: "insert",
       to: appUser,
-      withCheck: sql`${sameTenant(t.tenantId)} and ${t.createdBy} = ${currentUserId} and ${t.status} = 'open' and ${t.notifiedAt} is null and ${t.reply} is null and ${t.doneNotifiedAt} is null and (${t.siteId} is null or exists (select 1 from sites s where s.id = ${t.siteId}))`,
+      withCheck: sql`${sameTenant(t.tenantId)} and ${t.createdBy} = ${currentUserId} and ${t.status} = 'open' and ${t.notifiedAt} is null and ${t.reply} is null and ${t.doneNotifiedAt} is null and ${t.progressNotifiedAt} is null and ${t.staleNotifiedAt} is null and (${t.siteId} is null or exists (select 1 from sites s where s.id = ${t.siteId}))`,
     }),
     // Erledigt/wieder offen: Admin und Büro oder freigeschaltet (Spalten begrenzt per GRANT).
     pgPolicy("reports_update", {

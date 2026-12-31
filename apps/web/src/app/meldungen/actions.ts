@@ -28,8 +28,8 @@ export async function setStatusAction(_prev: ActionState, form: FormData): Promi
   if (result.ok) {
     revalidatePath("/meldungen", "layout");
     publishAfterResponse(ctx.tenantId, "reports");
-    // Meldende Person über das Erledigen informieren (Push nur aus Jobs).
-    if (parsed.data.status === "done") await triggerReportsRun();
+    // Meldende Person über den neuen Stand informieren (Push nur aus Jobs).
+    if (parsed.data.status !== "open") await triggerReportsRun();
   }
   return result;
 }

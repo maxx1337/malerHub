@@ -1,6 +1,9 @@
 import { announcements, inboxReads, type TenantTx } from "@malerhub/db";
-import { and, count, gt, isNull, or, type SQL, sql } from "drizzle-orm";
+import { and, count, isNull, or, type SQL, sql } from "drizzle-orm";
 import { ANNOUNCEMENTS_INBOX } from "./domain";
+
+/** Seit wann der Aushang „neu“ ist: angelegt oder nach einer Änderung erneut angekündigt. */
+export const announcedAt = sql`coalesce(${announcements.reannouncedAt}, ${announcements.createdAt})`;
 
 const current = or(
   isNull(announcements.expiresOn),
@@ -20,7 +23,7 @@ export async function unseenAnnouncementCounts(
     const [row] = await tx
       .select({ n: count() })
       .from(announcements)
-      .where(and(current, gt(announcements.createdAt, seenAtOf(userId))));
+      .where(and(current, sql`${announcedAt} > ${seenAtOf(userId)}`));
     result.set(userId, row?.n ?? 0);
   }
   return result;

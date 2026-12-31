@@ -139,7 +139,10 @@ export default async function AllReportsPage({ searchParams }: { searchParams: P
       }
     >
       <LiveRefresh topics={["reports"]} />
-      {status === "open" && mayManage && <InboxSeen inbox="reports" path="/meldungen/alle" />}
+      {/* Nur die ungefilterte Liste gilt als angesehen, sonst fehlt vielleicht gerade die neue Meldung. */}
+      {status === "open" && !filtered && mayManage && (
+        <InboxSeen inbox="reports" path="/meldungen/alle" shown={list[0]?.id ?? ""} />
+      )}
       <ContainerQuery className="flex flex-col gap-6">
         <div className={cn("flex flex-wrap items-center gap-4", listOnly)}>
           <div className={cn("min-w-0 flex-1", board && "xl:hidden")}>

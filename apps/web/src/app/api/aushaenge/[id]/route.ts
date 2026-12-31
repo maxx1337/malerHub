@@ -3,6 +3,7 @@ import { deleteFiles } from "@/modules/announcements/files";
 import { updateAnnouncement } from "@/modules/announcements/service";
 import { handlePhotoUpload } from "@/modules/announcements/upload";
 import { db } from "@/server/db";
+import { triggerAnnouncementsRun } from "@/server/jobs";
 import { fileStorage } from "@/server/storage";
 
 /**
@@ -18,7 +19,11 @@ export async function POST(request: Request, { params }: { params: Promise<{ id:
       updateAnnouncement(db(), ctx, id, input, {
         revision: Number(fields.revision),
         photo: { action: "replace", ...upload },
+        reannounce: fields.reannounce === "on",
       }),
-    ({ removedFiles }) => deleteFiles(fileStorage(), removedFiles),
+    async ({ removedFiles }, fields) => {
+      await deleteFiles(fileStorage(), removedFiles);
+      if (fields.reannounce === "on") await triggerAnnouncementsRun();
+    },
   );
 }

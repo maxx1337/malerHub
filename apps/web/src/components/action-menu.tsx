@@ -2,7 +2,7 @@
 import { Drawer } from "@base-ui/react/drawer";
 import { Menu } from "@base-ui/react/menu";
 import { Tooltip } from "@base-ui/react/tooltip";
-import { Ellipsis, LoaderCircle } from "lucide-react";
+import { Ellipsis, LoaderCircle, type LucideIcon } from "lucide-react";
 import { Fragment, useSyncExternalStore } from "react";
 import { cn } from "@/lib/utils";
 
@@ -53,6 +53,7 @@ export function ActionMenu({
   items,
   iconOnly = false,
   busy = false,
+  icon = Ellipsis,
 }: {
   /** Beschriftung des Knopfes, z. B. „Aktionen“ (bei `iconOnly` als Tooltip). */
   label: string;
@@ -63,9 +64,11 @@ export function ActionMenu({
   iconOnly?: boolean;
   /** Eine Aktion aus dem Menü läuft: der Knopf zeigt es an. */
   busy?: boolean;
+  /** Eigenes Symbol, wenn alle Einträge demselben Zweck dienen (z. B. Wecker). Drei Punkte heißen „mehr“. */
+  icon?: LucideIcon;
 }) {
   const tablet = useIsTablet();
-  const Icon = busy ? LoaderCircle : Ellipsis;
+  const Icon = busy ? LoaderCircle : icon;
   const content = (
     <>
       <Icon

@@ -25,7 +25,13 @@ import type { PushSender } from "@/server/push-delivery";
 import { createMemoryStorage } from "@/server/storage/types";
 import { markReportsSeen, unseenReportCounts } from "./badge";
 import { DONE_RETENTION_DAYS, REPORT_KINDS, reportInput } from "./domain";
-import { NEW_REPORTS_MESSAGE, REPORT_DONE_MESSAGE, runReportsTick } from "./jobs";
+import {
+  NEW_REPORTS_MESSAGE,
+  REPORT_DONE_MESSAGE,
+  REPORT_PROGRESS_MESSAGE,
+  runReportsTick,
+  STALE_REPORTS_MESSAGE,
+} from "./jobs";
 import {
   createReport,
   isDuplicate,
@@ -284,6 +290,72 @@ describe("Job", () => {
     await done(first.data.id);
     expect((await runReportsTick({ jobs: t.jobs, storage, push })).doneNotified).toBe(1);
     expect(sent.at(-1)?.message).toEqual(REPORT_DONE_MESSAGE(1, 0));
+  });
+
+  it("informiert die meldende Person einmal, wenn ihre Meldung in Arbeit ist; alte Wechsel nicht", async () => {
+    for (const key of ["aOffice", "aWorker1", "aWorker2"] as const) await subscribe(key);
+    await create("aWorker1", { text: "Farbe fehlt" });
+    await create("aWorker2", { text: "längst in Arbeit" });
+    const id = await idOf("Farbe fehlt");
+    await t.owner
+      .update(reports)
+      .set({ status: "in_progress", updatedAt: new Date(Date.now() - 2 * DAY) })
+      .where(eq(reports.text, "längst in Arbeit"));
+    const storage = createMemoryStorage();
+    await runReportsTick({ jobs: t.jobs, storage, push: null });
+    const set = (status: "open" | "in_progress") =>
+      setReportStatus(t.app, ctx("aOffice"), { reportId: id, status });
+    await set("in_progress");
+    const { sent, push } = pushFake();
+    const tick = () => runReportsTick({ jobs: t.jobs, storage, push });
+    const both = await Promise.all([tick(), tick()]);
+    expect(both.reduce((n, s) => n + s.progressNotified, 0)).toBe(1);
+    expect(sent.map((s) => [s.endpoint, s.message])).toEqual([
+      ["https://push.example.test/aWorker1", REPORT_PROGRESS_MESSAGE(1, 0)],
+    ]);
+    expect(JSON.stringify(sent)).not.toMatch(/Farbe|Willi|Bea/);
+    // Zurück auf offen und wieder in Arbeit: neuer Hinweis.
+    await set("open");
+    await set("in_progress");
+    expect((await tick()).progressNotified).toBe(1);
+    expect((await tick()).progressNotified).toBe(0);
+  });
+
+  it("Wechsel während eines laufenden Durchgangs wird nur einmal gemeldet", async () => {
+    await create("aWorker1", { text: "in Arbeit" });
+    await create("aWorker1", { text: "erledigt" });
+    const set = async (text: string, status: "in_progress" | "done") =>
+      setReportStatus(t.app, ctx("aOffice"), { reportId: await idOf(text), status });
+    await set("in Arbeit", "in_progress");
+    await set("erledigt", "done");
+    // Der Durchgang hat vor den Wechseln begonnen.
+    const early = () => new Date(Date.now() - 60_000);
+    const tick = (now?: () => Date) =>
+      runReportsTick({ jobs: t.jobs, storage: createMemoryStorage(), push: null, now });
+    expect(await tick(early)).toMatchObject({ progressNotified: 1, doneNotified: 1 });
+    expect(await tick()).toMatchObject({ progressNotified: 0, doneNotified: 0 });
+  });
+
+  it("erinnert Admin und Büro einmal an Meldungen, die 3 Tage offen sind", async () => {
+    for (const key of ["aAdmin", "aOffice", "aManagement", "aWorker1", "bOffice"] as const)
+      await subscribe(key);
+    for (const text of ["alt 1", "alt 2", "in Arbeit", "frisch"]) await create("aWorker1", { text });
+    const old = new Date(Date.now() - 3 * DAY - 60_000);
+    await t.owner.update(reports).set({ updatedAt: old, notifiedAt: old });
+    await t.owner.update(reports).set({ status: "in_progress" }).where(eq(reports.text, "in Arbeit"));
+    await t.owner
+      .update(reports)
+      .set({ updatedAt: new Date(Date.now() - 3 * DAY + 60_000) })
+      .where(eq(reports.text, "frisch"));
+    const { sent, push } = pushFake();
+    const tick = () => runReportsTick({ jobs: t.jobs, storage: createMemoryStorage(), push });
+    const both = await Promise.all([tick(), tick()]);
+    expect(both.reduce((n, s) => n + s.staleNotified, 0)).toBe(2);
+    expect(sent.map((s) => [s.endpoint, s.message]).sort()).toEqual([
+      ["https://push.example.test/aAdmin", STALE_REPORTS_MESSAGE(2)],
+      ["https://push.example.test/aOffice", STALE_REPORTS_MESSAGE(2)],
+    ]);
+    expect((await tick()).staleNotified).toBe(0);
   });
 
   it("alte Erledigungen lösen keinen Push aus (z. B. vor der Einführung)", async () => {

@@ -341,6 +341,23 @@ describe("employees und employee_links", () => {
     );
   });
 
+  it("Job-Dienst liest Verknüpfungen nur im eigenen Betrieb und ändert sie nie", async () => {
+    const links = (tenantId: string) =>
+      t.jobs.withTenant(tenantId, (tx) =>
+        tx
+          .select({ tenantId: employeeLinks.tenantId, employee: employeeLinks.employeeExternalId })
+          .from(employeeLinks),
+      );
+    const own = await links(A);
+    expect(own.length).toBeGreaterThan(0);
+    expect(own.every((l) => l.tenantId === A)).toBe(true);
+    expect((await links(B)).every((l) => l.tenantId === B)).toBe(true);
+    await expectDbError(
+      t.jobs.withTenant(A, (tx) => tx.delete(employeeLinks)),
+      DENIED,
+    );
+  });
+
   it("Job-Dienst schreibt Mitarbeitende nur im eigenen Betrieb", async () => {
     await expectDbError(
       t.jobs.withTenant(A, (tx) =>
