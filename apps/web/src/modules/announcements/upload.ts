@@ -30,7 +30,7 @@ const FAILURE_STATUS = { invalid: 400, gone: 404, conflict: 412 } as const;
 export async function handlePhotoUpload<T extends { stored: boolean }>(
   request: Request,
   save: (request: UploadRequest) => Promise<SaveResult<T>>,
-  onStored: (data: T) => Promise<void>,
+  onStored: (data: T, fields: UploadRequest["fields"]) => Promise<void>,
 ): Promise<Response> {
   const user = await getCurrentUser();
   if (!user) return new Response(null, { status: 401 });
@@ -53,7 +53,7 @@ export async function handlePhotoUpload<T extends { stored: boolean }>(
   if (!result.ok)
     return Response.json({ message: result.message }, { status: FAILURE_STATUS[result.reason] });
   if (!result.data.stored) return Response.json({ stored: false });
-  await onStored(result.data);
+  await onStored(result.data, fields);
   publishAfterResponse(ctx.tenantId, "announcements");
   return Response.json({ stored: true }, { status: 201 });
 }

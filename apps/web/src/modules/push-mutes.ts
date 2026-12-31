@@ -9,11 +9,13 @@ import {
 } from "@malerhub/db";
 import { and, eq, inArray } from "drizzle-orm";
 import { MODULE_ID as ANNOUNCEMENTS_MODULE } from "./announcements/domain";
+import { MODULE_ID as LICENSE_MODULE } from "./license-check/domain";
 import { MODULE_ID as REPORTS_MODULE } from "./reports/domain";
+import { MODULE_ID as TRAINING_MODULE } from "./training/domain";
 
 /**
  * Abschaltbare Benachrichtigungen je Person (Tabelle `push_mutes`, Zeile = aus). Hinweise zur
- * Führerscheinkontrolle und zu Unterweisungen sind Pflicht und nicht abschaltbar. Der Zähler am App-Symbol zählt weiter.
+ * eigenen Führerscheinkontrolle und zu eigenen Unterweisungen sind Pflicht und nicht abschaltbar. Der Zähler am App-Symbol zählt weiter.
  */
 export interface PushTopicOption {
   topic: PushTopic;
@@ -23,8 +25,31 @@ export interface PushTopicOption {
 
 const OPTIONS: Record<PushTopic, Omit<PushTopicOption, "topic">> = {
   "reports-new": { label: "Neue Meldungen von der Baustelle", hint: "Für Büro und Admin." },
-  "reports-done": { label: "Meine Meldung wurde erledigt", hint: "Wenn das Büro Ihre Meldung erledigt." },
+  "reports-stale": {
+    label: "Lange offene Meldungen",
+    hint: "Für Büro und Admin, wenn eine Meldung seit 3 Tagen offen ist.",
+  },
+  "reports-done": {
+    label: "Stand meiner Meldungen",
+    hint: "Wenn das Büro Ihre Meldung bearbeitet oder erledigt.",
+  },
   announcements: { label: "Neue Aushänge", hint: "Wenn das Büro etwas für alle aushängt." },
+  "site-plan": {
+    label: "Mein Einsatzplan",
+    hint: "Wenn sich Ihre Einteilung für heute oder morgen ändert.",
+  },
+  "license-submitted": {
+    label: "Führerscheine zum Prüfen",
+    hint: "Für Büro und Admin, wenn Fotos eingereicht sind.",
+  },
+  "training-instruct": {
+    label: "Rückfragen und Gespräche zu Unterweisungen",
+    hint: "Für Büro und Admin.",
+  },
+  "imports-held": {
+    label: "WinWorker-Import wartet auf Freigabe",
+    hint: "Für Admins.",
+  },
 };
 
 /** Themen, die für diese Person in Frage kommen (Rolle und eingeschaltete Module). */
@@ -34,8 +59,13 @@ export function pushTopicsFor(
 ): PushTopicOption[] {
   const relevant: Record<PushTopic, boolean> = {
     "reports-new": modules.includes(REPORTS_MODULE) && can(ctx, "reports.manage"),
+    "reports-stale": modules.includes(REPORTS_MODULE) && can(ctx, "reports.manage"),
     "reports-done": modules.includes(REPORTS_MODULE),
     announcements: modules.includes(ANNOUNCEMENTS_MODULE),
+    "site-plan": can(ctx, "sites.view"),
+    "license-submitted": modules.includes(LICENSE_MODULE) && can(ctx, "license.review"),
+    "training-instruct": modules.includes(TRAINING_MODULE) && can(ctx, "training.instruct"),
+    "imports-held": can(ctx, "imports.manage"),
   };
   return PUSH_TOPICS.filter((t) => relevant[t]).map((topic) => ({ topic, ...OPTIONS[topic] }));
 }

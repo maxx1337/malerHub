@@ -28,7 +28,7 @@ import type { PushSender } from "@/server/push-delivery";
 import { createMemoryStorage } from "@/server/storage/types";
 import * as content from "./content";
 import { addDays, type SignatureInput, today } from "./domain";
-import { MESSAGES, runTrainingTick } from "./jobs";
+import { MESSAGES, OFFICE_MESSAGE, runTrainingTick } from "./jobs";
 import { packagePrefix } from "./packages";
 import * as service from "./service";
 import { trainingToday } from "./today";
@@ -517,6 +517,42 @@ describe("Job", () => {
     expect((await tick()).notified).toBe(1);
     expect((await tick()).notified).toBe(0);
     expect(sent.map((s) => s.message)).toEqual([MESSAGES.answer]);
+  });
+
+  it("Büro erfährt einmal von Rückfrage und offenem Gespräch, danach die Person vom Unterschreiben", async () => {
+    for (const key of ["aAdmin", "aOffice", "aManagement", "aWorker1"] as const) await subscribe(key);
+    const x = await publishedTopic();
+    must(await assign(x.topicId, ["aWorker1"]));
+    await tick();
+    sent.length = 0;
+    must(await pass("aWorker1", x));
+    must(await service.askQuestion(t.app, ctx("aWorker1"), { topicId: x.topicId, body: "Geheim?" }));
+    const both = await Promise.all([tick(), tick()]);
+    expect(both.reduce((n, s) => n + s.officeNotified, 0)).toBe(2);
+    expect(sent.map((s) => [s.endpoint, s.message]).sort()).toEqual([
+      ["https://push.example.test/aAdmin", OFFICE_MESSAGE(1, 1)],
+      ["https://push.example.test/aOffice", OFFICE_MESSAGE(1, 1)],
+    ]);
+    sent.length = 0;
+    must(await talk(x.topicId, ["aWorker1"]));
+    await Promise.all([tick(), tick()]);
+    await tick();
+    expect(sent).toEqual([{ endpoint: "https://push.example.test/aWorker1", message: MESSAGES.sign }]);
+    expect(JSON.stringify(sent)).not.toMatch(/Geheim|Leitern/);
+  });
+
+  it("Gespräch vor dem Quiz: weder Hinweis ans Büro noch zum Unterschreiben; eigenes zählt nicht", async () => {
+    for (const key of ["aOffice", "aWorker1"] as const) await subscribe(key);
+    const x = await publishedTopic();
+    must(await assign(x.topicId, ["aWorker1", "aOffice"]));
+    await tick();
+    sent.length = 0;
+    must(await talk(x.topicId, ["aWorker1"]));
+    await tick();
+    must(await pass("aWorker1", x));
+    must(await pass("aOffice", x));
+    await tick();
+    expect(sent).toEqual([]);
   });
 
   it("Löschfristen: Nachweis mit Gespräch, nie unterschriebene, geklärte Rückfragen", async () => {

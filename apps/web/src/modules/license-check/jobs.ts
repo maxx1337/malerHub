@@ -6,7 +6,7 @@ import {
   tenantAppUrl,
   users,
 } from "@malerhub/db";
-import { and, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm";
+import { and, eq, exists, gt, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import { errorName } from "@/lib/error-name";
 import type { PushMessage } from "@/lib/push/subscription";
 import type { JobsDatabase } from "@/server/db";
@@ -14,6 +14,7 @@ import type { Mailer } from "@/server/mail";
 import type { PushSender } from "@/server/push-delivery";
 import type { FileStorage } from "@/server/storage/types";
 import { pushToSubscriptions, subscriptionsFor } from "../job-push";
+import { NOTIFY_WINDOW_MS, notifyPeople, OFFICE } from "../notify";
 import { holdQuiet } from "../quiet-hours";
 import {
   daysSince,
@@ -76,6 +77,26 @@ export const MESSAGES = {
   },
 } satisfies Record<string, PushMessage>;
 
+/** Büro: Fotos sind da und warten auf die Prüfung. Ohne Namen, führt zum Filter „Handlungsbedarf“. */
+export const SUBMITTED_MESSAGE = (count: number): PushMessage => ({
+  title: "Führerscheine prüfen",
+  body:
+    count === 1
+      ? "Führerscheinfotos sind eingereicht und warten auf die Prüfung."
+      : `Führerscheinfotos von ${count} Fahrern warten auf die Prüfung.`,
+  url: "/fuehrerschein?zeigen=handeln",
+});
+
+/** Zuständige Person im Büro, zusätzlich zur E-Mail. */
+export const OVERDUE_MESSAGE = (count: number): PushMessage => ({
+  title: "Führerscheinkontrolle überfällig",
+  body:
+    count === 1
+      ? "Eine Führerscheinkontrolle ist überfällig. Bitte nachfragen."
+      : `${count} Führerscheinkontrollen sind überfällig. Bitte nachfragen.`,
+  url: "/fuehrerschein?zeigen=handeln",
+});
+
 type MessageKind = keyof typeof MESSAGES;
 /** Je Person höchstens eine Nachricht pro Lauf: die wichtigste. */
 const PRIORITY: MessageKind[] = ["rejected", "reminder", "task", "expiry"];
@@ -116,6 +137,9 @@ export async function runLicenseCheckTick(deps: LicenseJobDeps): Promise<TickSum
 
 interface Claims {
   messages: Map<string, MessageKind>;
+  /** Fahrer, deren Fotos neu eingereicht sind. */
+  submitted: string[];
+  responsibleUserId: string | null;
   escalated: number;
   expiring: number;
   responsibleEmail: string | null;
@@ -124,7 +148,9 @@ interface Claims {
 
 async function tickTenant(deps: LicenseJobDeps, tenantId: string, summary: TickSummary): Promise<void> {
   const now = deps.now?.() ?? new Date();
-  const claims = await deps.jobs.withTenant(tenantId, (tx) => claimNotifications(tx, tenantId, now));
+  const claims = await deps.jobs.withTenant(tenantId, (tx) =>
+    claimNotifications(tx, tenantId, now, deps.push !== null),
+  );
   summary.created += claims.created;
 
   if (deps.push && claims.messages.size > 0) {
@@ -145,6 +171,26 @@ async function tickTenant(deps: LicenseJobDeps, tenantId: string, summary: TickS
       const kind = claims.messages.get(userId) as MessageKind;
       return MESSAGES[kind];
     });
+  }
+
+  // Büro: neue Fotos zum Prüfen. Die eigene Kontrolle prüft immer eine andere Person.
+  if (claims.submitted.length > 0) {
+    summary.pushed += await notifyPeople(deps, tenantId, OFFICE, {
+      topic: "license-submitted",
+      now,
+      messageFor: ({ id }) => {
+        const count = claims.submitted.filter((userId) => userId !== id).length;
+        return count > 0 ? SUBMITTED_MESSAGE(count) : null;
+      },
+    });
+  }
+  if (claims.escalated > 0 && claims.responsibleUserId) {
+    summary.pushed += await notifyPeople(
+      deps,
+      tenantId,
+      { ids: [claims.responsibleUserId] },
+      { now, messageFor: () => OVERDUE_MESSAGE(claims.escalated) },
+    );
   }
 
   if ((claims.escalated > 0 || claims.expiring > 0) && claims.responsibleEmail) {
@@ -208,17 +254,26 @@ export function escalationMail(
   };
 }
 
-/** E-Mail der zuständigen Person, wenn sie aktiv ist und eine hat. */
-async function responsibleAddress(tx: TenantTx, userId: string | null): Promise<string | null> {
-  if (!userId) return null;
+/** Zuständige Person, wenn sie aktiv ist: E-Mail (falls vorhanden) und ob sie Pushes bekommen kann. */
+async function responsibleContact(
+  tx: TenantTx,
+  userId: string | null,
+): Promise<{ email: string | null; push: boolean }> {
+  if (!userId) return { email: null, push: false };
   const [person] = await tx
     .select({ email: users.email, status: users.status })
     .from(users)
     .where(eq(users.id, userId));
-  return person?.status === "active" ? (person.email ?? null) : null;
+  if (person?.status !== "active") return { email: null, push: false };
+  return { email: person.email ?? null, push: (await subscriptionsFor(tx, [userId])).length > 0 };
 }
 
-async function claimNotifications(tx: TenantTx, tenantId: string, now: Date): Promise<Claims> {
+async function claimNotifications(
+  tx: TenantTx,
+  tenantId: string,
+  now: Date,
+  canPush: boolean,
+): Promise<Claims> {
   const settings = await loadSettings(tx);
   const day = today(now);
 
@@ -292,14 +347,15 @@ async function claimNotifications(tx: TenantTx, tenantId: string, now: Date): Pr
     const ids = waiting.filter((c) => age(c) >= days).map((c) => c.id);
     for (const row of await claim(ids, column)) want(row.userId, "reminder");
   }
-  // Eskalation nur vermerken, wenn jemand die Mail bekommt; sonst später nachholen.
-  const responsibleEmail = await responsibleAddress(tx, settings.responsibleUserId);
-  const escalated = responsibleEmail
-    ? await claim(
-        waiting.filter((c) => age(c) >= settings.escalationDays).map((c) => c.id),
-        "escalatedAt",
-      )
-    : [];
+  // Eskalation nur vermerken, wenn sie jemanden erreicht (E-Mail oder Push); sonst später nachholen.
+  const { email: responsibleEmail, push } = await responsibleContact(tx, settings.responsibleUserId);
+  const escalated =
+    responsibleEmail || (canPush && push)
+      ? await claim(
+          waiting.filter((c) => age(c) >= settings.escalationDays).map((c) => c.id),
+          "escalatedAt",
+        )
+      : [];
 
   // Abgelehnt: Hinweis „neu fotografieren“ (bedingt auf den letzten Ablehnungszeitpunkt).
   const rejectedIds = waiting.filter((c) => c.rejectedAt).map((c) => c.id);
@@ -318,6 +374,38 @@ async function claimNotifications(tx: TenantTx, tenantId: string, now: Date): Pr
     for (const row of rows) want(row.userId, "rejected");
   }
 
+  // Eingereicht (beide Seiten da): Büro informieren, einmal je Einreichung (nach einer Ablehnung wieder).
+  const waitingIds = new Set(waiting.map((c) => c.id));
+  const submittedIds = open.filter((c) => !waitingIds.has(c.id)).map((c) => c.id);
+  const submitted =
+    submittedIds.length === 0
+      ? []
+      : await tx
+          .update(licenseChecks)
+          .set({ submissionNotifiedAt: now })
+          .where(
+            and(
+              inArray(licenseChecks.id, submittedIds),
+              or(
+                isNull(licenseChecks.submissionNotifiedAt),
+                lt(licenseChecks.submissionNotifiedAt, licenseChecks.rejectedAt),
+              ),
+              exists(
+                tx
+                  .select({ id: licenseCheckPhotos.id })
+                  .from(licenseCheckPhotos)
+                  .where(
+                    and(
+                      eq(licenseCheckPhotos.checkId, licenseChecks.id),
+                      isNull(licenseCheckPhotos.discardedAt),
+                      gt(licenseCheckPhotos.createdAt, new Date(now.getTime() - NOTIFY_WINDOW_MS)),
+                    ),
+                  ),
+              ),
+            ),
+          )
+          .returning({ userId: licenseChecks.userId });
+
   // 4. Ablaufwarnung (letzte geprüfte Kontrolle, einmal je Kontrolle).
   const expiring = await claim(
     approved
@@ -329,6 +417,8 @@ async function claimNotifications(tx: TenantTx, tenantId: string, now: Date): Pr
 
   return {
     messages,
+    submitted: submitted.map((s) => s.userId),
+    responsibleUserId: settings.responsibleUserId,
     escalated: escalated.length,
     expiring: expiring.length,
     responsibleEmail,
@@ -338,6 +428,8 @@ async function claimNotifications(tx: TenantTx, tenantId: string, now: Date): Pr
 
 const emptyClaims = (): Claims => ({
   messages: new Map(),
+  submitted: [],
+  responsibleUserId: null,
   escalated: 0,
   expiring: 0,
   responsibleEmail: null,

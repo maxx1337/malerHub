@@ -374,12 +374,15 @@ async function lockCheckPhotos(tx: TenantTx, checkId: string): Promise<void> {
   await tx.execute(sql`select pg_advisory_xact_lock(hashtextextended(${checkId}, 0))`);
 }
 
-/** Foto speichern; ein älteres Foto derselben Seite wird verworfen (neu aufgenommen). */
+/**
+ * Foto speichern; ein älteres Foto derselben Seite wird verworfen (neu aufgenommen). `submitted`: jetzt sind
+ * beide Seiten da, das Büro kann prüfen.
+ */
 export async function recordPhoto(
   db: AppDatabase,
   ctx: TenantContext,
   input: { checkId: string; side: Side; idempotencyKey: string; storageKey: string; byteSize: number },
-): Promise<{ target: UploadTarget; discardedKeys: string[] }> {
+): Promise<{ target: UploadTarget; discardedKeys: string[]; submitted: boolean }> {
   return withModule(db, ctx, MODULE_ID, async (tx) => {
     // Sperre zuerst: gleichzeitige Uploads und eine laufende Prüfung warten aufeinander.
     await lockCheckPhotos(tx, input.checkId);
@@ -393,12 +396,12 @@ export async function recordPhoto(
           eq(licenseChecks.status, "open"),
         ),
       );
-    if (!check) return { target: "closed", discardedKeys: [] };
+    if (!check) return { target: "closed", discardedKeys: [], submitted: false };
     const [seen] = await tx
       .select({ id: licenseCheckPhotos.id })
       .from(licenseCheckPhotos)
       .where(eq(licenseCheckPhotos.idempotencyKey, input.idempotencyKey));
-    if (seen) return { target: "duplicate", discardedKeys: [] };
+    if (seen) return { target: "duplicate", discardedKeys: [], submitted: false };
     const previous = await tx
       .update(licenseCheckPhotos)
       .set({ discardedAt: sql`now()` })
@@ -413,7 +416,8 @@ export async function recordPhoto(
       .returning({ key: licenseCheckPhotos.storageKey });
     // Ohne ON CONFLICT: ein Konflikt bricht die Transaktion ab, das Verwerfen oben gilt dann nicht.
     await tx.insert(licenseCheckPhotos).values({ tenantId: ctx.tenantId, userId: ctx.userId, ...input });
-    return { target: "ok", discardedKeys: previous.map((p) => p.key) };
+    const sides = (await sidesByCheck(tx, [input.checkId])).get(input.checkId) ?? new Set<Side>();
+    return { target: "ok", discardedKeys: previous.map((p) => p.key), submitted: isSubmitted({ sides }) };
   });
 }
 

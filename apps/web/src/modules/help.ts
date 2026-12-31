@@ -50,8 +50,8 @@ const TOPICS: HelpTopic[] = [
     title: "Hat das Büro meine Meldung gesehen?",
     module: REPORTS_MODULE,
     lines: [
-      "Unter „Meine Meldungen“ steht bei jeder Meldung „Offen“ oder „Erledigt am …“.",
-      "Ist sie erledigt, bekommen Sie eine Benachrichtigung. Hat das Büro etwas dazu geschrieben, steht es bei der Meldung unter „Antwort vom Büro“.",
+      "Unter „Meine Meldungen“ zeigt ein Haken „Gesendet“, zwei blaue Haken „Gesehen“. Daneben steht der Stand: „Offen“, „In Arbeit“ oder „Erledigt am …“.",
+      "Nimmt das Büro sie in Arbeit oder erledigt sie, bekommen Sie eine Benachrichtigung. Hat das Büro etwas dazu geschrieben, steht es bei der Meldung unter „Antwort vom Büro“.",
     ],
   },
   {
@@ -151,7 +151,8 @@ const TOPICS: HelpTopic[] = [
       "Unter „Aushänge“ auf „Neuer Aushang“ tippen. Wichtiges oben anheften. Mit „gilt bis“ verschwindet der Aushang danach von selbst.",
       "Mit den Knöpfen über dem Text gestalten Sie Überschriften, fette und kursive Wörter und Listen. Internetadressen werden von selbst zu Links. Die Vorschau zeigt, wie es aussieht.",
       "Ein Bild können Sie aufnehmen oder auswählen, zum Beispiel einen Lageplan. Beschreiben Sie kurz, was zu sehen ist. Bitte keine erkennbaren Personen, Kennzeichen oder Kundendaten zeigen.",
-      "Alle bekommen eine Benachrichtigung ohne Inhalt. Es gibt keine Lesebestätigung.",
+      "Alle bekommen eine Benachrichtigung ohne Inhalt. Nach einer Änderung nur, wenn Sie „Alle erneut benachrichtigen“ ankreuzen.",
+      "Die Haken am Aushang zeigen, wie viele Personen ihn gesehen haben, zum Beispiel 14/20. Wer das war, zeigt MalerHub nicht.",
     ],
   },
   {

@@ -57,17 +57,22 @@ beforeEach(async () => {
 
 describe("Benachrichtigungen je Person", () => {
   it("bietet nur passende Themen an", () => {
-    const all = ["license-check", "reports", "announcements"];
-    expect(pushTopicsFor({ role: "office" }, all).map((o) => o.topic)).toEqual([
+    const all = ["license-check", "reports", "announcements", "training"];
+    const topics = (role: "admin" | "office" | "management" | "worker", modules = all) =>
+      pushTopicsFor({ role }, modules).map((o) => o.topic);
+    const office = [
       "reports-new",
+      "reports-stale",
       "reports-done",
       "announcements",
-    ]);
-    expect(pushTopicsFor({ role: "worker" }, all).map((o) => o.topic)).toEqual([
-      "reports-done",
-      "announcements",
-    ]);
-    expect(pushTopicsFor({ role: "management" }, ["license-check"])).toEqual([]);
+      "site-plan",
+      "license-submitted",
+      "training-instruct",
+    ];
+    expect(topics("office")).toEqual(office);
+    expect(topics("admin")).toEqual([...office, "imports-held"]);
+    expect(topics("worker")).toEqual(["reports-done", "announcements", "site-plan"]);
+    expect(topics("management", [])).toEqual(["site-plan"]);
   });
 
   it("an- und abschalten wirkt nur für die Person selbst", async () => {

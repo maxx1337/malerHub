@@ -73,13 +73,25 @@ test("Aushänge: Büro schreibt, Baustelle sieht ihn unter Heute als neu, Büro 
     })
     .toBe(0);
 
+  // Büro sieht als Anzahl, wie viele den Aushang gesehen haben (selbst und die Baustelle), keine Namen.
+  await office.reload();
+  const receipt = office
+    .getByRole("article", { name: title })
+    .getByText(/^Von \d+ von \d+ Personen gesehen$/);
+  expect(Number(/^Von (\d+)/.exec((await receipt.textContent()) ?? "")?.[1])).toBeGreaterThanOrEqual(2);
+  await expect(worker.getByText(/Personen gesehen/)).toHaveCount(0);
+
   // Büro ändert und löscht.
   const edit = office.getByRole("link", { name: `Bearbeiten: ${title}` });
   expect((await edit.boundingBox())?.height).toBeGreaterThanOrEqual(48);
   await edit.click();
   await office.getByLabel("Überschrift").fill(`${title} (geändert)`);
+  await office.getByLabel("Alle erneut benachrichtigen").check();
   await office.getByRole("button", { name: "Änderungen speichern" }).click();
   await expect(office.getByRole("article", { name: `${title} (geändert)` })).toBeVisible();
+  // Danach ist er für die anderen wieder neu.
+  await worker.goto(`${base}/aushaenge`);
+  await expect(worker.getByRole("article", { name: `${title} (geändert)` })).toContainText("Neu");
   await office.getByRole("link", { name: `Bearbeiten: ${title} (geändert)` }).click();
   await office.getByRole("button", { name: "Aushang löschen" }).click();
   await office.getByRole("button", { name: "Ja, löschen" }).click();

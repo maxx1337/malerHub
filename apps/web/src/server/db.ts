@@ -37,7 +37,7 @@ export function importDb(): ImportDatabase {
   return databases().import;
 }
 
-/** Nur für Hintergrund-Jobs (Rolle job_service, Betrieb je Aufruf). */
+/** Nur für Hintergrund-Jobs und die Anzahlen in server/read-receipts.ts (Rolle job_service, Betrieb je Aufruf). */
 export function jobsDb(): JobsDatabase {
   return databases().jobs;
 }

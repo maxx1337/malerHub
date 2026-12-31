@@ -13,9 +13,10 @@ import { MODULE_ID } from "@/modules/reports/domain";
 import { firstNameOf } from "@/modules/reports/offline-store";
 import { formatRemindAt } from "@/modules/reports/reminders";
 import { myReminders, myReports, siteOptions } from "@/modules/reports/service";
-import { db } from "@/server/db";
+import { db, jobsDb } from "@/server/db";
 import { voiceInputEnabled } from "@/server/env";
 import { requireModule } from "@/server/modules";
+import { reportsSeenByOffice } from "@/server/read-receipts";
 import { requireUser } from "@/server/session";
 import { signedUrlKey } from "@/server/storage";
 import { signPath } from "@/server/storage/signed-url";
@@ -26,11 +27,11 @@ export default async function ReportsPage() {
   const { ctx, displayName } = await requireUser();
   await requireModule(ctx, MODULE_ID);
   const [sites, mine] = await Promise.all([siteOptions(db(), ctx), myReports(db(), ctx)]);
-  const reminderAt = await myReminders(
-    db(),
-    ctx,
-    mine.map((r) => r.id),
-  );
+  const ids = mine.map((r) => r.id);
+  const [reminderAt, seen] = await Promise.all([
+    myReminders(db(), ctx, ids),
+    reportsSeenByOffice(jobsDb(), ctx, ids),
+  ]);
   const now = new Date();
   const key = signedUrlKey();
 
@@ -77,6 +78,8 @@ export default async function ReportsPage() {
                   <ReportCard
                     key={r.id}
                     report={r}
+                    // In Arbeit oder erledigt heißt auch: gesehen.
+                    seen={r.status !== "open" || seen.has(r.id)}
                     thumbUrl={r.hasPhoto ? signPath(key, `/api/meldungen/fotos/${r.id}/vorschau`) : null}
                   >
                     {r.status !== "done" && (

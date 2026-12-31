@@ -15,6 +15,7 @@ import { type JobsOverview, toQueueInfos } from "./operator-health";
 import { webPushSender } from "./push";
 import { fileStorage } from "./storage";
 import { runWinworkerApply } from "./winworker-apply";
+import { notifyPlanChanged, runImportNotices } from "./winworker-notices";
 
 /**
  * Hintergrund-Jobs mit pg-boss (ADR 0019). Läuft im App-Prozess (gestartet aus `instrumentation.ts`),
@@ -114,9 +115,19 @@ async function start(): Promise<PgBoss> {
     );
   });
   await work(QUEUES.winworkerApply, async (outcome) => {
-    const summary = await runWinworkerApply(jobsDb());
+    const deps = { jobs: jobsDb(), push: webPushSender() };
+    const summary = await runWinworkerApply(deps.jobs, {
+      onPlanChanged: async (tenantId, employeeIds) => {
+        const pushed = await notifyPlanChanged(deps, tenantId, employeeIds);
+        // Nur Anzahlen, keine Personen.
+        console.info(`Jobs: Einsatzplan – ${employeeIds.length} Einteilung(en) geändert, ${pushed} Push`);
+      },
+    });
     // Teilfehler: Der Job wiederholt nicht (andere Betriebe sind übernommen), deshalb eigener Alarm.
     outcome.failedTenants = summary.failedTenants;
+    const notices = await runImportNotices(deps);
+    if (notices.held > 0)
+      console.info(`Jobs: WinWorker-Import – ${notices.held} zurückgehalten, ${notices.pushed} Push`);
     if (summary.runs === 0 && summary.invalid === 0 && summary.failed.length === 0) return;
     console.info(
       `Jobs: WinWorker-Übernahme – ${summary.runs} Stand/Stände, ${summary.changed} geändert, ${summary.deactivated} Baustelle(n) inaktiv, ${summary.deleted} Kunde(n) gelöscht, ${summary.invalid} ungültig`,
@@ -133,13 +144,15 @@ async function start(): Promise<PgBoss> {
     if (
       summary.notified === 0 &&
       summary.doneNotified === 0 &&
+      summary.progressNotified === 0 &&
+      summary.staleNotified === 0 &&
       summary.deleted === 0 &&
       summary.photosDeleted === 0
     )
       return;
     // Nur Anzahlen, keine Personen oder Inhalte.
     console.info(
-      `Jobs: Meldungen – ${summary.tenants} Betrieb(e), ${summary.notified} neu, ${summary.doneNotified} erledigt gemeldet, ${summary.pushed} Push, ${summary.deleted} gelöscht, ${summary.photosDeleted} Foto(s) gelöscht`,
+      `Jobs: Meldungen – ${summary.tenants} Betrieb(e), ${summary.notified} neu, ${summary.doneNotified} erledigt gemeldet, ${summary.progressNotified} in Arbeit gemeldet, ${summary.staleNotified} lange offen, ${summary.pushed} Push, ${summary.deleted} gelöscht, ${summary.photosDeleted} Foto(s) gelöscht`,
     );
   });
   await work(QUEUES.reminders, async () => {
@@ -164,10 +177,10 @@ async function start(): Promise<PgBoss> {
   });
   await work(QUEUES.training, async () => {
     const summary = await runTrainingTick({ jobs: jobsDb(), storage: fileStorage(), push: webPushSender() });
-    if (summary.notified === 0 && summary.deleted === 0 && summary.packagesDeleted === 0) return;
+    if (summary.notified + summary.officeNotified + summary.deleted + summary.packagesDeleted === 0) return;
     // Nur Anzahlen, keine Personen oder Inhalte.
     console.info(
-      `Jobs: Unterweisungen – ${summary.tenants} Betrieb(e), ${summary.notified} Hinweis(e), ${summary.pushed} Push, ${summary.deleted} nach Frist gelöscht, ${summary.packagesDeleted} Lernpaket(e) gelöscht`,
+      `Jobs: Unterweisungen – ${summary.tenants} Betrieb(e), ${summary.notified} Hinweis(e), ${summary.officeNotified} an das Büro, ${summary.pushed} Push, ${summary.deleted} nach Frist gelöscht, ${summary.packagesDeleted} Lernpaket(e) gelöscht`,
     );
   });
   await work(QUEUES.quietRelease, async () => {
@@ -204,10 +217,10 @@ async function trigger(send: (boss: PgBoss) => Promise<unknown>): Promise<void> 
   }
 }
 
-/** Führerschein-Lauf sofort anstoßen (z. B. nach dem Eintragen eines Fahrers). Ohne Jobs: nichts. */
+/** Führerschein-Lauf sofort anstoßen (z. B. Fahrer eingetragen, Fotos eingereicht). Ohne Jobs: nichts. */
 export function triggerLicenseCheckRun(): Promise<void> {
-  // Mehrfaches Anstoßen innerhalb einer Minute ergibt einen Lauf.
-  return trigger((boss) => boss.sendThrottled(QUEUES.licenseCheck, {}, null, 60));
+  // Mehrfaches Anstoßen innerhalb einer Minute ergibt einen Lauf und höchstens einen Folgelauf (nichts geht verloren).
+  return trigger((boss) => boss.sendDebounced(QUEUES.licenseCheck, {}, null, 60));
 }
 
 /**
