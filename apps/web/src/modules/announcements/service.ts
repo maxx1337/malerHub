@@ -30,6 +30,8 @@ export interface AnnouncementItem {
   expiresOn: string | null;
   createdAt: Date;
   photo: { id: string; alt: string } | null;
+  /** Zählt jede Änderung. */
+  revision: number;
   /** Nach dem letzten Ansehen der Liste durch diese Person erschienen. */
   isNew: boolean;
 }
@@ -53,6 +55,7 @@ export async function listAnnouncements(
         createdAt: announcements.createdAt,
         photoId: announcements.photoId,
         photoAlt: announcements.photoAlt,
+        revision: announcements.revision,
         isNew: sql<boolean>`${announcedAt} > ${seenAtOf(ctx.userId)}`,
       })
       .from(announcements)

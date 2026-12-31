@@ -55,7 +55,11 @@ export default async function AnnouncementsPage() {
       }
     >
       <LiveRefresh topics={["announcements"]} />
-      <InboxSeen inbox="announcements" path="/aushaenge" />
+      <InboxSeen
+        inbox="announcements"
+        path="/aushaenge"
+        shown={list.map((a) => `${a.id}:${a.revision}`).join()}
+      />
       {list.length === 0 ? (
         <EmptyState title="Keine Aushänge">
           {mayManage

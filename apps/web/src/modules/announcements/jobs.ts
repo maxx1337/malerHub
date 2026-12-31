@@ -54,6 +54,7 @@ export const CHANGED_ANNOUNCEMENT_MESSAGE = (badge?: number): PushMessage => ({
   ...NEW_ANNOUNCEMENT_MESSAGE(badge),
   title: "Aushang geändert",
   body: "Das Büro hat einen Aushang geändert.",
+  tag: "announcements-changed",
 });
 
 export async function runAnnouncementsTick(deps: AnnouncementsJobDeps): Promise<AnnouncementsTickSummary> {

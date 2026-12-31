@@ -321,6 +321,21 @@ describe("Job", () => {
     expect((await tick()).progressNotified).toBe(0);
   });
 
+  it("Wechsel während eines laufenden Durchgangs wird nur einmal gemeldet", async () => {
+    await create("aWorker1", { text: "in Arbeit" });
+    await create("aWorker1", { text: "erledigt" });
+    const set = async (text: string, status: "in_progress" | "done") =>
+      setReportStatus(t.app, ctx("aOffice"), { reportId: await idOf(text), status });
+    await set("in Arbeit", "in_progress");
+    await set("erledigt", "done");
+    // Der Durchgang hat vor den Wechseln begonnen.
+    const early = () => new Date(Date.now() - 60_000);
+    const tick = (now?: () => Date) =>
+      runReportsTick({ jobs: t.jobs, storage: createMemoryStorage(), push: null, now });
+    expect(await tick(early)).toMatchObject({ progressNotified: 1, doneNotified: 1 });
+    expect(await tick()).toMatchObject({ progressNotified: 0, doneNotified: 0 });
+  });
+
   it("erinnert Admin und Büro einmal an Meldungen, die 3 Tage offen sind", async () => {
     for (const key of ["aAdmin", "aOffice", "aManagement", "aWorker1", "bOffice"] as const)
       await subscribe(key);

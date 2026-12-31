@@ -95,6 +95,7 @@ export const OVERDUE_MESSAGE = (count: number): PushMessage => ({
       ? "Eine Führerscheinkontrolle ist überfällig. Bitte nachfragen."
       : `${count} Führerscheinkontrollen sind überfällig. Bitte nachfragen.`,
   url: "/fuehrerschein?zeigen=handeln",
+  tag: "license-overdue",
 });
 
 type MessageKind = keyof typeof MESSAGES;

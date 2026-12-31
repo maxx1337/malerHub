@@ -144,18 +144,34 @@ test("Meldungen ohne Foto: Baustelle meldet (auch offline), Büro sieht jede gen
 
   // 3. Büro sieht beide Meldungen genau einmal.
   const office = await newPhone(newContext, base, "aoffice@example.test");
-  await office.goto("/meldungen/alle");
   const open = office.getByRole("list", { name: "Offene Meldungen" }).getByRole("listitem");
+  // Eine gefilterte Liste gilt nicht als angesehen: Die andere Meldung stand nicht darin.
+  await office.goto("/meldungen/alle?art=defect");
+  await expect(open.filter({ hasText: `Fensterbank beschädigt (${run})` })).toHaveCount(1);
+  await hydrated(office);
+  await worker.reload();
+  await expect(mine.getByRole("listitem").filter({ hasText: `Spachtel fehlt (${run})` })).toContainText(
+    "Gesendet, vom Büro noch nicht gesehen.",
+  );
+  await office.goto("/meldungen/alle");
   await expect(open.filter({ hasText: `Fensterbank beschädigt (${run})` })).toHaveCount(1);
   await expect(open.filter({ hasText: `Spachtel fehlt (${run})` })).toHaveCount(1);
   // Die Baustelle sieht am Häkchen, dass das Büro die Liste geöffnet hat.
-  await expect(async () => {
-    await worker.reload();
-    await expect(mine.getByRole("listitem").filter({ hasText: `Spachtel fehlt (${run})` })).toContainText(
-      "Das Büro hat die Meldung gesehen.",
-      { timeout: 2_000 },
-    );
-  }).toPass({ timeout: 20_000 });
+  const expectSeen = (text: string) =>
+    expect(async () => {
+      await worker.reload();
+      await expect(mine.getByRole("listitem").filter({ hasText: text })).toContainText(
+        "Das Büro hat die Meldung gesehen.",
+        { timeout: 2_000 },
+      );
+    }).toPass({ timeout: 20_000 });
+  await expectSeen(`Spachtel fehlt (${run})`);
+  // Auch wenn die Liste im Büro offen bleibt und die Meldung von selbst erscheint.
+  await worker.getByRole("radio", { name: /Material fehlt/ }).check();
+  await worker.getByLabel("Was ist los?").fill(`Folie fehlt (${run})`);
+  await worker.getByRole("button", { name: "Meldung abschicken" }).click();
+  await expect(open.filter({ hasText: `Folie fehlt (${run})` })).toHaveCount(1, { timeout: 30_000 });
+  await expectSeen(`Folie fehlt (${run})`);
 
   // 4. Büro erledigt mit Antwort; die Baustelle sieht die Antwort bei ihrer Meldung.
   const card = open.filter({ hasText: `Fensterbank beschädigt (${run})` });

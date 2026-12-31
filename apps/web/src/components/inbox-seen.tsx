@@ -10,7 +10,17 @@ import { markInboxSeenAction } from "@/server/badge-actions";
  * Zähler am App-Symbol aktualisieren und passende Benachrichtigungen schließen. Erst im Browser
  * (nicht beim Rendern auf dem Server), damit ein Vorladen der Seite nichts als gelesen markiert.
  */
-export function InboxSeen({ inbox, path }: { inbox: Inbox; path: string }) {
+export function InboxSeen({
+  inbox,
+  path,
+  shown,
+}: {
+  inbox: Inbox;
+  path: string;
+  /** Kennung des angezeigten Stands. Ändert sie sich bei offener Seite (Live-Update), gilt auch das als angesehen. */
+  shown: string;
+}) {
+  // biome-ignore lint/correctness/useExhaustiveDependencies: `shown` löst nur das erneute Vermerken aus.
   useEffect(() => {
     let stopped = false;
     const mark = () => {
@@ -31,6 +41,6 @@ export function InboxSeen({ inbox, path }: { inbox: Inbox; path: string }) {
       stopped = true;
       document.removeEventListener("visibilitychange", mark);
     };
-  }, [inbox, path]);
+  }, [inbox, path, shown]);
   return null;
 }

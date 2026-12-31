@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { reports, type TenantTx } from "@malerhub/db";
-import { and, eq, gt, isNotNull, isNull, lt, lte, or } from "drizzle-orm";
+import { and, eq, gt, isNotNull, isNull, lt, lte, or, sql } from "drizzle-orm";
+import type { AnyPgColumn } from "drizzle-orm/pg-core";
 import { errorName } from "@/lib/error-name";
 import type { PushMessage } from "@/lib/push/subscription";
 import type { JobsDatabase } from "@/server/db";
@@ -81,6 +82,7 @@ export const REPORT_PROGRESS_MESSAGE = (count: number, badge?: number): PushMess
       ? "Das Büro kümmert sich um Ihre Meldung."
       : `Das Büro kümmert sich um ${count} Ihrer Meldungen.`,
   url: "/meldungen",
+  tag: "reports-progress",
   ...(badge === undefined ? {} : { badge }),
 });
 
@@ -94,6 +96,7 @@ export const STALE_REPORTS_MESSAGE = (count: number): PushMessage => ({
       ? `Eine Meldung ist seit ${STALE_AFTER_DAYS} Tagen oder länger offen.`
       : `${count} Meldungen sind seit ${STALE_AFTER_DAYS} Tagen oder länger offen.`,
   url: "/meldungen/alle",
+  tag: "reports-stale",
 });
 
 /** Uploads laufen nie so lange; jüngere Dateien ohne Zeile können gerade gespeichert werden. */
@@ -305,6 +308,13 @@ async function purgeTenant(
   if (complete) markDailyDone(deps.storage, prefix, now);
 }
 
+/**
+ * Zeitpunkt für den Vermerk: `now` stammt vom Beginn des Laufs. Hat sich der Stand erst währenddessen geändert,
+ * läge der Vermerk davor, und der nächste Lauf würde noch einmal benachrichtigen.
+ */
+const notBefore = (now: Date, changedAt: AnyPgColumn) =>
+  sql`greatest(${now.toISOString()}::timestamptz, ${changedAt})`;
+
 /** Neue Hinweise an meldende Personen: jede Erledigung bzw. jeder Wechsel höchstens einmal. */
 async function notifyReporters(
   deps: ReportsJobDeps,
@@ -364,7 +374,7 @@ async function notifyStatus(
     (tx) =>
       tx
         .update(reports)
-        .set({ doneNotifiedAt: now })
+        .set({ doneNotifiedAt: notBefore(now, reports.doneAt) })
         .where(
           and(
             eq(reports.status, "done"),
@@ -385,7 +395,7 @@ async function notifyStatus(
     (tx) =>
       tx
         .update(reports)
-        .set({ progressNotifiedAt: now })
+        .set({ progressNotifiedAt: notBefore(now, reports.updatedAt) })
         .where(
           and(
             eq(reports.status, "in_progress"),
@@ -424,15 +434,9 @@ async function notifyStale(
   );
   summary.staleNotified += claimed.length;
   if (claimed.length === 0) return;
-  try {
-    summary.pushed += await notifyPeople(deps, tenantId, OFFICE, {
-      topic: "reports-stale",
-      now,
-      messageFor: () => STALE_REPORTS_MESSAGE(claimed.length),
-    });
-  } catch (error) {
-    console.warn(
-      `Meldungen: Push „lange offen“ für Betrieb ${tenantId} fehlgeschlagen (${errorName(error)})`,
-    );
-  }
+  summary.pushed += await notifyPeople(deps, tenantId, OFFICE, {
+    topic: "reports-stale",
+    now,
+    messageFor: () => STALE_REPORTS_MESSAGE(claimed.length),
+  });
 }

@@ -35,6 +35,11 @@ export interface PushMessage {
   body: string;
   /** Pfad innerhalb der App, z. B. `/geraet`. */
   url: string;
+  /**
+   * Hinweise mit gleichem Kennzeichen ersetzen sich auf dem Gerät. Fehlt: der Pfad. Nötig, wenn verschiedene
+   * Anlässe auf dieselbe Seite führen, sonst verdrängt der spätere den früheren.
+   */
+  tag?: string;
   /** Zähler am App-Symbol (absoluter Stand vom Server, nie „+1“). Fehlt: Badge bleibt unverändert. */
   badge?: number;
   /** Symbol des Betriebs (Pfad in der App). Fehlt: MalerHub-Symbol. */
@@ -59,6 +64,7 @@ export function toPushPayload(message: PushMessage): string {
       navigate: message.url,
       lang: "de",
       dir: "ltr",
+      ...(message.tag ? { tag: message.tag } : {}),
       ...(message.icon ? { icon: message.icon } : {}),
       ...(message.badge === undefined ? {} : { app_badge: String(Math.max(0, Math.trunc(message.badge))) }),
     },

@@ -60,6 +60,7 @@ export const MESSAGES = {
     title: "Unterweisung unterschreiben",
     body: "Das Gespräch ist bestätigt. Bitte noch unterschreiben.",
     url,
+    tag: "training-sign",
   },
 } satisfies Record<string, PushMessage>;
 type MessageKind = keyof typeof MESSAGES;
@@ -73,6 +74,7 @@ export const OFFICE_MESSAGE = (questions: number, talks: number): PushMessage =>
       title: "Unterweisungen: neue Aufgaben",
       body: "Es gibt neue Rückfragen und offene Gespräche.",
       url,
+      tag: "training-instruct",
     };
   if (questions > 0)
     return {

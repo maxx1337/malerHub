@@ -21,7 +21,7 @@
  * Uploads ohne Netz übernimmt die Outbox in der Seite (IndexedDB), nicht der Service Worker.
  * Bei Änderungen an dieser Datei VERSION erhöhen.
  */
-const VERSION = "8";
+const VERSION = "9";
 const STATIC_CACHE = `malerhub-static-v${VERSION}`;
 const REPORT_CACHE = `malerhub-report-v${VERSION}`;
 const OFFLINE_URL = "/offline.html";
@@ -177,7 +177,7 @@ function safePath(value) {
  * Push-Inhalt lesen: Declarative Web Push oder altes Format. Unbekanntes ergibt eine neutrale
  * Benachrichtigung (Push ohne Anzeige ist nicht erlaubt).
  * @param {unknown} parsed
- * @returns {{ title: string; body: string; url: string; icon: string; badge: number | undefined }}
+ * @returns {{ title: string; body: string; url: string; tag: string; icon: string; badge: number | undefined }}
  */
 function readPush(parsed) {
   /** @type {Record<string, unknown>} */
@@ -192,6 +192,7 @@ function readPush(parsed) {
     title: typeof n.title === "string" && n.title ? n.title : "MalerHub",
     body: typeof n.body === "string" ? n.body : "",
     url: safePath(n.navigate),
+    tag: typeof n.tag === "string" && n.tag ? n.tag : safePath(n.navigate),
     icon: safePath(n.icon) === "/" ? "/icons/icon-192.png" : safePath(n.icon),
     badge: Number.isFinite(badge) && badge >= 0 ? badge : undefined,
   };
@@ -230,8 +231,8 @@ sw.addEventListener("push", (event) => {
         // Einfarbige Form für die Android-Statusleiste (sonst weißes Quadrat).
         badge: "/icons/badge-96.png",
         lang: "de",
-        // Gleiche Seite ersetzt die ältere Benachrichtigung, statt zu stapeln.
-        tag: msg.url,
+        // Gleiches Kennzeichen (sonst gleiche Seite) ersetzt die ältere Benachrichtigung, statt zu stapeln.
+        tag: msg.tag,
         data: { url: msg.url },
       }),
       msg.badge === undefined ? undefined : setBadge(msg.badge),
