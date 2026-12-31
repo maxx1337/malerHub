@@ -30,7 +30,7 @@ Bisher erfuhr das Büro manches erst beim Öffnen der App (eingereichte Führers
 
 **Lesehäkchen**, Grundlage ist der schon vorhandene Zeitpunkt „Eingang zuletzt angesehen“ (`inbox_reads`):
 
-- **Eigene Meldung:** ein Haken „Gesendet“, zwei farbige „Gesehen“, sobald jemand anderes aus dem Büro die Liste danach geöffnet hat oder die Meldung in Arbeit oder erledigt ist.
+- **Eigene Meldung:** ein Haken „Gesendet“, zwei farbige „Gesehen“, sobald jemand anderes aus dem Büro die Liste danach geöffnet hat oder die Meldung in Arbeit ist. Bei erledigten entfällt das Häkchen.
 - **Aushang:** Wer Aushänge schreiben darf, sieht die Anzahl, z. B. 14/20. Nach „Alle erneut benachrichtigen“ zählt sie neu.
 - Als angesehen gilt nur die ungefilterte Liste offener Meldungen. Kommt bei offener Seite etwas Neues dazu, zählt das auch.
 - **Nur Anzahlen, keine Namen, keine Zeitpunkte.** Fremde `inbox_reads` bleiben per RLS für alle gesperrt, auch für Admins. Die Job-Rolle zählt (`server/read-receipts.ts`), nur das Ergebnis verlässt den Server.

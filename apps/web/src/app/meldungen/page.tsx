@@ -78,8 +78,8 @@ export default async function ReportsPage() {
                   <ReportCard
                     key={r.id}
                     report={r}
-                    // In Arbeit oder erledigt heißt auch: gesehen.
-                    seen={r.status !== "open" || seen.has(r.id)}
+                    // In Arbeit heißt auch: gesehen. Bei „Erledigt“ sagt das Häkchen nichts Neues.
+                    seen={r.status === "done" ? undefined : r.status === "in_progress" || seen.has(r.id)}
                     thumbUrl={r.hasPhoto ? signPath(key, `/api/meldungen/fotos/${r.id}/vorschau`) : null}
                   >
                     {r.status !== "done" && (

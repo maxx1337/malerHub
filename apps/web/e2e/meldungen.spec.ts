@@ -189,6 +189,9 @@ test("Meldungen ohne Foto: Baustelle meldet (auch offline), Büro sieht jede gen
   await expect(
     mine.getByRole("listitem").filter({ hasText: `Fensterbank beschädigt (${run})` }),
   ).toContainText("Tischler kommt Donnerstag.");
+  await expect(
+    mine.getByRole("listitem").filter({ hasText: `Fensterbank beschädigt (${run})` }),
+  ).not.toContainText("Gesehen");
 });
 
 test("Meldung mit Galeriefoto: Neu-Erzeugung ohne GPS, Vorschaubild in der Liste, Original mit Zoom", async ({
@@ -303,6 +306,10 @@ test("Meldungen Büro: neue Art Bedenken, Filter, In Arbeit, Erinnerung", async 
   await office.goto(`/meldungen/alle?q=${encodeURIComponent(run)}`);
   const detail = await openReport(office, text);
   await hydrated(office);
+  // Wecker statt drei Punkte: Der Knopf öffnet nur Zeitspannen.
+  await expect(
+    detail.getByRole("button", { name: "Erinnere mich in …" }).locator("svg.lucide-alarm-clock"),
+  ).toBeVisible();
   await detail.getByText("Erinnern", { exact: true }).click();
   // Ab 23 Uhr (Berlin) liegt „in 1 Stunde“ schon am nächsten Tag.
   const berlinDay = (d: Date) => d.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin" });
