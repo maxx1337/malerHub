@@ -401,6 +401,61 @@ describe("job_service", () => {
     expect(rows).toHaveLength(3);
   });
 
+  it("vermerkt Hinweise nur im eigenen Betrieb und nur an offenen Nachweisen", async () => {
+    const base = {
+      tenantId: A,
+      topicId: topic.a,
+      versionId: version.a,
+      talkRequired: true,
+      paperRequired: false,
+    };
+    await t.owner.insert(trainingRecords).values([
+      { ...base, userId: id("aWorker1") },
+      {
+        ...base,
+        userId: id("aWorker2"),
+        talkRequired: false,
+        signedAt: new Date(),
+        signatureKind: "confirmed" as const,
+      },
+    ]);
+    await t.owner.insert(trainingTalks).values({
+      tenantId: A,
+      userId: id("aWorker1"),
+      topicId: topic.a,
+      heldOn: "2026-12-01",
+      instructorUserId: id("aOffice"),
+      instructorName: "Test",
+    });
+    await t.owner
+      .insert(trainingQuestions)
+      .values({ tenantId: A, userId: id("aWorker1"), topicId: topic.a, body: "?" });
+    const at = new Date();
+    const mark = (tenantId: string) =>
+      t.jobs.withTenant(tenantId, async (tx) => ({
+        records: await tx
+          .update(trainingRecords)
+          .set({ talkNotifiedAt: at })
+          .returning({ u: trainingRecords.userId }),
+        talks: await tx.update(trainingTalks).set({ notifiedAt: at }).returning({ u: trainingTalks.userId }),
+        questions: await tx
+          .update(trainingQuestions)
+          .set({ officeNotifiedAt: at })
+          .returning({ u: trainingQuestions.userId }),
+      }));
+    expect(await mark(B)).toEqual({ records: [], talks: [], questions: [] });
+    const own = [{ u: id("aWorker1") }];
+    expect(await mark(A)).toEqual({ records: own, talks: own, questions: own });
+    await expectDbError(
+      job((tx) => tx.update(trainingTalks).set({ heldOn: "2026-12-02" })),
+      DENIED,
+    );
+    await expectDbError(
+      job((tx) => tx.select({ n: trainingTalks.instructorName }).from(trainingTalks)),
+      DENIED,
+    );
+  });
+
   it("löscht Nachweise nie vor drei Jahren", async () => {
     const base = {
       tenantId: A,

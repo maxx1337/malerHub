@@ -5,7 +5,16 @@ import { tenants } from "./tenants";
 import { users } from "./users";
 
 /** Abschaltbare Push-Themen. Pflicht-Hinweise (z. B. Führerscheinkontrolle) sind bewusst nicht dabei. */
-export const PUSH_TOPICS = ["reports-new", "reports-done", "announcements"] as const;
+export const PUSH_TOPICS = [
+  "reports-new",
+  "reports-stale",
+  "reports-done",
+  "announcements",
+  "site-plan",
+  "license-submitted",
+  "training-instruct",
+  "imports-held",
+] as const;
 export type PushTopic = (typeof PUSH_TOPICS)[number];
 
 /**

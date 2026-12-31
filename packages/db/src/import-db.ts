@@ -118,9 +118,31 @@ export async function receiveChunk(tx: TenantTx, tenantId: string, input: ChunkI
     rowCount < previous.rowCount * HOLD_BELOW_RATIO;
   const status: ImportRunStatus = held ? "held" : "complete";
 
+  // Ersetzt dieser Lauf einen schon gemeldeten zurückgehaltenen, bekommen Admins keinen zweiten Hinweis.
+  const [heldBefore] = held
+    ? await tx
+        .select({ notifiedAt: importRuns.heldNotifiedAt })
+        .from(importRuns)
+        .where(
+          and(
+            eq(importRuns.tenantId, tenantId),
+            eq(importRuns.entity, run.entity),
+            eq(importRuns.status, "held"),
+          ),
+        )
+        .orderBy(desc(importRuns.completedAt))
+        .limit(1)
+    : [];
+
   await tx
     .update(importRuns)
-    .set({ receivedChunks: received, rowCount, status, completedAt: sql`now()` })
+    .set({
+      receivedChunks: received,
+      rowCount,
+      status,
+      completedAt: sql`now()`,
+      heldNotifiedAt: heldBefore?.notifiedAt ?? null,
+    })
     .where(eq(importRuns.id, run.id));
   // Ältere Schnappschüsse löschen (Datensparsamkeit); bei `held` den letzten übernommenen behalten.
   await tx

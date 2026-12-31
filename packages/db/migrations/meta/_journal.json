@@ -428,6 +428,20 @@
       "when": 1798468428314,
       "tag": "0060_akzentfarbe_rechte",
       "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1798709924692,
+      "tag": "0061_stormy_tempest",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1798709925576,
+      "tag": "0062_weitere_pushes_rechte",
+      "breakpoints": true
     }
   ]
 }
