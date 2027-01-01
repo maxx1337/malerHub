@@ -184,6 +184,8 @@ test("Meldungen ohne Foto: Baustelle meldet (auch offline), Büro sieht jede gen
   const detail = await openReport(office, `Fensterbank beschädigt (${run})`);
   await expect(office).toHaveURL(/[?&]m=[0-9a-f-]{36}/);
   await hydrated(office);
+  // „In Arbeit nehmen“ bleibt am Handy einzeilig.
+  await expect(detail.getByRole("button", { name: "In Arbeit nehmen" })).toHaveCSS("white-space", "nowrap");
   const reply = detail.getByLabel("Antwort an die Baustelle (optional)");
   await expect(reply).toHaveAccessibleDescription("Wird mit „Erledigt“ an die Baustelle gesendet.");
   await reply.fill("Tischler kommt Donnerstag.");
@@ -386,6 +388,10 @@ test("Meldungen Büro: Tafel ab Desktop-Breite, Filter bleiben, Statuswechsel pe
   await expect(card(/^Offen/)).toContainText("Behinderung");
   await expect(card(/^Offen/)).toContainText("seit");
   await expect(column(/^Offen/).getByRole("heading")).toContainText("1");
+
+  // Die Beschriftung passt in den Knopf (einzeilig, nichts ragt heraus).
+  const take = card(/^Offen/).getByRole("button", { name: "In Arbeit nehmen" });
+  expect(await take.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
 
   // Statuswechsel per Knopf (kein Ziehen nötig), Filter und Ansicht bleiben.
   await card(/^Offen/)

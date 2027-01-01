@@ -4,6 +4,7 @@ import { useActionState, useId, useState } from "react";
 import { type ActionState, setStatusAction } from "@/app/meldungen/actions";
 import { inputClass } from "@/components/form";
 import { Button, Notice } from "@/components/ui";
+import { cn } from "@/lib/utils";
 import { MAX_REPLY_LENGTH } from "../domain";
 
 type Target = "open" | "in_progress" | "done";
@@ -35,7 +36,7 @@ function StatusForm({
       action={action}
       className={
         compact
-          ? "flex min-w-36 flex-1 flex-col gap-2"
+          ? "flex min-w-fit flex-1 basis-36 flex-col gap-2"
           : withReply
             ? // Eigener Block: Feld und der Knopf, der die Antwort mitsendet, gehören sichtbar zusammen.
               "flex basis-full flex-col gap-2 border-t border-line pt-3"
@@ -67,7 +68,8 @@ function StatusForm({
         type="submit"
         variant={variant}
         busy={pending}
-        className={compact ? "min-h-12 px-3 text-base" : "md:w-auto md:self-end"}
+        // Nie zweizeilig: reicht die Breite nicht, rutscht der Knopf in eine eigene Zeile (`flex-wrap`).
+        className={cn("whitespace-nowrap", compact ? "min-h-12 px-3 text-base" : "md:w-auto md:self-end")}
       >
         <Icon aria-hidden="true" className="size-5 shrink-0" />
         {label}
