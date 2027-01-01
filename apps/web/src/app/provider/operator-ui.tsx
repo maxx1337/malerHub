@@ -1,3 +1,4 @@
+import { formatDateTime } from "@malerhub/shared/berlin";
 import { CircleAlert, CircleCheck, CircleMinus, LoaderCircle, TriangleAlert } from "lucide-react";
 import { BackLink } from "@/components/back-link";
 import { cn } from "@/lib/utils";
@@ -119,7 +120,7 @@ export function formatAgo(date: Date | null, now: Date): string {
 }
 
 export function formatStand(now: Date): string {
-  return `Stand ${now.toLocaleString("de-DE", { timeZone: TZ, dateStyle: "short", timeStyle: "short" })} Uhr`;
+  return `Stand ${formatDateTime(now)} Uhr`;
 }
 
 const number = new Intl.NumberFormat("de-DE");

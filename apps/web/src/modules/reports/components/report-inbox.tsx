@@ -1,3 +1,4 @@
+import { formatDateTime } from "@malerhub/shared/berlin";
 import { Camera, ChevronRight, HardHat, TriangleAlert } from "lucide-react";
 import Link from "next/link";
 import { RevealRow } from "@/components/reveal-row";
@@ -5,7 +6,7 @@ import { StatusChip } from "@/components/status-chip";
 import { Notice } from "@/components/ui";
 import { card } from "@/lib/card";
 import { cn } from "@/lib/utils";
-import { formatDateTime, KIND_LABEL, NOTICE_HINT, STATUS_LABEL } from "../domain";
+import { KIND_LABEL, NOTICE_HINT, STATUS_LABEL } from "../domain";
 import type { ReportListItem } from "../service";
 import { KeepStatus } from "./keep-status";
 import { KindTile, ReportStatusChip } from "./kind-tile";

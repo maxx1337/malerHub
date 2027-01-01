@@ -1,8 +1,9 @@
+import { formatDateTime } from "@malerhub/shared/berlin";
 import Link from "next/link";
 import { ReadReceipt } from "@/components/read-receipt";
 import { Notice } from "@/components/ui";
 import { cn } from "@/lib/utils";
-import { formatDateTime, KIND_LABEL, NOTICE_HINT, STATUS_LABEL } from "../domain";
+import { KIND_LABEL, NOTICE_HINT, STATUS_LABEL } from "../domain";
 import type { ReportItem } from "../service";
 import { KindTile, ReportStatusChip } from "./kind-tile";
 

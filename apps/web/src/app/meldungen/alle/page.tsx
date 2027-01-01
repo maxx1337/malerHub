@@ -3,6 +3,7 @@ import { Columns3, List, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import * as z from "zod";
+import { FilterPanel } from "@/components/filter-panel";
 import { FilterTabs } from "@/components/filter-tabs";
 import { inputClass } from "@/components/form";
 import { InboxSeen } from "@/components/inbox-seen";
@@ -174,53 +175,55 @@ export default async function AllReportsPage({ searchParams }: { searchParams: P
             ))}
           </nav>
         </div>
-        <form
-          method="get"
-          action="/meldungen/alle"
-          className={cn("grid grid-cols-2 items-end gap-3 md:grid-cols-[1fr_1fr_1.25fr_auto]", listOnly)}
-          aria-label="Meldungen filtern"
-        >
-          {status !== "open" && <input type="hidden" name="status" value={status} />}
-          {board && <input type="hidden" name="ansicht" value="tafel" />}
-          <label className="flex min-w-0 flex-col gap-1">
-            <span className="font-semibold">Art</span>
-            <select name="art" defaultValue={kind ?? ""} className={`${inputClass} min-w-0`}>
-              <option value="">Alle Arten</option>
-              {REPORT_KINDS.map((k) => (
-                <option key={k} value={k}>
-                  {KIND_LABEL[k]}
-                </option>
-              ))}
-            </select>
-          </label>
-          <label className="flex min-w-0 flex-col gap-1">
-            <span className="font-semibold">Baustelle</span>
-            <select name="baustelle" defaultValue={siteId ?? ""} className={`${inputClass} min-w-0`}>
-              <option value="">Alle Baustellen</option>
-              {siteOptions.map((s) => (
-                <option key={s.id} value={s.id}>
-                  {s.label}
-                </option>
-              ))}
-            </select>
-          </label>
-          <div className="col-span-2 flex items-end gap-3 md:contents">
-            <label className="flex min-w-0 flex-1 flex-col gap-1">
-              <span className="font-semibold">Suche</span>
-              <input
-                type="search"
-                name="q"
-                defaultValue={q ?? ""}
-                maxLength={100}
-                placeholder="Text, Nummer oder Name"
-                className={`${inputClass} min-w-0`}
-              />
+        <FilterPanel active={[kind, siteId, q].filter(Boolean).length} className={listOnly}>
+          <form
+            method="get"
+            action="/meldungen/alle"
+            className="grid grid-cols-2 items-end gap-3 md:grid-cols-[1fr_1fr_1.25fr_auto]"
+            aria-label="Meldungen filtern"
+          >
+            {status !== "open" && <input type="hidden" name="status" value={status} />}
+            {board && <input type="hidden" name="ansicht" value="tafel" />}
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="font-semibold">Art</span>
+              <select name="art" defaultValue={kind ?? ""} className={`${inputClass} min-w-0`}>
+                <option value="">Alle Arten</option>
+                {REPORT_KINDS.map((k) => (
+                  <option key={k} value={k}>
+                    {KIND_LABEL[k]}
+                  </option>
+                ))}
+              </select>
             </label>
-            <Button type="submit" variant="secondary" className="w-auto shrink-0">
-              Filtern
-            </Button>
-          </div>
-        </form>
+            <label className="flex min-w-0 flex-col gap-1">
+              <span className="font-semibold">Baustelle</span>
+              <select name="baustelle" defaultValue={siteId ?? ""} className={`${inputClass} min-w-0`}>
+                <option value="">Alle Baustellen</option>
+                {siteOptions.map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.label}
+                  </option>
+                ))}
+              </select>
+            </label>
+            <div className="col-span-2 flex items-end gap-3 md:contents">
+              <label className="flex min-w-0 flex-1 flex-col gap-1">
+                <span className="font-semibold">Suche</span>
+                <input
+                  type="search"
+                  name="q"
+                  defaultValue={q ?? ""}
+                  maxLength={100}
+                  placeholder="Text, Nummer oder Name"
+                  className={`${inputClass} min-w-0`}
+                />
+              </label>
+              <Button type="submit" variant="secondary" className="w-auto shrink-0">
+                Filtern
+              </Button>
+            </div>
+          </form>
+        </FilterPanel>
         {filtered && (
           <Link
             href={href({ board, filters: false })}

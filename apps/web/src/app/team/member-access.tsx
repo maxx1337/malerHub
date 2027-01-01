@@ -1,4 +1,5 @@
 "use client";
+import { formatDateTime } from "@malerhub/shared/berlin";
 import { Link, TabletSmartphone } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { Button, LinkButton } from "@/components/ui";
@@ -38,10 +39,7 @@ export function InviteShare({ invite, displayName }: { invite: InviteResult; dis
   const panel = useRef<HTMLElement>(null);
   // Der auslösende Knopf ist weg: Fokus auf das Ergebnis, sonst fällt er an den Seitenanfang.
   useEffect(() => panel.current?.focus(), []);
-  const until = new Date(invite.expiresAt).toLocaleString("de-DE", {
-    dateStyle: "short",
-    timeStyle: "short",
-  });
+  const until = formatDateTime(new Date(invite.expiresAt));
   return (
     <section
       ref={panel}

@@ -130,14 +130,3 @@ export const statusInput = z.object({
     .optional()
     .transform((v) => (v ? v : null)),
 });
-
-export function formatDateTime(date: Date): string {
-  return date.toLocaleString("de-DE", {
-    timeZone: "Europe/Berlin",
-    day: "2-digit",
-    month: "2-digit",
-    year: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-  });
-}

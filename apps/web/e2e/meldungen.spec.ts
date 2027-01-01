@@ -154,6 +154,12 @@ test("Meldungen ohne Foto: Baustelle meldet (auch offline), Büro sieht jede gen
     "Gesendet, vom Büro noch nicht gesehen.",
   );
   await office.goto("/meldungen/alle");
+  // Am Handy stehen die Filter hinter einem Knopf, mit gesetztem Filter sind sie offen.
+  await hydrated(office);
+  const search = office.getByRole("searchbox", { name: "Suche" });
+  await expect(search).toBeHidden();
+  await office.getByRole("button", { name: "Filter", exact: true }).click();
+  await expect(search).toBeVisible();
   await expect(open.filter({ hasText: `Fensterbank beschädigt (${run})` })).toHaveCount(1);
   await expect(open.filter({ hasText: `Spachtel fehlt (${run})` })).toHaveCount(1);
   // Die Baustelle sieht am Häkchen, dass das Büro die Liste geöffnet hat.

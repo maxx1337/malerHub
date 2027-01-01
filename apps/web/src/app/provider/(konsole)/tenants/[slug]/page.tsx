@@ -1,3 +1,4 @@
+import { formatDate } from "@malerhub/shared/berlin";
 import { customDomainUrl, domainVerificationRecord } from "@malerhub/shared/custom-domain";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -24,8 +25,6 @@ import { OperatorPage } from "../../../operator-ui";
 
 export const metadata: Metadata = { title: "Betrieb" };
 
-const date = (d: Date) => d.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin" });
-
 function Section({ title, children }: { title: string; children: React.ReactNode }) {
   return (
     <section className="flex flex-col gap-3 border-t-2 border-line pt-5">
@@ -50,7 +49,7 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
     <OperatorPage
       title={tenant.name}
       back={{ href: "/provider/tenants", label: "Alle Betriebe" }}
-      description={`Kürzel: ${tenant.slug} · angelegt ${date(tenant.createdAt)}`}
+      description={`Kürzel: ${tenant.slug} · angelegt ${formatDate(tenant.createdAt)}`}
       actions={
         <Link
           href={`/provider/sync#${tenant.slug}`}
@@ -140,8 +139,8 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
               <li key={k.id} className="flex flex-col gap-2 rounded-xl border-2 border-line p-4">
                 <span className="text-lg font-semibold">{k.name}</span>
                 <span className="text-base text-muted">
-                  {k.keyPrefix}… · erstellt {date(k.createdAt)}
-                  {k.revokedAt && ` · widerrufen ${date(k.revokedAt)}`}
+                  {k.keyPrefix}… · erstellt {formatDate(k.createdAt)}
+                  {k.revokedAt && ` · widerrufen ${formatDate(k.revokedAt)}`}
                 </span>
                 {!k.revokedAt && (
                   <form action={revokeImportKeyAction.bind(null, slug)}>
@@ -171,7 +170,7 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
             <>
               <p className="text-lg font-semibold">
                 {domain.hostname} ·{" "}
-                {domain.verifiedAt ? `bestätigt ${date(domain.verifiedAt)}` : "noch nicht bestätigt"}
+                {domain.verifiedAt ? `bestätigt ${formatDate(domain.verifiedAt)}` : "noch nicht bestätigt"}
               </p>
               {!domain.verifiedAt && (
                 <>
@@ -224,7 +223,7 @@ export default async function OperatorTenantPage({ params }: { params: Promise<{
         <Section title="Microsoft-Anmeldung (Entra)">
           <p className="text-base">
             {details.entra
-              ? `${details.entra.enabled ? "Eingerichtet" : "Abgeschaltet"} · Client-ID ${details.entra.clientId} · geändert ${date(details.entra.updatedAt)}`
+              ? `${details.entra.enabled ? "Eingerichtet" : "Abgeschaltet"} · Client-ID ${details.entra.clientId} · geändert ${formatDate(details.entra.updatedAt)}`
               : "Nicht eingerichtet."}
           </p>
           <p className="text-base text-muted">

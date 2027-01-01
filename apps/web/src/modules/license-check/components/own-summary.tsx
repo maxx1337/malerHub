@@ -1,7 +1,7 @@
 import { TriangleAlert } from "lucide-react";
 import { LinkButton } from "@/components/ui";
 import { formatDay, missingClasses } from "../domain";
-import { attentionReasons, chipState } from "../overview-view";
+import { attentionReasons, chipState, issueLabel } from "../overview-view";
 import type { MyCheck } from "../service";
 import { StateChip } from "./state-chip";
 
@@ -26,11 +26,12 @@ export function OwnSummary({ mine, targetId }: { mine: MyCheck; targetId: string
   const { check, latestApproved } = mine;
   const state = check?.state ?? (latestApproved ? "approved" : "none");
   const todo = check !== null && check.state !== "submitted";
-  const reasons = attentionReasons({
+  const status = {
     missingClasses: latestApproved ? missingClasses(mine.requiredClasses, latestApproved.licenseClasses) : [],
     expiresSoon: mine.expiresSoon,
     latestApproved,
-  });
+  };
+  const reasons = attentionReasons(status);
 
   return (
     <section
@@ -41,7 +42,7 @@ export function OwnSummary({ mine, targetId }: { mine: MyCheck; targetId: string
         <h2 id="mein-stand-titel" className="text-xl font-bold">
           Mein Führerschein
         </h2>
-        <StateChip state={chipState({ state, latestApproved })} attention={reasons.length > 0} short />
+        <StateChip state={chipState({ state, latestApproved })} issue={issueLabel(status)} short />
       </div>
       <p className="text-base">{detail(mine)}</p>
       <Reasons reasons={reasons} />

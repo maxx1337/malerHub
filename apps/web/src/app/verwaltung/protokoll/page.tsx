@@ -1,4 +1,5 @@
 import { can } from "@malerhub/auth";
+import { formatDateTime } from "@malerhub/shared/berlin";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DataTable, SortTh, Td } from "@/components/data-table";
@@ -26,8 +27,7 @@ import { requireUser } from "@/server/session";
 
 export const metadata: Metadata = { title: "Protokoll" };
 
-const formatTime = (d: Date) =>
-  `${d.toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" })} Uhr`;
+const formatTime = (d: Date) => `${formatDateTime(d)} Uhr`;
 
 const formatClock = (d: Date) =>
   `${d.toLocaleTimeString("de-DE", { timeStyle: "short", timeZone: "Europe/Berlin" })} Uhr`;
