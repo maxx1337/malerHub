@@ -1,9 +1,10 @@
 "use client";
 import { Check, type LucideIcon, Play, RotateCcw } from "lucide-react";
-import { useActionState, useState } from "react";
+import { useActionState, useId, useState } from "react";
 import { type ActionState, setStatusAction } from "@/app/meldungen/actions";
 import { inputClass } from "@/components/form";
 import { Button, Notice } from "@/components/ui";
+import { cn } from "@/lib/utils";
 import { MAX_REPLY_LENGTH } from "../domain";
 
 type Target = "open" | "in_progress" | "done";
@@ -29,14 +30,16 @@ function StatusForm({
   const [state, action, pending] = useActionState<ActionState, FormData>(setStatusAction, null);
   // Eigener Zustand: React leert Formulare nach jeder Aktion, bei einem Fehler soll der Text bleiben.
   const [reply, setReply] = useState("");
+  const hintId = useId();
   return (
     <form
       action={action}
       className={
         compact
-          ? "flex min-w-36 flex-1 flex-col gap-2"
+          ? "flex min-w-fit flex-1 basis-36 flex-col gap-2"
           : withReply
-            ? "flex basis-full flex-col gap-2"
+            ? // Eigener Block: Feld und der Knopf, der die Antwort mitsendet, gehören sichtbar zusammen.
+              "flex basis-full flex-col gap-2 border-t border-line pt-3"
             : "flex flex-1 flex-col gap-2 md:flex-none"
       }
     >
@@ -51,15 +54,22 @@ function StatusForm({
             onChange={(e) => setReply(e.target.value)}
             maxLength={MAX_REPLY_LENGTH}
             rows={2}
+            aria-describedby={hintId}
             className={`${inputClass} py-3`}
           />
         </label>
+      )}
+      {withReply && (
+        <p id={hintId} className="text-base text-muted">
+          Wird mit „{label}“ an die Baustelle gesendet.
+        </p>
       )}
       <Button
         type="submit"
         variant={variant}
         busy={pending}
-        className={compact ? "min-h-12 px-3 text-base" : "md:w-auto md:self-end"}
+        // Nie zweizeilig: reicht die Breite nicht, rutscht der Knopf in eine eigene Zeile (`flex-wrap`).
+        className={cn("whitespace-nowrap", compact ? "min-h-12 px-3 text-base" : "md:w-auto md:self-end")}
       >
         <Icon aria-hidden="true" className="size-5 shrink-0" />
         {label}
@@ -69,7 +79,7 @@ function StatusForm({
   );
 }
 
-/** Aktionen je Status: offen → „In Arbeit nehmen“ / „Erledigt“; in Arbeit → „Erledigt“ / „Zurück auf offen“; erledigt → „Wieder öffnen“. */
+/** Aktionen je Status: offen → „In Arbeit“ / „Erledigt“; in Arbeit → „Erledigt“ / „Zurück auf offen“; erledigt → „Wieder öffnen“. */
 export function StatusButton({
   reportId,
   status,
@@ -83,6 +93,18 @@ export function StatusButton({
   /** Weitere Aktion vor den Statusknöpfen, in derselben Reihe („Erinnern“). */
   before?: React.ReactNode;
 }) {
+  const done = status !== "done" && (
+    <StatusForm
+      reportId={reportId}
+      target="done"
+      label="Erledigt"
+      icon={Check}
+      // Eine Hauptaktion je Status: offen „In Arbeit“, in Arbeit „Erledigt“.
+      variant={status === "in_progress" ? "primary" : "secondary"}
+      withReply={!compact}
+      compact={compact}
+    />
+  );
   return (
     <div className={compact ? "flex flex-wrap items-start gap-2" : "flex flex-wrap items-start gap-3"}>
       {before}
@@ -90,44 +112,25 @@ export function StatusButton({
         <StatusForm
           reportId={reportId}
           target="in_progress"
-          label="In Arbeit nehmen"
+          label="In Arbeit"
           icon={Play}
           variant="primary"
           compact={compact}
         />
       )}
-      {status !== "done" && (
-        <StatusForm
-          reportId={reportId}
-          target="done"
-          label="Erledigt"
-          icon={Check}
-          // Eine Hauptaktion je Status: offen „In Arbeit nehmen“, in Arbeit „Erledigt“.
-          variant={status === "in_progress" ? "primary" : "secondary"}
-          withReply={!compact}
-          compact={compact}
-        />
-      )}
-      {status === "in_progress" && (
+      {compact && done}
+      {status !== "open" && (
         <StatusForm
           reportId={reportId}
           target="open"
-          label="Zurück auf offen"
+          label={status === "done" ? "Wieder öffnen" : "Zurück auf offen"}
           icon={RotateCcw}
           variant="secondary"
           compact={compact}
         />
       )}
-      {status === "done" && (
-        <StatusForm
-          reportId={reportId}
-          target="open"
-          label="Wieder öffnen"
-          icon={RotateCcw}
-          variant="secondary"
-          compact={compact}
-        />
-      )}
+      {/* In der Detailansicht zuletzt: der Block mit der Antwort steht unter den anderen Aktionen. */}
+      {!compact && done}
     </div>
   );
 }

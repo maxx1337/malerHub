@@ -28,6 +28,7 @@ export function MemberMenu({
   mayReset,
   busy,
   run,
+  extra = [],
 }: {
   userId: string;
   displayName: string;
@@ -37,6 +38,8 @@ export function MemberMenu({
   mayReset: boolean;
   busy: boolean;
   run: RunAction;
+  /** Am Handy ins Menü verlegte Aktionen der Zeile, stehen vorne. */
+  extra?: ActionMenuItem[];
 }) {
   const [role, setRole] = useState(roleKey);
   const [roleOpen, setRoleOpen] = useState(false);
@@ -49,7 +52,7 @@ export function MemberMenu({
     setConfirmOpen(true);
   };
 
-  const items: ActionMenuItem[] = [];
+  const items: ActionMenuItem[] = [...extra];
   if (manage) {
     items.push({
       label: "Rolle ändern",

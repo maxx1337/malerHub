@@ -1,5 +1,4 @@
 /** Gemeinsam für Formular (Browser) und Server Action: gleiche Texte an gleichen Feldern. */
-export const ADD_PERSON_SECTION_ID = "person-hinzufuegen";
 export const ADD_PERSON_NAME_ID = "person-name";
 
 export const CREATE_USER_ERRORS = {

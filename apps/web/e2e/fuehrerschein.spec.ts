@@ -36,6 +36,7 @@ test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, 
   // Büro sieht sofort die Fahrerliste (noch leer) und den Weg zum Eintragen.
   await expect(office.getByRole("heading", { name: "Fahrer", exact: true })).toBeVisible();
   await office.getByRole("link", { name: "Fahrer eintragen und Einstellungen" }).click();
+  await office.getByRole("button", { name: "Fahrer eintragen" }).click();
   await office.getByLabel("Person").selectOption({ label: "Willi Werker" });
   await office.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(office.getByText("Gespeichert. Die Person bekommt die Aufgabe in der App.")).toBeVisible();
@@ -43,6 +44,7 @@ test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, 
   // Das Büro fährt selbst: eigener Stand steht oben, ohne Scrollen sichtbar (Issue #88).
   await office.getByLabel("Person").selectOption({ label: "Bea Büro" });
   await office.getByRole("button", { name: "Speichern", exact: true }).click();
+  await office.getByRole("button", { name: "Schließen" }).click();
   await expect(office.getByRole("listitem").filter({ hasText: "Bea Büro" })).toBeVisible();
   await office.goto("/fuehrerschein");
   const mine = office.getByRole("region", { name: "Mein Führerschein", exact: true });
@@ -160,7 +162,10 @@ test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, 
 
   // Später braucht Willi auch BE: der Grund steht direkt am Namen, obwohl geprüft.
   await office.goto("/fuehrerschein/fahrer");
-  await office.getByLabel("Person").selectOption({ label: "Willi Werker (eingetragen)" });
+  await office.getByRole("button", { name: "Aktionen für Willi Werker" }).click();
+  await office.getByRole("button", { name: "Klassen ändern" }).click();
+  await expect(office.getByLabel("Person")).toHaveValue(/.+/);
+  await expect(office.getByRole("checkbox", { name: "B", exact: true })).toBeChecked();
   await office.getByRole("checkbox", { name: "BE", exact: true }).check();
   await office.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(office.getByText("Gespeichert. Die Person bekommt die Aufgabe in der App.")).toBeVisible();
@@ -185,10 +190,14 @@ test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, 
   // 7. Büro wieder austragen: kein eigener Stand mehr oben.
   await office.goto("/fuehrerschein/fahrer");
   const bea = office.getByRole("listitem").filter({ hasText: "Bea Büro" });
-  await bea.getByRole("button", { name: "Darf nicht mehr fahren" }).click();
+  await bea.getByRole("button", { name: "Aktionen für Bea Büro" }).click();
+  await office.getByRole("button", { name: "Darf nicht mehr fahren" }).click();
   await office.getByRole("dialog").getByRole("button", { name: "Ja, austragen" }).click();
   // Erst weiter, wenn das Austragen durch ist: ein Seitenwechsel davor kann die Aktion abbrechen.
   await expect(bea).toHaveCount(0);
+  // Einstellungen stehen in einem eigenen Reiter.
+  await office.getByRole("link", { name: "Einstellungen", exact: true }).click();
+  await expect(office.getByRole("button", { name: "Einstellungen speichern" })).toBeVisible();
   await office.goto("/fuehrerschein");
   await expect(office.getByRole("heading", { name: "Fahrer", exact: true })).toBeVisible();
   await expect(office.getByRole("region", { name: "Mein Führerschein", exact: true })).toHaveCount(0);

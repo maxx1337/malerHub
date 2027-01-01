@@ -66,7 +66,16 @@ test("Team: Zustände und Aktionen je Person in allen Layouts", async ({ page, c
 
       const mit = row(page, MIT);
       await expect(mit).toContainText("Zugang eingerichtet");
-      await expect(mit.getByRole("button", { name: "Weiteres Gerät einladen" })).toBeVisible();
+      // Am Handy steht „Weiteres Gerät einladen“ im Menü, damit die Liste kurz bleibt.
+      await expect(mit.getByRole("button", { name: "Weiteres Gerät einladen" })).toBeVisible({
+        visible: size.layout !== "handy",
+      });
+      if (size.layout === "handy") {
+        await menuButton(page, MIT).click();
+        await expect(page.getByRole("button", { name: "Weiteres Gerät einladen" })).toBeVisible();
+        await page.keyboard.press("Escape");
+        await expect(page.getByRole("button", { name: "Weiteres Gerät einladen" })).toHaveCount(0);
+      }
       await expect(mit.getByText("Vorschlag vorhanden")).toHaveCount(0);
 
       // Sperre und Zugang sind zwei Angaben; keine Einladung, aber Zuordnung und Menü.
@@ -196,8 +205,11 @@ test("Team: WinWorker-Vorschlag wird erst mit Speichern zugeordnet (Handy)", asy
   await dialog.getByRole("button", { name: "Speichern" }).click();
   await expect(ohne).toContainText(`Zugeordnet: ${OHNE}`);
   await expect(ohne.getByText("Vorschlag vorhanden")).toHaveCount(0);
-  await expect(ohne.getByRole("button", { name: "Zuordnung ändern" })).toBeVisible();
-  await expect(ohne).toBeInViewport();
+  // Zugeordnet: am Handy wird über das Menü geändert.
+  await expect(ohne.getByRole("button", { name: "Zuordnung ändern" })).toBeHidden();
+  await ohne.getByRole("button", { name: /^Weitere Aktionen für/ }).click();
+  await page.getByRole("button", { name: "WinWorker-Zuordnung ändern" }).click();
+  await expect(page.getByRole("dialog").getByRole("combobox", { name: "Mitarbeiter" })).toHaveValue(/.+/);
 });
 
 test("Team: Person hinzufügen mit Fehlern am Feld, Eingaben bleiben", async ({ page, context, baseURL }) => {
@@ -205,7 +217,10 @@ test("Team: Person hinzufügen mit Fehlern am Feld, Eingaben bleiben", async ({ 
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/team");
 
+  // Das Formular steht im Dialog, nicht mehr unter der Liste.
+  await expect(page.getByRole("textbox", { name: "Name" })).toHaveCount(0);
   await page.getByRole("button", { name: "Person hinzufügen" }).click();
+  await expect(page.getByRole("dialog", { name: "Person hinzufügen" })).toBeVisible();
   const name = page.getByRole("textbox", { name: "Name" });
   const email = page.getByRole("textbox", { name: "E-Mail (optional)" });
   const role = page.getByRole("combobox", { name: "Rolle" });
@@ -244,10 +259,13 @@ test("Team: Person hinzufügen mit Fehlern am Feld, Eingaben bleiben", async ({ 
   await email.fill("");
   await save.dblclick();
   await expect(page.getByText("Gespeichert. Jetzt können Sie einen Einladungslink erstellen.")).toBeVisible();
-  await expect(row(page, NEU)).toHaveCount(1);
-  await expect(row(page, NEU)).toContainText("Büro");
   await expect(name).toHaveValue("");
   await expect(role).toHaveValue("worker");
+  await page.getByRole("button", { name: "Schließen" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("button", { name: "Person hinzufügen" })).toBeFocused();
+  await expect(row(page, NEU)).toHaveCount(1);
+  await expect(row(page, NEU)).toContainText("Büro");
 });
 
 test("Team: suchen, nach Rolle filtern, Person öffnen und zur selben Liste zurück", async ({

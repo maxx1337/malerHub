@@ -184,7 +184,13 @@ test("Meldungen ohne Foto: Baustelle meldet (auch offline), Büro sieht jede gen
   const detail = await openReport(office, `Fensterbank beschädigt (${run})`);
   await expect(office).toHaveURL(/[?&]m=[0-9a-f-]{36}/);
   await hydrated(office);
-  await detail.getByLabel("Antwort an die Baustelle (optional)").fill("Tischler kommt Donnerstag.");
+  // Am Handy stehen „Erinnern“ und „In Arbeit“ in einer Zeile.
+  const remind = await detail.getByRole("button", { name: "Erinnere mich in …" }).boundingBox();
+  const start = await detail.getByRole("button", { name: "In Arbeit", exact: true }).boundingBox();
+  expect(Math.abs((remind?.y ?? 0) - (start?.y ?? 100))).toBeLessThan(8);
+  const reply = detail.getByLabel("Antwort an die Baustelle (optional)");
+  await expect(reply).toHaveAccessibleDescription("Wird mit „Erledigt“ an die Baustelle gesendet.");
+  await reply.fill("Tischler kommt Donnerstag.");
   await detail.getByRole("button", { name: "Erledigt" }).click();
   await expect(detail).toHaveCount(0);
   await expect(card).toHaveCount(0);
@@ -326,8 +332,8 @@ test("Meldungen Büro: neue Art Bedenken, Filter, In Arbeit, Erinnerung", async 
   await detail.getByRole("button", { name: "Entfernen" }).click();
   await expect(detail).not.toContainText("Erinnerung:", { timeout: 15_000 });
 
-  // In Arbeit nehmen: wandert in den Reiter „In Arbeit“.
-  await detail.getByRole("button", { name: "In Arbeit nehmen" }).click();
+  // „In Arbeit“: wandert in den Reiter „In Arbeit“.
+  await detail.getByRole("button", { name: "In Arbeit", exact: true }).click();
   await expect(detail).toHaveCount(0);
   await expect(card).toHaveCount(0);
   // Der Filter bleibt beim Wechsel des Reiters.
@@ -385,9 +391,13 @@ test("Meldungen Büro: Tafel ab Desktop-Breite, Filter bleiben, Statuswechsel pe
   await expect(card(/^Offen/)).toContainText("seit");
   await expect(column(/^Offen/).getByRole("heading")).toContainText("1");
 
+  // Die Beschriftung passt in den Knopf (einzeilig, nichts ragt heraus).
+  const take = card(/^Offen/).getByRole("button", { name: "In Arbeit", exact: true });
+  expect(await take.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+
   // Statuswechsel per Knopf (kein Ziehen nötig), Filter und Ansicht bleiben.
   await card(/^Offen/)
-    .getByRole("button", { name: "In Arbeit nehmen" })
+    .getByRole("button", { name: "In Arbeit", exact: true })
     .click();
   await expect(card(/^In Arbeit/)).toBeVisible({ timeout: 15_000 });
   await expect(card(/^Offen/)).toHaveCount(0);
@@ -494,7 +504,7 @@ test("Büro öffnet eine Meldung von Heute, nimmt sie in Arbeit, alles stimmt na
   await expect(entry.getByText("Gemeldet von:")).toBeVisible();
   const link = page.url();
 
-  await entry.getByRole("button", { name: "In Arbeit nehmen" }).click();
+  await entry.getByRole("button", { name: "In Arbeit", exact: true }).click();
   await expect(entry).toHaveCount(0);
   await page.reload();
   await expect(entry).toHaveCount(0);

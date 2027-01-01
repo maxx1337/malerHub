@@ -36,6 +36,9 @@ async function publish(office: Page) {
 
 async function assignWilli(office: Page) {
   await office.getByRole("link", { name: "Personen zuweisen" }).click();
+  await expect(office.getByRole("button", { name: "Zuweisen", exact: true })).toHaveAccessibleDescription(
+    "Erst Personen auswählen.",
+  );
   await office.getByRole("checkbox", { name: /Willi Werker/ }).check();
   await office.getByRole("button", { name: "1 Person zuweisen" }).click();
   await expect(office.getByText("1 Person zugewiesen.")).toBeVisible();
@@ -105,7 +108,10 @@ test("Unterweisung: Thema, Quiz, Rückfrage, Gespräch, Unterschrift, Nachweis",
   await office.goto("/unterweisungen/gespraech");
   await hydrated(office);
   const talk = office.getByRole("form", { name: title });
+  const confirmTalk = talk.getByRole("button", { name: "Gespräch bestätigen" });
+  await expect(confirmTalk).toHaveAccessibleDescription("Erst Personen auswählen.");
   await talk.getByRole("checkbox", { name: /Willi Werker/ }).check();
+  await expect(talk.getByText("Erst Personen auswählen.")).toHaveCount(0);
   await talk.getByRole("button", { name: "Gespräch mit 1 Person bestätigen" }).click();
   await expect(office.getByRole("list", { name: `Bestätigt: ${title}` })).toContainText("Willi Werker");
 
