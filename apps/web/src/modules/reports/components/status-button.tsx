@@ -79,7 +79,7 @@ function StatusForm({
   );
 }
 
-/** Aktionen je Status: offen → „In Arbeit nehmen“ / „Erledigt“; in Arbeit → „Erledigt“ / „Zurück auf offen“; erledigt → „Wieder öffnen“. */
+/** Aktionen je Status: offen → „In Arbeit“ / „Erledigt“; in Arbeit → „Erledigt“ / „Zurück auf offen“; erledigt → „Wieder öffnen“. */
 export function StatusButton({
   reportId,
   status,
@@ -99,7 +99,7 @@ export function StatusButton({
       target="done"
       label="Erledigt"
       icon={Check}
-      // Eine Hauptaktion je Status: offen „In Arbeit nehmen“, in Arbeit „Erledigt“.
+      // Eine Hauptaktion je Status: offen „In Arbeit“, in Arbeit „Erledigt“.
       variant={status === "in_progress" ? "primary" : "secondary"}
       withReply={!compact}
       compact={compact}
@@ -112,7 +112,7 @@ export function StatusButton({
         <StatusForm
           reportId={reportId}
           target="in_progress"
-          label="In Arbeit nehmen"
+          label="In Arbeit"
           icon={Play}
           variant="primary"
           compact={compact}
