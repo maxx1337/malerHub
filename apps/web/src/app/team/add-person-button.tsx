@@ -1,25 +1,26 @@
 "use client";
 import { Plus } from "lucide-react";
+import { useRef, useState } from "react";
+import { DialogSheet } from "@/components/dialog-sheet";
 import { Button } from "@/components/ui";
-import { ADD_PERSON_NAME_ID, ADD_PERSON_SECTION_ID } from "./create-user-fields";
+import { CreateUserForm } from "./create-user-form";
 
-/** Führt zum Formular am Ende der Seite und setzt den Fokus auf „Name“. */
-export function AddPersonButton() {
+/** „Person hinzufügen“: Formular im Dialog (Handy: Bottom-Sheet). Bleibt für weitere Personen offen. */
+export function AddPersonButton({ roles }: { roles: { key: string; label: string }[] }) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
   return (
-    <Button
-      size="compact"
-      className="min-h-12 w-auto"
-      onClick={() => {
-        // Fokus sofort (iOS öffnet die Tastatur nur direkt nach dem Tippen), dann erst scrollen.
-        document.getElementById(ADD_PERSON_NAME_ID)?.focus({ preventScroll: true });
-        const calm = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-        document
-          .getElementById(ADD_PERSON_SECTION_ID)
-          ?.scrollIntoView({ behavior: calm ? "auto" : "smooth", block: "start" });
-      }}
-    >
-      <Plus aria-hidden="true" className="size-5 shrink-0" />
-      Person hinzufügen
-    </Button>
+    <>
+      <Button ref={button} size="compact" className="min-h-12 w-auto" onClick={() => setOpen(true)}>
+        <Plus aria-hidden="true" className="size-5 shrink-0" />
+        Person hinzufügen
+      </Button>
+      <DialogSheet open={open} onOpenChange={setOpen} title="Person hinzufügen" returnFocus={button}>
+        <CreateUserForm roles={roles} />
+        <Button variant="secondary" onClick={() => setOpen(false)}>
+          Schließen
+        </Button>
+      </DialogSheet>
+    </>
   );
 }

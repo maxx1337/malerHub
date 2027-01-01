@@ -1,6 +1,7 @@
 "use client";
 import Link from "next/link";
 import { useEffect, useRef, useState, useTransition } from "react";
+import { type ActionMenuItem, useIsTablet } from "@/components/action-menu";
 import { Notice } from "@/components/ui";
 import { initials } from "@/lib/initials";
 import { cn } from "@/lib/utils";
@@ -56,7 +57,7 @@ function MemberIdentity({
       <span
         aria-hidden="true"
         className={cn(
-          "flex size-14 shrink-0 items-center justify-center rounded-full text-lg font-semibold @tablet:size-[2.875rem] @tablet:text-base",
+          "flex size-11 shrink-0 items-center justify-center rounded-full text-base font-semibold @tablet:size-[2.875rem]",
           avatarTones[index % avatarTones.length],
         )}
       >
@@ -108,6 +109,10 @@ export function MemberRow({
   const [inviting, startInvite] = useTransition();
   const [running, startRun] = useTransition();
   const busy = inviting || running;
+  const [employeeOpen, setEmployeeOpen] = useState(false);
+  const tablet = useIsTablet();
+  // In der Liste (mit `href`) zeigt das Handy nur, was noch fehlt; Nebenaktionen stehen im Menü.
+  const compact = href !== undefined;
 
   // Eine neue Rolle sortiert die Person um: sie soll im Blick bleiben.
   const row = useRef<HTMLLIElement>(null);
@@ -137,6 +142,15 @@ export function MemberRow({
 
   const showAccess = m.disabled || m.hasLogin !== null;
   const openInvite = m.mayInvite ? invite : null;
+  const inviteInMenu = compact && m.hasLogin === true;
+
+  const extra: ActionMenuItem[] = [];
+  if (compact && !tablet) {
+    if (inviteInMenu && m.mayInvite && !openInvite)
+      extra.push({ label: "Weiteres Gerät einladen", disabled: busy, onSelect: createInvite });
+    if (m.employee?.linkedLabel)
+      extra.push({ label: "WinWorker-Zuordnung ändern", onSelect: () => setEmployeeOpen(true) });
+  }
 
   return (
     <li
@@ -174,6 +188,7 @@ export function MemberRow({
             m.employee ? "@tablet:pr-5" : "@tablet:col-span-full",
             // Am Handy steht der Status oben: ohne Knopf bliebe der Bereich leer.
             !m.mayInvite && !openInvite && "hidden @tablet:flex",
+            inviteInMenu && !openInvite && "max-md:hidden",
           )}
         >
           <div className="hidden flex-col items-start gap-2 @tablet:flex">
@@ -198,7 +213,14 @@ export function MemberRow({
           )}
         >
           <h3 className={cn(sectionTitle, "-mb-1.5 @tablet:-mb-1")}>WinWorker</h3>
-          <MemberEmployee userId={m.id} displayName={m.displayName} {...m.employee} />
+          <MemberEmployee
+            userId={m.id}
+            displayName={m.displayName}
+            {...m.employee}
+            open={employeeOpen}
+            onOpenChange={setEmployeeOpen}
+            compact={compact}
+          />
         </div>
       )}
 
@@ -217,8 +239,9 @@ export function MemberRow({
           disabled={m.disabled}
           manage={m.manage}
           mayReset={m.mayInvite && m.hasLogin === true}
-          busy={running}
+          busy={busy}
           run={run}
+          extra={extra}
         />
       </div>
     </li>

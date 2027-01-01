@@ -41,8 +41,11 @@ test("Admin: Person sperren und löschen, zurückgehaltenen Import verwerfen, Pr
 
   await page.goto("/team");
   const name = `Testperson ${randomUUID().slice(0, 8)}`;
+  await page.getByRole("button", { name: "Person hinzufügen" }).click();
   await page.getByLabel("Name").fill(name);
   await page.getByRole("button", { name: "Hinzufügen", exact: true }).click();
+  await expect(page.getByText("Gespeichert. Jetzt können Sie einen Einladungslink erstellen.")).toBeVisible();
+  await page.getByRole("button", { name: "Schließen" }).click();
   const person = page.getByRole("listitem").filter({ hasText: name });
   await person.getByRole("button", { name: `Weitere Aktionen für ${name}` }).click();
   await page
@@ -76,7 +79,11 @@ test("Admin: Person sperren und löschen, zurückgehaltenen Import verwerfen, Pr
   // Eigener Eintrag: nur der eigene Zugang, keine Verwaltung (nicht sich selbst sperren).
   await page.getByRole("button", { name: "Weitere Aktionen für Alex Admin" }).click();
   const own = page.getByRole("dialog", { name: "Weitere Aktionen für Alex Admin" });
-  await expect(own.getByRole("listitem")).toHaveText(["Zugang zurücksetzen (Handy verloren)"]);
+  // Am Handy steht auch „Weiteres Gerät einladen“ im Menü (kürzere Liste).
+  await expect(own.getByRole("listitem")).toHaveText([
+    "Weiteres Gerät einladen",
+    "Zugang zurücksetzen (Handy verloren)",
+  ]);
   await page.keyboard.press("Escape");
 
   await page.goto("/");

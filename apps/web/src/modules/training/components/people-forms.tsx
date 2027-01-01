@@ -141,9 +141,15 @@ export function AssignForm({
           ersetzt den bisherigen, auch wenn noch ein Nachweis gültig ist.
         </Notice>
       )}
-      <Button type="submit" busy={pending} disabled={chosen.size === 0}>
+      <Button
+        type="submit"
+        busy={pending}
+        disabled={chosen.size === 0}
+        aria-describedby={chosen.size === 0 ? `${topicId}-assign-hint` : undefined}
+      >
         {pending ? "Wird gespeichert …" : chosen.size > 0 ? `${plural(chosen.size)} zuweisen` : "Zuweisen"}
       </Button>
+      {chosen.size === 0 && <ChooseFirst id={`${topicId}-assign-hint`} />}
       {state && !state.ok && <Notice tone="error">{state.message}</Notice>}
       {state?.ok && (
         <Notice tone="success">
@@ -151,6 +157,15 @@ export function AssignForm({
         </Notice>
       )}
     </form>
+  );
+}
+
+/** Grund, warum der Knopf darüber noch ausgegraut ist. */
+function ChooseFirst({ id }: { id: string }) {
+  return (
+    <p id={id} className="text-center text-base text-muted">
+      Erst Personen auswählen.
+    </p>
   );
 }
 
@@ -199,13 +214,19 @@ export function TalkForm({
             Ich habe das Thema mit den ausgewählten Personen besprochen, auf den Arbeitsplatz bezogen und ihre
             Fragen geklärt.
           </p>
-          <Button type="submit" busy={pending} disabled={chosen.size === 0}>
+          <Button
+            type="submit"
+            busy={pending}
+            disabled={chosen.size === 0}
+            aria-describedby={chosen.size === 0 ? `${topicId}-talk-hint` : undefined}
+          >
             {pending
               ? "Wird gespeichert …"
               : chosen.size > 0
                 ? `Gespräch mit ${plural(chosen.size)} bestätigen`
                 : "Gespräch bestätigen"}
           </Button>
+          {chosen.size === 0 && <ChooseFirst id={`${topicId}-talk-hint`} />}
         </>
       )}
       {state && !state.ok && <Notice tone="error">{state.message}</Notice>}

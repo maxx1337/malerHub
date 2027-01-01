@@ -11,8 +11,6 @@ import { actionLink } from "@/lib/card";
 import { cn } from "@/lib/utils";
 import { requireUser } from "@/server/session";
 import { AddPersonButton } from "./add-person-button";
-import { ADD_PERSON_SECTION_ID } from "./create-user-fields";
-import { CreateUserForm } from "./create-user-form";
 import { listGap, listSurface, rowColumns } from "./list-layout";
 import { MemberRow } from "./member-row";
 import { loadMemberRows } from "./member-rows";
@@ -48,7 +46,7 @@ export default async function TeamPage({
       title="Team"
       back={{ href: "/", label: "Start" }}
       wide="full"
-      action={mayCreate && <AddPersonButton />}
+      action={mayCreate && <AddPersonButton roles={assignable} />}
     >
       <div className="flex flex-col gap-3">
         <search>
@@ -131,23 +129,6 @@ export default async function TeamPage({
           </div>
         )}
       </ContainerQuery>
-      {mayCreate && (
-        <ContainerQuery>
-          <section
-            id={ADD_PERSON_SECTION_ID}
-            aria-labelledby="person-hinzufuegen-titel"
-            className="flex scroll-mt-20 flex-col gap-4 rounded-xl border border-line bg-surface p-4 @tablet:p-5.5 @desktop:gap-5 @desktop:p-7.5"
-          >
-            <h2
-              id="person-hinzufuegen-titel"
-              className="text-[1.375rem] leading-tight font-bold @tablet:text-2xl"
-            >
-              Person hinzufügen
-            </h2>
-            <CreateUserForm roles={assignable} />
-          </section>
-        </ContainerQuery>
-      )}
     </Page>
   );
 }

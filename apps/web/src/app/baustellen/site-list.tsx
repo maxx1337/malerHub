@@ -36,13 +36,14 @@ export function SiteCards({ sites, className }: { sites: SiteListItem[]; classNa
       {sites.map((site) => (
         <li
           key={site.id}
-          className="relative flex items-center gap-3 p-4 first:rounded-t-xl last:rounded-b-xl hover:bg-surface-2"
+          className="relative flex items-center gap-3 px-4 py-3 first:rounded-t-xl last:rounded-b-xl hover:bg-surface-2 md:py-4"
         >
-          <div className="grid min-w-0 flex-1 gap-x-6 gap-y-1 [overflow-wrap:anywhere] @tablet:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] @tablet:content-start">
+          {/* Handy: Status neben der Nummer statt in eigener Zeile, damit die Liste kürzer bleibt. */}
+          <div className="grid min-w-0 flex-1 grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-0.5 [overflow-wrap:anywhere] @tablet:grid-cols-[minmax(0,1fr)_minmax(0,16rem)] @tablet:content-start @tablet:items-start @tablet:gap-x-6 @tablet:gap-y-1">
             <p className="text-base font-semibold text-muted @tablet:col-start-2 @tablet:row-start-1">
               <span className="sr-only">Auftrag </span>Nr. {site.number}
             </p>
-            <h2 className="text-xl leading-snug font-bold @tablet:col-start-1 @tablet:row-start-1">
+            <h2 className="col-span-2 text-xl leading-snug font-bold @tablet:col-span-1 @tablet:col-start-1 @tablet:row-start-1">
               {/* Der ganze Eintrag ist anklickbar (`after`), der Linkname bleibt der Baustellenname. */}
               <Link
                 href={`/baustellen/${site.id}`}
@@ -52,12 +53,18 @@ export function SiteCards({ sites, className }: { sites: SiteListItem[]; classNa
                 {site.name}
               </Link>
             </h2>
-            <p className="@tablet:col-start-1 @tablet:row-start-2">{addressOf(site)}</p>
+            <p className="col-span-2 @tablet:col-span-1 @tablet:col-start-1 @tablet:row-start-2">
+              {addressOf(site)}
+            </p>
             {site.customerName && (
-              <p className="@tablet:col-start-1 @tablet:row-start-3">Kunde: {site.customerName}</p>
+              <p className="col-span-2 @tablet:col-span-1 @tablet:col-start-1 @tablet:row-start-3">
+                Kunde: {site.customerName}
+              </p>
             )}
-            <p className="tabular @tablet:col-start-2 @tablet:row-start-2">{periodOf(site)}</p>
-            <div className="@tablet:col-start-2 @tablet:row-start-3">
+            <p className="tabular col-span-2 @tablet:col-span-1 @tablet:col-start-2 @tablet:row-start-2">
+              {periodOf(site)}
+            </p>
+            <div className="col-start-2 row-start-1 @tablet:row-start-3">
               <SiteStatus active={site.active} />
             </div>
           </div>

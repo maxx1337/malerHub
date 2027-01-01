@@ -1,4 +1,5 @@
 "use client";
+import { Plus } from "lucide-react";
 import { useActionState, useEffect, useRef, useState, useTransition } from "react";
 import {
   type ActionState,
@@ -6,28 +7,35 @@ import {
   saveDriverAction,
   saveSettingsAction,
 } from "@/app/fuehrerschein/actions";
-import { ConfirmDialog } from "@/components/dialog-sheet";
+import { ActionMenu, type ActionMenuItem } from "@/components/action-menu";
+import { ConfirmDialog, DialogSheet } from "@/components/dialog-sheet";
 import { checkboxClass, inputClass } from "@/components/form";
 import { keepInput } from "@/components/keep-input";
 import { Button, Notice } from "@/components/ui";
 
-export function DriverForm({
-  people,
-  classes,
-}: {
+interface DriverFormProps {
   people: { id: string; label: string }[];
   classes: readonly string[];
-}) {
+}
+
+/** Vorbelegung beim Ändern der Klassen einer eingetragenen Person. */
+interface DriverValues {
+  userId: string;
+  requiredClasses: readonly string[];
+}
+
+function DriverForm({ people, classes, initial }: DriverFormProps & { initial?: DriverValues }) {
   const [state, action, pending] = useActionState<ActionState, FormData>(saveDriverAction, null);
   const form = useRef<HTMLFormElement>(null);
   useEffect(() => {
-    if (state?.ok) form.current?.reset();
-  }, [state]);
+    // Beim Ändern bleibt die gespeicherte Auswahl stehen, sonst ist das Formular für die nächste Person leer.
+    if (state?.ok && !initial) form.current?.reset();
+  }, [state, initial]);
   return (
     <form ref={form} action={action} onSubmit={keepInput(action, pending)} className="flex flex-col gap-4">
       <label className="flex flex-col gap-1">
         <span className="font-semibold">Person</span>
-        <select name="userId" required defaultValue="" className={inputClass}>
+        <select name="userId" required defaultValue={initial?.userId ?? ""} className={inputClass}>
           <option value="" disabled>
             Bitte wählen
           </option>
@@ -47,7 +55,7 @@ export function DriverForm({
                 type="checkbox"
                 name="requiredClasses"
                 value={c}
-                defaultChecked={c === "B"}
+                defaultChecked={initial ? initial.requiredClasses.includes(c) : c === "B"}
                 className={checkboxClass}
               />
               <span className="text-lg">{c}</span>
@@ -64,21 +72,59 @@ export function DriverForm({
   );
 }
 
-export function RemoveDriverButton({ userId, name }: { userId: string; name: string }) {
+/** „Fahrer eintragen“: Formular im Dialog. Bleibt für weitere Personen offen. */
+export function AddDriverButton({ people, classes }: DriverFormProps) {
+  const [open, setOpen] = useState(false);
+  const button = useRef<HTMLButtonElement>(null);
+  return (
+    <>
+      <Button ref={button} size="compact" className="min-h-12 w-auto" onClick={() => setOpen(true)}>
+        <Plus aria-hidden="true" className="size-5 shrink-0" />
+        Fahrer eintragen
+      </Button>
+      <DialogSheet open={open} onOpenChange={setOpen} title="Fahrer eintragen" returnFocus={button}>
+        <DriverForm people={people} classes={classes} />
+        <Button variant="secondary" onClick={() => setOpen(false)}>
+          Schließen
+        </Button>
+      </DialogSheet>
+    </>
+  );
+}
+
+/**
+ * Aktionen zu einer eingetragenen Person. Für gesperrte Personen (nicht mehr in `people`) bleibt nur
+ * das Austragen.
+ */
+export function DriverMenu({
+  userId,
+  name,
+  requiredClasses,
+  people,
+  classes,
+}: DriverFormProps & DriverValues & { name: string }) {
+  const [editing, setEditing] = useState(false);
   const [confirming, setConfirming] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const [pending, startTransition] = useTransition();
+  const items: ActionMenuItem[] = [];
+  if (people.some((p) => p.id === userId))
+    items.push({ label: "Klassen ändern", onSelect: () => setEditing(true) });
+  items.push({
+    label: "Darf nicht mehr fahren",
+    tone: "danger",
+    disabled: pending,
+    onSelect: () => setConfirming(true),
+  });
   return (
-    <div className="flex flex-col gap-2">
-      <Button
-        variant="secondary"
-        size="compact"
-        busy={pending}
-        className="sm:w-auto"
-        onClick={() => setConfirming(true)}
-      >
-        Darf nicht mehr fahren<span className="sr-only">: {name}</span>
-      </Button>
+    <div className="flex shrink-0 flex-col items-end gap-2">
+      <ActionMenu iconOnly busy={pending} label="Aktionen" title={`Aktionen für ${name}`} items={items} />
+      <DialogSheet open={editing} onOpenChange={setEditing} title={`Klassen von ${name}`}>
+        <DriverForm people={people} classes={classes} initial={{ userId, requiredClasses }} />
+        <Button variant="secondary" onClick={() => setEditing(false)}>
+          Schließen
+        </Button>
+      </DialogSheet>
       <ConfirmDialog
         open={confirming}
         onOpenChange={setConfirming}

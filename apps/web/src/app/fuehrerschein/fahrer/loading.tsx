@@ -5,7 +5,7 @@ export default function Loading() {
     <PageSkeleton
       title="Fahrer und Einstellungen"
       back={{ href: "/fuehrerschein", label: "Führerscheinkontrolle" }}
-      shape="form"
+      shape="list"
     />
   );
 }

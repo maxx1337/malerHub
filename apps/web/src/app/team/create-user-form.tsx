@@ -82,13 +82,7 @@ export function CreateUserForm({ roles }: { roles: { key: string; label: string 
   const hasFieldError = Object.values(errors).some(Boolean);
 
   return (
-    <form
-      ref={form}
-      action={action}
-      onSubmit={submit}
-      noValidate
-      className="grid grid-cols-1 items-start gap-4 @tablet:grid-cols-2 @desktop:grid-cols-[minmax(0,1.18fr)_minmax(0,1fr)_minmax(0,1.65fr)] @desktop:gap-x-5"
-    >
+    <form ref={form} action={action} onSubmit={submit} noValidate className="flex flex-col gap-4">
       <div className="flex flex-col gap-1.5">
         <label htmlFor={ADD_PERSON_NAME_ID} className="text-base font-semibold">
           Name
@@ -100,7 +94,7 @@ export function CreateUserForm({ roles }: { roles: { key: string; label: string 
           minLength={2}
           maxLength={100}
           autoComplete="off"
-          className={`${compactInputClass} scroll-mt-24 scroll-mb-32`}
+          className={compactInputClass}
           aria-invalid={errors.displayName ? true : undefined}
           aria-describedby={errors.displayName ? "person-name-fehler" : undefined}
           onChange={() => clear("displayName")}
@@ -116,7 +110,7 @@ export function CreateUserForm({ roles }: { roles: { key: string; label: string 
             id="person-rolle"
             name="roleKey"
             defaultValue="worker"
-            className={cn(compactInputClass, "scroll-mt-24 scroll-mb-32", "appearance-none pr-11")}
+            className={cn(compactInputClass, "appearance-none pr-11")}
             aria-invalid={errors.roleKey ? true : undefined}
             aria-describedby={errors.roleKey ? "person-rolle-fehler" : undefined}
             onChange={() => clear("roleKey")}
@@ -134,7 +128,7 @@ export function CreateUserForm({ roles }: { roles: { key: string; label: string 
         </div>
         <FieldError id="person-rolle-fehler">{errors.roleKey}</FieldError>
       </div>
-      <div className="flex flex-col gap-1.5 @tablet:col-span-2 @desktop:col-span-1">
+      <div className="flex flex-col gap-1.5">
         <label htmlFor="person-email" className="text-base font-semibold">
           E-Mail (optional)
         </label>
@@ -147,7 +141,7 @@ export function CreateUserForm({ roles }: { roles: { key: string; label: string 
           autoComplete="off"
           spellCheck={false}
           maxLength={200}
-          className={`${compactInputClass} scroll-mt-24 scroll-mb-32`}
+          className={compactInputClass}
           aria-invalid={errors.email ? true : undefined}
           aria-describedby={errors.email ? "person-email-fehler person-email-hilfe" : "person-email-hilfe"}
           onChange={() => clear("email")}
@@ -158,21 +152,16 @@ export function CreateUserForm({ roles }: { roles: { key: string; label: string 
         </p>
       </div>
       {state && !state.ok && !state.fields && !hasFieldError && !pending && (
-        <div className="col-span-full text-base">
+        <div className="text-base">
           <Notice tone="error">{state.message}</Notice>
         </div>
       )}
       {state?.ok && !hasFieldError && !pending && (
-        <div className="col-span-full text-base">
+        <div className="text-base">
           <Notice tone="success">Gespeichert. Jetzt können Sie einen Einladungslink erstellen.</Notice>
         </div>
       )}
-      <Button
-        type="submit"
-        size="compact"
-        busy={pending}
-        className="col-span-full min-h-14 @tablet:min-h-12 @tablet:w-auto @tablet:justify-self-end"
-      >
+      <Button type="submit" size="compact" busy={pending} className="min-h-14 md:min-h-12">
         {pending ? "Wird gespeichert …" : "Hinzufügen"}
       </Button>
     </form>
