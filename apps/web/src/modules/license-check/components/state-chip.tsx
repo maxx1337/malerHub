@@ -35,14 +35,14 @@ export const stateText = (state: ChipState, short = false) =>
 export function StateChip({
   state,
   short,
-  attention = false,
+  issue,
 }: {
   state: ChipState;
   short?: boolean;
-  /** Geprüft, aber mit offenem Grund (läuft bald ab, Klasse fehlt): nicht grün zeigen. */
-  attention?: boolean;
+  /** Offenes Problem trotz Prüfung (`issueLabel`): steht statt „Geprüft“ da, nicht grün. */
+  issue?: string;
 }) {
-  const look =
-    attention && state === "approved" ? ({ tone: "wait", icon: TriangleAlert } as const) : LOOK[state];
-  return <StatusChip {...look}>{stateText(state, short)}</StatusChip>;
+  const problem = state === "approved" ? issue : undefined;
+  const look = problem ? ({ tone: "wait", icon: TriangleAlert } as const) : LOOK[state];
+  return <StatusChip {...look}>{problem ?? stateText(state, short)}</StatusChip>;
 }

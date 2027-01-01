@@ -1,4 +1,5 @@
 import { can } from "@malerhub/auth";
+import { formatDateTime } from "@malerhub/shared/berlin";
 import type { Metadata } from "next";
 import { ContainerQuery, cardGrid } from "@/components/list-detail";
 import { NoAccess, Page } from "@/components/page";
@@ -23,8 +24,7 @@ const ENTITY_LABELS: Record<ImportEntity, string> = {
   siteMaterials: "Baustellenmaterial",
 };
 
-const formatTime = (d: Date | null) =>
-  d ? d.toLocaleString("de-DE", { dateStyle: "short", timeStyle: "short", timeZone: "Europe/Berlin" }) : "–";
+const formatTime = (d: Date | null) => (d ? formatDateTime(d) : "–");
 
 export default async function ImportsPage() {
   const { ctx } = await requireUser();

@@ -27,6 +27,12 @@ export function chipState(
   return row.state === "approved" && expires && expires < day ? "expired" : row.state;
 }
 
+/** Kurzes Problem für die Plakette, wenn „Geprüft“ allein in die Irre führen würde. */
+export function issueLabel(row: Pick<OverviewRow, "missingClasses" | "expiresSoon">): string | undefined {
+  if (row.missingClasses.length > 0) return row.missingClasses.length > 1 ? "Klassen fehlen" : "Klasse fehlt";
+  return row.expiresSoon ? "Läuft bald ab" : undefined;
+}
+
 /**
  * Konkreter Grund neben dem Namen, zusätzlich zum Stand: welche Klasse fehlt (auch nach erfolgter
  * Prüfung) und wann der Führerschein abläuft. Der Stand selbst steht im Chip daneben.

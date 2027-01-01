@@ -18,7 +18,7 @@ import {
   attentionReasons,
   chipState,
   isOverviewFilter,
-  needsAttention,
+  issueLabel,
   OVERVIEW_SORTS,
   stateReason,
   viewOverview,
@@ -170,7 +170,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                       {row.displayName}
                       {!row.active && " (gesperrt)"}
                     </span>
-                    <StateChip state={chipState(row, day)} attention={needsAttention(row)} />
+                    <StateChip state={chipState(row, day)} issue={issueLabel(row)} />
                   </div>
                   {/* Der konkrete Grund steht direkt beim Namen, nicht erst unten in der Karte. */}
                   {stateReason(row) && <p className="text-base">{stateReason(row)}</p>}
@@ -238,7 +238,7 @@ async function DriverOverview({ ctx, params }: { ctx: TenantContext; params: Awa
                   </Td>
                   <Td>
                     {/* Kurzer, einzeiliger Chip; der Zusatz steht darunter wie „von …“ (Breite bei 1280 px). */}
-                    <StateChip state={chipState(row, day)} attention={needsAttention(row)} short />
+                    <StateChip state={chipState(row, day)} issue={issueLabel(row)} short />
                     {row.state === "rejected" && (
                       <span className="mt-1 block text-muted">neue Fotos nötig</span>
                     )}

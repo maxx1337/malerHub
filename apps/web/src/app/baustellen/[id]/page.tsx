@@ -1,4 +1,5 @@
 import { can } from "@malerhub/auth";
+import { formatDate } from "@malerhub/shared/berlin";
 import { CalendarDays, Camera, HardHat, type LucideIcon, MapPin, Phone, Plus, UserRound } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
@@ -8,6 +9,7 @@ import { LiveRefresh } from "@/components/live-refresh";
 import { Page } from "@/components/page";
 import { EmptyState, LinkButton, Notice } from "@/components/ui";
 import { card, cardList } from "@/lib/card";
+import { formatDateRange } from "@/lib/date-range";
 import { cn } from "@/lib/utils";
 import { OfflineSnapshot } from "@/modules/reports/components/offline-snapshot";
 import { ReminderControl } from "@/modules/reports/components/reminder-control";
@@ -33,8 +35,6 @@ import { signPath } from "@/server/storage/signed-url";
 import { SiteStatus } from "../site-list";
 
 export const metadata: Metadata = { title: "Baustelle" };
-
-const formatDate = (d: string | null) => (d ? new Date(`${d}T12:00:00Z`).toLocaleDateString("de-DE") : null);
 
 type View = "meldungen" | "fotos" | "leistungen" | "material";
 const VIEW_LABEL: Record<View, string> = {
@@ -90,9 +90,7 @@ export default async function SitePage({
   const city = [site.postalCode, site.city].filter(Boolean).join(" ");
   const address = [site.street, city].filter(Boolean).join(", ");
   const navigation = navigationUrl(site);
-  const from = formatDate(site.startDate);
-  const to = formatDate(site.endDate);
-  const period = from && to ? `${from} bis ${to}` : from ? `ab ${from}` : to ? `bis ${to}` : null;
+  const period = formatDateRange(site.startDate, site.endDate);
   const reportsHref = `/meldungen/neu?baustelle=${site.id}`;
 
   return (
@@ -293,7 +291,7 @@ export default async function SitePage({
                       />
                       <span className="flex items-center gap-1 text-base text-muted">
                         <Camera aria-hidden="true" className="size-4" />
-                        {r.createdAt.toLocaleDateString("de-DE", { timeZone: "Europe/Berlin" })}
+                        {formatDate(r.createdAt)}
                       </span>
                     </Link>
                   </li>

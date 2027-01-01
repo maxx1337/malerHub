@@ -18,18 +18,18 @@ export interface TemplateChoice {
 
 const topics = (n: number) => (n === 1 ? "1 Thema" : `${n} Themen`);
 
-/** Standardthemen übernehmen: Alles Fehlende ist vorgewählt, Vorhandenes steht nur zur Übersicht da. */
+/** Standardthemen übernehmen: Nichts ist vorgewählt, Vorhandenes steht nur zur Übersicht da. */
 export function TemplateForm({ templates }: { templates: TemplateChoice[] }) {
   const [state, action, pending] = useActionState<CountState, FormData>(createFromTemplatesAction, null);
-  // Abgewählte merken: Nach dem Anlegen fallen die neuen Themen von selbst aus der Auswahl.
-  const [excluded, setExcluded] = useState<ReadonlySet<string>>(new Set());
+  const [selected, setSelected] = useState<ReadonlySet<string>>(new Set());
   const open = templates.filter((t) => !t.exists);
-  const chosen = open.filter((t) => !excluded.has(t.id)).length;
+  // Nur über offene zählen: Angelegte fallen so von selbst aus der Auswahl.
+  const chosen = open.filter((t) => selected.has(t.id)).length;
   const toggle = (id: string, on: boolean) => {
-    const next = new Set(excluded);
-    if (on) next.delete(id);
-    else next.add(id);
-    setExcluded(next);
+    const next = new Set(selected);
+    if (on) next.add(id);
+    else next.delete(id);
+    setSelected(next);
   };
   const row = "flex min-h-14 items-center gap-3 px-4 py-2";
   const selectable = cn(row, "cursor-pointer hover:bg-surface-2");
@@ -53,7 +53,7 @@ export function TemplateForm({ templates }: { templates: TemplateChoice[] }) {
               <input
                 type="checkbox"
                 checked={chosen === open.length}
-                onChange={(e) => setExcluded(new Set(e.target.checked ? [] : open.map((t) => t.id)))}
+                onChange={(e) => setSelected(new Set(e.target.checked ? open.map((t) => t.id) : []))}
                 className={checkboxClass}
               />
               <span className="text-lg font-semibold">Alle auswählen</span>
@@ -73,7 +73,7 @@ export function TemplateForm({ templates }: { templates: TemplateChoice[] }) {
                   type="checkbox"
                   name="templates"
                   value={t.id}
-                  checked={!excluded.has(t.id)}
+                  checked={selected.has(t.id)}
                   onChange={(e) => toggle(t.id, e.target.checked)}
                   className={checkboxClass}
                 />

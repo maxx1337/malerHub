@@ -252,8 +252,7 @@ test("Standardthemen: Auswahl als Entwurf anlegen, Links zu Lernpaketen", async 
   await office.goto("/unterweisungen/themen/standard");
   await hydrated(office);
   const all = office.getByRole("checkbox", { name: "Alle auswählen" });
-  await expect(all).toBeChecked();
-  await all.uncheck();
+  await expect(all).not.toBeChecked();
   await expect(office.getByRole("button", { name: "Themen anlegen" })).toBeDisabled();
   await office.getByRole("checkbox", { name: /^Lärm/ }).check();
   // Zweites Fenster mit altem Stand: legt nichts doppelt an und sagt das auch.
@@ -261,7 +260,6 @@ test("Standardthemen: Auswahl als Entwurf anlegen, Links zu Lernpaketen", async 
   await stale.route("**/api/live**", (route) => route.abort());
   await stale.goto("/unterweisungen/themen/standard");
   await hydrated(stale);
-  await stale.getByRole("checkbox", { name: "Alle auswählen" }).uncheck();
   await stale.getByRole("checkbox", { name: /^Lärm/ }).check();
   await office.getByRole("button", { name: "1 Thema anlegen" }).click();
   await expect(office.getByText(/1 Thema als Entwurf angelegt/)).toBeVisible();

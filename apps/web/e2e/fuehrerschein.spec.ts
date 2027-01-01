@@ -165,10 +165,9 @@ test("Führerscheinkontrolle: eintragen, fotografieren (auch offline), prüfen, 
   await office.getByRole("button", { name: "Speichern", exact: true }).click();
   await expect(office.getByText("Gespeichert. Die Person bekommt die Aufgabe in der App.")).toBeVisible();
   await office.goto("/fuehrerschein");
-  await expect(row).toContainText("Geprüft");
   await expect(row).toContainText("Klasse BE fehlt");
-  // Mit offenem Grund nicht grün wie „alles in Ordnung“.
-  await expect(row.locator("span.bg-state-wait-subtle")).toHaveText("Geprüft");
+  // Die Plakette nennt das Problem und ist nicht grün wie „alles in Ordnung“.
+  await expect(row.locator("span.bg-state-wait-subtle")).toHaveText("Klasse fehlt");
 
   // 4. Fotos sind gelöscht: dieselbe (noch gültige) URL liefert nichts mehr.
   expect((await office.request.get(photoUrl)).status()).toBe(404);

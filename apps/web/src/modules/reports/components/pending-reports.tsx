@@ -1,10 +1,11 @@
 "use client";
+import { formatDateTime } from "@malerhub/shared/berlin";
 import { CircleAlert, CloudUpload } from "lucide-react";
 import { useEffect, useState } from "react";
 import { StatusChip } from "@/components/status-chip";
 import { OUTBOX_CHANGED } from "@/lib/outbox/protocol";
 import { SYNC_LABEL, SYNC_NEXT_STEP } from "@/lib/outbox/sync-state";
-import { formatDateTime, KIND_LABEL } from "../domain";
+import { KIND_LABEL } from "../domain";
 import { type PendingReport, readPendingReports } from "../pending-reports";
 
 /**

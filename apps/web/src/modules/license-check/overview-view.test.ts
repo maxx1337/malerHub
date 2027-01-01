@@ -1,5 +1,12 @@
 import { describe, expect, it } from "vitest";
-import { attentionReasons, chipState, needsAttention, stateReason, viewOverview } from "./overview-view";
+import {
+  attentionReasons,
+  chipState,
+  issueLabel,
+  needsAttention,
+  stateReason,
+  viewOverview,
+} from "./overview-view";
 import type { OverviewRow } from "./service";
 
 const row = (
@@ -162,5 +169,14 @@ describe("Führerschein-Übersicht: Ansicht", () => {
     expect(chipState(row("Unbefristet", {}, undefined, "2026-01-01"), day)).toBe("approved");
     // Läuft schon eine neue Kontrolle, zeigt die Plakette deren Stand.
     expect(chipState(row("Neu", { state: "submitted" }, "2026-12-19"), day)).toBe("submitted");
+  });
+});
+
+describe("issueLabel", () => {
+  it("nennt das Problem statt „Geprüft“, fehlende Klassen zuerst", () => {
+    expect(issueLabel({ missingClasses: [], expiresSoon: false })).toBeUndefined();
+    expect(issueLabel({ missingClasses: ["BE"], expiresSoon: true })).toBe("Klasse fehlt");
+    expect(issueLabel({ missingClasses: ["BE", "C1"], expiresSoon: false })).toBe("Klassen fehlen");
+    expect(issueLabel({ missingClasses: [], expiresSoon: true })).toBe("Läuft bald ab");
   });
 });
