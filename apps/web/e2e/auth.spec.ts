@@ -40,8 +40,8 @@ test("Büro: Einladung → Passkey → Team → Mitarbeiter einladen → ab- und
   const workerLink = await worker.getByTestId("invite-url").inputValue();
   expect(workerLink).toMatch(/\/einladung#[A-Za-z0-9_-]{43}$/);
 
-  await page.goto("/");
-  await (await openMore(page)).getByRole("button", { name: "Abmelden" }).click();
+  await page.goto("/konto");
+  await page.getByRole("button", { name: "Abmelden", exact: true }).click();
   await expect(page).toHaveURL(/\/anmelden$/);
   await page.getByRole("button", { name: "Mit Passkey anmelden" }).click();
   await expect(page).toHaveURL(/\/$/);

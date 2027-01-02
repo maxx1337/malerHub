@@ -2,11 +2,12 @@ import { can } from "@malerhub/auth";
 import { Ban, CircleCheck } from "lucide-react";
 import type { Metadata } from "next";
 import { DataTable, RowTh, SortTh, Td, Th } from "@/components/data-table";
+import { FilterForm } from "@/components/filter-form";
 import { Field, inputClass } from "@/components/form";
 import { LiveRefresh } from "@/components/live-refresh";
 import { NoAccess, Page } from "@/components/page";
 import { StatusChip } from "@/components/status-chip";
-import { Button, EmptyState } from "@/components/ui";
+import { EmptyState } from "@/components/ui";
 import { card } from "@/lib/card";
 import { readSort, sortLink } from "@/lib/table-sort";
 import { cn } from "@/lib/utils";
@@ -71,16 +72,13 @@ export default async function RecordsPage({
         </EmptyState>
       ) : (
         <>
-          <form action={BASE} className="flex flex-col gap-3 md:flex-row md:items-end">
+          <FilterForm action={BASE} className="flex">
             <div className="flex-1">
               <Field label="Person oder Thema suchen">
                 <input type="search" name="q" defaultValue={q} maxLength={100} className={inputClass} />
               </Field>
             </div>
-            <Button type="submit" variant="secondary" className="md:w-auto">
-              Suchen
-            </Button>
-          </form>
+          </FilterForm>
           {shown.length === 0 && <p className="text-lg">Kein Treffer für „{q}“.</p>}
           <ul className="flex flex-col gap-3 xl:hidden" aria-label="Nachweise">
             {shown.map((r) => (

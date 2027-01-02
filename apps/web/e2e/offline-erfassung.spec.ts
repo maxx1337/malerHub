@@ -1,5 +1,5 @@
 import { currentPhone, expect, test } from "./fixtures";
-import { openMore, signIn, waitForOfflineData } from "./helpers";
+import { signIn, waitForOfflineData } from "./helpers";
 
 /**
  * Offline-Erfassung (ADR 0026), Android und iPhone (simuliert): einmal online „Meldungen“ öffnen, dann die App
@@ -81,11 +81,11 @@ test("Meldung nach Kaltstart ohne Netz erfassen, kommt online genau einmal an", 
   await expect(mine).toHaveCount(1);
 
   // 4. Abmelden löscht die Daten: ohne Netz nur noch der Hinweis, kein Formular.
-  await phone.goto("/");
+  await phone.goto("/konto");
   // Erst nach der Hydrierung reagiert der Knopf (WebKit unter Windows klickt sonst ins Leere); wiederholen.
   await expect(async () => {
     if (!/\/anmelden$/.test(phone.url())) {
-      await (await openMore(phone)).getByRole("button", { name: "Abmelden" }).click({ timeout: 2_000 });
+      await phone.getByRole("button", { name: "Abmelden", exact: true }).click({ timeout: 2_000 });
     }
     await expect(phone).toHaveURL(/\/anmelden$/, { timeout: 3_000 });
   }).toPass({ timeout: 45_000 });

@@ -3,9 +3,10 @@ import { formatDateTime } from "@malerhub/shared/berlin";
 import type { Metadata } from "next";
 import Link from "next/link";
 import { DataTable, SortTh, Td } from "@/components/data-table";
+import { FilterForm } from "@/components/filter-form";
 import { NoAccess, Page } from "@/components/page";
 import { StatusChip, type StatusTone } from "@/components/status-chip";
-import { Button, Notice } from "@/components/ui";
+import { Notice } from "@/components/ui";
 import { card, cardList } from "@/lib/card";
 import { readSort, sortLink } from "@/lib/table-sort";
 import { cn } from "@/lib/utils";
@@ -117,10 +118,7 @@ export default async function AuditPage({
         Wer hat wann sensible Daten angesehen oder geändert. Nur für Admins sichtbar, ohne Inhalte.
       </p>
       <search>
-        <form
-          method="get"
-          className={cn(card, "flex flex-col gap-3 p-4 md:flex-row md:flex-wrap md:items-end")}
-        >
+        <FilterForm className={cn(card, "flex flex-col gap-3 p-4 md:flex-row md:flex-wrap md:items-end")}>
           <label className="flex flex-col gap-1 text-base font-semibold">
             Aktion
             <select
@@ -166,9 +164,6 @@ export default async function AuditPage({
               ))}
             </select>
           </label>
-          <Button type="submit" size="compact" className="md:w-auto">
-            Filtern
-          </Button>
           {(action || entity || period) && (
             <Link
               href="/verwaltung/protokoll"
@@ -177,7 +172,7 @@ export default async function AuditPage({
               Filter zurücksetzen
             </Link>
           )}
-        </form>
+        </FilterForm>
       </search>
       {rows.length === 0 && <Notice>Keine Einträge.</Notice>}
       {rows.length > 0 && (

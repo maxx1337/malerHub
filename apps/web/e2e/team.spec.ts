@@ -276,7 +276,6 @@ test("Team: suchen, nach Rolle filtern, Person √∂ffnen und zur selben Liste zur√
   await signInWithSession(context, page, "aadmin@example.test", baseURL ?? "");
   await page.goto("/team");
   await page.getByRole("searchbox", { name: "Person suchen" }).fill("mitzugang");
-  await page.getByRole("button", { name: "Suchen", exact: true }).click();
   await expect(list(page).getByRole("listitem")).toHaveCount(1);
   await page.getByRole("link", { name: /^Baustelle \(1\)/ }).click();
   await expect(page).toHaveURL(/q=mitzugang&rolle=worker/);
