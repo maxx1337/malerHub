@@ -15,7 +15,7 @@ export function SortSelect({
   className,
 }: {
   value: string;
-  options: { value: string; label: string; spoken: string; href: string }[];
+  options: { value: string; label: string; href: string }[];
   className?: string;
 }) {
   const router = useRouter();
@@ -42,7 +42,7 @@ export function SortSelect({
       <span aria-hidden="true">{current?.label}</span>
       <ChevronDown aria-hidden="true" className="size-5 shrink-0" />
       <select
-        aria-label={`Sortierung: ${current?.spoken}`}
+        aria-label={`Sortierung: ${current?.label}`}
         aria-busy={pending || undefined}
         value={picked}
         onPointerDown={() => {

@@ -3,6 +3,7 @@ import { Columns3, List, Plus } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
 import * as z from "zod";
+import { FilterForm } from "@/components/filter-form";
 import { FilterPanel } from "@/components/filter-panel";
 import { FilterTabs } from "@/components/filter-tabs";
 import { inputClass } from "@/components/form";
@@ -10,7 +11,7 @@ import { InboxSeen } from "@/components/inbox-seen";
 import { ContainerQuery, hiddenBesideDetail, ListDetail } from "@/components/list-detail";
 import { LiveRefresh } from "@/components/live-refresh";
 import { NoAccess, Page } from "@/components/page";
-import { Button, EmptyState, LinkButton, Notice } from "@/components/ui";
+import { EmptyState, LinkButton, Notice } from "@/components/ui";
 import { cardList } from "@/lib/card";
 import { cn } from "@/lib/utils";
 import { ReminderControl } from "@/modules/reports/components/reminder-control";
@@ -176,10 +177,9 @@ export default async function AllReportsPage({ searchParams }: { searchParams: P
           </nav>
         </div>
         <FilterPanel active={[kind, siteId, q].filter(Boolean).length} className={listOnly}>
-          <form
-            method="get"
+          <FilterForm
             action="/meldungen/alle"
-            className="grid grid-cols-2 items-end gap-3 md:grid-cols-[1fr_1fr_1.25fr_auto]"
+            className="grid grid-cols-2 items-end gap-3 md:grid-cols-[1fr_1fr_1.25fr]"
             aria-label="Meldungen filtern"
           >
             {status !== "open" && <input type="hidden" name="status" value={status} />}
@@ -206,23 +206,18 @@ export default async function AllReportsPage({ searchParams }: { searchParams: P
                 ))}
               </select>
             </label>
-            <div className="col-span-2 flex items-end gap-3 md:contents">
-              <label className="flex min-w-0 flex-1 flex-col gap-1">
-                <span className="font-semibold">Suche</span>
-                <input
-                  type="search"
-                  name="q"
-                  defaultValue={q ?? ""}
-                  maxLength={100}
-                  placeholder="Text, Nummer oder Name"
-                  className={`${inputClass} min-w-0`}
-                />
-              </label>
-              <Button type="submit" variant="secondary" className="w-auto shrink-0">
-                Filtern
-              </Button>
-            </div>
-          </form>
+            <label className="col-span-2 flex min-w-0 flex-col gap-1 md:col-span-1">
+              <span className="font-semibold">Suche</span>
+              <input
+                type="search"
+                name="q"
+                defaultValue={q ?? ""}
+                maxLength={100}
+                placeholder="Text, Nummer oder Name"
+                className={`${inputClass} min-w-0`}
+              />
+            </label>
+          </FilterForm>
         </FilterPanel>
         {filtered && (
           <Link

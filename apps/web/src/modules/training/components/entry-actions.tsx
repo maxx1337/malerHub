@@ -14,6 +14,7 @@ import { ConfirmDialog } from "@/components/dialog-sheet";
 import { Field, inputClass } from "@/components/form";
 import { keepInput } from "@/components/keep-input";
 import { Button, Notice } from "@/components/ui";
+import { downloadFile } from "@/lib/download";
 import { cn } from "@/lib/utils";
 import { MAX_ANSWER } from "../domain";
 import { useAction } from "./use-action";
@@ -40,7 +41,7 @@ export function RowActions({
   if (record) {
     items.push({
       label: "Nachweis herunterladen",
-      onSelect: () => window.location.assign(`/unterweisungen/nachweis/${record.id}`),
+      onSelect: () => downloadFile(`/unterweisungen/nachweis/${record.id}`),
     });
   }
   if (mayManage && record?.paperMissing) {

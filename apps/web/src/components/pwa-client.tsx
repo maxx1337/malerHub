@@ -16,6 +16,7 @@ import { resyncPushSubscription } from "@/lib/push/sync";
 import { cn } from "@/lib/utils";
 import { dropOfflineSnapshotOfOthers } from "@/modules/reports/offline-store";
 import { useAppUpdate } from "./app-update";
+import { DownloadHandler } from "./download-handler";
 
 /** Wie oft liegengebliebene Uploads erneut versucht werden, solange die App offen ist. */
 const RETRY_INTERVAL_MS = 30_000;
@@ -31,7 +32,12 @@ const RETRY_INTERVAL_MS = 30_000;
  */
 export function PwaClient() {
   // Provider-Oberfläche (eigener Host): kein Service Worker, keine Outbox.
-  return usePathname().startsWith("/provider") ? null : <AppPwaClient />;
+  return usePathname().startsWith("/provider") ? null : (
+    <>
+      <AppPwaClient />
+      <DownloadHandler />
+    </>
+  );
 }
 
 function AppPwaClient() {

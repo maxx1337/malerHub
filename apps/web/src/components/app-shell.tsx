@@ -97,7 +97,7 @@ function sections(items: ShellItem[]) {
 /**
  * App-Rahmen in zwei Stufen (docs/design.md), gesteuert nur über CSS-Breakpoints:
  * Unter 1024 px: nur die Bottom-Navigation (Daumenzone) mit festen Zielen und „Mehr“ (Bottom-Sheet mit
- * allen weiteren Bereichen, Namen und Abmelden). Ab 1024 px: Seitenleiste, einklappbar (Cookie, damit
+ * allen weiteren Bereichen und dem Namen). Ab 1024 px: Seitenleiste, einklappbar (Cookie, damit
  * der Server gleich richtig rendert). Feste Leisten halten Abstand zu Notch und Home-Indikator.
  */
 export function AppShell({
@@ -112,7 +112,7 @@ export function AppShell({
   brand: Brand;
   displayName: string;
   collapsed: boolean;
-  /** Im Benutzerprofil und unten in „Mehr“ (Abmelden). */
+  /** Im Benutzerprofil der Seitenleiste (Abmelden). */
   footer: React.ReactNode;
   children: React.ReactNode;
 }) {
@@ -222,7 +222,7 @@ export function AppShell({
             );
           })}
           <li className="min-w-0 flex-1">
-            <MoreSheet items={more} pathname={pathname} displayName={displayName} footer={footer} />
+            <MoreSheet items={more} pathname={pathname} displayName={displayName} />
           </li>
         </ul>
       </nav>
@@ -467,17 +467,18 @@ function useSearchShortcut(pathname: string) {
   }, [pathname, router]);
 }
 
-/** „Mehr“ unter 1024 px: alle Bereiche ohne festen Platz, gruppiert wie die Seitenleiste, dazu Profil und Abmelden. */
+/**
+ * „Mehr“ unter 1024 px: alle Bereiche ohne festen Platz, gruppiert wie die Seitenleiste, dazu das
+ * Profil. Abmelden steht unter „Mein Konto“, damit der Daumen es nicht aus Versehen trifft.
+ */
 function MoreSheet({
   items,
   pathname,
   displayName,
-  footer,
 }: {
   items: ShellItem[];
   pathname: string;
   displayName: string;
-  footer: React.ReactNode;
 }) {
   const active = items.some((i) => isActive(pathname, i));
   const [open, setOpen] = useState(false);
@@ -521,7 +522,6 @@ function MoreSheet({
               items.filter((i) => i.group === "profile"),
               "mehr-profil",
             )}
-            <div className="mt-4">{footer}</div>
           </Drawer.Popup>
         </Drawer.Viewport>
       </Drawer.Portal>

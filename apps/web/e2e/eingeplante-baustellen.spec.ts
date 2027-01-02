@@ -160,7 +160,7 @@ test("Büro: Ansprechpartner immer sichtbar, Meine Woche ohne Einteilung zeigt l
   await shot(page, "woche-leer");
   await page.goto("/baustellen");
   await page.getByLabel("Suchen (Nummer, Name, Ort, Straße)").fill("Treppenhaus");
-  await page.getByRole("button", { name: "Suchen" }).click();
+  await expect(page).toHaveURL(/q=Treppenhaus/);
   await page.getByRole("link", { name: "Treppenhaus streichen" }).first().click();
   await expect(page.getByRole("heading", { name: "Ansprechpartner" })).toBeVisible();
   await expect(page.getByText("Pat Beispiel")).toBeVisible();
