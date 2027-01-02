@@ -42,7 +42,6 @@ test("Suche: Strg+K öffnet die Suche, Treffer führen zur Baustelle; Baustelle 
   await (await openMore(worker)).getByRole("link", { name: "Suchen" }).click();
   await expect(worker).toHaveURL(/\/suche$/);
   await worker.getByLabel("Wonach suchen Sie?").fill("musterstadt");
-  await worker.getByRole("button", { name: "Suchen" }).click();
   await expect(worker.getByRole("list", { name: "Baustellen" }).getByRole("link")).toHaveCount(1);
   await expect(worker.getByText("Büroräume tapezieren")).toHaveCount(0);
 

@@ -32,7 +32,6 @@ test("Baustelle sieht aktive Baustellen ohne Kunden, Büro sucht mit Kunden und 
   await signInWithSession(office, page, "aoffice@example.test", baseURL ?? "");
   await page.goto("/baustellen");
   await page.getByLabel("Suchen (Nummer, Name, Ort, Straße)").fill("beispielhausen");
-  await page.getByRole("button", { name: "Suchen" }).click();
   const list = page.getByRole("list", { name: "Baustellen" });
   await expect(list.getByRole("listitem")).toHaveCount(1);
   await expect(list).toContainText("Fassade Einfamilienhaus");
@@ -41,7 +40,6 @@ test("Baustelle sieht aktive Baustellen ohne Kunden, Büro sucht mit Kunden und 
 
   await page.getByLabel("Suchen (Nummer, Name, Ort, Straße)").fill("");
   await page.getByLabel("Auch abgeschlossene zeigen").check();
-  await page.getByRole("button", { name: "Suchen" }).click();
   await expect(list.getByRole("listitem")).toHaveCount(3);
   await expect(list.getByRole("listitem").last()).toContainText("Abgeschlossen");
   await office.close();
@@ -89,7 +87,7 @@ test("Baustellenliste: Suche, Filter, Sortierung und Scrollposition bleiben, kei
   const sort = page.getByRole("combobox", { name: /^Sortierung/ });
   await expect(sort).toHaveValue("number:1");
   await hydrated(page);
-  await sort.selectOption({ label: "Bezeichnung ↑" });
+  await sort.selectOption({ label: "Bezeichnung: A bis Z" });
   await expect(page).toHaveURL(/alle=1&sort=name$/);
   // Suchen behält Sortierung und Filter.
   await page.getByRole("searchbox").fill("a");

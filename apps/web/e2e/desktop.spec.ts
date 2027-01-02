@@ -64,7 +64,8 @@ test("App-Rahmen: unter 1024 px nur Bottom-Navigation mit Mehr, darüber Seitenl
     "Dieses Gerät",
   ]);
   await expect(sheet.getByText("Alex Admin")).toBeVisible();
-  await expect(sheet.getByRole("button", { name: "Abmelden" })).toBeVisible();
+  // Abmelden liegt nicht in „Mehr“, sondern unter „Mein Konto“.
+  await expect(sheet.getByRole("button", { name: "Abmelden" })).toHaveCount(0);
   await page.keyboard.press("Escape");
   await expect(sheet).toBeHidden();
   await expect(bottom.getByRole("button", { name: "Mehr" })).toBeFocused();
@@ -210,7 +211,6 @@ test("Büro am Rechner: Baustellen und Protokoll als Tabelle, am Handy nur Karte
   const audit = page.getByRole("table", { name: "Protokoll (Tabelle)" });
   await expect(audit).toBeVisible();
   await page.getByLabel("Aktion").selectOption("view");
-  await page.getByRole("button", { name: "Filtern" }).click();
   await expect(page).toHaveURL(/aktion=view/);
   await expect(audit.getByRole("cell", { name: "angesehen" }).first()).toBeVisible();
   await expect(audit.getByRole("cell", { name: "gelöscht" })).toHaveCount(0);

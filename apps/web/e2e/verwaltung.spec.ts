@@ -91,7 +91,7 @@ test("Admin: Person sperren und löschen, zurückgehaltenen Import verwerfen, Pr
   await expect(page.getByText("Person (gelöschte Person) gelöscht").first()).toBeVisible();
   await expect(page.getByText("WinWorker-Import gelöscht").first()).toBeVisible();
   // Filter auch am Handy.
-  await expect(page.getByRole("button", { name: "Filtern" })).toBeVisible();
+  await expect(page.getByLabel("Aktion")).toBeVisible();
   // Am Handy nach Tagen gruppiert.
   await expect(
     page.getByRole("heading", { level: 2, name: /^\p{L}+, \d{1,2}\. \p{L}+ \d{4}$/u }).first(),

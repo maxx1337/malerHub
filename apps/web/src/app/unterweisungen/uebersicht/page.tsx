@@ -1,11 +1,12 @@
 import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
 import { DataTable, RowTh, SortTh, Td, Th } from "@/components/data-table";
+import { FilterForm } from "@/components/filter-form";
 import { FilterTabs } from "@/components/filter-tabs";
 import { Field, inputClass } from "@/components/form";
 import { LiveRefresh } from "@/components/live-refresh";
 import { NoAccess, Page } from "@/components/page";
-import { Button, EmptyState, LinkButton } from "@/components/ui";
+import { EmptyState, LinkButton } from "@/components/ui";
 import { card } from "@/lib/card";
 import { readSort, sortLink } from "@/lib/table-sort";
 import { cn } from "@/lib/utils";
@@ -87,17 +88,14 @@ export default async function TrainingOverviewPage({ searchParams }: { searchPar
         </EmptyState>
       ) : (
         <>
-          <form action={BASE} className="flex flex-col gap-3 md:flex-row md:items-end">
+          <FilterForm action={BASE} className="flex">
             {filter !== "alle" && <input type="hidden" name="zeigen" value={filter} />}
             <div className="flex-1">
               <Field label="Person oder Thema suchen">
                 <input type="search" name="q" defaultValue={q} maxLength={100} className={inputClass} />
               </Field>
             </div>
-            <Button type="submit" variant="secondary" className="md:w-auto">
-              Suchen
-            </Button>
-          </form>
+          </FilterForm>
           <FilterTabs
             label="Filter"
             active={filter}

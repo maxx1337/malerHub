@@ -1,11 +1,12 @@
 import { can } from "@malerhub/auth";
 import { Search } from "lucide-react";
 import type { Metadata } from "next";
+import { FilterForm } from "@/components/filter-form";
 import { checkboxClass } from "@/components/form";
 import { RememberList } from "@/components/list-memory";
 import { NoAccess, Page } from "@/components/page";
 import { SortSelect } from "@/components/sort-select";
-import { Button, EmptyState, LinkButton, Notice } from "@/components/ui";
+import { EmptyState, LinkButton, Notice } from "@/components/ui";
 import { readSort, sortLink } from "@/lib/table-sort";
 import { db } from "@/server/db";
 import { requireUser } from "@/server/session";
@@ -14,13 +15,53 @@ import { SiteCards, SiteTable } from "./site-list";
 
 export const metadata: Metadata = { title: "Baustellen" };
 
-const SORT_LABEL: Record<SiteSort, string> = {
-  number: "Nr.",
-  name: "Bezeichnung",
-  city: "Anschrift",
-  customer: "Kunde",
-  period: "Zeitraum",
-  status: "Status",
+/**
+ * Beschriftung der Sortierauswahl: Spalte und Richtung in Worten, Pfeile sind nicht eindeutig.
+ * `[absteigend, Text]`, in der angebotenen Reihenfolge.
+ */
+const SORT_OPTIONS: Record<SiteSort, { label: string; directions: [boolean, string][] }> = {
+  number: {
+    label: "Nr.",
+    directions: [
+      [true, "größte zuerst"],
+      [false, "kleinste zuerst"],
+    ],
+  },
+  name: {
+    label: "Bezeichnung",
+    directions: [
+      [false, "A bis Z"],
+      [true, "Z bis A"],
+    ],
+  },
+  city: {
+    label: "Ort",
+    directions: [
+      [false, "A bis Z"],
+      [true, "Z bis A"],
+    ],
+  },
+  customer: {
+    label: "Kunde",
+    directions: [
+      [false, "A bis Z"],
+      [true, "Z bis A"],
+    ],
+  },
+  period: {
+    label: "Zeitraum",
+    directions: [
+      [true, "neueste zuerst"],
+      [false, "älteste zuerst"],
+    ],
+  },
+  status: {
+    label: "Status",
+    directions: [
+      [false, "aktive zuerst"],
+      [true, "abgeschlossene zuerst"],
+    ],
+  },
 };
 
 export default async function SitesPage({
@@ -50,10 +91,9 @@ export default async function SitesPage({
   // Sortier-Ziele für Tabellenkopf und Auswahl: Suche und Filter bleiben.
   const keep = { q: query || undefined, alle: includeInactive ? "1" : undefined };
   const sortOptions = columns.flatMap((sort) =>
-    [true, false].map((descending) => ({
+    SORT_OPTIONS[sort].directions.map(([descending, direction]) => ({
       value: `${sort}:${descending ? 1 : 0}`,
-      label: `${SORT_LABEL[sort]} ${descending ? "↓" : "↑"}`,
-      spoken: `${SORT_LABEL[sort]} ${descending ? "absteigend" : "aufsteigend"}`,
+      label: `${SORT_OPTIONS[sort].label}: ${direction}`,
       // Ziel wie beim Klick auf den Spaltenkopf aus der jeweils anderen Richtung.
       href: sortLink("/baustellen", keep, { sort: descending ? sort : undefined, descending: false }, sort)
         .href,
@@ -70,9 +110,9 @@ export default async function SitesPage({
       )}
       <div className="@container flex flex-col gap-4">
         <div className="flex flex-wrap items-center gap-x-4 gap-y-3">
-          {/* `contents`: Feld, Knopf und Häkchen reihen sich mit der Sortierauswahl ein. */}
+          {/* `contents`: Feld und Häkchen reihen sich mit der Sortierauswahl ein. */}
           <search className="contents">
-            <form method="get" action="/baustellen" className="contents">
+            <FilterForm action="/baustellen" className="contents">
               <div className="flex basis-full flex-wrap gap-2 xl:@site-table:flex-1 xl:@site-table:basis-0">
                 <span className="relative flex min-w-0 flex-1 basis-56">
                   <Search
@@ -80,7 +120,6 @@ export default async function SitesPage({
                     className="pointer-events-none absolute top-1/2 left-3 size-5 -translate-y-1/2 text-muted"
                   />
                   <input
-                    key={query}
                     name="q"
                     type="search"
                     aria-label={office ? "Suchen (Nummer, Name, Ort, Straße)" : "Suchen (Nummer, Name, Ort)"}
@@ -92,9 +131,6 @@ export default async function SitesPage({
                     className="min-h-14 w-full min-w-0 rounded-xl border border-line-strong bg-surface pr-2 pl-10 text-base placeholder:text-muted"
                   />
                 </span>
-                <Button type="submit" className="w-auto px-4">
-                  Suchen
-                </Button>
               </div>
               {chosen.sort && <input type="hidden" name="sort" value={chosen.sort} />}
               {chosen.sort && chosen.descending && <input type="hidden" name="ab" value="1" />}
@@ -111,7 +147,7 @@ export default async function SitesPage({
                   Auch abgeschlossene zeigen
                 </label>
               )}
-            </form>
+            </FilterForm>
           </search>
           <SortSelect
             value={`${sorting.sort}:${sorting.descending ? 1 : 0}`}

@@ -1,9 +1,10 @@
 import { Building2, ChevronRight, LayoutGrid, Megaphone, MessageSquareWarning } from "lucide-react";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FilterForm } from "@/components/filter-form";
 import { IconTile } from "@/components/icon-tile";
 import { Page } from "@/components/page";
-import { Button, EmptyState } from "@/components/ui";
+import { EmptyState } from "@/components/ui";
 import { actionLink, card, cardList, cardRow } from "@/lib/card";
 import { cn } from "@/lib/utils";
 import { MAX_QUERY_LENGTH, MIN_QUERY_LENGTH, normalizeQuery } from "@/modules/search";
@@ -43,7 +44,7 @@ export default async function SearchPage({
   return (
     <Page title="Suchen" back={{ href: "/", label: "Start" }}>
       <search>
-        <form method="get" className={cn(card, "flex flex-col gap-3 p-4 sm:flex-row sm:items-end")}>
+        <FilterForm className={cn(card, "flex p-4")}>
           <label className="flex flex-1 flex-col gap-1">
             <span className="text-lg font-semibold">Wonach suchen Sie?</span>
             <input
@@ -57,10 +58,7 @@ export default async function SearchPage({
               className="min-h-14 w-full rounded-xl border border-line-strong bg-surface px-4 text-lg"
             />
           </label>
-          <Button type="submit" className="sm:w-auto">
-            Suchen
-          </Button>
-        </form>
+        </FilterForm>
       </search>
       <p className="text-base text-muted">
         Baustellen (Nummer, Name, Ort), Meldungen, Aushänge und Bereiche.

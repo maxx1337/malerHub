@@ -1,12 +1,13 @@
 import { can } from "@malerhub/auth";
 import type { Metadata } from "next";
 import Link from "next/link";
+import { FilterForm } from "@/components/filter-form";
 import { FilterTabs } from "@/components/filter-tabs";
 import { compactInputClass } from "@/components/form";
 import { ContainerQuery } from "@/components/list-detail";
 import { RememberList } from "@/components/list-memory";
 import { NoAccess, Page } from "@/components/page";
-import { Button, EmptyState } from "@/components/ui";
+import { EmptyState } from "@/components/ui";
 import { actionLink } from "@/lib/card";
 import { cn } from "@/lib/utils";
 import { requireUser } from "@/server/session";
@@ -50,10 +51,9 @@ export default async function TeamPage({
     >
       <div className="flex flex-col gap-3">
         <search>
-          <form method="get" action="/team" className="flex max-w-xl gap-2">
+          <FilterForm action="/team" className="flex max-w-xl gap-2">
             {role && <input type="hidden" name="rolle" value={role} />}
             <input
-              key={query}
               name="q"
               type="search"
               aria-label="Person suchen"
@@ -63,10 +63,7 @@ export default async function TeamPage({
               enterKeyHint="search"
               className={cn(compactInputClass, "min-w-0 flex-1")}
             />
-            <Button type="submit" size="compact" variant="secondary" className="w-auto">
-              Suchen
-            </Button>
-          </form>
+          </FilterForm>
         </search>
         <FilterTabs
           label="Rolle"

@@ -46,6 +46,8 @@ Je Muster ein Baustein, der den Standard schon enthält. Seiten nutzen ihn und b
 | Seitenrahmen | `Page` (`components/page.tsx`), `NoAccess` | Navigation je Gerät, Zurück-Weg mit Ziel im Text | `app/navigation.test.ts` |
 | Fehlerseite | `app/error.tsx`, `app/not-found.tsx` | deutsche Meldung, Weg zur Startseite | |
 | Rückfrage, Auswahl, Aktionen | `ConfirmDialog`, `DialogSheet` (`components/dialog-sheet.tsx`), `ActionMenu` | Bottom-Sheet am Handy, Dialog bzw. Menü ab Tablet | `ui-libraries.test.ts` (nur Base UI) |
+| Filter und Suche ohne Knopf, Sortierung | `FilterForm`, `SortSelect` | Auswahl wirkt sofort, Text nach 300 ms; Sortierung in Worten („Nr.: größte zuerst“, „Ort: A bis Z“), keine Pfeile | |
+| Datei herunterladen | `<a download>`, `downloadFile` (`lib/download.ts`) | in der iPhone-App über das Teilen-Menü (`DownloadHandler`) | |
 | Filter, Status, Zeilen-Icon | `FilterTabs`, `StatusChip`, `IconTile` | siehe [design.md](design.md#gemeinsame-bausteine) | |
 
 Noch ohne Baustein (beim nächsten Vorkommen anlegen): Fehler am Feld mit Fokus auf den ersten Fehler als gemeinsamer Baustein, CSV-Export.

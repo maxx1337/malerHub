@@ -2,6 +2,7 @@ import { Download } from "lucide-react";
 import type { Metadata } from "next";
 import { cookies } from "next/headers";
 import Link from "next/link";
+import { SignOutButton } from "@/app/sign-out-button";
 import { Page } from "@/components/page";
 import { parseTheme, THEME_COOKIE } from "@/lib/theme";
 import { myPushMutes, pushTopicsFor } from "@/modules/push-mutes";
@@ -134,6 +135,11 @@ export default async function AccountPage() {
         )}
         <p className="text-base text-muted">Neues Handy? Das Büro schickt einen neuen Einladungslink.</p>
       </SectionCard>
+
+      {/* Hier statt in „Mehr“: Abmelden soll niemand mit dem Daumen aus Versehen treffen. */}
+      <div className="xl:hidden">
+        <SignOutButton />
+      </div>
     </Page>
   );
 }
