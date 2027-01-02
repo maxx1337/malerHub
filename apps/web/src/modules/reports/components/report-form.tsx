@@ -1,8 +1,9 @@
 "use client";
 import type { ReportKind } from "@malerhub/db";
+import { berlinDay } from "@malerhub/shared/berlin";
 import { CircleAlert, Send } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import { inputClass } from "@/components/form";
 import { PhotoField } from "@/components/photo-field";
 import { Button, Notice } from "@/components/ui";
@@ -32,6 +33,13 @@ function FieldError({ id, children }: { id: string; children: string }) {
   );
 }
 
+/** Heutiger Tag, neu geprüft beim Zurückkehren: Die Seite kann ohne Netz über Nacht offen bleiben. */
+const berlinToday = () => berlinDay(new Date());
+function onVisibility(check: () => void) {
+  document.addEventListener("visibilitychange", check);
+  return () => document.removeEventListener("visibilitychange", check);
+}
+
 function SiteOptions({ sites }: { sites: readonly SiteOption[] }) {
   return sites.map((s) => (
     <option key={s.id} value={s.id}>
@@ -57,24 +65,22 @@ async function outboxState(ownerId: string): Promise<{ pending: number; failed: 
  * Outbox statisch importiert: Die Offline-Erfassungsseite (ADR 0026) braucht den Code ohne Netz,
  * nachgeladene Teile lägen nicht sicher im Cache des Service Workers.
  * `sites`: eingeplante Baustellen stehen oben, vorausgewählt wird keine (falsche Zuordnung fiele kaum auf).
- * `planCurrent`: die Einteilung in `sites` ist von heute (ohne Netz kann sie älter sein).
  * `refreshOnArrival`: nach dem Senden die Seite vom Server neu laden (Liste „Meine Meldungen“).
  * `voice`: Spracheingabe ist eingerichtet (ADR 0042).
  */
 export function ReportForm({
   ownerId,
   sites,
-  planCurrent = true,
   refreshOnArrival = true,
   voice = false,
 }: {
   ownerId: string;
   sites: SiteOption[];
-  planCurrent?: boolean;
   refreshOnArrival?: boolean;
   voice?: boolean;
 }) {
   const router = useRouter();
+  const today = useSyncExternalStore(onVisibility, berlinToday, berlinToday);
   const [kind, setKind] = useState<ReportKind | null>(null);
   const [siteId, setSiteId] = useState("");
   const [text, setText] = useState("");
@@ -221,7 +227,7 @@ export function ReportForm({
         <span className="text-lg font-semibold">Baustelle</span>
         <select value={siteId} onChange={(e) => setSiteId(e.target.value)} className={inputClass}>
           <option value="">Keine Baustelle (z. B. Lager, Fahrzeug)</option>
-          {groupSiteOptions(sites, planCurrent).map((group) =>
+          {groupSiteOptions(sites, today).map((group) =>
             group.label ? (
               <optgroup key={group.label} label={group.label}>
                 <SiteOptions sites={group.sites} />

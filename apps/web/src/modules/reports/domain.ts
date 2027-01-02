@@ -117,8 +117,14 @@ export const reportInput = z.object({
 });
 export type ReportInput = z.infer<typeof reportInput>;
 
-/** Eigene Einteilung auf einer Baustelle: heute oder an einem der nächsten Tage (ohne Termin). */
-export type SitePlan = "today" | "next";
+/**
+ * Eigene Einteilung auf einer Baustelle, ohne Termin: `today` oder `next` (nächste Tage), bezogen auf
+ * den Tag `asOf` (`YYYY-MM-DD`), für den der Server sie ermittelt hat.
+ */
+export interface SitePlan {
+  when: "today" | "next";
+  asOf: string;
+}
 
 /** Baustelle zur Auswahl im Formular. Ohne `plan`: nicht eingeplant oder Einteilung unbekannt. */
 export interface SiteOption {
@@ -137,10 +143,10 @@ export function sortByPlan(
   today: string,
 ): SiteOption[] {
   const byId = new Map(options.map((o) => [o.id, o]));
-  const pick = (plan: SitePlan, rows: typeof assignments): SiteOption[] =>
+  const pick = (when: SitePlan["when"], rows: typeof assignments): SiteOption[] =>
     rows.flatMap(({ siteId }) => {
       const option = byId.get(siteId);
-      return option && byId.delete(siteId) ? [{ ...option, plan }] : [];
+      return option && byId.delete(siteId) ? [{ ...option, plan: { when, asOf: today } }] : [];
     });
   return [
     ...pick(
@@ -157,18 +163,19 @@ export function sortByPlan(
 
 /**
  * Gruppen der Auswahl, nur mit Inhalt. Ohne Einteilung eine Gruppe ohne Überschrift.
- * `planCurrent = false`: gespeicherter Stand von einem früheren Tag, „heute“ wäre dann falsch.
+ * Ist die Einteilung nicht von `today` (ohne Netz gespeichert oder Seite seit gestern offen), wäre
+ * „heute“ falsch: dann eine gemeinsame Gruppe „Zuletzt eingeplant“.
  */
 export function groupSiteOptions<T extends SiteOption>(
   sites: readonly T[],
-  planCurrent = true,
+  today: string,
 ): { label: string | null; sites: T[] }[] {
   const planned = sites.filter((s) => s.plan);
   const rest = sites.filter((s) => !s.plan);
-  const groups = planCurrent
+  const groups = planned.every((s) => s.plan?.asOf === today)
     ? [
-        { label: "Heute eingeplant", sites: planned.filter((s) => s.plan === "today") },
-        { label: "Nächste Tage eingeplant", sites: planned.filter((s) => s.plan === "next") },
+        { label: "Heute eingeplant", sites: planned.filter((s) => s.plan?.when === "today") },
+        { label: "Nächste Tage eingeplant", sites: planned.filter((s) => s.plan?.when === "next") },
       ]
     : [{ label: "Zuletzt eingeplant", sites: planned }];
   return [...groups, { label: planned.length > 0 ? "Weitere Baustellen" : null, sites: rest }].filter(

@@ -27,7 +27,7 @@ import { addDays, berlinToday } from "@/modules/site-plan";
 import type { PushSender } from "@/server/push-delivery";
 import { createMemoryStorage } from "@/server/storage/types";
 import { markReportsSeen, unseenReportCounts } from "./badge";
-import { DONE_RETENTION_DAYS, groupSiteOptions, REPORT_KINDS, reportInput } from "./domain";
+import { DONE_RETENTION_DAYS, groupSiteOptions, REPORT_KINDS, reportInput, type SiteOption } from "./domain";
 import {
   NEW_REPORTS_MESSAGE,
   REPORT_DONE_MESSAGE,
@@ -150,8 +150,7 @@ describe("Melden", () => {
 
 describe("Eingeplante Baustellen zuerst (#30)", () => {
   const now = new Date();
-  const labels = (options: { label: string; plan?: string }[]) =>
-    options.map((o) => [o.label.slice(0, 8), o.plan ?? null]);
+  const labels = (options: SiteOption[]) => options.map((o) => [o.label.slice(0, 8), o.plan?.when ?? null]);
   const assign = (externalId: string, site: string, from: number, to = from) => ({
     tenantId: A,
     externalId,
@@ -201,6 +200,8 @@ describe("Eingeplante Baustellen zuerst (#30)", () => {
       ["2026-042", null],
       ["2026-032", null],
     ]);
+    const [first] = await siteOptions(t.app, ctx("aWorker1"), now);
+    expect(first?.plan).toEqual({ when: "today", asOf: berlinToday(now) });
     // Die Einteilung anderer Personen ändert die eigene Reihenfolge nicht.
     const others = await siteOptions(t.app, ctx("aWorker2"), now);
     expect(others.every((o) => o.plan === undefined)).toBe(true);
@@ -208,19 +209,20 @@ describe("Eingeplante Baustellen zuerst (#30)", () => {
   });
 
   it("Gruppen der Auswahl: nur mit Inhalt, ohne Einteilung eine Liste ohne Überschrift", () => {
-    const today = { id: "1", label: "A", plan: "today" as const };
-    const next = { id: "2", label: "B", plan: "next" as const };
+    const day = "2026-12-16";
+    const today = { id: "1", label: "A", plan: { when: "today", asOf: day } as const };
+    const next = { id: "2", label: "B", plan: { when: "next", asOf: day } as const };
     const rest = { id: "3", label: "C" };
-    expect(groupSiteOptions([today, next, rest])).toEqual([
+    expect(groupSiteOptions([today, next, rest], day)).toEqual([
       { label: "Heute eingeplant", sites: [today] },
       { label: "Nächste Tage eingeplant", sites: [next] },
       { label: "Weitere Baustellen", sites: [rest] },
     ]);
-    expect(groupSiteOptions([next])).toEqual([{ label: "Nächste Tage eingeplant", sites: [next] }]);
-    expect(groupSiteOptions([rest])).toEqual([{ label: null, sites: [rest] }]);
-    expect(groupSiteOptions([])).toEqual([]);
-    // Gespeicherter Stand von einem früheren Tag: nicht mehr „heute“ behaupten.
-    expect(groupSiteOptions([today, next, rest], false)).toEqual([
+    expect(groupSiteOptions([next], day)).toEqual([{ label: "Nächste Tage eingeplant", sites: [next] }]);
+    expect(groupSiteOptions([rest], day)).toEqual([{ label: null, sites: [rest] }]);
+    expect(groupSiteOptions([], day)).toEqual([]);
+    // Stand von einem früheren Tag: nicht mehr „heute“ behaupten.
+    expect(groupSiteOptions([today, next, rest], "2026-12-17")).toEqual([
       { label: "Zuletzt eingeplant", sites: [today, next] },
       { label: "Weitere Baustellen", sites: [rest] },
     ]);

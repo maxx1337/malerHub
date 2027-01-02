@@ -164,11 +164,25 @@ test("Neue Meldung: eingeplante Baustellen stehen oben, auch ohne Netz", async (
   ]);
 
   // Am nächsten Tag ohne Netz: nicht mehr „heute“ behaupten.
-  await page.clock.setFixedTime(new Date(Date.now() + 24 * 60 * 60_000));
+  const tomorrow = new Date(Date.now() + 24 * 60 * 60_000);
+  await page.clock.setFixedTime(tomorrow);
   await page.reload();
   await expect(page.getByText("Wird gesendet als Wanda")).toBeVisible();
   expect((await groupsOf(page))[0]).toEqual(["Zuletzt eingeplant", TODAY, NEXT]);
   await shot(page, "meldung-offline-folgetag");
+
+  // Online geladene Seite bleibt über Nacht offen und wird ohne Netz wieder angesehen: ebenso.
+  await context.setOffline(false);
+  const open = await context.newPage();
+  await open.goto("/meldungen");
+  await expect(open.getByLabel("Baustelle")).toBeVisible();
+  expect((await groupsOf(open))[0]).toEqual(["Heute eingeplant", TODAY]);
+  await context.setOffline(true);
+  await open.clock.setFixedTime(tomorrow);
+  await expect(async () => {
+    await open.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+    expect((await groupsOf(open))[0]).toEqual(["Zuletzt eingeplant", TODAY, NEXT]);
+  }).toPass({ timeout: 10_000 });
   await context.close();
 });
 
@@ -188,6 +202,7 @@ test("Ohne Zuordnung: Hinweis unter Meine Woche, kein Kontakt ohne Einteilung", 
   // Neue Meldung ohne Einteilung: eine Liste ohne Gruppen.
   await page.goto("/meldungen");
   const select = page.getByLabel("Baustelle");
+  await expect(select).toBeVisible();
   await expect(select.locator("option", { hasText: "Treppenhaus streichen" })).toHaveCount(1);
   await expect(select.locator("optgroup")).toHaveCount(0);
   await shot(page, "meldung-nicht-eingeplant");

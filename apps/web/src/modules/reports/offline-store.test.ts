@@ -35,19 +35,14 @@ describe("Offline-Daten für Meldungen", () => {
       sites,
       savedAt: clock,
       stale: false,
-      planCurrent: true,
     });
   });
 
-  it("merkt sich die Einteilung je Baustelle und ob sie noch vom selben Tag ist", async () => {
-    const planned = [{ ...sites[1], plan: "today" as const }, sites[0]] as typeof sites;
+  it("merkt sich die Einteilung mit dem Tag des Servers, auch wenn später gespeichert wird", async () => {
+    const plan = { when: "today" as const, asOf: "2026-12-15" };
+    const planned = sites.map((s) => ({ ...s, plan: { ...plan, startDate: "2026-12-14" } }));
     await saveOfflineSnapshot({ ownerId: owner, firstName: "Wanda", sites: planned }, { name, now });
-    expect(await readOfflineSnapshot({ name, now })).toMatchObject({ sites: planned, planCurrent: true });
-    // 22:59 UTC ist im Winter 23:59 in Deutschland, eine Minute später beginnt der nächste Tag.
-    clock = Date.UTC(2026, 11, 16, 22, 59);
-    expect((await readOfflineSnapshot({ name, now }))?.planCurrent).toBe(true);
-    clock += 60_000;
-    expect(await readOfflineSnapshot({ name, now })).toMatchObject({ sites: planned, planCurrent: false });
+    expect((await readOfflineSnapshot({ name, now }))?.sites).toEqual(sites.map((s) => ({ ...s, plan })));
   });
 
   it("speichert nur ID, Beschriftung und Einteilung (ohne Termine) je Baustelle", async () => {
@@ -71,7 +66,6 @@ describe("Offline-Daten für Meldungen", () => {
       sites: sites.slice(1),
       savedAt: clock,
       stale: false,
-      planCurrent: true,
     });
   });
 

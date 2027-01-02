@@ -15,7 +15,6 @@ type State =
       firstName: string;
       sites: SiteOption[];
       stale: boolean;
-      planCurrent: boolean;
     };
 
 /**
@@ -55,13 +54,7 @@ export function OfflineReportForm({ voice = false }: { voice?: boolean }) {
           Netz öffnen.
         </Notice>
       )}
-      <ReportForm
-        ownerId={state.ownerId}
-        sites={state.sites}
-        planCurrent={state.planCurrent}
-        refreshOnArrival={false}
-        voice={voice}
-      />
+      <ReportForm ownerId={state.ownerId} sites={state.sites} refreshOnArrival={false} voice={voice} />
       <PendingReports ownerId={state.ownerId} sites={state.sites} />
       <LinkButton href="/meldungen" variant="secondary">
         Meine Meldungen
