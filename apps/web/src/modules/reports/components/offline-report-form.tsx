@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
 import { LinkButton, Notice } from "@/components/ui";
+import type { SiteOption } from "../domain";
 import { readOfflineSnapshot } from "../offline-store";
 import { PendingReports } from "./pending-reports";
 import { ReportForm } from "./report-form";
@@ -12,8 +13,9 @@ type State =
       kind: "ready";
       ownerId: string;
       firstName: string;
-      sites: { id: string; label: string }[];
+      sites: SiteOption[];
       stale: boolean;
+      planCurrent: boolean;
     };
 
 /**
@@ -53,7 +55,13 @@ export function OfflineReportForm({ voice = false }: { voice?: boolean }) {
           Netz öffnen.
         </Notice>
       )}
-      <ReportForm ownerId={state.ownerId} sites={state.sites} refreshOnArrival={false} voice={voice} />
+      <ReportForm
+        ownerId={state.ownerId}
+        sites={state.sites}
+        planCurrent={state.planCurrent}
+        refreshOnArrival={false}
+        voice={voice}
+      />
       <PendingReports ownerId={state.ownerId} sites={state.sites} />
       <LinkButton href="/meldungen" variant="secondary">
         Meine Meldungen

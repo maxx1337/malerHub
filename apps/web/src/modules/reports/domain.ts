@@ -117,6 +117,65 @@ export const reportInput = z.object({
 });
 export type ReportInput = z.infer<typeof reportInput>;
 
+/** Eigene Einteilung auf einer Baustelle: heute oder an einem der nächsten Tage (ohne Termin). */
+export type SitePlan = "today" | "next";
+
+/** Baustelle zur Auswahl im Formular. Ohne `plan`: nicht eingeplant oder Einteilung unbekannt. */
+export interface SiteOption {
+  id: string;
+  label: string;
+  plan?: SitePlan;
+}
+
+/**
+ * Eingeplante Baustellen nach oben: erst heute, dann die nächsten Tage, der Rest wie übergeben.
+ * `assignments` sind nach Beginn sortiert; jede Baustelle steht nur einmal in der Liste.
+ */
+export function sortByPlan(
+  options: readonly SiteOption[],
+  assignments: readonly { siteId: string; startDate: string }[],
+  today: string,
+): SiteOption[] {
+  const byId = new Map(options.map((o) => [o.id, o]));
+  const pick = (plan: SitePlan, rows: typeof assignments): SiteOption[] =>
+    rows.flatMap(({ siteId }) => {
+      const option = byId.get(siteId);
+      return option && byId.delete(siteId) ? [{ ...option, plan }] : [];
+    });
+  return [
+    ...pick(
+      "today",
+      assignments.filter((a) => a.startDate <= today),
+    ),
+    ...pick(
+      "next",
+      assignments.filter((a) => a.startDate > today),
+    ),
+    ...byId.values(),
+  ];
+}
+
+/**
+ * Gruppen der Auswahl, nur mit Inhalt. Ohne Einteilung eine Gruppe ohne Überschrift.
+ * `planCurrent = false`: gespeicherter Stand von einem früheren Tag, „heute“ wäre dann falsch.
+ */
+export function groupSiteOptions<T extends SiteOption>(
+  sites: readonly T[],
+  planCurrent = true,
+): { label: string | null; sites: T[] }[] {
+  const planned = sites.filter((s) => s.plan);
+  const rest = sites.filter((s) => !s.plan);
+  const groups = planCurrent
+    ? [
+        { label: "Heute eingeplant", sites: planned.filter((s) => s.plan === "today") },
+        { label: "Nächste Tage eingeplant", sites: planned.filter((s) => s.plan === "next") },
+      ]
+    : [{ label: "Zuletzt eingeplant", sites: planned }];
+  return [...groups, { label: planned.length > 0 ? "Weitere Baustellen" : null, sites: rest }].filter(
+    (g) => g.sites.length > 0,
+  );
+}
+
 export const MAX_REPLY_LENGTH = 500;
 
 export const statusInput = z.object({

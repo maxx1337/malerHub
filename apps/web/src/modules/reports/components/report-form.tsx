@@ -9,7 +9,14 @@ import { Button, Notice } from "@/components/ui";
 import { enqueueUpload, outboxDb } from "@/lib/outbox/outbox";
 import { OUTBOX_CHANGED, REPORT_UPLOAD_URL } from "@/lib/outbox/protocol";
 import { cn } from "@/lib/utils";
-import { KIND_HINT, KIND_LABEL, MAX_TEXT_LENGTH, REPORT_KINDS } from "../domain";
+import {
+  groupSiteOptions,
+  KIND_HINT,
+  KIND_LABEL,
+  MAX_TEXT_LENGTH,
+  REPORT_KINDS,
+  type SiteOption,
+} from "../domain";
 import { KindTile } from "./kind-tile";
 import { useCanRecord, VoiceInput } from "./voice-input";
 
@@ -23,6 +30,14 @@ function FieldError({ id, children }: { id: string; children: string }) {
       {children}
     </p>
   );
+}
+
+function SiteOptions({ sites }: { sites: readonly SiteOption[] }) {
+  return sites.map((s) => (
+    <option key={s.id} value={s.id}>
+      {s.label}
+    </option>
+  ));
 }
 
 /** Meldungen, die noch auf dem Handy liegen: wartend (ohne Netz) bzw. endgültig fehlgeschlagen. */
@@ -41,17 +56,21 @@ async function outboxState(ownerId: string): Promise<{ pending: number; failed: 
  * Abgeschickt wird über die Outbox – ohne Netz wird die Meldung später automatisch gesendet.
  * Outbox statisch importiert: Die Offline-Erfassungsseite (ADR 0026) braucht den Code ohne Netz,
  * nachgeladene Teile lägen nicht sicher im Cache des Service Workers.
+ * `sites`: eingeplante Baustellen stehen oben, vorausgewählt wird keine (falsche Zuordnung fiele kaum auf).
+ * `planCurrent`: die Einteilung in `sites` ist von heute (ohne Netz kann sie älter sein).
  * `refreshOnArrival`: nach dem Senden die Seite vom Server neu laden (Liste „Meine Meldungen“).
  * `voice`: Spracheingabe ist eingerichtet (ADR 0042).
  */
 export function ReportForm({
   ownerId,
   sites,
+  planCurrent = true,
   refreshOnArrival = true,
   voice = false,
 }: {
   ownerId: string;
-  sites: { id: string; label: string }[];
+  sites: SiteOption[];
+  planCurrent?: boolean;
   refreshOnArrival?: boolean;
   voice?: boolean;
 }) {
@@ -202,11 +221,15 @@ export function ReportForm({
         <span className="text-lg font-semibold">Baustelle</span>
         <select value={siteId} onChange={(e) => setSiteId(e.target.value)} className={inputClass}>
           <option value="">Keine Baustelle (z. B. Lager, Fahrzeug)</option>
-          {sites.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.label}
-            </option>
-          ))}
+          {groupSiteOptions(sites, planCurrent).map((group) =>
+            group.label ? (
+              <optgroup key={group.label} label={group.label}>
+                <SiteOptions sites={group.sites} />
+              </optgroup>
+            ) : (
+              <SiteOptions key="alle" sites={group.sites} />
+            ),
+          )}
         </select>
       </label>
 

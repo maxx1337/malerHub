@@ -1,21 +1,19 @@
 /**
  * Daten für die Offline-Erfassung von Meldungen auf dem Handy (ADR 0026). Gespeichert wird nur,
  * was das Formular ohne Netz braucht: ID und Vorname der angemeldeten Person, aktive Baustellen
- * (ID, Nummer und Name als Beschriftung) und der Zeitpunkt der letzten Aktualisierung.
+ * (ID, Nummer und Name als Beschriftung, dazu nur „heute“ oder „nächste Tage“ eingeplant, keine
+ * Termine) und der Zeitpunkt der letzten Aktualisierung.
  *
  * Eigene IndexedDB-Datenbank neben der Outbox (deren Format ist Vertrag und bleibt unverändert),
  * bewusst ohne Dexie: Das Modul ist klein genug, um auf jeder Seite geladen zu werden.
  */
-
-export interface OfflineSite {
-  id: string;
-  label: string;
-}
+import { berlinDay } from "@malerhub/shared/berlin";
+import type { SiteOption } from "./domain";
 
 export interface OfflineSnapshot {
   ownerId: string;
   firstName: string;
-  sites: OfflineSite[];
+  sites: SiteOption[];
   savedAt: number;
 }
 
@@ -70,7 +68,7 @@ export async function saveOfflineSnapshot(
     key: KEY,
     ownerId: snapshot.ownerId,
     firstName: snapshot.firstName,
-    sites: snapshot.sites.map((s) => ({ id: s.id, label: s.label })),
+    sites: snapshot.sites.map((s) => ({ id: s.id, label: s.label, ...(s.plan && { plan: s.plan }) })),
     savedAt: now(),
   };
   await run(name, "readwrite", (store) => store.put(stored));
@@ -79,6 +77,7 @@ export async function saveOfflineSnapshot(
 /**
  * Gespeicherte Daten oder `null`. Ist die Baustellenliste älter als 14 Tage, wird sie gelöscht
  * und leer zurückgegeben (`stale: true`); Person und Vorname bleiben bis zum Abmelden.
+ * `planCurrent`: Der Stand ist von heute (deutsche Zeit), „heute eingeplant“ stimmt also noch.
  */
 export async function readOfflineSnapshot({
   name = OFFLINE_DB_NAME,
@@ -86,7 +85,7 @@ export async function readOfflineSnapshot({
 }: {
   name?: string;
   now?: () => number;
-} = {}): Promise<(OfflineSnapshot & { stale: boolean }) | null> {
+} = {}): Promise<(OfflineSnapshot & { stale: boolean; planCurrent: boolean }) | null> {
   const stored = await run<StoredSnapshot>(name, "readonly", (store) => store.get(KEY));
   if (!stored) return null;
   const { key: _, ...snapshot } = stored;
@@ -94,7 +93,8 @@ export async function readOfflineSnapshot({
   if (stale && snapshot.sites.length > 0) {
     await run(name, "readwrite", (store) => store.put({ ...stored, sites: [] }));
   }
-  return { ...snapshot, sites: stale ? [] : snapshot.sites, stale };
+  const planCurrent = berlinDay(new Date(snapshot.savedAt)) === berlinDay(new Date(now()));
+  return { ...snapshot, sites: stale ? [] : snapshot.sites, stale, planCurrent };
 }
 
 /** Beim Abmelden: alles löschen. */

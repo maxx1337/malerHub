@@ -35,11 +35,28 @@ describe("Offline-Daten für Meldungen", () => {
       sites,
       savedAt: clock,
       stale: false,
+      planCurrent: true,
     });
   });
 
-  it("speichert nur ID und Beschriftung je Baustelle", async () => {
-    const extra = sites.map((s) => ({ ...s, street: "Musterweg 1", customer: "Muster" }));
+  it("merkt sich die Einteilung je Baustelle und ob sie noch vom selben Tag ist", async () => {
+    const planned = [{ ...sites[1], plan: "today" as const }, sites[0]] as typeof sites;
+    await saveOfflineSnapshot({ ownerId: owner, firstName: "Wanda", sites: planned }, { name, now });
+    expect(await readOfflineSnapshot({ name, now })).toMatchObject({ sites: planned, planCurrent: true });
+    // 22:59 UTC ist im Winter 23:59 in Deutschland, eine Minute später beginnt der nächste Tag.
+    clock = Date.UTC(2026, 11, 16, 22, 59);
+    expect((await readOfflineSnapshot({ name, now }))?.planCurrent).toBe(true);
+    clock += 60_000;
+    expect(await readOfflineSnapshot({ name, now })).toMatchObject({ sites: planned, planCurrent: false });
+  });
+
+  it("speichert nur ID, Beschriftung und Einteilung (ohne Termine) je Baustelle", async () => {
+    const extra = sites.map((s) => ({
+      ...s,
+      street: "Musterweg 1",
+      customer: "Muster",
+      startDate: "2026-12-16",
+    }));
     await saveOfflineSnapshot({ ownerId: owner, firstName: "Wanda", sites: extra }, { name, now });
     expect((await readOfflineSnapshot({ name, now }))?.sites).toEqual(sites);
   });
@@ -54,6 +71,7 @@ describe("Offline-Daten für Meldungen", () => {
       sites: sites.slice(1),
       savedAt: clock,
       stale: false,
+      planCurrent: true,
     });
   });
 

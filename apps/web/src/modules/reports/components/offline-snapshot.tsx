@@ -1,10 +1,11 @@
 "use client";
 import { useEffect } from "react";
-import { type OfflineSite, saveOfflineSnapshot } from "../offline-store";
+import type { SiteOption } from "../domain";
+import { saveOfflineSnapshot } from "../offline-store";
 
 /**
  * Legt beim Online-Aufruf der Meldungen ab, was die Erfassungsseite ohne Netz braucht
- * (ADR 0026): ID und Vorname der Person, aktive Baustellen. Ersetzt jedes Mal alles.
+ * (ADR 0026): ID und Vorname der Person, aktive Baustellen (eingeplante zuerst). Ersetzt jedes Mal alles.
  */
 export function OfflineSnapshot({
   ownerId,
@@ -13,7 +14,7 @@ export function OfflineSnapshot({
 }: {
   ownerId: string;
   firstName: string;
-  sites: OfflineSite[];
+  sites: SiteOption[];
 }) {
   useEffect(() => {
     // Gerätespeicher gesperrt oder voll: die Seite funktioniert online trotzdem.

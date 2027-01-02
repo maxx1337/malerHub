@@ -13,7 +13,16 @@ import {
 import { and, count, desc, eq, gte, ilike, inArray, or, sql } from "drizzle-orm";
 import type { Result } from "@/lib/result";
 import { withModule } from "@/server/module-guard";
-import { boardDoneSince, escapeLike, MODULE_ID, type ReportInput, STATUS_TRANSITIONS } from "./domain";
+import { loadMyWeek } from "@/server/my-sites";
+import {
+  boardDoneSince,
+  escapeLike,
+  MODULE_ID,
+  type ReportInput,
+  type SiteOption,
+  STATUS_TRANSITIONS,
+  sortByPlan,
+} from "./domain";
 import { isValidRemindAt, type ReminderPreset, remindAtFor } from "./reminders";
 
 /**
@@ -31,13 +40,18 @@ export function storagePrefix(tenantId: string): string {
   return `reports/${tenantId}/`;
 }
 
-/** Baustellen zur Auswahl im Formular (nur aktive; was die Rolle sieht, begrenzt RLS). */
+/**
+ * Baustellen zur Auswahl im Formular (nur aktive; was die Rolle sieht, begrenzt RLS). Oben stehen die
+ * eigenen eingeplanten (heute, dann die nächsten Tage), danach die übrigen nach Nummer. Ohne Zuordnung
+ * zu einem WinWorker-Mitarbeiter oder wenn die Einteilung nicht lädt, bleibt es bei der Nummer.
+ */
 export async function siteOptions(
   db: AppDatabase,
   ctx: TenantContext,
-): Promise<{ id: string; label: string }[]> {
+  now = new Date(),
+): Promise<SiteOption[]> {
   authorize(ctx, "sites.view");
-  return withModule(db, ctx, MODULE_ID, async (tx) => {
+  const options = await withModule(db, ctx, MODULE_ID, async (tx) => {
     const rows = await tx
       .select({ id: sites.id, number: sites.number, name: sites.name })
       .from(sites)
@@ -46,6 +60,8 @@ export async function siteOptions(
       .limit(500);
     return rows.map((r) => ({ id: r.id, label: `${r.number} – ${r.name}` }));
   });
+  const week = await loadMyWeek(db, ctx, undefined, now);
+  return week.status === "ok" ? sortByPlan(options, week.assignments, week.range.from) : options;
 }
 
 /** Gibt es die Meldung zu diesem Outbox-Upload schon? (vor dem Speichern des Fotos prüfen) */

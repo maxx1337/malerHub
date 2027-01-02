@@ -3,9 +3,11 @@ import { ForbiddenError } from "@malerhub/auth";
 import {
   auditLog,
   REPORT_KINDS as DB_REPORT_KINDS,
+  employeeLinks,
   inboxReads,
   pushSubscriptions,
   reports,
+  siteAssignments,
   sites,
   tenants,
 } from "@malerhub/db";
@@ -21,10 +23,11 @@ import { and, eq } from "drizzle-orm";
 import sharp from "sharp";
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from "vitest";
 import type { PushMessage } from "@/lib/push/subscription";
+import { addDays, berlinToday } from "@/modules/site-plan";
 import type { PushSender } from "@/server/push-delivery";
 import { createMemoryStorage } from "@/server/storage/types";
 import { markReportsSeen, unseenReportCounts } from "./badge";
-import { DONE_RETENTION_DAYS, REPORT_KINDS, reportInput } from "./domain";
+import { DONE_RETENTION_DAYS, groupSiteOptions, REPORT_KINDS, reportInput } from "./domain";
 import {
   NEW_REPORTS_MESSAGE,
   REPORT_DONE_MESSAGE,
@@ -141,6 +144,85 @@ describe("Melden", () => {
     expect(options.map((o) => o.label)).toEqual([
       "2026-042 – Fassade Einfamilienhaus",
       "2026-041 – Treppenhaus streichen",
+    ]);
+  });
+});
+
+describe("Eingeplante Baustellen zuerst (#30)", () => {
+  const now = new Date();
+  const labels = (options: { label: string; plan?: string }[]) =>
+    options.map((o) => [o.label.slice(0, 8), o.plan ?? null]);
+  const assign = (externalId: string, site: string, from: number, to = from) => ({
+    tenantId: A,
+    externalId,
+    siteExternalId: site,
+    employeeExternalId: "M1",
+    startDate: addDays(berlinToday(now), from),
+    endDate: addDays(berlinToday(now), to),
+  });
+  beforeAll(async () => {
+    await t.owner
+      .insert(employeeLinks)
+      .values({ tenantId: A, userId: SEED.users.aWorker1.id, employeeExternalId: "M1" });
+    await t.owner.insert(sites).values(
+      ["030", "031", "032"].map((n) => ({
+        tenantId: A,
+        externalId: `plan-${n}`,
+        number: `2026-${n}`,
+        name: "Planung",
+      })),
+    );
+  });
+  beforeEach(async () => {
+    await t.owner.delete(siteAssignments);
+  });
+  afterAll(async () => {
+    await t.owner.delete(siteAssignments);
+    await t.owner.delete(employeeLinks);
+    await t.owner.delete(sites).where(eq(sites.name, "Planung"));
+  });
+
+  it("heute, dann nächste Tage nach Termin, dann der Rest nach Nummer", async () => {
+    await t.owner.insert(siteAssignments).values([
+      assign("E1", "plan-030", -2, 1),
+      // Heute und später eingeplant: steht nur einmal, unter heute.
+      assign("E2", "plan-030", 3),
+      assign("E3", "seed-S1", 5),
+      assign("E4", "plan-031", 2),
+      // Außerhalb der Woche, vorbei oder abgeschlossen: keine Hervorhebung.
+      assign("E5", "plan-032", 7),
+      assign("E6", "seed-S2", -3, -1),
+      assign("E7", "seed-S3", 0),
+    ]);
+    expect(labels(await siteOptions(t.app, ctx("aWorker1"), now))).toEqual([
+      ["2026-030", "today"],
+      ["2026-031", "next"],
+      ["2026-041", "next"],
+      ["2026-042", null],
+      ["2026-032", null],
+    ]);
+    // Die Einteilung anderer Personen ändert die eigene Reihenfolge nicht.
+    const others = await siteOptions(t.app, ctx("aWorker2"), now);
+    expect(others.every((o) => o.plan === undefined)).toBe(true);
+    expect(others[0]?.label).toMatch(/^2026-042/);
+  });
+
+  it("Gruppen der Auswahl: nur mit Inhalt, ohne Einteilung eine Liste ohne Überschrift", () => {
+    const today = { id: "1", label: "A", plan: "today" as const };
+    const next = { id: "2", label: "B", plan: "next" as const };
+    const rest = { id: "3", label: "C" };
+    expect(groupSiteOptions([today, next, rest])).toEqual([
+      { label: "Heute eingeplant", sites: [today] },
+      { label: "Nächste Tage eingeplant", sites: [next] },
+      { label: "Weitere Baustellen", sites: [rest] },
+    ]);
+    expect(groupSiteOptions([next])).toEqual([{ label: "Nächste Tage eingeplant", sites: [next] }]);
+    expect(groupSiteOptions([rest])).toEqual([{ label: null, sites: [rest] }]);
+    expect(groupSiteOptions([])).toEqual([]);
+    // Gespeicherter Stand von einem früheren Tag: nicht mehr „heute“ behaupten.
+    expect(groupSiteOptions([today, next, rest], false)).toEqual([
+      { label: "Zuletzt eingeplant", sites: [today, next] },
+      { label: "Weitere Baustellen", sites: [rest] },
     ]);
   });
 });
