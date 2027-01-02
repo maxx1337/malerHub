@@ -154,6 +154,9 @@ test("Neue Meldung: eingeplante Baustellen stehen oben, auch ohne Netz", async (
   await expect(select).toHaveValue("");
   await shot(page, "meldung-eingeplant");
   await waitForOfflineData(page);
+  const overnight = await context.newPage();
+  await overnight.goto("/meldungen");
+  await expect(overnight.getByLabel("Baustelle")).toBeVisible();
 
   await context.setOffline(true);
   await page.goto("/meldungen/neu");
@@ -164,25 +167,17 @@ test("Neue Meldung: eingeplante Baustellen stehen oben, auch ohne Netz", async (
   ]);
 
   // Am nächsten Tag ohne Netz: nicht mehr „heute“ behaupten.
-  const tomorrow = new Date(Date.now() + 24 * 60 * 60_000);
-  await page.clock.setFixedTime(tomorrow);
+  // Die Uhr gilt für alle Seiten des Kontexts.
+  expect((await groupsOf(overnight))[0]).toEqual(["Heute eingeplant", TODAY]);
+  await page.clock.setFixedTime(new Date(Date.now() + 24 * 60 * 60_000));
   await page.reload();
   await expect(page.getByText("Wird gesendet als Wanda")).toBeVisible();
   expect((await groupsOf(page))[0]).toEqual(["Zuletzt eingeplant", TODAY, NEXT]);
   await shot(page, "meldung-offline-folgetag");
 
-  // Online geladene Seite bleibt über Nacht offen und wird ohne Netz wieder angesehen: ebenso.
-  await context.setOffline(false);
-  const open = await context.newPage();
-  await open.goto("/meldungen");
-  await expect(open.getByLabel("Baustelle")).toBeVisible();
-  expect((await groupsOf(open))[0]).toEqual(["Heute eingeplant", TODAY]);
-  await context.setOffline(true);
-  await open.clock.setFixedTime(tomorrow);
-  await expect(async () => {
-    await open.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
-    expect((await groupsOf(open))[0]).toEqual(["Zuletzt eingeplant", TODAY, NEXT]);
-  }).toPass({ timeout: 10_000 });
+  // Online geladene Seite, über Nacht offen und ohne Netz wieder angesehen: ebenso.
+  await overnight.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect.poll(async () => (await groupsOf(overnight))[0]).toEqual(["Zuletzt eingeplant", TODAY, NEXT]);
   await context.close();
 });
 
