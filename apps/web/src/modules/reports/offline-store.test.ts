@@ -38,8 +38,20 @@ describe("Offline-Daten für Meldungen", () => {
     });
   });
 
-  it("speichert nur ID und Beschriftung je Baustelle", async () => {
-    const extra = sites.map((s) => ({ ...s, street: "Musterweg 1", customer: "Muster" }));
+  it("merkt sich die Einteilung mit dem Tag des Servers, auch wenn später gespeichert wird", async () => {
+    const plan = { when: "today" as const, asOf: "2026-12-15" };
+    const planned = sites.map((s) => ({ ...s, plan: { ...plan, startDate: "2026-12-14" } }));
+    await saveOfflineSnapshot({ ownerId: owner, firstName: "Wanda", sites: planned }, { name, now });
+    expect((await readOfflineSnapshot({ name, now }))?.sites).toEqual(sites.map((s) => ({ ...s, plan })));
+  });
+
+  it("speichert nur ID, Beschriftung und Einteilung (ohne Termine) je Baustelle", async () => {
+    const extra = sites.map((s) => ({
+      ...s,
+      street: "Musterweg 1",
+      customer: "Muster",
+      startDate: "2026-12-16",
+    }));
     await saveOfflineSnapshot({ ownerId: owner, firstName: "Wanda", sites: extra }, { name, now });
     expect((await readOfflineSnapshot({ name, now }))?.sites).toEqual(sites);
   });

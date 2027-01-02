@@ -1,21 +1,18 @@
 /**
  * Daten für die Offline-Erfassung von Meldungen auf dem Handy (ADR 0026). Gespeichert wird nur,
  * was das Formular ohne Netz braucht: ID und Vorname der angemeldeten Person, aktive Baustellen
- * (ID, Nummer und Name als Beschriftung) und der Zeitpunkt der letzten Aktualisierung.
+ * (ID, Nummer und Name als Beschriftung, dazu nur „heute“ oder „nächste Tage“ eingeplant mit
+ * dem Tag dieses Stands, keine Termine) und der Zeitpunkt der letzten Aktualisierung.
  *
  * Eigene IndexedDB-Datenbank neben der Outbox (deren Format ist Vertrag und bleibt unverändert),
  * bewusst ohne Dexie: Das Modul ist klein genug, um auf jeder Seite geladen zu werden.
  */
-
-export interface OfflineSite {
-  id: string;
-  label: string;
-}
+import type { SiteOption } from "./domain";
 
 export interface OfflineSnapshot {
   ownerId: string;
   firstName: string;
-  sites: OfflineSite[];
+  sites: SiteOption[];
   savedAt: number;
 }
 
@@ -70,7 +67,11 @@ export async function saveOfflineSnapshot(
     key: KEY,
     ownerId: snapshot.ownerId,
     firstName: snapshot.firstName,
-    sites: snapshot.sites.map((s) => ({ id: s.id, label: s.label })),
+    sites: snapshot.sites.map((s) => ({
+      id: s.id,
+      label: s.label,
+      ...(s.plan && { plan: { when: s.plan.when, asOf: s.plan.asOf } }),
+    })),
     savedAt: now(),
   };
   await run(name, "readwrite", (store) => store.put(stored));

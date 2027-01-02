@@ -45,3 +45,5 @@
 - Hinweis bei abgelaufener Sitzung reicht: ja.
 - Baustellennamen vollständig speichern, auch wenn sie Kundennamen enthalten: ja.
 - Verschlüsselung mit dem Passkey: vorerst nicht (siehe Alternativen).
+
+**Ergänzung 2027-01-02 (eingeplante Baustellen oben, #30):** Die Auswahl zeigt zuerst die eigenen eingeplanten Baustellen (heute, dann die nächsten sechs Tage), danach die übrigen nach Nummer. Damit das auch ohne Netz geht, liegt je eingeplanter Baustelle zusätzlich `plan` auf dem Handy (`today` oder `next` und der Tag, für den der Server das ermittelt hat), **keine Termine** und nichts über andere Personen. Ist dieser Stand nicht von heute (auch wenn die Seite über Nacht offen war), heißt die Gruppe „Zuletzt eingeplant“, weil „heute“ dann nicht mehr stimmt. Höchstalter und Löschen wie bei der Baustellenliste. Vorausgewählt wird nichts. Ohne Standortabfrage: GPS bleibt gesperrt und ist nicht entschieden.

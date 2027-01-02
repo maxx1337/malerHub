@@ -1,7 +1,7 @@
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { expect, type NewContext, type Page, test } from "./fixtures";
-import { ownerSql, signInWithSession } from "./helpers";
+import { ownerSql, signInWithSession, waitForOfflineData } from "./helpers";
 
 /**
  * Eingeplante Baustellen (ADR 0032, PR 2b): „Heute auf der Baustelle“, „Meine Woche“, Ansprechpartner,
@@ -128,6 +128,59 @@ test("Eingeteilte Person: Heute, Meine Woche, Kontakt, Leistungen und Material m
   await context.close();
 });
 
+test("Neue Meldung: eingeplante Baustellen stehen oben, auch ohne Netz", async ({ newContext, baseURL }) => {
+  const { context, page } = await openAs(newContext, "aworker2@example.test", baseURL ?? "");
+  const groupsOf = (p: Page) =>
+    p
+      .getByLabel("Baustelle")
+      .locator("optgroup")
+      .evaluateAll((groups) =>
+        groups.map((g) => [
+          (g as HTMLOptGroupElement).label,
+          ...Array.from(g.children, (o) => o.textContent?.trim()),
+        ]),
+      );
+  const TODAY = "2026-041 – Treppenhaus streichen";
+  const NEXT = "2026-042 – Fassade Einfamilienhaus";
+
+  await page.goto("/meldungen");
+  const select = page.getByLabel("Baustelle");
+  await expect(select).toBeVisible();
+  expect((await groupsOf(page)).slice(0, 2)).toEqual([
+    ["Heute eingeplant", TODAY],
+    ["Nächste Tage eingeplant", NEXT],
+  ]);
+  // Nur vorsortiert, nicht vorausgewählt.
+  await expect(select).toHaveValue("");
+  await shot(page, "meldung-eingeplant");
+  await waitForOfflineData(page);
+  const overnight = await context.newPage();
+  await overnight.goto("/meldungen");
+  await expect(overnight.getByLabel("Baustelle")).toBeVisible();
+
+  await context.setOffline(true);
+  await page.goto("/meldungen/neu");
+  await expect(page.getByText("Wird gesendet als Wanda")).toBeVisible();
+  expect((await groupsOf(page)).slice(0, 2)).toEqual([
+    ["Heute eingeplant", TODAY],
+    ["Nächste Tage eingeplant", NEXT],
+  ]);
+
+  // Am nächsten Tag ohne Netz: nicht mehr „heute“ behaupten.
+  // Die Uhr gilt für alle Seiten des Kontexts.
+  expect((await groupsOf(overnight))[0]).toEqual(["Heute eingeplant", TODAY]);
+  await page.clock.setFixedTime(new Date(Date.now() + 24 * 60 * 60_000));
+  await page.reload();
+  await expect(page.getByText("Wird gesendet als Wanda")).toBeVisible();
+  expect((await groupsOf(page))[0]).toEqual(["Zuletzt eingeplant", TODAY, NEXT]);
+  await shot(page, "meldung-offline-folgetag");
+
+  // Online geladene Seite, über Nacht offen und ohne Netz wieder angesehen: ebenso.
+  await overnight.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
+  await expect.poll(async () => (await groupsOf(overnight))[0]).toEqual(["Zuletzt eingeplant", TODAY, NEXT]);
+  await context.close();
+});
+
 test("Ohne Zuordnung: Hinweis unter Meine Woche, kein Kontakt ohne Einteilung", async ({
   newContext,
   baseURL,
@@ -140,6 +193,14 @@ test("Ohne Zuordnung: Hinweis unter Meine Woche, kein Kontakt ohne Einteilung", 
     page.getByText("Ihr Konto ist noch keinem WinWorker-Mitarbeiter zugeordnet. Bitte im Büro melden."),
   ).toBeVisible();
   await shot(page, "woche-nicht-zugeordnet");
+
+  // Neue Meldung ohne Einteilung: eine Liste ohne Gruppen.
+  await page.goto("/meldungen");
+  const select = page.getByLabel("Baustelle");
+  await expect(select).toBeVisible();
+  await expect(select.locator("option", { hasText: "Treppenhaus streichen" })).toHaveCount(1);
+  await expect(select.locator("optgroup")).toHaveCount(0);
+  await shot(page, "meldung-nicht-eingeplant");
 
   // Nicht eingeplant: weder Ansprechpartner noch Adresse, aber Leistungen und Material der Baustelle.
   await page.goto("/baustellen");
