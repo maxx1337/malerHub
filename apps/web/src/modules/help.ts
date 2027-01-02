@@ -29,7 +29,7 @@ const TOPICS: HelpTopic[] = [
     lines: [
       "Unten auf „Meldungen“ tippen (Büro: „Neue Meldung“).",
       "Art wählen: Mangel, Schaden, Material fehlt oder Sonstiges.",
-      "Baustelle wählen, wenn es um eine bestimmte geht.",
+      "Baustelle wählen, wenn es um eine bestimmte geht. Sind Sie eingeplant, stehen Ihre Baustellen oben in der Liste.",
       "Kurz aufschreiben, was los ist. Bitte keine Namen von Kunden oder Kollegen.",
       "Wenn es hilft: „Foto hinzufügen“ und ein Foto machen.",
       "„Meldung abschicken“ tippen. Das Büro bekommt Bescheid.",
